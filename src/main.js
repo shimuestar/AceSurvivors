@@ -38,11 +38,13 @@
     if (e.button === 2) I.bomb = false;
   });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.thrust = I.brake = false; });
+  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.thrust = I.brake = I.left = I.right = false; });
 
   function setKey(code, down) {
     switch (code) {
       case 'KeyW': case 'ArrowUp': I.thrust = down; return true;
+      case 'KeyA': case 'ArrowLeft': I.left = down; return true;
+      case 'KeyD': case 'ArrowRight': I.right = down; return true;
       case 'KeyS': case 'ArrowDown': I.brake = down; return true;
       case 'ShiftLeft': case 'ShiftRight': I.boost = down; return true;
       case 'KeyJ': I.gun = down; return true;
@@ -96,7 +98,8 @@
       '<table class="keys">' +
       '<tr><th>전진</th><td>W 유지 (또는 ↑) — 떼면 서서히 느려져 아주 느리게 전진</td></tr>' +
       '<tr><th>감속·후진</th><td>S 유지 (또는 ↓) — 자동차처럼 먼저 감속하고, 멈춘 뒤 계속 누르면 후진</td></tr>' +
-      '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎. 빠를수록 더 빨리 돌고, 멈춰 있거나 후진 중에도 제자리에서 돎</td></tr>' +
+      '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎. 멈춰 있거나 후진 중에도 돎</td></tr>' +
+      '<tr><th>좌우 이동</th><td>A / D (또는 ← / →) — 기수 기준 옆으로 이동 (회전 없음). 누르고 있을수록 출력이 올라감 (최대 있음)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용, 기수 좌우 10도 안의 적은 자동 조준</td></tr>' +
       '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +

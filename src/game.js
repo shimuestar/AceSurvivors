@@ -33,7 +33,7 @@
       x: S / 2, y: S / 2, a: -Math.PI / 2,
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
-      fwd: P.speed, lat: 0, thrusting: false, braking: false, boosting: false, sideDir: 0, sidePow: 0, flash: 0, shieldFlash: 0,
+      fwd: P.speed, lat: 0, thrusting: false, braking: false, boosting: false, turnDir: 0, turnPow: 0, sideDir: 0, sidePow: 0, flash: 0, shieldFlash: 0,
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
@@ -355,7 +355,7 @@
         if (deg > P.aimDeadDeg) { dir = off > 0 ? 1 : -1; pow = U.clamp(deg / P.aimFullDeg, P.aimMinPow, 1); }
       }
     }
-    p.sideDir = dir; p.sidePow = pow;
+    p.turnDir = dir; p.turnPow = pow;
 
     // 선회력: 멈춰 있으면 standTurn 배, 빠를수록 1 배까지 (후진은 후진 최고 속도 기준)
     const back = p.fwd < 0;
@@ -363,7 +363,13 @@
     const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (back ? P.reverseTurnMul : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow;
     if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
     else if (dir) p.a += dir * Math.min(turn * dt, Math.abs(off));   // 커서 방향을 넘어서 돌지 않음 (떨림 방지)
-    p.lat += U.clamp(0 - p.lat, -P.sideAccel * dt, P.sideAccel * dt);   // 옆 미끄러짐 없음 (남은 값만 사라짐)
+    // 좌우 이동 (A / D): 기수 기준 옆으로 미는 분사. 막 누르면 sidePowerMin, 누르고 있으면 sideRamp 초에 걸쳐 최대
+    const sd = G.outside ? 0 : (I.right ? 1 : 0) - (I.left ? 1 : 0);
+    if (sd !== 0 && sd === p.sideDir) p.sidePow = Math.min(1, p.sidePow + ((1 - P.sidePowerMin) / P.sideRamp) * dt);
+    else p.sidePow = sd !== 0 ? P.sidePowerMin : 0;
+    p.sideDir = sd;
+    const latT = sd * P.sideSpeed * p.sidePow;
+    p.lat += U.clamp(latT - p.lat, -P.sideAccel * dt, P.sideAccel * dt);
     const side = p.a + Math.PI / 2;
     p.x += (Math.cos(p.a) * p.fwd + Math.cos(side) * p.lat) * dt;
     p.y += (Math.sin(p.a) * p.fwd + Math.sin(side) * p.lat) * dt;
