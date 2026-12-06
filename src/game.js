@@ -33,7 +33,7 @@
       x: S / 2, y: S / 2, a: -Math.PI / 2,
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
-      vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
+      vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, boost: P.boostMax, boostT: 0, boostOut: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
@@ -334,7 +334,17 @@
     const il = Math.hypot(ix, iy);
     if (il > 1) { ix /= il; iy /= il; }
     p.moving = il > 0; p.moveX = ix; p.moveY = iy;
-    p.boosting = p.moving && I.boost;
+    // 부스터: 연료를 쓰는 동안 줄고, 놓고 잠시 뒤 다시 참. 다 비우면 일정량 찰 때까지 못 씀
+    if (p.boostOut && p.boost >= P.boostMax * P.boostRestart) p.boostOut = false;
+    p.boosting = p.moving && I.boost && !p.boostOut && p.boost > 0;
+    if (G.test && G.test.infBoost) p.boost = P.boostMax;
+    if (p.boosting) {
+      p.boost = Math.max(0, p.boost - dt); p.boostT = 0;
+      if (p.boost <= 0) { p.boostOut = true; text(p.x, p.y - 34, '부스터 과열', '#ff8a99'); }
+    } else {
+      p.boostT += dt;
+      if (p.boostT >= P.boostRegenDelay) p.boost = Math.min(P.boostMax, p.boost + P.boostRegen * dt);
+    }
     const top = P.speed * (p.boosting ? P.boostMul : 1);
     // 목표 속도: 누른 방향 × 최고 속도. 아무것도 안 누르면 기수 쪽으로 아주 느리게 (idleSpeed)
     const tvx = p.moving ? ix * top : Math.cos(p.a) * P.idleSpeed;
@@ -765,7 +775,7 @@
   // 기술을 빨리 익히기 위한 샌드박스: 빈 맵, 카드 즉시 적용, 원하는 적 소환, 기술별 초당 피해량.
   // cards 를 주면 그 카드 구성 그대로 시작 (게임 중 일시정지·결과 화면에서 들어올 때)
   G.startTest = function (cards) {
-    G.test = { god: true, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, hits: [], since: 0 };
+    G.test = { god: true, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, infBoost: false, hits: [], since: 0 };
     G.reset();
     G.enemies = []; G.creeps = []; G.hivesTotal = G.hivesLeft = 0;
     G.state = 'playing';

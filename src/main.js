@@ -104,7 +104,7 @@
       '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
-      '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐</td></tr>' +
+      '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 디자인 바꾸기 (성능은 같음)</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +

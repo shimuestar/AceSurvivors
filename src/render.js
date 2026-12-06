@@ -656,7 +656,7 @@
     label(ctx, mmss(G.t), w / 2, 66, 12, '#dfe8ff', 'center');
 
     // 무기 상태
-    const by = h - 42, M = C.missile, max = M.max + p.mods.mslMax;
+    const by = h - 62, M = C.missile, max = M.max + p.mods.mslMax;
     label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
     label(ctx, '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
     bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
@@ -672,6 +672,11 @@
     label(ctx, '이동  WASD', 18, by + 18, 12, p.moving ? '#9ff0ff' : '#c8dafc');
     bar(ctx, 132, by + 10, 70, 5, Math.min(1, p.spd / P.speed), p.boosting ? '#ffffff' : '#9ff0ff');
     label(ctx, p.spd < 8 ? '정지' : drift ? '떠감' : String(Math.round(p.spd)), 210, by + 18, 11, drift ? '#9fb3d9' : '#c8dafc');
+    // 부스터 연료: 과열(다 씀)이면 빨간색, 다시 쓸 수 있을 만큼 찰 때까지 깜빡임
+    const bk = p.boost / P.boostMax, bcol = p.boostOut ? (Math.sin(G.t * 14) > 0 ? '#ff5d73' : '#7a2f3a') : p.boosting ? '#ffffff' : '#ffd88a';
+    label(ctx, '부스터  Shift', 18, by + 38, 12, p.boostOut ? '#ff8a99' : '#ffd88a');
+    bar(ctx, 132, by + 30, 70, 5, bk, bcol);
+    if (p.boostOut) label(ctx, '과열', 210, by + 38, 11, '#ff8a99');
 
     // 화면 밖 목표 표시
     for (const e of G.enemies) {
