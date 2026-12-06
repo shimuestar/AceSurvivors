@@ -553,15 +553,6 @@
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAirShadow(ctx, e);
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAir(ctx, e);
 
-    // 마우스 커서: 좌우 분사 방향 표시. 기체에서 커서까지 옅은 선, 출력이 높을수록 진하게
-    if (G.mouse.has && G.state !== 'dead') {
-      const mx = G.mouse.x, my = G.mouse.y, k2 = 0.25 + 0.55 * p.turnPow;
-      ctx.strokeStyle = 'rgba(159,240,255,' + (0.12 + 0.25 * p.turnPow) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 9]);
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mx, my); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(159,240,255,' + k2 + ')'; ctx.lineWidth = 2;
-      circle(ctx, mx, my, 9); ctx.stroke();
-    }
-
     // 미사일이 노릴 대상 (L 을 누르면 여기로 감): 노란 마름모
     const ml = p.mslLock;
     if (ml && !ml.dead) {
