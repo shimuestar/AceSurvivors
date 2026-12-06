@@ -57,8 +57,9 @@ window.CFG = {
 
   enemy: {
     // 1스테이지 일반 공중 적은 기관포(피해 6) 한 발에 죽습니다: hp 를 6 이하로 유지
-    swarm:   { hp: 5, r: 13, speed: 135, turn: 2.0, touch: 8, xp: 1 },
-    shooter: { hp: 6, r: 16, speed: 110, turn: 1.6, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
+    // turn = 선회력(라디안/초). 작을수록 크게 원을 그리며 돌고(선회 반경 = speed / turn), 클수록 제자리에서 급하게 꺾습니다.
+    swarm:   { hp: 5, r: 13, speed: 135, turn: 1.1, touch: 8, xp: 1 },
+    shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, dmg: 9, xp: 4 },
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 270, xp: 18 },
@@ -66,7 +67,8 @@ window.CFG = {
   },
 
   // 적 유도 미사일 (지대공 포자, 보스)
-  emissile: { speed: 265, turn: 2.1, life: 6, dmg: 22 },
+  // evadeR: 롤 중 이 거리 안에 들어온 유도탄은 추적을 잃음
+  emissile: { speed: 340, turn: 2.1, life: 6, dmg: 22, evadeR: 45 },
 
   // 주변에서 계속 몰려오는 공중 적
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
