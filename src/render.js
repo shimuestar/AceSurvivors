@@ -171,7 +171,7 @@
       // 추적 종료 blinkTime 초 전부터 깜빡임. 끝에 가까울수록 빨라짐
       let body = m.homing ? '#ff2d55' : '#888';
       if (m.homing && m.life < C.emissile.blinkTime) {
-        const hz = m.life < 0.7 ? 12 : 6;
+        const hz = m.life < C.emissile.blinkTime * 0.4 ? 12 : 6;
         if (Math.floor(m.life * hz * 2) % 2 === 0) body = '#fff3b0';
       }
       ctx.fillStyle = body; poly(ctx, [10, 0, -7, -4, -7, 4]); ctx.fill();

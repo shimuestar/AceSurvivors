@@ -71,7 +71,8 @@ window.CFG = {
   // 적 유도 미사일 (지대공 포자, 보스)
   // life: 추적 시간(초). 지나면 추적을 잃고 추락. evadeR: 롤 중 이 거리 안에 들어오면 추적을 잃음. fallTime: 추적을 잃은 뒤 터지기까지
   // blinkTime: 추적이 끝나기 이 시간(초) 전부터 깜빡임
-  emissile: { speed: 340, turn: 2.1, life: 6, dmg: 22, evadeR: 45, fallTime: 0.35, blinkTime: 2 },
+  // 추적 거리 = speed × life (340 × 4.8 = 약 1630)
+  emissile: { speed: 340, turn: 2.1, life: 4.8, dmg: 22, evadeR: 45, fallTime: 0.35, blinkTime: 1 },
 
   // 주변에서 계속 몰려오는 공중 적
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
