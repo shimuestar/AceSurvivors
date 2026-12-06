@@ -36,7 +36,8 @@ window.CFG = {
   },
 
   // 수동 무기 1: 기관포 (좌클릭 / J) - 공중 전용
-  gun: { rate: 9, dmg: 6, speed: 1300, life: 0.5, spread: 0.03 },
+  // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. 0 이면 끔. assistTurn: 날아가는 탄의 보정 선회력
+  gun: { rate: 9, dmg: 6, speed: 1300, life: 0.5, spread: 0.03, assistDeg: 10, assistTurn: 4 },
 
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55 },

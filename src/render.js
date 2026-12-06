@@ -243,6 +243,17 @@
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAirShadow(ctx, e);
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAir(ctx, e);
 
+    // 조준 보조가 잡은 대상 표시
+    const at = p.assist;
+    if (at && !at.dead) {
+      const r = at.r + 8;
+      ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        ctx.beginPath(); ctx.arc(at.x, at.y, r, a - 0.35, a + 0.35); ctx.stroke();
+      }
+    }
+
     if (G.state !== 'dead') drawPlayer(ctx);
     drawShots(ctx);
     drawFx(ctx);

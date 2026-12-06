@@ -26,7 +26,7 @@
       x: S / 2, y: S / 2, a: -Math.PI / 2,
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0, boosting: false, flash: 0, shieldFlash: 0,
-      gunT: 0, bombT: 0, msl: C.missile.max, mslT: 0, counterT: 0,
+      gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
       cards: {},
@@ -221,14 +221,38 @@
     p.msl--;
   };
 
+  // 조준 보조: 기수 좌우 assistDeg 안, 사거리 안의 공중 적 중 가장 가까운 것
+  function assistTarget() {
+    const p = G.player, g = C.gun, cone = ((g.assistDeg || 0) * Math.PI) / 180;
+    if (cone <= 0) return null;
+    const range = g.speed * g.life;
+    let best = null, bd = Infinity;
+    for (const e of G.enemies) {
+      if (e.dead || e.ground) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
+      if (d < 1 || d > range + e.r) continue;
+      const off = Math.abs(U.angDiff(p.a, Math.atan2(dy, dx)));
+      if (off > cone + Math.asin(Math.min(1, e.r / d))) continue;   // 적의 크기만큼 여유
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
   function fireGun() {
     const p = G.player, g = C.gun, n = p.mods.barrels;
+    const ox = p.x + Math.cos(p.a) * 16, oy = p.y + Math.sin(p.a) * 16;
+    const t = p.assist && !p.assist.dead ? p.assist : null;
+    let base = p.a;
+    if (t) {
+      // 대상이 움직이는 방향을 감안해 도착 지점을 겨냥
+      const sp = C.enemy[t.type].speed || 0, tt = U.dist(ox, oy, t.x, t.y) / g.speed;
+      base = Math.atan2(t.y + Math.sin(t.a) * sp * tt - oy, t.x + Math.cos(t.a) * sp * tt - ox);
+    }
     for (let i = 0; i < n; i++) {
-      const a = p.a + (i - (n - 1) / 2) * 0.07 + U.rand(-g.spread, g.spread);
+      const a = base + (i - (n - 1) / 2) * 0.07 + (t ? 0 : U.rand(-g.spread, g.spread));
       G.pbullets.push({
-        x: p.x + Math.cos(p.a) * 16, y: p.y + Math.sin(p.a) * 16,
-        vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
-        life: g.life, dmg: g.dmg * p.mods.gunDmg, dead: false
+        x: ox, y: oy, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
+        life: g.life, dmg: g.dmg * p.mods.gunDmg, target: t, dead: false
       });
     }
   }
@@ -290,6 +314,7 @@
     else if (p.shield < p.maxShield) p.shield = Math.min(p.maxShield, p.shield + P.shieldRegen * p.mods.shieldRegen * dt);
 
     // 수동 무기
+    p.assist = assistTarget();
     p.gunT -= dt;
     if (I.gun && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     p.bombT -= dt;
@@ -496,6 +521,14 @@
     const p = G.player, P = C.player;
 
     for (const b of G.pbullets) {
+      // 조준 보조로 쏜 탄은 대상을 향해 살짝 휘어 들어갑니다 (지나친 뒤에는 돌아오지 않음)
+      if (b.target && !b.target.dead) {
+        const cur = Math.atan2(b.vy, b.vx), want = Math.atan2(b.target.y - b.y, b.target.x - b.x);
+        if (Math.abs(U.angDiff(cur, want)) < 0.7) {
+          const na = U.turnToward(cur, want, C.gun.assistTurn * dt), sp = Math.hypot(b.vx, b.vy);
+          b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
+        }
+      }
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       if (b.life <= 0) { b.dead = true; continue; }
       for (const e of G.enemies) {
