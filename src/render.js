@@ -173,9 +173,11 @@
     // 적 탄: 어떤 배경 위에서도 보이도록 어두운 테두리 + 밝은 심
     for (const b of G.ebullets) {
       if (!inView(b.x, b.y, 20)) continue;
+      if (b.life < 0.3) ctx.globalAlpha = Math.max(0, b.life / 0.3);   // 사라지기 직전에 흐려짐
       ctx.fillStyle = '#3a0626'; circle(ctx, b.x, b.y, b.r + 2); ctx.fill();
       ctx.fillStyle = '#ff4fa3'; circle(ctx, b.x, b.y, b.r); ctx.fill();
       ctx.fillStyle = '#fff'; circle(ctx, b.x, b.y, b.r * 0.45); ctx.fill();
+      ctx.globalAlpha = 1;
     }
     // 유도 미사일 경고 고리: 바깥 고리가 안쪽 고리에 닿는 순간 롤
     let near = Infinity;

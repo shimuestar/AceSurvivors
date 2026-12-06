@@ -61,7 +61,7 @@ window.CFG = {
     // turn = 선회력(라디안/초). 작을수록 크게 원을 그리며 돌고(선회 반경 = speed / turn), 클수록 제자리에서 급하게 꺾습니다.
     swarm:   { hp: 5, r: 13, speed: 135, turn: 1.1, touch: 8, xp: 1 },
     shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
-    turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, dmg: 9, xp: 4 },
+    turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 270, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }

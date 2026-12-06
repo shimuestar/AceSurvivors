@@ -378,9 +378,10 @@
   }
 
   // ---------------------------------------------------------------- 적
-  function ebullet(x, y, a, speed, dmg, r) {
+  // range 를 주면 그 거리만큼 날아간 뒤 사라집니다 (지상 포대의 탄). 없으면 7초 동안 유지.
+  function ebullet(x, y, a, speed, dmg, r, range) {
     if (G.ebullets.length > 900) return;
-    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: 7, dmg, dead: false });
+    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false });
   }
   function emissile(x, y, a) {
     const M = C.emissile;
@@ -486,7 +487,7 @@
             for (let i = 0; i < d.burst; i++) {
               G.after(i * 0.18, () => {
                 if (e.dead) return;
-                ebullet(e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), d.bulletSpeed, d.dmg, 5);
+                ebullet(e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), d.bulletSpeed, d.dmg, 5, d.bulletRange);
               });
             }
             e.t = d.cd;
