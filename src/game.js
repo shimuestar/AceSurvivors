@@ -326,7 +326,7 @@
     // 수동 무기
     p.assist = assistTarget();
     p.gunT -= dt;
-    if (I.gun && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
+    if ((C.gun.auto || I.gun) && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     p.bombT -= dt;
     if (I.bomb && p.bombT <= 0) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
     const max = C.missile.max + p.mods.mslMax;

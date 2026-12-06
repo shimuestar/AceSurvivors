@@ -347,7 +347,7 @@
 
     // 무기 상태
     const by = h - 22, M = C.missile, max = M.max + p.mods.mslMax;
-    label(ctx, '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
+    label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
     label(ctx, '폭탄  우클릭 / K', 18, by - 42, 12, '#ffb27a');
     bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
     label(ctx, '미사일  L', 18, by - 22, 12, '#ffe066');
