@@ -31,10 +31,11 @@ const shot = async (name) => { if (shotDir) await page.screenshot({ path: path.j
 await shot('01-title');
 
 await page.keyboard.press('Enter');
-await page.mouse.move(900, 200);
-await page.mouse.down();
+await page.keyboard.down('KeyJ');
+await page.keyboard.down('KeyD');
 await page.waitForTimeout(1500);
-await page.mouse.up();
+await page.keyboard.up('KeyD');
+await page.keyboard.up('KeyJ');
 await shot('02-start');
 
 // 봇: 가장 가까운 둥지(없으면 보스)로 날아가 폭격하고, 탄이 가까우면 롤, 반격 기회엔 미사일.
@@ -42,7 +43,6 @@ const result = await page.evaluate(async ({ god }) => {
   const G = window.G, U = window.U, I = G.input, log = [];
   let lastHives = G.hivesLeft, bossSeen = false, snaps = [];
   const dt = 1 / 60;
-  I.mode = 'keys';
   for (let f = 0; f < 60 * 60 * 25; f++) {
     if (G.state === 'levelup') { G.choose((Math.random() * 3) | 0); continue; }
     if (G.state !== 'playing') break;

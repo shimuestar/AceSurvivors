@@ -6,8 +6,7 @@
 
   const G = window.G = {
     state: 'title',            // title | playing | levelup | paused | dead | clear
-    input: { gun: false, bomb: false, boost: false, left: false, right: false, mode: 'mouse' },
-    mouse: { sx: 0, sy: 0, x: 0, y: 0 },
+    input: { gun: false, bomb: false, boost: false, left: false, right: false },
     view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
     choiceVer: 0
   };
@@ -269,12 +268,10 @@
     G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
     if (G.outside) {
       p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), turn * dt);
-    } else if (I.mode === 'keys') {
+    } else {
+      // 조향은 키보드 전용 (마우스 조향은 꺼 둠)
       if (I.left) p.a -= turn * dt;
       if (I.right) p.a += turn * dt;
-    } else {
-      const dx = G.mouse.x - p.x, dy = G.mouse.y - p.y;
-      if (dx * dx + dy * dy > 1600) p.a = U.turnToward(p.a, Math.atan2(dy, dx), turn * dt);
     }
     p.boosting = I.boost;
     const sp = P.speed * (I.boost ? P.boostMul : 1);
@@ -409,7 +406,7 @@
           e.spin += Math.PI / count;
           for (let i = 0; i < count; i++) {
             const a = e.spin + (i * TAU) / count;
-            ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a, 125, 10, 6);
+            ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a, d.ringSpeed, 10, 6);
           }
         });
       }
@@ -419,7 +416,7 @@
         G.after(w * 0.35, () => {
           if (e.dead) return;
           const a = aim();
-          for (let i = -3; i <= 3; i++) ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a + i * 0.13, 190, 10, 5);
+          for (let i = -3; i <= 3; i++) ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a + i * 0.13, d.fanSpeed, 10, 5);
         });
       }
     } else if (e.pat === 2) {
@@ -638,14 +635,12 @@
     if (G.state === 'playing' && G.pending > 0) openLevelUp();
   };
 
-  // 카메라는 기수 방향을 조금 앞서 봅니다. 마우스의 월드 좌표도 여기서 갱신합니다.
+  // 카메라는 기수 방향을 조금 앞서 봅니다.
   G.updateCamera = function (realDt) {
-    const p = G.player, v = G.view;
+    const p = G.player;
     if (!p) return;
     const tx = p.x + Math.cos(p.a) * C.view.lookAhead, ty = p.y + Math.sin(p.a) * C.view.lookAhead;
     const k = Math.min(1, realDt * 5);
     G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
-    G.mouse.x = G.cam.x + (G.mouse.sx - v.w / 2) / v.zoom;
-    G.mouse.y = G.cam.y + (G.mouse.sy - v.h / 2) / v.zoom;
   };
 })();
