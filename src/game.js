@@ -9,7 +9,8 @@
     input: { gun: false, bomb: false, boost: false, aim: null },   // aim: 테스트 봇이 커서 대신 쓰는 월드 좌표
     mouse: { has: false, sx: 0, sy: 0, x: 0, y: 0 },   // 커서 (화면 좌표 sx/sy, 월드 좌표 x/y)
     view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
-    choiceVer: 0
+    choiceVer: 0,
+    opt: { gunAssist: !!window.CFG.gun.assistOn }   // 플레이 옵션 (켜고 끄는 시험용 기능)
   };
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
@@ -103,6 +104,16 @@
   }
   function boom(x, y, r, col) { G.fx.push({ k: 'boom', x, y, r, t: 0, T: 0.35, col: col || '#ffd27a' }); }
   function spark(x, y, col) { G.fx.push({ k: 'spark', x, y, t: 0, T: 0.18, col: col || '#fff' }); }
+  try { const v = localStorage.getItem('ace.gunAssist'); if (v !== null) G.opt.gunAssist = v === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
+  // 기관포 자동 조준 켜기/끄기
+  G.toggleGunAssist = function () {
+    G.opt.gunAssist = !G.opt.gunAssist;
+    try { localStorage.setItem('ace.gunAssist', G.opt.gunAssist ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
+    if (G.player) {
+      G.player.assist = null;
+      text(G.player.x, G.player.y - 34, '기관포 자동 조준 ' + (G.opt.gunAssist ? '켬' : '끔'), G.opt.gunAssist ? '#fff3b0' : '#9fb3d9');
+    }
+  };
   function text(x, y, s, col) { G.fx.push({ k: 'text', x, y, s, t: 0, T: 0.9, col: col || '#fff' }); }
 
   function pickTargets(n, o) {
@@ -249,7 +260,7 @@
   // 조준 보조: 기수 좌우 assistDeg 안, 사거리 안의 공중 적 중 가장 가까운 것
   function assistTarget() {
     const p = G.player, g = C.gun, cone = ((g.assistDeg || 0) * Math.PI) / 180;
-    if (cone <= 0) return null;
+    if (cone <= 0 || !G.opt.gunAssist) return null;
     const range = g.speed * g.life;
     let best = null, bd = Infinity;
     for (const e of G.enemies) {

@@ -27,6 +27,7 @@
 
     h += '<section><h4>설정</h4><div class="tp-grid">';
     for (const [k, name, tip] of TOGGLES) h += '<button class="tog" data-tog="' + k + '" title="' + tip + '">' + name + '</button>';
+    h += '<button class="tog" data-opt="gunAssist" title="기수 좌우 10도 안의 공중 적을 기관포가 자동으로 겨냥 (G 키)">기관포 자동 조준</button>';
     h += '</div></section>';
 
     h += '<section><h4>적 소환 <small>기수 앞에 나타남</small></h4><div class="tp-grid">';
@@ -55,6 +56,7 @@
     if (!b || !G.test) return;
     const ds = b.dataset, cards = G.player.cards;
     if (ds.tog) G.test[ds.tog] = !G.test[ds.tog];
+    else if (ds.opt === 'gunAssist') G.toggleGunAssist();
     else if (ds.spawn) G.testSpawn(ds.spawn, Number(ds.n));
     else if (ds.inc) G.testSetCard(ds.inc, (cards[ds.inc] || 0) + 1);
     else if (ds.dec) G.testSetCard(ds.dec, (cards[ds.dec] || 0) - 1);
@@ -89,6 +91,7 @@
     }
     if (!on) return;
     for (const b of panel.querySelectorAll('[data-tog]')) b.classList.toggle('on', !!G.test[b.dataset.tog]);
+    for (const b of panel.querySelectorAll('[data-opt]')) b.classList.toggle('on', !!G.opt[b.dataset.opt]);
     for (const s of panel.querySelectorAll('[data-lv]')) {
       const d = Cards.defs.find((x) => x.id === s.dataset.lv), n = G.player.cards[d.id] || 0;
       s.textContent = n + '/' + d.max;

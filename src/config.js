@@ -53,9 +53,10 @@ window.CFG = {
   },
 
   // 기본 무기: 기관포 - 공중 전용. auto: true 면 버튼 없이 계속 자동 발사
-  // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. 0 이면 끔. assistTurn: 날아가는 탄의 보정 선회력
+  // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. assistTurn: 날아가는 탄의 보정 선회력
+  // assistOn: 처음 켤 때 자동 조준을 켤지. 게임 중 G 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
   // 사정거리 = speed × life (1300 × 0.65 = 845). 조준 보조도 이 거리까지 적을 잡음
-  gun: { auto: true, rate: 9, dmg: 6, speed: 1300, life: 0.65, spread: 0.03, assistDeg: 10, assistTurn: 4 },
+  gun: { auto: true, rate: 9, dmg: 6, speed: 1300, life: 0.65, spread: 0.03, assistDeg: 10, assistTurn: 4, assistOn: false },
 
   // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
   gunTiers: [

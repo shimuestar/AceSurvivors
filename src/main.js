@@ -58,6 +58,7 @@
     if (e.repeat) return;
     switch (e.code) {
       case 'Space': e.preventDefault(); G.roll(); break;
+      case 'KeyG': G.toggleGunAssist(); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
       case 'KeyQ': case 'KeyL': G.fireMissile(); break;
@@ -100,7 +101,7 @@
       '<table class="keys">' +
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
-      '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용, 기수 좌우 10도 안의 적은 자동 조준</td></tr>' +
+      '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
       '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
