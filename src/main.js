@@ -14,7 +14,16 @@
   window.addEventListener('resize', resize);
 
   // ---------------------------------------------------------------- 입력
-  // 게임 조작은 키보드 전용입니다. 마우스는 메뉴와 카드 선택에만 씁니다.
+  // 조향은 키보드 전용입니다. 마우스는 버튼(발사)만 쓰고, 위치는 조향에 쓰지 않습니다.
+  cv.addEventListener('mousedown', (e) => {
+    if (e.button === 0) I.gun = true;
+    if (e.button === 2) I.bomb = true;
+    e.preventDefault();
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) I.gun = false;
+    if (e.button === 2) I.bomb = false;
+  });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.left = I.right = false; });
 
@@ -67,8 +76,8 @@
       '<p class="goal">둥지 5개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
       '<table class="keys">' +
       '<tr><th>선회</th><td>A / D (또는 ← / →)</td></tr>' +
-      '<tr><th>기관포</th><td>J 유지 — 공중 적 전용</td></tr>' +
-      '<tr><th>폭탄</th><td>K — 기수 앞 조준점, 지상 적 전용</td></tr>' +
+      '<tr><th>기관포</th><td>좌클릭 또는 J 유지 — 공중 적 전용</td></tr>' +
+      '<tr><th>폭탄</th><td>우클릭 또는 K — 기수 앞 조준점, 지상 적 전용</td></tr>' +
       '<tr><th>미사일</th><td>L (또는 Q) — 공중·지상 유도</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + L로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 (또는 W / ↑)</td></tr>' +

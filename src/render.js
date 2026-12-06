@@ -324,16 +324,16 @@
 
     // 무기 상태
     const by = h - 22, M = C.missile, max = M.max + p.mods.mslMax;
-    label(ctx, '기관포  J', 18, by - 62, 12, '#fff3b0');
-    label(ctx, '폭탄  K', 18, by - 42, 12, '#ffb27a');
-    bar(ctx, 104, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
+    label(ctx, '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
+    label(ctx, '폭탄  우클릭 / K', 18, by - 42, 12, '#ffb27a');
+    bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
     label(ctx, '미사일  L', 18, by - 22, 12, '#ffe066');
     for (let i = 0; i < max; i++) {
       ctx.fillStyle = i < p.msl ? '#ffe066' : 'rgba(255,255,255,0.22)';
-      ctx.fillRect(104 + i * 9, by - 32, 5, 11);
+      ctx.fillRect(132 + i * 9, by - 32, 5, 11);
     }
     label(ctx, '롤  Space', 18, by - 2, 12, '#7dfcff');
-    bar(ctx, 104, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
+    bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
 
     // 화면 밖 목표 표시
     for (const e of G.enemies) {
