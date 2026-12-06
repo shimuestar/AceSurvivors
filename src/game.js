@@ -349,11 +349,13 @@
     else p.sidePow = dir !== 0 ? P.sidePowerMin : 0;
     p.sideDir = dir;
 
-    // 빠를수록 선회, 느리거나 후진 중이면 옆으로 이동 (k = 순항 속도 대비 지금 전진 속도)
-    const k = U.clamp(p.fwd / P.speed, 0, 1);
-    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * k * p.sidePow;
+    // 빠를수록 선회, 느릴수록 옆으로 이동. 후진도 같음 (k = 전진은 순항 속도 대비, 후진은 후진 최고 속도 대비)
+    const back = p.fwd < 0;
+    const k = back ? U.clamp(-p.fwd / P.reverseSpeed, 0, 1) : U.clamp(p.fwd / P.speed, 0, 1);
+    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (back ? P.reverseTurnMul : 1) * k * p.sidePow;
+    const steer = back && P.reverseSteer === 'car' ? -1 : 1;
     if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
-    else p.a += dir * turn * dt;
+    else p.a += dir * steer * turn * dt;
     const latT = G.outside ? 0 : dir * P.sideSpeed * (1 - k) * p.sidePow;
     p.lat += U.clamp(latT - p.lat, -P.sideAccel * dt, P.sideAccel * dt);
     const side = p.a + Math.PI / 2;
