@@ -164,9 +164,17 @@
     }
     for (const m of G.missiles) {
       if (!inView(m.x, m.y, 40)) continue;
-      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a);
-      ctx.fillStyle = '#ffe066'; poly(ctx, [-6, -2, -6 - 12 - Math.random() * 6, 0, -6, 2]); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.fillRect(-6, m.mini ? -1.5 : -2.5, m.mini ? 10 : 14, m.mini ? 3 : 5);
+      const k = m.mini ? 0.7 : 1, lit = m.speed > C.missile.launchSpeed + 60;
+      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a); ctx.scale(k, k);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-9 + 8, -3 + 11, 20, 6);                       // 그림자
+      if (lit) {                                                                                        // 불꽃
+        const fl = 10 + Math.random() * 8;
+        ctx.fillStyle = '#ff9f43'; poly(ctx, [-10, -3, -10 - fl, 0, -10, 3]); ctx.fill();
+        ctx.fillStyle = '#fff3b0'; poly(ctx, [-10, -1.6, -10 - fl * 0.55, 0, -10, 1.6]); ctx.fill();
+      }
+      ctx.fillStyle = '#2b3550'; poly(ctx, [-10, -3, -5, -3, -10, -7]); ctx.fill(); poly(ctx, [-10, 3, -5, 3, -10, 7]); ctx.fill();   // 꼬리 날개
+      ctx.fillStyle = '#f4f6fb'; ctx.fillRect(-10, -3, 17, 6);                                          // 몸통
+      ctx.fillStyle = '#ff5a3c'; poly(ctx, [7, -3, 13, 0, 7, 3]); ctx.fill();                           // 탄두
       ctx.restore();
     }
     for (const m of G.emissiles) {
@@ -209,6 +217,8 @@
         ctx.fillStyle = f.col; circle(ctx, f.x, f.y, f.r * (0.35 + 0.65 * k)); ctx.fill();
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * (1 - k) + 0.5; circle(ctx, f.x, f.y, f.r * (0.5 + 0.7 * k)); ctx.stroke();
         ctx.globalAlpha = 1;
+      } else if (f.k === 'smoke') {
+        ctx.globalAlpha = 0.5 * (1 - k); ctx.fillStyle = '#e6ecf5'; circle(ctx, f.x, f.y, f.r * (1 + 2.2 * k)); ctx.fill(); ctx.globalAlpha = 1;
       } else if (f.k === 'spark') {
         ctx.globalAlpha = 1 - k; ctx.fillStyle = f.col; circle(ctx, f.x, f.y, 3 + 6 * k); ctx.fill(); ctx.globalAlpha = 1;
       } else if (f.k === 'beam') {
@@ -266,6 +276,16 @@
 
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAirShadow(ctx, e);
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAir(ctx, e);
+
+    // 미사일이 노릴 대상 (L 을 누르면 여기로 감): 노란 마름모
+    const ml = p.mslLock;
+    if (ml && !ml.dead) {
+      const r = ml.r + 14, spin = G.t * 2;
+      ctx.save(); ctx.translate(ml.x, ml.y); ctx.rotate(Math.PI / 4 + spin * 0.15);
+      ctx.strokeStyle = p.counterT > 0 ? '#ffffff' : '#ffe066'; ctx.lineWidth = 2;
+      ctx.strokeRect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+      ctx.restore();
+    }
 
     // 조준 보조가 잡은 대상 표시
     const at = p.assist;

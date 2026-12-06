@@ -53,8 +53,9 @@ window.CFG = {
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130 },
 
   // 수동 무기 3: 유도 미사일 (L) - 공중/지상 모두
+  // 날개 아래에서 떨어져(launchSpeed) 점화 후 speed 까지 가속(accel). 기체보다 확실히 빨라 앞으로 치고 나감
   missile: {
-    max: 4, reload: 4, dmg: 40, speed: 430, turn: 5, life: 3.5,
+    max: 4, reload: 4, dmg: 40, speed: 600, launchSpeed: 230, accel: 1400, turn: 5, life: 3,
     lockRange: 800, lockCone: 0.9, counterCount: 3
   },
 

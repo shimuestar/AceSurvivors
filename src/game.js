@@ -202,11 +202,16 @@
     p.rollCd = C.player.rollCd * p.mods.rollCd;
   };
 
+  // 좌우 날개에서 번갈아 떨어져 나가며 점화
+  let wing = 1;
   function launch(target, off, dmg, mini) {
     const p = G.player, M = C.missile;
+    wing = -wing;
+    const side = p.a + Math.PI / 2, w = (mini ? 9 : 13) * wing;
     G.missiles.push({
-      x: p.x, y: p.y, a: p.a + off, target, speed: mini ? M.speed * 0.9 : M.speed,
-      turn: M.turn, life: M.life, dmg, mini: !!mini, dead: false
+      x: p.x + Math.cos(side) * w, y: p.y + Math.sin(side) * w, a: p.a + off, target,
+      speed: M.launchSpeed, max: mini ? M.speed * 0.9 : M.speed,
+      turn: M.turn, life: M.life, dmg, mini: !!mini, smokeT: 0, dead: false
     });
   }
 
@@ -223,7 +228,10 @@
       text(p.x, p.y - 34, 'COUNTER ×' + n, '#ffe066');
       return;
     }
-    if (p.msl <= 0) return;
+    if (p.msl <= 0) {
+      if (G.t - (p.emptyMsgT || -9) > 0.6) { text(p.x, p.y - 34, '미사일 재장전 중', '#9fb3d9'); p.emptyMsgT = G.t; }
+      return;
+    }
     const t = pickTargets(1, { range: M.lockRange, cone: M.lockCone })[0] || null;
     launch(t, 0, dmg, false);
     p.msl--;
@@ -342,6 +350,7 @@
 
     // 수동 무기
     p.assist = assistTarget();
+    p.mslLock = (p.msl > 0 || p.counterT > 0) ? pickTargets(1, { range: C.missile.lockRange, cone: C.missile.lockCone })[0] || null : null;
     p.gunT -= dt;
     if ((C.gun.auto || I.gun) && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     p.bombT -= dt;
@@ -576,10 +585,16 @@
 
     for (const m of G.missiles) {
       m.life -= dt;
-      if (m.life <= 0) { m.dead = true; continue; }
+      if (m.life <= 0) { m.dead = true; boom(m.x, m.y, m.mini ? 14 : 20, '#d8d8d8'); continue; }   // 연료가 다하면 공중 폭발
       if (!m.target || m.target.dead) m.target = nearestEnemy(m.x, m.y, 520);
       if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * dt);
+      m.speed = Math.min(m.max, m.speed + C.missile.accel * dt);
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+      m.smokeT -= dt;
+      if (m.smokeT <= 0 && G.fx.length < 600) {   // 연기 꼬리
+        m.smokeT = 0.014;
+        G.fx.push({ k: 'smoke', x: m.x - Math.cos(m.a) * 10, y: m.y - Math.sin(m.a) * 10, r: m.mini ? 3.5 : 5, t: 0, T: m.mini ? 0.4 : 0.65 });
+      }
       for (const e of G.enemies) {
         if (e.dead) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
