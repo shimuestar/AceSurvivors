@@ -28,6 +28,7 @@
     h += '<section><h4>설정</h4><div class="tp-grid">';
     for (const [k, name, tip] of TOGGLES) h += '<button class="tog" data-tog="' + k + '" title="' + tip + '">' + name + '</button>';
     h += '<button class="tog" data-opt="gunAssist" title="기수 좌우 10도 안의 공중 적을 기관포가 자동으로 겨냥 (G 키)">기관포 자동 조준</button>';
+    h += '<button class="tog" data-opt="bombAssist" title="조준점 반경 130 안의 지상 적 위로 폭탄이 자동으로 떨어짐 (B 키)">폭탄 자동 조준</button>';
     h += '</div></section>';
 
     h += '<section><h4>적 소환 <small>기수 앞에 나타남</small></h4><div class="tp-grid">';
@@ -56,7 +57,7 @@
     if (!b || !G.test) return;
     const ds = b.dataset, cards = G.player.cards;
     if (ds.tog) G.test[ds.tog] = !G.test[ds.tog];
-    else if (ds.opt === 'gunAssist') G.toggleGunAssist();
+    else if (ds.opt) G.toggleOpt(ds.opt);
     else if (ds.spawn) G.testSpawn(ds.spawn, Number(ds.n));
     else if (ds.inc) G.testSetCard(ds.inc, (cards[ds.inc] || 0) + 1);
     else if (ds.dec) G.testSetCard(ds.dec, (cards[ds.dec] || 0) - 1);

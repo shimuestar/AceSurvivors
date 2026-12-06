@@ -10,7 +10,7 @@
     mouse: { has: false, sx: 0, sy: 0, x: 0, y: 0 },   // 커서 (화면 좌표 sx/sy, 월드 좌표 x/y)
     view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
     choiceVer: 0,
-    opt: { gunAssist: !!window.CFG.gun.assistOn }   // 플레이 옵션 (켜고 끄는 시험용 기능)
+    opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn }   // 플레이 옵션 (켜고 끄는 시험용 기능)
   };
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
@@ -104,16 +104,20 @@
   }
   function boom(x, y, r, col) { G.fx.push({ k: 'boom', x, y, r, t: 0, T: 0.35, col: col || '#ffd27a' }); }
   function spark(x, y, col) { G.fx.push({ k: 'spark', x, y, t: 0, T: 0.18, col: col || '#fff' }); }
-  try { const v = localStorage.getItem('ace.gunAssist'); if (v !== null) G.opt.gunAssist = v === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
-  // 기관포 자동 조준 켜기/끄기
-  G.toggleGunAssist = function () {
-    G.opt.gunAssist = !G.opt.gunAssist;
-    try { localStorage.setItem('ace.gunAssist', G.opt.gunAssist ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
+  // 켜고 끄는 시험용 옵션: 기관포 자동 조준(G 키), 폭탄 자동 조준(B 키). 고른 값은 저장됨
+  const OPTS = { gunAssist: ['ace.gunAssist', '기관포 자동 조준'], bombAssist: ['ace.bombAssist', '폭탄 자동 조준'] };
+  for (const k in OPTS) {
+    try { const v = localStorage.getItem(OPTS[k][0]); if (v !== null) G.opt[k] = v === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
+  }
+  G.toggleOpt = function (k) {
+    G.opt[k] = !G.opt[k];
+    try { localStorage.setItem(OPTS[k][0], G.opt[k] ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
     if (G.player) {
-      G.player.assist = null;
-      text(G.player.x, G.player.y - 34, '기관포 자동 조준 ' + (G.opt.gunAssist ? '켬' : '끔'), G.opt.gunAssist ? '#fff3b0' : '#9fb3d9');
+      if (k === 'gunAssist') G.player.assist = null;
+      text(G.player.x, G.player.y - 34, OPTS[k][1] + ' ' + (G.opt[k] ? '켬' : '끔'), G.opt[k] ? '#fff3b0' : '#9fb3d9');
     }
   };
+  G.toggleGunAssist = () => G.toggleOpt('gunAssist');
   function text(x, y, s, col) { G.fx.push({ k: 'text', x, y, s, t: 0, T: 0.9, col: col || '#fff' }); }
 
   function pickTargets(n, o) {
@@ -307,7 +311,7 @@
     const p = G.player, b = C.bomb;
     const x = p.x + Math.cos(p.a) * b.dist, y = p.y + Math.sin(p.a) * b.dist;
     let lock = null, bd = Infinity;
-    if (b.assistR > 0) {
+    if (b.assistR > 0 && G.opt.bombAssist) {
       for (const e of G.enemies) {
         if (e.dead || !e.ground) continue;
         const d = U.dist(x, y, e.x, e.y);

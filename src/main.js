@@ -58,7 +58,8 @@
     if (e.repeat) return;
     switch (e.code) {
       case 'Space': e.preventDefault(); G.roll(); break;
-      case 'KeyG': G.toggleGunAssist(); break;
+      case 'KeyG': G.toggleOpt('gunAssist'); break;
+      case 'KeyB': G.toggleOpt('bombAssist'); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
       case 'KeyQ': case 'KeyL': G.fireMissile(); break;
@@ -103,7 +104,7 @@
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
       '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
-      '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
+      '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용. B 키로 자동 조준(조준점 근처 적 위로 낙하) 켜기/끄기</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 디자인 바꾸기 (성능은 같음)</td></tr>' +

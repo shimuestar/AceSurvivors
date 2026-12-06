@@ -657,8 +657,10 @@
 
     // 무기 상태
     const by = h - 62, M = C.missile, max = M.max + p.mods.mslMax;
-    label(ctx, (C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J') + (G.opt.gunAssist ? '  · 자동 조준 (G)' : '  · 조준 보조 끔 (G)'), 18, by - 62, 12, '#fff3b0');
+    label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
+    label(ctx, G.opt.gunAssist ? 'G 자동 조준' : 'G 조준 보조 끔', 210, by - 62, 11, G.opt.gunAssist ? '#fff3b0' : '#8a9cc0');
     label(ctx, '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
+    label(ctx, G.opt.bombAssist ? 'B 자동 조준' : 'B 조준 보조 끔', 210, by - 42, 11, G.opt.bombAssist ? '#ffb27a' : '#8a9cc0');
     bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
     label(ctx, '미사일  Q / 좌클릭', 18, by - 22, 12, '#ffe066');
     for (let i = 0; i < max; i++) {
