@@ -35,6 +35,11 @@ window.CFG = {
     magnet: 110           // 경험치 수집 반경
   },
 
+  // 측면 기동 (S 유지): 전진이 느려지고 A/D 가 좌우 이동이 됨. 기수는 그 방향에 고정
+  // forwardMul: 전진 속도 배율, speed: 좌우 이동 속도, accel: 속도가 바뀌는 빠르기
+  // time: 게이지(초), regen: 초당 회복, regenDelay: 놓은 뒤 회복 시작까지, minStart: 다시 켜려면 필요한 최소 게이지
+  strafe: { enabled: true, forwardMul: 0.2, speed: 240, accel: 1300, time: 3, regen: 0.8, regenDelay: 0.6, minStart: 0.6 },
+
   // 기본 무기: 기관포 - 공중 전용. auto: true 면 버튼 없이 계속 자동 발사
   // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. 0 이면 끔. assistTurn: 날아가는 탄의 보정 선회력
   // 사정거리 = speed × life (1300 × 0.65 = 845). 조준 보조도 이 거리까지 적을 잡음

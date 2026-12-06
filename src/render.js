@@ -35,9 +35,21 @@
 
     ctx.save();
     ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET);
-    const fl = (p.boosting ? 24 : 10) + Math.random() * 6;
+    const fl = (p.boosting ? 24 : p.strafing ? 4 : 10) + Math.random() * 6;
     ctx.fillStyle = p.boosting ? '#ffe08a' : '#ff9f43';
     poly(ctx, [-14, -3, -14 - fl, 0, -14, 3]); ctx.fill();
+    if (Math.abs(p.lat) > 25) {
+      // 옆으로 미는 분사: 움직이는 방향의 반대쪽 옆구리에서 나옴 (+y 가 기체 오른쪽)
+      const s = p.lat > 0 ? -1 : 1, sl = 7 + Math.random() * 7 * Math.min(1, Math.abs(p.lat) / C.strafe.speed);
+      ctx.fillStyle = '#9ff0ff';
+      poly(ctx, [-3, s * 6, 0, s * (6 + sl), 3, s * 6]); ctx.fill();
+    }
+    if (p.strafing && p.fwd < C.player.speed * 0.6) {
+      // 감속 분사: 기수 앞 양쪽
+      ctx.fillStyle = 'rgba(160,240,255,0.8)';
+      poly(ctx, [12, -4, 16 + Math.random() * 5, -6, 12, -2]); ctx.fill();
+      poly(ctx, [12, 4, 16 + Math.random() * 5, 6, 12, 2]); ctx.fill();
+    }
     ctx.scale(1, roll);
     const hit = p.flash > 0;
     ctx.fillStyle = hit ? '#fff' : '#4d556e'; poly(ctx, JET_WINGS); ctx.fill();
@@ -380,7 +392,7 @@
     label(ctx, mmss(G.t), w / 2, 66, 12, '#dfe8ff', 'center');
 
     // 무기 상태
-    const by = h - 22, M = C.missile, max = M.max + p.mods.mslMax;
+    const by = h - 42, M = C.missile, max = M.max + p.mods.mslMax;
     label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
     label(ctx, '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
     bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
@@ -391,6 +403,10 @@
     }
     label(ctx, '롤  Space', 18, by - 2, 12, '#7dfcff');
     bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
+    if (C.strafe.enabled && !(G.test && G.test.noStrafe)) {
+      label(ctx, '측면 기동  S', 18, by + 18, 12, p.strafeLock && !p.strafing ? '#7f8fb0' : '#9ff0ff');
+      bar(ctx, 132, by + 10, 70, 5, p.strafeG / C.strafe.time, p.strafing ? '#ffffff' : p.strafeLock ? '#55607a' : '#9ff0ff');
+    }
 
     // 화면 밖 목표 표시
     for (const e of G.enemies) {

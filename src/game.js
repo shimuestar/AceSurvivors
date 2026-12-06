@@ -31,7 +31,8 @@
     G.player = {
       x: S / 2, y: S / 2, a: -Math.PI / 2,
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
-      rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0, boosting: false, flash: 0, shieldFlash: 0,
+      rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
+      fwd: P.speed, lat: 0, strafing: false, strafeG: C.strafe.time, strafeT: 0, strafeLock: false, boosting: false, flash: 0, shieldFlash: 0,
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
@@ -325,17 +326,37 @@
     const turn = P.turnRate * p.mods.turn * (I.boost ? P.boostTurn : 1);
     const m = 60;
     G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
+    // 측면 기동: S 를 누르고 있고 게이지가 남아 있을 때. 게이지가 바닥나면 S 를 뗄 때까지 다시 켜지지 않음
+    const SF = C.strafe, allowed = SF.enabled && !(G.test && G.test.noStrafe);
+    if (!I.strafe) p.strafeLock = false;
+    const want = allowed && I.strafe && !G.outside && !p.strafeLock;
+    if (want && !p.strafing && p.strafeG < SF.minStart) p.strafeLock = true;
+    p.strafing = want && !p.strafeLock;
+    if (p.strafing) {
+      p.strafeG -= dt; p.strafeT = SF.regenDelay;
+      if (p.strafeG <= 0) { p.strafeG = 0; p.strafing = false; p.strafeLock = true; }
+    } else if (p.strafeT > 0) p.strafeT -= dt;
+    else p.strafeG = Math.min(SF.time, p.strafeG + SF.regen * dt);
+
     if (G.outside) {
       p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), turn * dt);
-    } else {
-      // 조향은 키보드 전용 (마우스 조향은 꺼 둠)
+    } else if (!p.strafing) {
+      // 조향은 키보드 전용 (마우스 조향은 꺼 둠). 측면 기동 중에는 기수 고정
       if (I.left) p.a -= turn * dt;
       if (I.right) p.a += turn * dt;
     }
-    p.boosting = I.boost;
-    const sp = (G.test && G.test.hover) ? 0 : P.speed * (I.boost ? P.boostMul : 1);   // 테스트 모드 제자리 비행
-    p.x += Math.cos(p.a) * sp * dt;
-    p.y += Math.sin(p.a) * sp * dt;
+    p.boosting = I.boost && !p.strafing;
+
+    // 전진 속도와 좌우 속도는 부드럽게 바뀜 (분사로 속도를 바꾸는 느낌)
+    let fwdT = P.speed * (p.boosting ? P.boostMul : 1), latT = 0;
+    if (p.strafing) { fwdT = P.speed * SF.forwardMul; latT = ((I.right ? 1 : 0) - (I.left ? 1 : 0)) * SF.speed; }
+    if (G.test && G.test.hover) fwdT = 0;   // 테스트 모드 제자리 비행
+    const step = SF.accel * dt;
+    p.fwd += U.clamp(fwdT - p.fwd, -step, step);
+    p.lat += U.clamp(latT - p.lat, -step, step);
+    const side = p.a + Math.PI / 2;
+    p.x += (Math.cos(p.a) * p.fwd + Math.cos(side) * p.lat) * dt;
+    p.y += (Math.sin(p.a) * p.fwd + Math.sin(side) * p.lat) * dt;
 
     if (p.rollT > 0) { p.rollT -= dt; p.rollAge += dt; }
     if (p.rollCd > 0) p.rollCd -= dt;
@@ -735,7 +756,7 @@
   // ---------------------------------------------------------------- 테스트 모드
   // 기술을 빨리 익히기 위한 샌드박스: 빈 맵, 카드 즉시 적용, 원하는 적 소환, 기술별 초당 피해량.
   G.startTest = function () {
-    G.test = { god: true, hover: false, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, hits: [], since: 0 };
+    G.test = { god: true, hover: false, noStrafe: false, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, hits: [], since: 0 };
     G.reset();
     G.enemies = []; G.creeps = []; G.hivesTotal = G.hivesLeft = 0;
     G.state = 'playing';

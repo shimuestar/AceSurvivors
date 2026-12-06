@@ -33,13 +33,14 @@
     if (e.button === 2) I.bomb = false;
   });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.left = I.right = false; });
+  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.left = I.right = I.strafe = false; });
 
   function setKey(code, down) {
     switch (code) {
       case 'KeyA': case 'ArrowLeft': I.left = down; return true;
       case 'KeyD': case 'ArrowRight': I.right = down; return true;
       case 'ShiftLeft': case 'ShiftRight': case 'KeyW': case 'ArrowUp': I.boost = down; return true;
+      case 'KeyS': case 'ArrowDown': I.strafe = down; return true;
       case 'KeyJ': I.gun = down; return true;
       case 'KeyK': case 'KeyE': I.bomb = down; if (down) I.bombTap = true; return true;
     }
@@ -92,6 +93,7 @@
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 (또는 W / ↑)</td></tr>' +
+      '<tr><th>측면 기동</th><td>S 유지 — 속도가 줄고 A / D 로 옆으로 이동, 기수는 고정. 게이지 3초</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
