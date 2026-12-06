@@ -38,14 +38,14 @@
     if (e.button === 2) I.bomb = false;
   });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.thrust = I.brake = I.left = I.right = false; });
+  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.up = I.down = I.left = I.right = false; });
 
   function setKey(code, down) {
     switch (code) {
-      case 'KeyW': case 'ArrowUp': I.thrust = down; return true;
+      case 'KeyW': case 'ArrowUp': I.up = down; return true;
       case 'KeyA': case 'ArrowLeft': I.left = down; return true;
+      case 'KeyS': case 'ArrowDown': I.down = down; return true;
       case 'KeyD': case 'ArrowRight': I.right = down; return true;
-      case 'KeyS': case 'ArrowDown': I.brake = down; return true;
       case 'ShiftLeft': case 'ShiftRight': I.boost = down; return true;
       case 'KeyJ': I.gun = down; return true;
       case 'KeyK': case 'KeyE': I.bomb = down; if (down) I.bombTap = true; return true;
@@ -96,15 +96,13 @@
       '<div class="panel"><h1>ACE SURVIVORS</h1><p class="sub">프로토타입 · 스테이지 1</p>' +
       '<p class="goal">둥지 5개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
       '<table class="keys">' +
-      '<tr><th>전진</th><td>W 유지 (또는 ↑) — 떼면 서서히 느려져 아주 느리게 전진</td></tr>' +
-      '<tr><th>감속·후진</th><td>S 유지 (또는 ↓) — 자동차처럼 먼저 감속하고, 멈춘 뒤 계속 누르면 후진</td></tr>' +
-      '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎. 멈춰 있거나 후진 중에도 돎</td></tr>' +
-      '<tr><th>좌우 이동</th><td>A / D (또는 ← / →) — 화면 왼쪽 / 오른쪽으로 이동 (기수 방향과 상관없음, 회전 없음). 누르고 있을수록 출력이 올라감 (최대 있음)</td></tr>' +
+      '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
+      '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용, 기수 좌우 10도 안의 적은 자동 조준</td></tr>' +
       '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
-      '<tr><th>부스터</th><td>Shift 유지 — 더 빠르게 전진, 선회는 둔해짐</td></tr>' +
+      '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +

@@ -33,7 +33,7 @@
       x: S / 2, y: S / 2, a: -Math.PI / 2,
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
-      fwd: P.speed, lat: 0, thrusting: false, braking: false, boosting: false, turnDir: 0, turnPow: 0, sideDir: 0, sidePow: 0, flash: 0, shieldFlash: 0,
+      vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
@@ -327,22 +327,23 @@
     const m = 60;
     G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
 
-    // 전진·후진 (자동차처럼): W 가속, S 는 먼저 감속하고 멈춘 뒤에도 계속 누르면 후진.
-    // 아무것도 안 누르면 저속(idleSpeed) 전진으로 서서히 돌아감
-    p.braking = I.brake && !G.outside;
-    p.thrusting = !p.braking && (I.thrust || I.boost || G.outside);   // 구역 밖이면 자동 복귀를 위해 전진
-    p.boosting = p.thrusting && I.boost;
+    // 이동 (화면 기준 WASD): W 위, S 아래, A 왼쪽, D 오른쪽. 대각선은 같은 속도로 맞춤
+    let ix = (I.right ? 1 : 0) - (I.left ? 1 : 0), iy = (I.down ? 1 : 0) - (I.up ? 1 : 0);
+    if (I.move) { ix = I.move.x; iy = I.move.y; }   // 테스트 봇용
+    if (G.outside) { const a = Math.atan2(S / 2 - p.y, S / 2 - p.x); ix = Math.cos(a); iy = Math.sin(a); }   // 구역 밖이면 자동 복귀
+    const il = Math.hypot(ix, iy);
+    if (il > 1) { ix /= il; iy /= il; }
+    p.moving = il > 0; p.moveX = ix; p.moveY = iy;
+    p.boosting = p.moving && I.boost;
     const top = P.speed * (p.boosting ? P.boostMul : 1);
-    if (p.braking) {
-      if (p.fwd > 0) p.fwd = Math.max(0, p.fwd - P.brake * dt);
-      else p.fwd = Math.max(-P.reverseSpeed, p.fwd - P.reverseAccel * dt);
-    } else if (p.thrusting) {
-      if (p.fwd < 0) p.fwd = Math.min(0, p.fwd + P.brake * dt);   // 후진 중 W: 먼저 멈춤
-      else p.fwd = p.fwd < top ? Math.min(top, p.fwd + P.thrust * dt) : Math.max(top, p.fwd - P.drag * dt);
-    } else {
-      p.fwd = p.fwd > P.idleSpeed ? Math.max(P.idleSpeed, p.fwd - P.drag * dt) : Math.min(P.idleSpeed, p.fwd + P.drag * dt);
-    }
-    p.reversing = p.fwd < -1;
+    // 목표 속도: 누른 방향 × 최고 속도. 아무것도 안 누르면 기수 쪽으로 아주 느리게 (idleSpeed)
+    const tvx = p.moving ? ix * top : Math.cos(p.a) * P.idleSpeed;
+    const tvy = p.moving ? iy * top : Math.sin(p.a) * P.idleSpeed;
+    const dvx = tvx - p.vx, dvy = tvy - p.vy, dl = Math.hypot(dvx, dvy);
+    const counter = p.vx * tvx + p.vy * tvy < 0;   // 움직이던 반대쪽으로 누름
+    const rate = p.moving ? P.accel * (counter ? P.counterMul : 1) : P.decel;
+    if (dl > 0) { const st = Math.min(dl, rate * dt); p.vx += (dvx / dl) * st; p.vy += (dvy / dl) * st; }
+    p.spd = Math.hypot(p.vx, p.vy);
 
     // 방향 (마우스): 기수가 커서 쪽으로 돎. 카메라가 기체에 고정돼 있어 '화면 가운데 → 커서' 방향이 곧 목표 방향
     let dir = 0, pow = 0, off = 0;
@@ -357,22 +358,13 @@
     }
     p.turnDir = dir; p.turnPow = pow;
 
-    // 선회력: 멈춰 있으면 standTurn 배, 빠를수록 1 배까지 (후진은 후진 최고 속도 기준)
-    const back = p.fwd < 0;
-    const k = back ? U.clamp(-p.fwd / P.reverseSpeed, 0, 1) : U.clamp(p.fwd / P.speed, 0, 1);
-    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (back ? P.reverseTurnMul : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow;
+    // 선회력: 멈춰 있으면 standTurn 배, 빠를수록 1 배까지
+    const k = U.clamp(p.spd / P.speed, 0, 1);
+    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow;
     if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
     else if (dir) p.a += dir * Math.min(turn * dt, Math.abs(off));   // 커서 방향을 넘어서 돌지 않음 (떨림 방지)
-    // 좌우 이동 (A / D): 화면 기준 왼쪽·오른쪽으로 미는 분사. 막 누르면 sidePowerMin, 누르고 있으면 sideRamp 초에 걸쳐 최대
-    const sd = G.outside ? 0 : (I.right ? 1 : 0) - (I.left ? 1 : 0);
-    if (sd !== 0 && sd === p.sideDir) p.sidePow = Math.min(1, p.sidePow + ((1 - P.sidePowerMin) / P.sideRamp) * dt);
-    else p.sidePow = sd !== 0 ? P.sidePowerMin : 0;
-    p.sideDir = sd;
-    const latT = sd * P.sideSpeed * p.sidePow;
-    p.lat += U.clamp(latT - p.lat, -P.sideAccel * dt, P.sideAccel * dt);
-    // 앞뒤(fwd)는 기수 방향, 좌우(lat)는 화면 가로 방향 (카메라가 돌지 않으므로 월드 x 축)
-    p.x += (Math.cos(p.a) * p.fwd + p.lat) * dt;
-    p.y += Math.sin(p.a) * p.fwd * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
 
     if (p.rollT > 0) { p.rollT -= dt; p.rollAge += dt; }
     if (p.rollCd > 0) p.rollCd -= dt;

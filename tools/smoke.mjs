@@ -54,7 +54,8 @@ const result = await page.evaluate(async ({ god }) => {
       if (d < bd) { bd = d; tgt = e; }
     }
     I.aim = tgt ? { x: tgt.x, y: tgt.y } : null;   // 마우스 커서 대신 목표를 겨눔
-    I.gun = true; I.bomb = true; I.thrust = true;
+    if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; I.move = { x: (tgt.x - p.x) / d, y: (tgt.y - p.y) / d }; } else I.move = null;
+    I.gun = true; I.bomb = true;
     if (f % 45 === 0 || p.counterT > 0) G.fireMissile();
     for (const b of G.ebullets) if (U.dist(b.x, b.y, p.x, p.y) < 26) { G.roll(); break; }
     for (const m of G.emissiles) if (m.homing && U.dist(m.x, m.y, p.x, p.y) < 40) { G.roll(); break; }
