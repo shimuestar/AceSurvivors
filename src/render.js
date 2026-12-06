@@ -420,8 +420,8 @@
     const idle = !p.thrusting && !p.braking && p.fwd >= 0 && p.fwd <= P.idleSpeed + 3;
     const st = rev ? '후진 ' + Math.round(-p.fwd) : Math.abs(p.fwd) < 8 ? '정지' : p.braking ? '감속' : idle ? '저속 전진' : String(Math.round(p.fwd));
     label(ctx, st, 210, by + 18, 11, rev || p.braking ? '#ffb27a' : idle ? '#9fb3d9' : '#c8dafc');
-    // 좌우 출력: 커서가 기수에서 벗어난 만큼 차오름, 최대에서 흰색
-    label(ctx, '좌우 출력  마우스', 18, by + 38, 12, p.sideDir ? '#9ff0ff' : '#c8dafc');
+    // 선회 출력: 커서가 기수에서 벗어난 만큼 차오름, 최대에서 흰색
+    label(ctx, '선회  마우스', 18, by + 38, 12, p.sideDir ? '#9ff0ff' : '#c8dafc');
     bar(ctx, 132, by + 30, 70, 5, p.sidePow, p.sidePow >= 1 ? '#ffffff' : '#9ff0ff');
 
     // 화면 밖 목표 표시

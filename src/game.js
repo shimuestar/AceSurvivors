@@ -344,27 +344,26 @@
     }
     p.reversing = p.fwd < -1;
 
-    // 좌우 분사 (A/D 대신 마우스): 커서가 기수 오른쪽이면 D, 왼쪽이면 A. 기수와 커서의 각도가 클수록 출력이 큼 (aimFullDeg 에서 최대)
-    let dir = 0, pow = 0;
+    // 방향 (마우스): 기수가 커서 쪽으로 돎. 카메라가 기체에 고정돼 있어 '화면 가운데 → 커서' 방향이 곧 목표 방향
+    let dir = 0, pow = 0, off = 0;
     const aim = I.aim || (G.mouse.has ? G.mouse : null);
     if (aim) {
       const dx = aim.x - p.x, dy = aim.y - p.y;
       if (dx * dx + dy * dy > P.aimDeadR * P.aimDeadR) {
-        const off = U.angDiff(p.a, Math.atan2(dy, dx)), deg = (Math.abs(off) * 180) / Math.PI;
-        if (deg > P.aimDeadDeg) { dir = off > 0 ? 1 : -1; pow = Math.min(1, deg / P.aimFullDeg); }
+        off = U.angDiff(p.a, Math.atan2(dy, dx));
+        const deg = (Math.abs(off) * 180) / Math.PI;
+        if (deg > P.aimDeadDeg) { dir = off > 0 ? 1 : -1; pow = U.clamp(deg / P.aimFullDeg, P.aimMinPow, 1); }
       }
     }
     p.sideDir = dir; p.sidePow = pow;
 
-    // 빠를수록 선회, 느릴수록 옆으로 이동. 후진도 같음 (k = 전진은 순항 속도 대비, 후진은 후진 최고 속도 대비)
+    // 선회력: 멈춰 있으면 standTurn 배, 빠를수록 1 배까지 (후진은 후진 최고 속도 기준)
     const back = p.fwd < 0;
     const k = back ? U.clamp(-p.fwd / P.reverseSpeed, 0, 1) : U.clamp(p.fwd / P.speed, 0, 1);
-    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (back ? P.reverseTurnMul : 1) * k * p.sidePow;
-    const steer = back && P.reverseSteer === 'car' ? -1 : 1;
+    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (back ? P.reverseTurnMul : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow;
     if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
-    else p.a += dir * steer * turn * dt;
-    const latT = G.outside ? 0 : dir * P.sideSpeed * (1 - k) * p.sidePow;
-    p.lat += U.clamp(latT - p.lat, -P.sideAccel * dt, P.sideAccel * dt);
+    else if (dir) p.a += dir * Math.min(turn * dt, Math.abs(off));   // 커서 방향을 넘어서 돌지 않음 (떨림 방지)
+    p.lat += U.clamp(0 - p.lat, -P.sideAccel * dt, P.sideAccel * dt);   // 옆 미끄러짐 없음 (남은 값만 사라짐)
     const side = p.a + Math.PI / 2;
     p.x += (Math.cos(p.a) * p.fwd + Math.cos(side) * p.lat) * dt;
     p.y += (Math.sin(p.a) * p.fwd + Math.sin(side) * p.lat) * dt;
@@ -851,11 +850,11 @@
   G.updateCamera = function (realDt) {
     const p = G.player;
     if (!p) return;
-    const tx = p.x + Math.cos(p.a) * C.view.lookAhead, ty = p.y + Math.sin(p.a) * C.view.lookAhead;
-    const k = Math.min(1, realDt * 5);
-    G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
-    const v = G.view;
-    G.mouse.x = G.cam.x + (G.mouse.sx - v.w / 2) / v.zoom;
-    G.mouse.y = G.cam.y + (G.mouse.sy - v.h / 2) / v.zoom;
+    // 기체에 고정 + 커서 쪽으로 조금 앞을 보여 줌. 이렇게 하면 기체에서 커서를 향하는 방향이
+    // '화면 가운데에서 커서를 향하는 방향'과 항상 같아서, 기체가 돌아도 목표 방향이 흔들리지 않음
+    const v = G.view, lead = G.mouse.has ? C.view.mouseLead : 0;
+    const mx = (G.mouse.sx - v.w / 2) / v.zoom, my = (G.mouse.sy - v.h / 2) / v.zoom;
+    G.cam.x = p.x + mx * lead; G.cam.y = p.y + my * lead;
+    G.mouse.x = G.cam.x + mx; G.mouse.y = G.cam.y + my;
   };
 })();
