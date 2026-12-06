@@ -37,7 +37,8 @@ window.CFG = {
 
   // 기본 무기: 기관포 - 공중 전용. auto: true 면 버튼 없이 계속 자동 발사
   // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. 0 이면 끔. assistTurn: 날아가는 탄의 보정 선회력
-  gun: { auto: true, rate: 9, dmg: 6, speed: 1300, life: 0.5, spread: 0.03, assistDeg: 10, assistTurn: 4 },
+  // 사정거리 = speed × life (1300 × 0.65 = 845). 조준 보조도 이 거리까지 적을 잡음
+  gun: { auto: true, rate: 9, dmg: 6, speed: 1300, life: 0.65, spread: 0.03, assistDeg: 10, assistTurn: 4 },
 
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
   // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐. 0 이면 끔
