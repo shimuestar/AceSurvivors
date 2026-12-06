@@ -755,12 +755,25 @@
 
   // ---------------------------------------------------------------- 테스트 모드
   // 기술을 빨리 익히기 위한 샌드박스: 빈 맵, 카드 즉시 적용, 원하는 적 소환, 기술별 초당 피해량.
-  G.startTest = function () {
+  // cards 를 주면 그 카드 구성 그대로 시작 (게임 중 일시정지·결과 화면에서 들어올 때)
+  G.startTest = function (cards) {
     G.test = { god: true, hover: false, noStrafe: false, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, hits: [], since: 0 };
     G.reset();
     G.enemies = []; G.creeps = []; G.hivesTotal = G.hivesLeft = 0;
     G.state = 'playing';
-    G.say('테스트 모드', 2);
+    const carried = cards && Object.keys(cards).some((k) => k !== 'heal' && cards[k] > 0);
+    if (carried) rebuild(cards);
+    G.say(carried ? '테스트 모드 — 지금 카드 그대로' : '테스트 모드', 2);
+  };
+
+  // 지금 게임의 카드 구성을 들고 테스트 모드로
+  G.testFromGame = function () { G.startTest(Object.assign({}, G.player.cards)); };
+
+  // 지금 카드 구성을 사람이 읽는 글로 (일시정지·결과 화면 표시용)
+  G.cardSummary = function () {
+    const p = G.player, parts = [];
+    for (const d of Cards.defs) if (p.cards[d.id]) parts.push(d.name + ' ' + p.cards[d.id]);
+    return parts.join(' · ');
   };
 
   G.exitTest = function () { G.test = null; G.reset(); G.state = 'title'; };

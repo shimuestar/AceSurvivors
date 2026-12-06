@@ -57,7 +57,10 @@
       case 'Digit2': case 'Numpad2': G.choose(1); break;
       case 'Digit3': case 'Numpad3': G.choose(2); break;
       case 'Enter': if (G.state === 'title') G.start(); break;
-      case 'KeyT': if (G.state === 'title') G.startTest(); break;
+      case 'KeyT':
+        if (G.state === 'title') G.startTest();
+        else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
+        break;
       case 'KeyR':
         if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.start(); }
         break;
@@ -109,24 +112,42 @@
             '<span class="lv">' + (lv === 0 ? '신규' : 'Lv ' + lv + ' → ' + (lv + 1)) + '</span></button>';
         }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3</p></div>';
     },
-    paused: () => '<div class="panel"><h2>일시정지</h2>' +
-      (G.pauseWhy === 'focus' ? '<p class="goal">키보드 입력이 게임 밖으로 나갔습니다.<br>아래 버튼이나 게임 화면을 클릭하면 계속됩니다.</p>' : '') +
-      '<button class="btn" data-act="resume">계속하기 (클릭 또는 P)</button></div>',
+    paused: () => {
+      const cards = G.cardSummary();
+      return '<div class="panel"><h2>일시정지' + (G.test ? ' · 테스트 모드' : '') + '</h2>' +
+        (G.pauseWhy === 'focus' ? '<p class="goal">키보드 입력이 게임 밖으로 나갔습니다.<br>빈 곳을 클릭하거나 계속하기를 누르면 이어집니다.</p>' : '') +
+        (!G.test ? '<p class="cardsum">' + (cards ? '지금 카드: ' + cards : '아직 고른 카드가 없습니다') + '</p>' : '') +
+        '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button>' +
+        (!G.test ? '<button class="btn alt" data-act="test-carry">테스트 모드로 — 지금 카드 그대로 (T)</button>' : '') +
+        '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
+    },
     dead: () => G.test
       ? '<div class="panel"><h2 class="bad">격추됨</h2><p class="goal">테스트 모드에서 무적을 꺼 둔 상태였습니다.</p>' +
         '<button class="btn" data-act="test">테스트 다시 시작 (R)</button></div>'
-      : '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + '<button class="btn" data-act="start">다시 출격 (R)</button></div>',
-    clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + '<button class="btn" data-act="start">다시 하기 (R)</button></div>'
+      : '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + resultButtons('다시 출격'),
+    clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + resultButtons('다시 하기')
   };
+
+  // 결과 화면 버튼: 다시 하기 + 이 카드로 테스트 + 시작 화면
+  function resultButtons(again) {
+    const cards = G.cardSummary();
+    return (cards ? '<p class="cardsum">카드: ' + cards + '</p>' : '') +
+      '<div class="btns col"><button class="btn" data-act="start">' + again + ' (R)</button>' +
+      (cards ? '<button class="btn alt" data-act="test-carry">이 카드 구성으로 테스트 (T)</button>' : '') +
+      '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
+  }
 
   ov.addEventListener('click', (e) => {
     focusGame();
-    if (G.state === 'paused') { G.state = 'playing'; return; }   // 일시정지 화면은 어디를 눌러도 계속
     const t = e.target.closest('[data-act],[data-card]');
-    if (!t) return;
-    if (t.dataset.act === 'start') G.start();
-    else if (t.dataset.act === 'test') G.startTest();
-    else if (t.dataset.card !== undefined) G.choose(Number(t.dataset.card));
+    const act = t && t.dataset.act;
+    if (act === 'start') G.start();
+    else if (act === 'test') G.startTest();
+    else if (act === 'test-carry') G.testFromGame();
+    else if (act === 'title') G.exitTest();
+    else if (act === 'resume') { if (G.state === 'paused') G.state = 'playing'; }
+    else if (t && t.dataset.card !== undefined) G.choose(Number(t.dataset.card));
+    else if (G.state === 'paused') G.state = 'playing';   // 일시정지 화면은 빈 곳을 눌러도 계속
   });
 
   let shown = '';
