@@ -36,16 +36,16 @@
     ctx.save();
     ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET);
     // 주 엔진: 가속 중에는 길게, 그냥 날 때는 짧게, 멈춰 있으면 거의 꺼짐
-    const fl = (p.boosting ? 24 : p.thrusting ? 12 : p.fwd > 20 ? 5 : 2) + Math.random() * (p.thrusting ? 6 : 2);
+    const fl = (p.boosting ? 24 : p.thrusting ? 12 : p.braking ? 0 : p.fwd > 20 ? 5 : 2) + Math.random() * (p.thrusting ? 6 : 2);
     ctx.fillStyle = p.boosting ? '#ffe08a' : '#ff9f43';
     poly(ctx, [-14, -3, -14 - fl, 0, -14, 3]); ctx.fill();
-    if (Math.abs(p.lat) > 25) {
-      // 옆으로 미는 분사: 움직이는 방향의 반대쪽 옆구리에서 나옴 (+y 가 기체 오른쪽)
-      const s = p.lat > 0 ? -1 : 1, sl = 7 + Math.random() * 7 * Math.min(1, Math.abs(p.lat) / C.player.sideSpeed);
-      ctx.fillStyle = '#9ff0ff';
-      poly(ctx, [-3, s * 6, 0, s * (6 + sl), 3, s * 6]); ctx.fill();
+    if (p.sideDir !== 0) {
+      // 좌우 분사: 누르는 방향의 반대쪽 옆구리에서 나옴 (+y 가 기체 오른쪽). 출력이 오를수록 길어짐
+      const s = p.sideDir > 0 ? -1 : 1, sl = 5 + 13 * p.sidePow + Math.random() * 4;
+      ctx.fillStyle = p.sidePow >= 1 ? '#ffffff' : '#9ff0ff';
+      poly(ctx, [-4, s * 6, -1, s * (6 + sl), 2, s * 6]); ctx.fill();
     }
-    if (p.braking && p.fwd > 5) {
+    if (p.braking) {
       // 감속 분사: 기수 앞 양쪽
       ctx.fillStyle = 'rgba(160,240,255,0.8)';
       poly(ctx, [12, -4, 16 + Math.random() * 5, -6, 12, -2]); ctx.fill();
@@ -393,7 +393,7 @@
     label(ctx, mmss(G.t), w / 2, 66, 12, '#dfe8ff', 'center');
 
     // 무기 상태
-    const by = h - 42, M = C.missile, max = M.max + p.mods.mslMax;
+    const by = h - 62, M = C.missile, max = M.max + p.mods.mslMax;
     label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
     label(ctx, '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
     bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
@@ -404,12 +404,16 @@
     }
     label(ctx, '롤  Space', 18, by - 2, 12, '#7dfcff');
     bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
-    // 속도계: 순항 속도까지 채우면 막대 끝 (부스터는 흰색으로 넘침)
-    const P = C.player, spd = p.fwd / P.speed;
+    // 속도계: 전진은 하늘색(순항 속도에서 끝, 부스터는 흰색), 후진은 주황색
+    const P = C.player, rev = p.fwd < -1;
     label(ctx, '속도  W ▲ S ▼', 18, by + 18, 12, p.braking ? '#ffb27a' : p.thrusting ? '#9ff0ff' : '#c8dafc');
-    bar(ctx, 132, by + 10, 70, 5, Math.min(1, spd), p.boosting ? '#ffffff' : p.braking ? '#ffb27a' : '#9ff0ff');
-    const idle = !p.thrusting && !p.braking && p.fwd <= P.idleSpeed + 3;
-    label(ctx, p.fwd < 8 ? '정지 — A / D 옆 이동' : idle ? '저속 전진' : String(Math.round(p.fwd)), 210, by + 18, 11, p.fwd < 8 ? '#ffb27a' : idle ? '#9fb3d9' : '#c8dafc');
+    bar(ctx, 132, by + 10, 70, 5, rev ? -p.fwd / P.reverseSpeed : Math.min(1, p.fwd / P.speed), rev ? '#ffb27a' : p.boosting ? '#ffffff' : '#9ff0ff');
+    const idle = !p.thrusting && !p.braking && p.fwd >= 0 && p.fwd <= P.idleSpeed + 3;
+    const st = rev ? '후진 ' + Math.round(-p.fwd) : Math.abs(p.fwd) < 8 ? '정지' : p.braking ? '감속' : idle ? '저속 전진' : String(Math.round(p.fwd));
+    label(ctx, st, 210, by + 18, 11, rev || p.braking ? '#ffb27a' : idle ? '#9fb3d9' : '#c8dafc');
+    // 좌우 출력: 누르고 있으면 차오름, 최대에서 흰색
+    label(ctx, '좌우 출력  A ◀ ▶ D', 18, by + 38, 12, p.sideDir ? '#9ff0ff' : '#c8dafc');
+    bar(ctx, 132, by + 30, 70, 5, p.sidePow, p.sidePow >= 1 ? '#ffffff' : '#9ff0ff');
 
     // 화면 밖 목표 표시
     for (const e of G.enemies) {

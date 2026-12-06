@@ -32,7 +32,7 @@
       x: S / 2, y: S / 2, a: -Math.PI / 2,
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
-      fwd: P.speed, lat: 0, thrusting: false, braking: false, boosting: false, flash: 0, shieldFlash: 0,
+      fwd: P.speed, lat: 0, thrusting: false, braking: false, boosting: false, sideDir: 0, sidePow: 0, flash: 0, shieldFlash: 0,
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
@@ -326,23 +326,35 @@
     const m = 60;
     G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
 
-    // 전진: W(또는 부스터) 를 누르면 가속, S 를 누르는 동안 강하게 감속해 멈춤,
-    // 아무것도 안 누르면 저속(idleSpeed) 까지 서서히 느려지고, 멈춰 있었다면 저속까지 다시 나아감
+    // 전진·후진 (자동차처럼): W 가속, S 는 먼저 감속하고 멈춘 뒤에도 계속 누르면 후진.
+    // 아무것도 안 누르면 저속(idleSpeed) 전진으로 서서히 돌아감
     p.braking = I.brake && !G.outside;
     p.thrusting = !p.braking && (I.thrust || I.boost || G.outside);   // 구역 밖이면 자동 복귀를 위해 전진
     p.boosting = p.thrusting && I.boost;
     const top = P.speed * (p.boosting ? P.boostMul : 1);
-    if (p.braking) p.fwd = Math.max(0, p.fwd - P.brake * dt);
-    else if (p.thrusting) p.fwd = p.fwd < top ? Math.min(top, p.fwd + P.thrust * dt) : Math.max(top, p.fwd - P.drag * dt);
-    else p.fwd = p.fwd > P.idleSpeed ? Math.max(P.idleSpeed, p.fwd - P.drag * dt) : Math.min(P.idleSpeed, p.fwd + P.drag * dt);
+    if (p.braking) {
+      if (p.fwd > 0) p.fwd = Math.max(0, p.fwd - P.brake * dt);
+      else p.fwd = Math.max(-P.reverseSpeed, p.fwd - P.reverseAccel * dt);
+    } else if (p.thrusting) {
+      if (p.fwd < 0) p.fwd = Math.min(0, p.fwd + P.brake * dt);   // 후진 중 W: 먼저 멈춤
+      else p.fwd = p.fwd < top ? Math.min(top, p.fwd + P.thrust * dt) : Math.max(top, p.fwd - P.drag * dt);
+    } else {
+      p.fwd = p.fwd > P.idleSpeed ? Math.max(P.idleSpeed, p.fwd - P.drag * dt) : Math.min(P.idleSpeed, p.fwd + P.drag * dt);
+    }
+    p.reversing = p.fwd < -1;
 
-    // 좌우 분사: 빠를수록 선회, 느릴수록 옆으로 이동 (k = 순항 속도 대비 지금 속도)
-    const k = U.clamp(p.fwd / P.speed, 0, 1);
-    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * k;
+    // 좌우 분사 출력: 막 눌렀을 때 sidePowerMin, 계속 누르면 sideRamp 초에 걸쳐 최대(1)까지
     const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
+    if (dir !== 0 && dir === p.sideDir) p.sidePow = Math.min(1, p.sidePow + ((1 - P.sidePowerMin) / P.sideRamp) * dt);
+    else p.sidePow = dir !== 0 ? P.sidePowerMin : 0;
+    p.sideDir = dir;
+
+    // 빠를수록 선회, 느리거나 후진 중이면 옆으로 이동 (k = 순항 속도 대비 지금 전진 속도)
+    const k = U.clamp(p.fwd / P.speed, 0, 1);
+    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * k * p.sidePow;
     if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
     else p.a += dir * turn * dt;
-    const latT = G.outside ? 0 : dir * P.sideSpeed * (1 - k);
+    const latT = G.outside ? 0 : dir * P.sideSpeed * (1 - k) * p.sidePow;
     p.lat += U.clamp(latT - p.lat, -P.sideAccel * dt, P.sideAccel * dt);
     const side = p.a + Math.PI / 2;
     p.x += (Math.cos(p.a) * p.fwd + Math.cos(side) * p.lat) * dt;
