@@ -232,6 +232,15 @@
 
     // 폭탄 조준점 (기수 앞 지면)
     const bt = G.bombTarget(), ready = p.bombT <= 0;
+    if (bt.lock) {
+      // 폭탄 조준 보조가 잡은 지상 대상
+      const r = bt.lock.r + 10;
+      ctx.strokeStyle = ready ? '#ffb27a' : 'rgba(255,178,122,0.4)'; ctx.lineWidth = 2.5;
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        ctx.beginPath(); ctx.arc(bt.x, bt.y, r, a - 0.4, a + 0.4); ctx.stroke();
+      }
+    }
     ctx.strokeStyle = ready ? 'rgba(255,170,90,0.9)' : 'rgba(255,170,90,0.3)'; ctx.lineWidth = 2;
     circle(ctx, bt.x, bt.y, 9); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(bt.x - 15, bt.y); ctx.lineTo(bt.x - 5, bt.y); ctx.moveTo(bt.x + 5, bt.y); ctx.lineTo(bt.x + 15, bt.y);

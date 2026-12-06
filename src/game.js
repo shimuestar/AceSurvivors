@@ -257,9 +257,19 @@
     }
   }
 
+  // 폭탄 낙하 지점: 기본은 기수 앞 조준점. 조준점 근처에 지상 적이 있으면 그 적 위로 보정합니다.
   function bombTarget() {
-    const p = G.player;
-    return { x: p.x + Math.cos(p.a) * C.bomb.dist, y: p.y + Math.sin(p.a) * C.bomb.dist };
+    const p = G.player, b = C.bomb;
+    const x = p.x + Math.cos(p.a) * b.dist, y = p.y + Math.sin(p.a) * b.dist;
+    let lock = null, bd = Infinity;
+    if (b.assistR > 0) {
+      for (const e of G.enemies) {
+        if (e.dead || !e.ground) continue;
+        const d = U.dist(x, y, e.x, e.y);
+        if (d < b.assistR + e.r && d < bd) { bd = d; lock = e; }
+      }
+    }
+    return lock ? { x: lock.x, y: lock.y, lock } : { x, y, lock: null };
   }
   G.bombTarget = bombTarget;
 

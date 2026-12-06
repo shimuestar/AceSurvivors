@@ -40,7 +40,8 @@ window.CFG = {
   gun: { rate: 9, dmg: 6, speed: 1300, life: 0.5, spread: 0.03, assistDeg: 10, assistTurn: 4 },
 
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
-  bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55 },
+  // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐. 0 이면 끔
+  bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130 },
 
   // 수동 무기 3: 유도 미사일 (L) - 공중/지상 모두
   missile: {
