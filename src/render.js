@@ -153,8 +153,14 @@
     ctx.lineCap = 'round';
     for (const b of G.pbullets) {
       if (!inView(b.x, b.y, 30)) continue;
-      ctx.strokeStyle = b.auto ? '#8ef6ff' : '#fff3b0'; ctx.lineWidth = b.auto ? 2 : 3;
-      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); ctx.stroke();
+      const tx = b.x - b.vx * 0.018, ty = b.y - b.vy * 0.018, tier = b.tier;
+      if (tier && tier.glow) {   // 높은 단계는 바깥 빛을 먼저 굵게 그림
+        ctx.globalAlpha = 0.45; ctx.strokeStyle = tier.glow; ctx.lineWidth = tier.width + 4;
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = b.auto ? '#8ef6ff' : tier ? tier.color : '#fff3b0';
+      ctx.lineWidth = b.auto ? 2 : tier ? tier.width : 3;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(tx, ty); ctx.stroke();
     }
     for (const m of G.missiles) {
       if (!inView(m.x, m.y, 40)) continue;

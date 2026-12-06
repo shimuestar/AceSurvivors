@@ -6,7 +6,7 @@
   const defs = [
     // 수동 무기
     { id: 'gunRate', tag: '수동', name: '기관포 연사', max: 5, desc: '기관포 연사 속도 +20%', apply: (m) => { m.gunRate *= 1.2; } },
-    { id: 'gunDmg', tag: '수동', name: '철갑탄', max: 5, desc: '기관포 피해 +25%', apply: (m) => { m.gunDmg *= 1.25; } },
+    { id: 'gunDmg', tag: '수동', name: '철갑탄', max: 5, desc: '기관포 피해 +25% (1·3·5단계에서 탄 색이 바뀜)', apply: (m) => { m.gunDmg *= 1.25; } },
     { id: 'barrels', tag: '수동', name: '다연장 총열', max: 3, desc: '기관포 총열 +1', apply: (m) => { m.barrels += 1; } },
     { id: 'bombRadius', tag: '수동', name: '대형 탄두', max: 4, desc: '폭탄 폭발 반경 +25%', apply: (m) => { m.bombRadius *= 1.25; } },
     { id: 'bombCd', tag: '수동', name: '신속 투하', max: 4, desc: '폭탄 재장전 시간 -20%', apply: (m) => { m.bombCd *= 0.8; } },

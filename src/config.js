@@ -40,6 +40,14 @@ window.CFG = {
   // 사정거리 = speed × life (1300 × 0.65 = 845). 조준 보조도 이 거리까지 적을 잡음
   gun: { auto: true, rate: 9, dmg: 6, speed: 1300, life: 0.65, spread: 0.03, assistDeg: 10, assistTurn: 4 },
 
+  // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
+  gunTiers: [
+    { from: 0, color: '#fff3b0', width: 3,   glow: null },        // 0단계: 연노랑
+    { from: 1, color: '#ffb347', width: 3.5, glow: null },        // 1~2단계: 주황
+    { from: 3, color: '#ff6a3d', width: 4,   glow: '#ffd0a0' },   // 3~4단계: 붉은 주황
+    { from: 5, color: '#ffffff', width: 5,   glow: '#6fd8ff' }    // 5단계(최대): 흰 심 + 푸른 빛
+  ],
+
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
   // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐. 0 이면 끔
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130 },

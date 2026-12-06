@@ -246,8 +246,17 @@
     return best;
   }
 
+  // 철갑탄 레벨에 맞는 탄 모양
+  function gunTier() {
+    const lv = G.player.cards.gunDmg || 0;
+    let t = C.gunTiers[0];
+    for (const x of C.gunTiers) if (lv >= x.from) t = x;
+    return t;
+  }
+  G.gunTier = gunTier;
+
   function fireGun() {
-    const p = G.player, g = C.gun, n = p.mods.barrels;
+    const p = G.player, g = C.gun, n = p.mods.barrels, tier = gunTier();
     const ox = p.x + Math.cos(p.a) * 16, oy = p.y + Math.sin(p.a) * 16;
     const t = p.assist && !p.assist.dead ? p.assist : null;
     let base = p.a;
@@ -260,7 +269,7 @@
       const a = base + (i - (n - 1) / 2) * 0.07 + (t ? 0 : U.rand(-g.spread, g.spread));
       G.pbullets.push({
         x: ox, y: oy, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
-        life: g.life, dmg: g.dmg * p.mods.gunDmg, target: t, dead: false
+        life: g.life, dmg: g.dmg * p.mods.gunDmg, target: t, tier, dead: false
       });
     }
   }
@@ -556,7 +565,7 @@
       for (const e of G.enemies) {
         if (e.dead || e.ground) continue;   // 기관포는 공중 전용
         const dx = e.x - b.x, dy = e.y - b.y, rr = e.r + 4;
-        if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, '#fff3b0'); b.dead = true; break; }
+        if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
       }
     }
 
