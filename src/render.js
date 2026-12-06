@@ -408,7 +408,8 @@
     const P = C.player, spd = p.fwd / P.speed;
     label(ctx, '속도  W ▲ S ▼', 18, by + 18, 12, p.braking ? '#ffb27a' : p.thrusting ? '#9ff0ff' : '#c8dafc');
     bar(ctx, 132, by + 10, 70, 5, Math.min(1, spd), p.boosting ? '#ffffff' : p.braking ? '#ffb27a' : '#9ff0ff');
-    label(ctx, p.fwd < 8 ? '정지 — A / D 옆 이동' : String(Math.round(p.fwd)), 210, by + 18, 11, p.fwd < 8 ? '#ffb27a' : '#c8dafc');
+    const idle = !p.thrusting && !p.braking && p.fwd <= P.idleSpeed + 3;
+    label(ctx, p.fwd < 8 ? '정지 — A / D 옆 이동' : idle ? '저속 전진' : String(Math.round(p.fwd)), 210, by + 18, 11, p.fwd < 8 ? '#ffb27a' : idle ? '#9fb3d9' : '#c8dafc');
 
     // 화면 밖 목표 표시
     for (const e of G.enemies) {

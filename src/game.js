@@ -326,14 +326,15 @@
     const m = 60;
     G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
 
-    // 전진: W(또는 부스터) 를 누르면 가속, S 를 누르면 강하게 감속해 멈춤, 아무것도 안 누르면 서서히 느려짐
+    // 전진: W(또는 부스터) 를 누르면 가속, S 를 누르는 동안 강하게 감속해 멈춤,
+    // 아무것도 안 누르면 저속(idleSpeed) 까지 서서히 느려지고, 멈춰 있었다면 저속까지 다시 나아감
     p.braking = I.brake && !G.outside;
     p.thrusting = !p.braking && (I.thrust || I.boost || G.outside);   // 구역 밖이면 자동 복귀를 위해 전진
     p.boosting = p.thrusting && I.boost;
     const top = P.speed * (p.boosting ? P.boostMul : 1);
     if (p.braking) p.fwd = Math.max(0, p.fwd - P.brake * dt);
     else if (p.thrusting) p.fwd = p.fwd < top ? Math.min(top, p.fwd + P.thrust * dt) : Math.max(top, p.fwd - P.drag * dt);
-    else p.fwd = Math.max(0, p.fwd - P.drag * dt);
+    else p.fwd = p.fwd > P.idleSpeed ? Math.max(P.idleSpeed, p.fwd - P.drag * dt) : Math.min(P.idleSpeed, p.fwd + P.drag * dt);
 
     // 좌우 분사: 빠를수록 선회, 느릴수록 옆으로 이동 (k = 순항 속도 대비 지금 속도)
     const k = U.clamp(p.fwd / P.speed, 0, 1);
