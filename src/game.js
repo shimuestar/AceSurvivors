@@ -94,6 +94,13 @@
   G.say = (s, dur) => { G.msg = { s, t: dur || 2.2 }; };
   G.after = (delay, fn) => { G.timers.push({ t: delay, fn }); };
 
+  // 점 (px,py) 에서 선분 (ax,ay)-(bx,by) 까지 거리의 제곱
+  function segDist2(ax, ay, bx, by, px, py) {
+    const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2)) : 0;
+    const dx = ax + vx * t - px, dy = ay + vy * t - py;
+    return dx * dx + dy * dy;
+  }
   function boom(x, y, r, col) { G.fx.push({ k: 'boom', x, y, r, t: 0, T: 0.35, col: col || '#ffd27a' }); }
   function spark(x, y, col) { G.fx.push({ k: 'spark', x, y, t: 0, T: 0.18, col: col || '#fff' }); }
   function text(x, y, s, col) { G.fx.push({ k: 'text', x, y, s, t: 0, T: 0.9, col: col || '#fff' }); }
@@ -610,12 +617,23 @@
           b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
         }
       }
+      const ox = b.x, oy = b.y;
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       if (b.life <= 0) { b.dead = true; continue; }
       for (const e of G.enemies) {
         if (e.dead || e.ground) continue;   // 기관포는 공중 전용
         const dx = e.x - b.x, dy = e.y - b.y, rr = e.r + 4;
         if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
+      }
+      if (b.dead) continue;
+      // 적 유도 미사일도 탄에 맞으면 터짐. 탄이 빨라 한 프레임에 지나쳐 버리지 않게 이동한 선분 전체로 판정
+      for (const m of G.emissiles) {
+        if (m.dead) continue;
+        if (segDist2(ox, oy, b.x, b.y, m.x, m.y) < C.emissile.shootR * C.emissile.shootR) {
+          m.dead = true; b.dead = true;
+          boom(m.x, m.y, 30, '#ffb36b'); spark(m.x, m.y, '#fff');
+          break;
+        }
       }
     }
 
