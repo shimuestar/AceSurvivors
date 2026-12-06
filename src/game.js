@@ -332,7 +332,8 @@
     const want = allowed && I.strafe && !G.outside && !p.strafeLock;
     if (want && !p.strafing && p.strafeG < SF.minStart) p.strafeLock = true;
     p.strafing = want && !p.strafeLock;
-    if (p.strafing) {
+    if (SF.unlimited) { p.strafeG = SF.time; p.strafeLock = false; p.strafing = want; }   // 무한: 게이지를 쓰지 않음
+    else if (p.strafing) {
       p.strafeG -= dt; p.strafeT = SF.regenDelay;
       if (p.strafeG <= 0) { p.strafeG = 0; p.strafing = false; p.strafeLock = true; }
     } else if (p.strafeT > 0) p.strafeT -= dt;

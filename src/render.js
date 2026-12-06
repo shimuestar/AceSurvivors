@@ -405,7 +405,8 @@
     bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
     if (C.strafe.enabled && !(G.test && G.test.noStrafe)) {
       label(ctx, '측면 기동  S', 18, by + 18, 12, p.strafeLock && !p.strafing ? '#7f8fb0' : '#9ff0ff');
-      bar(ctx, 132, by + 10, 70, 5, p.strafeG / C.strafe.time, p.strafing ? '#ffffff' : p.strafeLock ? '#55607a' : '#9ff0ff');
+      if (C.strafe.unlimited) label(ctx, p.strafing ? '사용 중' : '무한', 132, by + 18, 12, p.strafing ? '#ffffff' : '#9ff0ff');
+      else bar(ctx, 132, by + 10, 70, 5, p.strafeG / C.strafe.time, p.strafing ? '#ffffff' : p.strafeLock ? '#55607a' : '#9ff0ff');
     }
 
     // 화면 밖 목표 표시
