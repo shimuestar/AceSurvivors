@@ -570,17 +570,24 @@
       if (d2 < rr * rr && hurt(b.dmg)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); }
     }
 
+    // 추적을 잃은 유도탄: 옆으로 빗나가 잠시 뒤 혼자 터집니다 (회피 성공과 추적 시간 종료가 같은 연출)
+    const loseLock = (m) => {
+      m.homing = false; m.life = C.emissile.fallTime;
+      m.a += (Math.random() < 0.5 ? -1 : 1) * U.rand(0.6, 1.0);
+    };
     for (const m of G.emissiles) {
       m.life -= dt;
-      if (m.life <= 0) { m.dead = true; boom(m.x, m.y, 20, '#aaa'); continue; }
+      if (m.life <= 0) {
+        if (m.homing) loseLock(m);
+        else { m.dead = true; boom(m.x, m.y, 20, '#aaa'); continue; }
+      }
       const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
       if (m.homing) m.a = U.turnToward(m.a, Math.atan2(dy, dx), m.turn * dt);
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
       if (m.homing) {
         if (rolling && dist < C.emissile.evadeR) {
           // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
-          m.homing = false; m.life = 0.35;
-          m.a += (Math.random() < 0.5 ? -1 : 1) * U.rand(0.6, 1.0);
+          loseLock(m);
           perfect();
         } else if (dist < 20 && hurt(m.dmg)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
       }

@@ -166,7 +166,8 @@
     for (const m of G.emissiles) {
       if (!inView(m.x, m.y, 40)) continue;
       ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.a);
-      ctx.fillStyle = '#ffb3c6'; poly(ctx, [-7, -2.5, -7 - 14 - Math.random() * 8, 0, -7, 2.5]); ctx.fill();
+      if (!m.homing) { const k = 0.55 + 0.45 * U.clamp(m.life / C.emissile.fallTime, 0, 1); ctx.scale(k, k); }   // 추락하며 작아짐
+      if (m.homing) { ctx.fillStyle = '#ffb3c6'; poly(ctx, [-7, -2.5, -7 - 14 - Math.random() * 8, 0, -7, 2.5]); ctx.fill(); }
       ctx.fillStyle = m.homing ? '#ff2d55' : '#888'; poly(ctx, [10, 0, -7, -4, -7, 4]); ctx.fill();
       ctx.restore();
     }
