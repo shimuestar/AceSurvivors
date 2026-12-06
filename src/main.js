@@ -24,8 +24,9 @@
   G.focusGame = focusGame;
   cv.addEventListener('mousedown', (e) => {
     focusGame();
-    if (e.button === 0) I.gun = true;
-    if (e.button === 2) I.bomb = true;
+    // 기관포가 자동이면 좌클릭은 미사일, 아니면 기관포
+    if (e.button === 0) { if (C.gun.auto) G.fireMissile(); else I.gun = true; }
+    if (e.button === 2) { I.bomb = true; I.bombTap = true; }
   });
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) I.gun = false;
@@ -40,7 +41,7 @@
       case 'KeyD': case 'ArrowRight': I.right = down; return true;
       case 'ShiftLeft': case 'ShiftRight': case 'KeyW': case 'ArrowUp': I.boost = down; return true;
       case 'KeyJ': I.gun = down; return true;
-      case 'KeyK': I.bomb = down; return true;
+      case 'KeyK': case 'KeyE': I.bomb = down; if (down) I.bombTap = true; return true;
     }
     return false;
   }
@@ -87,9 +88,9 @@
       '<table class="keys">' +
       '<tr><th>선회</th><td>A / D (또는 ← / →)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용, 기수 좌우 10도 안의 적은 자동 조준</td></tr>' +
-      '<tr><th>폭탄</th><td>우클릭 또는 K — 기수 앞 조준점, 지상 적 전용</td></tr>' +
-      '<tr><th>미사일</th><td>L (또는 Q) — 공중·지상 유도</td></tr>' +
-      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + L로 무료 3연발 반격</td></tr>' +
+      '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
+      '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
+      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 (또는 W / ↑)</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +

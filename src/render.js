@@ -382,9 +382,9 @@
     // 무기 상태
     const by = h - 22, M = C.missile, max = M.max + p.mods.mslMax;
     label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
-    label(ctx, '폭탄  우클릭 / K', 18, by - 42, 12, '#ffb27a');
+    label(ctx, '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
     bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
-    label(ctx, '미사일  L', 18, by - 22, 12, '#ffe066');
+    label(ctx, '미사일  Q / 좌클릭', 18, by - 22, 12, '#ffe066');
     for (let i = 0; i < max; i++) {
       ctx.fillStyle = i < p.msl ? '#ffe066' : 'rgba(255,255,255,0.22)';
       ctx.fillRect(132 + i * 9, by - 32, 5, 11);
@@ -399,7 +399,7 @@
     }
     drawMinimap(ctx, w, h);
 
-    if (p.counterT > 0) label(ctx, 'L — 반격 3연발', w / 2, h / 2 + 90, 22, '#ffe066', 'center', 800);
+    if (p.counterT > 0) label(ctx, 'Q — 반격 3연발', w / 2, h / 2 + 90, 22, '#ffe066', 'center', 800);
     if (G.outside) label(ctx, '작전 구역 이탈 — 자동 복귀 중', w / 2, h / 2 - 90, 16, '#ff8787', 'center', 800);
     if (G.msg) {
       ctx.globalAlpha = Math.min(1, G.msg.t * 2);

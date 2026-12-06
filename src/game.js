@@ -354,7 +354,9 @@
     p.gunT -= dt;
     if ((C.gun.auto || I.gun) && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     p.bombT -= dt;
-    if (I.bomb && p.bombT <= 0) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
+    // bombTap: 아주 짧게 눌렀다 떼도(한 프레임 안) 한 번은 투하되도록 기억
+    if ((I.bomb || I.bombTap) && p.bombT <= 0) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
+    I.bombTap = false;
     const max = C.missile.max + p.mods.mslMax;
     if (p.msl < max) {
       p.mslT += dt;
