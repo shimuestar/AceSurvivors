@@ -16,12 +16,234 @@
   }
   function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU); }
 
-  // 플레이어 기체: NASA 실사풍 납작한 쐐기형 우주정. 무광 흰 패널 + 앞쪽 검은 내열판 + 검은 창문 띠.
-  // 귀퉁이 4곳의 자세제어(RCS) 분사구가 움직이는 반대쪽으로 흰 가스를 뿜고,
-  // 뒤쪽 주 엔진 2기는 앞으로 밀 때와 부스터 때만 푸른빛으로 켜짐. (x 가 기수 방향, +y 가 오른쪽)
-  const SHIP_HULL = [15, -3.5, 15, 3.5, 7, 10, -7, 12.5, -12, 9.5, -12, -9.5, -7, -12.5, 7, -10];
-  const SHIP_RCS = [[9, -8.5], [9, 8.5], [-9, -11.5], [-9, 11.5]];   // 자세제어 분사구 위치
-  const SHIP_ENG = [[-12, -5], [-12, 5]];                             // 주 엔진
+  // ─── 플레이어 기체 디자인 ───
+  // [ ] 키로 바꿈. 그림만 다르고 성능·피격 판정(config 의 hitR)은 모두 같음.
+  // 좌표는 기체 기준: x 가 기수 방향, +y 가 오른쪽. JET 배율로 키워서 그림.
+
+  // 공용: 기수 반대쪽으로 나가는 주 엔진 불꽃 (pts 는 노즐 위치)
+  function plume(ctx, S, pts, len, w, outer, inner) {
+    const { ca, sa } = S, nx = -sa, ny = ca;
+    for (const [ex, ey] of pts) {
+      const [wx, wy] = S.toW(ex, ey), L = (len + Math.random() * len * 0.25) * JET, W2 = w * JET;
+      ctx.fillStyle = outer;
+      poly(ctx, [wx + nx * W2, wy + ny * W2, wx - ca * L, wy - sa * L, wx - nx * W2, wy - ny * W2]); ctx.fill();
+      ctx.fillStyle = inner;
+      poly(ctx, [wx + nx * W2 * 0.5, wy + ny * W2 * 0.5, wx - ca * L * 0.55, wy - sa * L * 0.55, wx - nx * W2 * 0.5, wy - ny * W2 * 0.5]); ctx.fill();
+    }
+  }
+  // 공용: 자세제어 가스. 움직이는 반대쪽을 향한 분사구일수록 진하게
+  function puffs(ctx, S, pts, rgb, size) {
+    const p = S.p;
+    if (!p.moving) return;
+    const tx = -p.moveX, ty = -p.moveY, nx = -ty, ny = tx, { ca, sa } = S;
+    for (const [px, py] of pts) {
+      const ol = Math.hypot(px, py);
+      const face = ((ca * px - sa * py) / ol) * tx + ((sa * px + ca * py) / ol) * ty;
+      if (face < 0.05) continue;
+      const [wx, wy] = S.toW(px, py);
+      const len = (p.boosting ? 13 : 9) * size * (0.5 + 0.5 * face) * JET * (0.8 + Math.random() * 0.4);
+      for (let k = 0; k < 3; k++) {
+        const d = len * (0.3 + k * 0.3), spread = (k - 1) * 0.9 + (Math.random() - 0.5);
+        ctx.fillStyle = 'rgba(' + rgb + ',' + (0.55 - k * 0.15) * face + ')';
+        circle(ctx, wx + tx * d + nx * spread, wy + ty * d + ny * spread, (1.3 + k * 1.1) * size * JET); ctx.fill();
+      }
+    }
+  }
+  // 앞으로 미는 정도 (0~1). 키를 안 누르면 천천히 떠가는 중이라 조금
+  const forward = (S) => S.p.moving ? Math.max(0, S.p.moveX * S.ca + S.p.moveY * S.sa) : 0.25;
+
+  // 1. 맨 처음 전투기: 후퇴익 + 꼬리날개
+  const JET_BODY = [20, 0, 6, 4, -12, 5, -15, 0, -12, -5, 6, -4];
+  const JET_WINGS = [5, 0, -8, -17, -12, -16, -7, 0, -12, 16, -8, 17];
+  const JET_TAIL = [-9, 0, -16, -8, -17, -7, -13, 0, -17, 7, -16, 8];
+  const SKIN_JET = {
+    name: '처음 전투기',
+    shadow(ctx) { poly(ctx, JET_WINGS); ctx.fill(); poly(ctx, JET_BODY); ctx.fill(); },
+    draw(ctx, S) {
+      const { p, col } = S;
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET);
+      const ahead = p.moving ? Math.max(0, p.moveX * S.ca + p.moveY * S.sa) : 0;
+      const fl = (p.boosting ? 10 + 14 * ahead : 3 + 9 * ahead) + Math.random() * (p.moving ? 5 : 2);
+      ctx.fillStyle = p.boosting ? '#ffe08a' : '#ff9f43';
+      poly(ctx, [-14, -3, -14 - fl, 0, -14, 3]); ctx.fill();
+      ctx.scale(1, S.roll);
+      ctx.fillStyle = col('#4d556e'); poly(ctx, JET_WINGS); ctx.fill();
+      ctx.fillStyle = col('#f0580e'); poly(ctx, JET_TAIL); ctx.fill();
+      ctx.fillStyle = col('#7d86a3'); poly(ctx, JET_BODY); ctx.fill();
+      ctx.fillStyle = '#39c6e0'; ctx.beginPath(); ctx.ellipse(7, 0, 5, 2.2, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      if (p.moving) {
+        // 이동 분사: 누른 방향의 반대쪽에서 나옴
+        const ux = -p.moveX, uy = -p.moveY, nx = -uy, ny = ux, sl = (p.boosting ? 18 : 11) + Math.random() * 6;
+        ctx.fillStyle = p.boosting ? '#ffffff' : '#9ff0ff';
+        poly(ctx, [p.x + ux * 12 + nx * 3, p.y + uy * 12 + ny * 3, p.x + ux * (12 + sl), p.y + uy * (12 + sl), p.x + ux * 12 - nx * 3, p.y + uy * 12 - ny * 3]);
+        ctx.fill();
+      }
+    }
+  };
+
+  // 2. 건쉽: 날개 없는 몸통 + 귀퉁이 추진 포드 4개
+  const GUN_HULL = [15, 0, 10, -6, -3, -8, -10, -5, -10, 5, -3, 8, 10, 6];
+  const GUN_PODS = [[6, -12], [6, 12], [-8, -11], [-8, 11]];
+  const GUN_POD_R = 3.4;
+  const SKIN_GUNSHIP = {
+    name: '건쉽',
+    shadow(ctx) { poly(ctx, GUN_HULL); ctx.fill(); for (const [px, py] of GUN_PODS) { circle(ctx, px, py, GUN_POD_R + 0.6); ctx.fill(); } },
+    draw(ctx, S) {
+      const { p, ca, sa, col } = S;
+      // 네 포드가 모두 움직이는 반대쪽으로 분사. 그쪽을 향한 포드일수록 길게
+      const tx = p.moving ? -p.moveX : -ca, ty = p.moving ? -p.moveY : -sa;
+      const base = p.moving ? (p.boosting ? 19 : 13) : 3.5;
+      for (const [px, py] of GUN_PODS) {
+        const [wx, wy] = S.toW(px, py);
+        const ol = Math.hypot(px, py), face = Math.max(0, ((ca * px - sa * py) / ol) * tx + ((sa * px + ca * py) / ol) * ty);
+        const len = (base * (0.45 + 0.55 * face) + Math.random() * (p.moving ? 5 : 1.5)) * JET * 0.75;
+        const r0 = GUN_POD_R * JET * 0.8, nx = -ty, ny = tx, w = 2.4 * JET;
+        ctx.fillStyle = p.boosting ? 'rgba(255,224,138,0.9)' : 'rgba(110,220,255,0.85)';
+        poly(ctx, [wx + tx * r0 + nx * w, wy + ty * r0 + ny * w, wx + tx * (r0 + len), wy + ty * (r0 + len), wx + tx * r0 - nx * w, wy + ty * r0 - ny * w]); ctx.fill();
+        ctx.fillStyle = p.boosting ? '#ffffff' : '#e6fbff';
+        poly(ctx, [wx + tx * r0 + nx * w * 0.45, wy + ty * r0 + ny * w * 0.45, wx + tx * (r0 + len * 0.55), wy + ty * (r0 + len * 0.55), wx + tx * r0 - nx * w * 0.45, wy + ty * r0 - ny * w * 0.45]); ctx.fill();
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET * S.roll);
+      ctx.strokeStyle = col('#343b52'); ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(4, -6); ctx.lineTo(6, -12); ctx.moveTo(4, 6); ctx.lineTo(6, 12);
+      ctx.moveTo(-6, -6); ctx.lineTo(-8, -11); ctx.moveTo(-6, 6); ctx.lineTo(-8, 11); ctx.stroke();
+      ctx.strokeStyle = col('#2b3150'); ctx.lineWidth = 2.2; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(8, -3); ctx.lineTo(21, -3); ctx.moveTo(8, 3); ctx.lineTo(21, 3); ctx.stroke();
+      ctx.fillStyle = '#fff3b0'; ctx.fillRect(20, -4, 1.6, 2); ctx.fillRect(20, 2, 1.6, 2);
+      ctx.fillStyle = col('#7d86a3'); poly(ctx, GUN_HULL); ctx.fill();
+      ctx.fillStyle = col('#5c6480'); poly(ctx, [-3, -8, -10, -5, -10, 5, -3, 8, 1, 0]); ctx.fill();
+      ctx.fillStyle = col('#f0580e'); poly(ctx, [-10, -3.5, -5, 0, -10, 3.5]); ctx.fill();
+      for (const [px, py] of GUN_PODS) {
+        ctx.fillStyle = col('#f0580e'); circle(ctx, px, py, GUN_POD_R); ctx.fill();
+        ctx.fillStyle = col('#2b3150'); circle(ctx, px, py, GUN_POD_R * 0.55); ctx.fill();
+      }
+      ctx.fillStyle = '#39c6e0'; ctx.beginPath(); ctx.ellipse(3, 0, 4.4, 3.2, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.beginPath(); ctx.ellipse(4.4, -1, 1.6, 0.9, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  };
+
+  // 3. NASA 실사풍: 납작한 쐐기형 우주정. 무광 흰 패널 + 앞쪽 검은 내열판 + 검은 창문 띠.
+  // 귀퉁이 자세제어(RCS) 분사구가 흰 가스를 뿜고, 뒤쪽 주 엔진 2기는 앞으로 밀 때와 부스터 때만 켜짐
+  const NASA_HULL = [15, -3.5, 15, 3.5, 7, 10, -7, 12.5, -12, 9.5, -12, -9.5, -7, -12.5, 7, -10];
+  const NASA_RCS = [[9, -8.5], [9, 8.5], [-9, -11.5], [-9, 11.5]];
+  const NASA_ENG = [[-12, -5], [-12, 5]];
+  const SKIN_NASA = {
+    name: 'NASA 실사풍',
+    shadow(ctx) { poly(ctx, NASA_HULL); ctx.fill(); },
+    draw(ctx, S) {
+      const { p, col, hit } = S;
+      const f = forward(S), eng = p.boosting ? 0.7 + 0.6 * f : f;
+      if (eng > 0.05) plume(ctx, S, NASA_ENG, eng * 16, 2.6, p.boosting ? 'rgba(150,200,255,0.55)' : 'rgba(120,190,255,0.45)', 'rgba(235,248,255,0.95)');
+      puffs(ctx, S, NASA_RCS, '240,244,250', 1);
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET * S.roll);
+      // 쌍포: 앞쪽 내열판 밑에서 조금만 튀어나옴
+      ctx.strokeStyle = col('#2a2d33'); ctx.lineWidth = 1.8; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(11, -6); ctx.lineTo(15, -6); ctx.moveTo(11, 6); ctx.lineTo(15, 6); ctx.stroke();
+      ctx.fillStyle = '#fff3b0'; ctx.fillRect(14.4, -6.9, 1.3, 1.8); ctx.fillRect(14.4, 5.1, 1.3, 1.8);
+      for (const [ex, ey] of NASA_ENG) { ctx.fillStyle = col('#24272d'); ctx.fillRect(ex - 2, ey - 2.6, 3, 5.2); }
+      ctx.fillStyle = col('#d8dbd5'); poly(ctx, NASA_HULL); ctx.fill();
+      ctx.fillStyle = col('#aeb2ab'); poly(ctx, [-2, -11.2, -7, -12.5, -12, -9.5, -12, 9.5, -7, 12.5, -2, 11.2]); ctx.fill();
+      ctx.fillStyle = col('#1d1f24'); poly(ctx, [15, -3.5, 15, 3.5, 7, 10, 5, 8, 11.5, 2.6, 11.5, -2.6, 5, -8, 7, -10]); ctx.fill();
+      if (!hit) {
+        ctx.strokeStyle = 'rgba(40,44,52,0.45)'; ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(5, -8); ctx.lineTo(-2, -11.2); ctx.moveTo(5, 8); ctx.lineTo(-2, 11.2);
+        ctx.moveTo(-2, -11.2); ctx.lineTo(-2, 11.2); ctx.moveTo(-7, -12.5); ctx.lineTo(-7, 12.5);
+        ctx.moveTo(4, -4.5); ctx.lineTo(-12, -4.5); ctx.moveTo(4, 4.5); ctx.lineTo(-12, 4.5);
+        ctx.stroke();
+      }
+      ctx.fillStyle = col('#c4c8c1'); poly(ctx, [6, -2.4, 6, 2.4, -11, 3, -11, -3]); ctx.fill();
+      ctx.fillStyle = col('#0e1014');
+      ctx.fillRect(7.2, -3.2, 2.2, 1.9); ctx.fillRect(7.2, -0.95, 2.2, 1.9); ctx.fillRect(7.2, 1.3, 2.2, 1.9);
+      if (!hit) { ctx.fillStyle = 'rgba(160,200,230,0.5)'; ctx.fillRect(8.6, -3, 0.6, 1.5); ctx.fillRect(8.6, -0.75, 0.6, 1.5); ctx.fillRect(8.6, 1.5, 0.6, 1.5); }
+      for (const [px, py] of NASA_RCS) { ctx.fillStyle = col('#3a3e46'); ctx.fillRect(px - 1.6, py - 1.6, 3.2, 3.2); }
+      ctx.fillStyle = col('#e8742a');
+      ctx.fillRect(-11.6, -9, 1.6, 2.4); ctx.fillRect(-11.6, 6.6, 1.6, 2.4);
+      ctx.restore();
+    }
+  };
+
+  // 4. 스타파이터풍: 긴 기수 + 후퇴익 + 날개에 붙은 엔진 2기 + 날개 끝 레이저포.
+  // 색 바랜 금속 몸체에 빨간 띠, 엔진은 붉은빛
+  const SF_FUSE = [21, 0, 15, -2.2, 3, -3.2, -10, -3.4, -14, -2, -14, 2, -10, 3.4, 3, 3.2, 15, 2.2];
+  const SF_WING_L = [3, -3, -4, -16.5, -10, -17.5, -12, -3];
+  const SF_WING_R = [3, 3, -4, 16.5, -10, 17.5, -12, 3];
+  const SF_ENG = [[-15, -8], [-15, 8]];
+  const SF_RCS = [[12, -2.5], [12, 2.5], [-9, -16], [-9, 16]];
+  const SKIN_STAR = {
+    name: '스타파이터풍',
+    shadow(ctx) {
+      poly(ctx, SF_WING_L); ctx.fill(); poly(ctx, SF_WING_R); ctx.fill(); poly(ctx, SF_FUSE); ctx.fill();
+      ctx.fillRect(-15, -10.2, 16, 4.4); ctx.fillRect(-15, 5.8, 16, 4.4);
+    },
+    draw(ctx, S) {
+      const { p, col, hit } = S;
+      const f = forward(S), eng = p.boosting ? 0.7 + 0.6 * f : f;
+      if (eng > 0.05) plume(ctx, S, SF_ENG, eng * 15, 2.4, 'rgba(255,96,80,0.55)', 'rgba(255,226,214,0.95)');
+      puffs(ctx, S, SF_RCS, '210,230,255', 0.8);
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET * S.roll);
+      // 날개 끝 레이저포
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = col('#3b3936'); ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-9, -17); ctx.lineTo(-2, -17); ctx.moveTo(-9, 17); ctx.lineTo(-2, 17); ctx.stroke();
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-2, -17); ctx.lineTo(4, -17); ctx.moveTo(-2, 17); ctx.lineTo(4, 17); ctx.stroke();
+      ctx.fillStyle = '#ff6a5a'; ctx.fillRect(3.6, -17.6, 1.2, 1.2); ctx.fillRect(3.6, 16.4, 1.2, 1.2);
+      // 날개
+      ctx.fillStyle = col('#bdb7a9'); poly(ctx, SF_WING_L); ctx.fill(); poly(ctx, SF_WING_R); ctx.fill();
+      ctx.fillStyle = col('#a39d90');
+      poly(ctx, [-6, -3, -9.6, -14.5, -11, -14.8, -12, -3]); ctx.fill();
+      poly(ctx, [-6, 3, -9.6, 14.5, -11, 14.8, -12, 3]); ctx.fill();
+      // 빨간 띠
+      ctx.fillStyle = col('#b8342c');
+      poly(ctx, [-1.2, -10, -2.6, -13, -5.6, -13.4, -4.4, -10.3]); ctx.fill();
+      poly(ctx, [-1.2, 10, -2.6, 13, -5.6, 13.4, -4.4, 10.3]); ctx.fill();
+      // 엔진 나셀
+      for (const [, ey] of SF_ENG) {
+        ctx.fillStyle = col('#8d887e'); ctx.fillRect(-15, ey - 2.2, 16, 4.4);
+        ctx.fillStyle = col('#6f6b63'); ctx.fillRect(-15, ey + 0.6, 16, 1.6);
+        ctx.fillStyle = col('#2a2826'); ctx.fillRect(0, ey - 2.2, 1.4, 4.4);
+        ctx.fillStyle = hit ? '#fff' : (eng > 0.05 ? '#ffb3a6' : '#7a2c26'); ctx.fillRect(-15.6, ey - 1.6, 1.2, 3.2);
+      }
+      // 몸통
+      ctx.fillStyle = col('#d3cdbf'); poly(ctx, SF_FUSE); ctx.fill();
+      ctx.fillStyle = col('#b8342c'); poly(ctx, [15, -2.2, 17.5, -1.6, 17.5, 1.6, 15, 2.2]); ctx.fill();
+      ctx.fillStyle = col('#9e988b'); poly(ctx, [-4, -3.3, -10, -3.4, -14, -2, -14, 2, -10, 3.4, -4, 3.3]); ctx.fill();
+      if (!hit) {
+        // 낡은 흔적과 패널 선
+        ctx.fillStyle = 'rgba(70,58,46,0.28)';
+        ctx.fillRect(-7, -12, 2.4, 1.4); ctx.fillRect(-8.5, 8, 2, 1.2); ctx.fillRect(7, -1.6, 2.6, 1); ctx.fillRect(-11, 13, 1.6, 1.4);
+        ctx.strokeStyle = 'rgba(50,46,40,0.4)'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(10, -2.6); ctx.lineTo(10, 2.6); ctx.moveTo(-4, -3.3); ctx.lineTo(-4, 3.3); ctx.stroke();
+      }
+      // 조종석
+      ctx.fillStyle = col('#1c2a35'); ctx.beginPath(); ctx.ellipse(4, 0, 4.4, 2.3, 0, 0, TAU); ctx.fill();
+      if (!hit) {
+        ctx.strokeStyle = 'rgba(200,196,184,0.7)'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(5.5, -2.1); ctx.lineTo(5.5, 2.1); ctx.moveTo(2.6, -2.1); ctx.lineTo(2.6, 2.1); ctx.stroke();
+        ctx.fillStyle = 'rgba(170,215,240,0.6)'; ctx.beginPath(); ctx.ellipse(6.6, -0.8, 1.1, 0.6, 0, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+  };
+
+  const SKINS = [SKIN_JET, SKIN_GUNSHIP, SKIN_NASA, SKIN_STAR];
+  let skinIx = 2, skinMsgAt = -1e9;
+  try { const s = parseInt(localStorage.getItem('ace.skin'), 10); if (s >= 0 && s < SKINS.length) skinIx = s; } catch (e) { /* 저장 안 되는 환경 */ }
+  R.skinCount = SKINS.length;
+  R.skinIndex = () => skinIx;
+  R.skinName = () => SKINS[skinIx].name;
+  R.cycleSkin = function (d) {
+    skinIx = (skinIx + d + SKINS.length) % SKINS.length;
+    skinMsgAt = performance.now();
+    try { localStorage.setItem('ace.skin', String(skinIx)); } catch (e) { /* 저장 안 되는 환경 */ }
+  };
 
   let view = null;
   const inView = (x, y, m) => x > view.x0 - m && x < view.x1 + m && y > view.y0 - m && y < view.y1 + m;
@@ -32,84 +254,32 @@
 
     const ca = Math.cos(p.a), sa = Math.sin(p.a);
 
+    const skin = SKINS[skinIx], hit = p.flash > 0;
+    const S = {
+      p, ca, sa, roll, hit,
+      col: (c) => hit ? '#fff' : c,
+      toW: (px, py) => [p.x + (ca * px - sa * py * roll) * JET, p.y + (sa * px + ca * py * roll) * JET]
+    };
+
     // 그림자
     ctx.save();
     ctx.translate(p.x + SH.x, p.y + SH.y); ctx.rotate(p.a); ctx.scale(JET * 0.9, JET * 0.9 * roll);
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    poly(ctx, SHIP_HULL); ctx.fill();
+    skin.shadow(ctx);
     ctx.restore();
 
-    const hit = p.flash > 0;
-    const toW = (px, py) => [p.x + (ca * px - sa * py * roll) * JET, p.y + (sa * px + ca * py * roll) * JET];
+    skin.draw(ctx, S);
 
-    // 주 엔진: 미는 방향의 기수 성분만큼, 부스터면 길게. 키를 안 누르면 약하게 (천천히 떠가는 중)
-    const fwd = p.moving ? Math.max(0, p.moveX * ca + p.moveY * sa) : 0.25;
-    const eng = p.boosting ? 0.7 + 0.6 * fwd : fwd;
-    if (eng > 0.05) {
-      for (const [ex, ey] of SHIP_ENG) {
-        const [wx, wy] = toW(ex, ey), len = (eng * 16 + Math.random() * 4 * eng) * JET, w = 2.6 * JET;
-        const nx = -sa, ny = ca;
-        ctx.fillStyle = p.boosting ? 'rgba(150,200,255,0.55)' : 'rgba(120,190,255,0.45)';
-        poly(ctx, [wx + nx * w, wy + ny * w, wx - ca * len, wy - sa * len, wx - nx * w, wy - ny * w]); ctx.fill();
-        ctx.fillStyle = 'rgba(235,248,255,0.95)';
-        poly(ctx, [wx + nx * w * 0.5, wy + ny * w * 0.5, wx - ca * len * 0.55, wy - sa * len * 0.55, wx - nx * w * 0.5, wy - ny * w * 0.5]); ctx.fill();
-      }
+    // [ ] 로 기체를 바꾼 직후 잠깐 이름 표시
+    const since = performance.now() - skinMsgAt;
+    if (since < 1600) {
+      ctx.globalAlpha = Math.min(1, (1600 - since) / 400);
+      ctx.font = '700 15px ' + FONT; ctx.textAlign = 'center';
+      const txt = '[ ' + skin.name + ' ' + (skinIx + 1) + '/' + SKINS.length + ' ]';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(txt, p.x + 1, p.y - 45);
+      ctx.fillStyle = '#ffe066'; ctx.fillText(txt, p.x, p.y - 46);
+      ctx.globalAlpha = 1;
     }
-
-    // 자세제어(RCS) 분사: 움직이는 반대쪽으로 짧은 흰 가스. 그쪽을 향한 분사구일수록 진하게.
-    if (p.moving) {
-      const tx = -p.moveX, ty = -p.moveY, nx = -ty, ny = tx;
-      for (const [px, py] of SHIP_RCS) {
-        const ol = Math.hypot(px, py);
-        const face = ((ca * px - sa * py) / ol) * tx + ((sa * px + ca * py) / ol) * ty;
-        if (face < 0.05) continue;
-        const [wx, wy] = toW(px, py);
-        const len = (p.boosting ? 13 : 9) * (0.5 + 0.5 * face) * JET * (0.8 + Math.random() * 0.4);
-        for (let k = 0; k < 3; k++) {
-          const d = len * (0.3 + k * 0.3), spread = (k - 1) * 0.9 + (Math.random() - 0.5);
-          ctx.fillStyle = 'rgba(240,244,250,' + (0.55 - k * 0.15) * face + ')';
-          circle(ctx, wx + tx * d + nx * spread, wy + ty * d + ny * spread, (1.3 + k * 1.1) * JET); ctx.fill();
-        }
-      }
-    }
-
-    // 몸체
-    ctx.save();
-    ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET * roll);
-    const col = (c) => hit ? '#fff' : c;
-    // 쌍포 (앞쪽 내열판 밑에서 짧게 튀어나옴)
-    ctx.strokeStyle = col('#2a2d33'); ctx.lineWidth = 1.8; ctx.lineCap = 'butt';
-    ctx.beginPath(); ctx.moveTo(12, -6); ctx.lineTo(19, -6); ctx.moveTo(12, 6); ctx.lineTo(19, 6); ctx.stroke();
-    ctx.fillStyle = '#fff3b0'; ctx.fillRect(18.4, -6.9, 1.4, 1.8); ctx.fillRect(18.4, 5.1, 1.4, 1.8);
-    // 주 엔진 노즐
-    for (const [ex, ey] of SHIP_ENG) { ctx.fillStyle = col('#24272d'); ctx.fillRect(ex - 2, ey - 2.6, 3, 5.2); }
-    // 몸통: 무광 흰 패널
-    ctx.fillStyle = col('#d8dbd5'); poly(ctx, SHIP_HULL); ctx.fill();
-    // 뒤쪽 회색 패널 (명암)
-    ctx.fillStyle = col('#aeb2ab'); poly(ctx, [-2, -11.2, -7, -12.5, -12, -9.5, -12, 9.5, -7, 12.5, -2, 11.2]); ctx.fill();
-    // 앞쪽 검은 내열판 (앞 가장자리)
-    ctx.fillStyle = col('#1d1f24'); poly(ctx, [15, -3.5, 15, 3.5, 7, 10, 5, 8, 11.5, 2.6, 11.5, -2.6, 5, -8, 7, -10]); ctx.fill();
-    // 패널 선
-    if (!hit) {
-      ctx.strokeStyle = 'rgba(40,44,52,0.45)'; ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.moveTo(5, -8); ctx.lineTo(-2, -11.2); ctx.moveTo(5, 8); ctx.lineTo(-2, 11.2);
-      ctx.moveTo(-2, -11.2); ctx.lineTo(-2, 11.2); ctx.moveTo(-7, -12.5); ctx.lineTo(-7, 12.5);
-      ctx.moveTo(4, -4.5); ctx.lineTo(-12, -4.5); ctx.moveTo(4, 4.5); ctx.lineTo(-12, 4.5);
-      ctx.stroke();
-    }
-    // 가운데 등줄기
-    ctx.fillStyle = col('#c4c8c1'); poly(ctx, [6, -2.4, 6, 2.4, -11, 3, -11, -3]); ctx.fill();
-    // 창문 띠 (검은 사각 창 3개)
-    ctx.fillStyle = col('#0e1014');
-    ctx.fillRect(7.2, -3.2, 2.2, 1.9); ctx.fillRect(7.2, -0.95, 2.2, 1.9); ctx.fillRect(7.2, 1.3, 2.2, 1.9);
-    if (!hit) { ctx.fillStyle = 'rgba(160,200,230,0.5)'; ctx.fillRect(8.6, -3, 0.6, 1.5); ctx.fillRect(8.6, -0.75, 0.6, 1.5); ctx.fillRect(8.6, 1.5, 0.6, 1.5); }
-    // 자세제어 분사구 블록
-    for (const [px, py] of SHIP_RCS) { ctx.fillStyle = col('#3a3e46'); ctx.fillRect(px - 1.6, py - 1.6, 3.2, 3.2); }
-    // 뒤쪽 주황 경고 표시 (앞뒤 구분용)
-    ctx.fillStyle = col('#e8742a');
-    ctx.fillRect(-11.6, -9, 1.6, 2.4); ctx.fillRect(-11.6, 6.6, 1.6, 2.4);
-    ctx.restore();
 
     if (p.shield > 0.5) {
       const a = p.shieldFlash > 0 ? 0.85 : 0.12 + 0.2 * (p.shield / p.maxShield);

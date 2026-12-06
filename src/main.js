@@ -58,6 +58,8 @@
     if (e.repeat) return;
     switch (e.code) {
       case 'Space': e.preventDefault(); G.roll(); break;
+      case 'BracketLeft': R.cycleSkin(-1); break;
+      case 'BracketRight': R.cycleSkin(1); break;
       case 'KeyQ': case 'KeyL': G.fireMissile(); break;
       case 'Digit1': case 'Numpad1': G.choose(0); break;
       case 'Digit2': case 'Numpad2': G.choose(1); break;
@@ -103,6 +105,7 @@
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐</td></tr>' +
+      '<tr><th>기체 모양</th><td>[ 또는 ] — 디자인 바꾸기 (성능은 같음)</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
