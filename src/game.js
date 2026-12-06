@@ -7,6 +7,7 @@
   const G = window.G = {
     state: 'title',            // title | playing | levelup | paused | dead | clear
     input: { gun: false, bomb: false, boost: false, left: false, right: false },
+    mouse: { has: false, sx: 0, sy: 0, x: 0, y: 0 },   // 측면 기동 조준용 (화면 좌표 sx/sy, 월드 좌표 x/y)
     view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
     choiceVer: 0
   };
@@ -342,9 +343,13 @@
     if (G.outside) {
       p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), turn * dt);
     } else if (!p.strafing) {
-      // 조향은 키보드 전용 (마우스 조향은 꺼 둠). 측면 기동 중에는 기수 고정
+      // 평소 조향은 키보드 전용
       if (I.left) p.a -= turn * dt;
       if (I.right) p.a += turn * dt;
+    } else if (SF.mouseAim && G.mouse.has) {
+      // 측면 기동 중: 기수가 마우스 커서를 향함 (A/D 는 기수 기준 좌우 이동이라, 적을 겨눈 채 돌며 쏠 수 있음)
+      const dx = G.mouse.x - p.x, dy = G.mouse.y - p.y;
+      if (dx * dx + dy * dy > 400) p.a = U.turnToward(p.a, Math.atan2(dy, dx), SF.aimTurn * dt);
     }
     p.boosting = I.boost && !p.strafing;
 
@@ -844,5 +849,8 @@
     const tx = p.x + Math.cos(p.a) * C.view.lookAhead, ty = p.y + Math.sin(p.a) * C.view.lookAhead;
     const k = Math.min(1, realDt * 5);
     G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
+    const v = G.view;
+    G.mouse.x = G.cam.x + (G.mouse.sx - v.w / 2) / v.zoom;
+    G.mouse.y = G.cam.y + (G.mouse.sy - v.h / 2) / v.zoom;
   };
 })();

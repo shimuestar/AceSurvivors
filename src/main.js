@@ -15,7 +15,12 @@
   window.addEventListener('resize', resize);
 
   // ---------------------------------------------------------------- 입력
-  // 조향은 키보드 전용입니다. 마우스는 버튼(발사)만 쓰고, 위치는 조향에 쓰지 않습니다.
+  // 평소 조향은 키보드 전용입니다. 마우스 위치는 측면 기동(S) 중 조준에만 씁니다.
+  cv.addEventListener('mousemove', (e) => {
+    const r = cv.getBoundingClientRect();
+    G.mouse.sx = (e.clientX - r.left) * G.view.dpr; G.mouse.sy = (e.clientY - r.top) * G.view.dpr; G.mouse.has = true;
+  });
+  cv.addEventListener('mouseleave', () => { G.mouse.has = false; });
   // 게임이 다른 페이지 안(iframe)에 들어 있으면 클릭해야 키보드 입력이 게임으로 옵니다.
   // 클릭의 기본 동작(포커스 이동)을 막지 않고, 캔버스에 직접 포커스를 줍니다.
   function focusGame() {
@@ -96,7 +101,7 @@
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 (또는 W / ↑)</td></tr>' +
-      '<tr><th>측면 기동</th><td>S 유지 — 속도가 줄고 A / D 로 옆으로 이동, 기수는 고정. 시간 제한 없음</td></tr>' +
+      '<tr><th>측면 기동</th><td>S 유지 — 속도가 줄고 A / D 로 옆으로 이동, 기수는 마우스 커서를 향함. 시간 제한 없음</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +

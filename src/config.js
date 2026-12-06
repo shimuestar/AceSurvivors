@@ -39,7 +39,8 @@ window.CFG = {
   // forwardMul: 전진 속도 배율, speed: 좌우 이동 속도, accel: 속도가 바뀌는 빠르기
   // unlimited: true 면 게이지 없이 무한. false 면 아래 게이지 규칙 적용
   // time: 게이지(초), regen: 초당 회복, regenDelay: 놓은 뒤 회복 시작까지, minStart: 다시 켜려면 필요한 최소 게이지
-  strafe: { enabled: true, unlimited: true, forwardMul: 0.2, speed: 240, accel: 1300, time: 3, regen: 0.8, regenDelay: 0.6, minStart: 0.6 },
+  // mouseAim: 측면 기동 중 기수가 마우스 커서를 향함. aimTurn: 그때 기수가 도는 빠르기(라디안/초)
+  strafe: { enabled: true, unlimited: true, mouseAim: true, aimTurn: 7, forwardMul: 0.2, speed: 240, accel: 1300, time: 3, regen: 0.8, regenDelay: 0.6, minStart: 0.6 },
 
   // 기본 무기: 기관포 - 공중 전용. auto: true 면 버튼 없이 계속 자동 발사
   // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. 0 이면 끔. assistTurn: 날아가는 탄의 보정 선회력

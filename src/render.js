@@ -289,6 +289,17 @@
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAirShadow(ctx, e);
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAir(ctx, e);
 
+    // 측면 기동 중 마우스 조준점: 기수가 향하는 곳
+    if (p.strafing && C.strafe.mouseAim && G.mouse.has) {
+      const mx = G.mouse.x, my = G.mouse.y;
+      ctx.strokeStyle = 'rgba(159,240,255,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 8]);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mx, my); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = '#9ff0ff'; ctx.lineWidth = 2;
+      circle(ctx, mx, my, 10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx - 16, my); ctx.lineTo(mx - 6, my); ctx.moveTo(mx + 6, my); ctx.lineTo(mx + 16, my);
+      ctx.moveTo(mx, my - 16); ctx.lineTo(mx, my - 6); ctx.moveTo(mx, my + 6); ctx.lineTo(mx, my + 16); ctx.stroke();
+    }
+
     // 미사일이 노릴 대상 (L 을 누르면 여기로 감): 노란 마름모
     const ml = p.mslLock;
     if (ml && !ml.dead) {
@@ -404,9 +415,9 @@
     label(ctx, '롤  Space', 18, by - 2, 12, '#7dfcff');
     bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
     if (C.strafe.enabled && !(G.test && G.test.noStrafe)) {
-      label(ctx, '측면 기동  S', 18, by + 18, 12, p.strafeLock && !p.strafing ? '#7f8fb0' : '#9ff0ff');
-      if (C.strafe.unlimited) label(ctx, p.strafing ? '사용 중' : '무한', 132, by + 18, 12, p.strafing ? '#ffffff' : '#9ff0ff');
-      else bar(ctx, 132, by + 10, 70, 5, p.strafeG / C.strafe.time, p.strafing ? '#ffffff' : p.strafeLock ? '#55607a' : '#9ff0ff');
+      label(ctx, '측면 기동  S + 마우스', 18, by + 18, 12, p.strafeLock && !p.strafing ? '#7f8fb0' : '#9ff0ff');
+      if (C.strafe.unlimited) label(ctx, p.strafing ? '사용 중' : '무한', 160, by + 18, 12, p.strafing ? '#ffffff' : '#9ff0ff');
+      else bar(ctx, 160, by + 10, 70, 5, p.strafeG / C.strafe.time, p.strafing ? '#ffffff' : p.strafeLock ? '#55607a' : '#9ff0ff');
     }
 
     // 화면 밖 목표 표시
