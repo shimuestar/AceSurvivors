@@ -119,11 +119,11 @@
     const fl = e.flash > 0;
     ctx.save(); ctx.translate(e.x, e.y);
     if (e.type === 'swarm') {
-      ctx.rotate(e.a);
+      ctx.rotate(e.a); ctx.scale(e.r / 11, e.r / 11);   // 도형은 반경 11 기준, config 의 r 에 맞춰 확대
       ctx.fillStyle = fl ? '#fff' : '#c94fd8'; poly(ctx, [13, 0, -8, -9, -4, 0, -8, 9]); ctx.fill();
       ctx.fillStyle = '#ffe0ff'; circle(ctx, 3, 0, 2.2); ctx.fill();
     } else if (e.type === 'shooter') {
-      ctx.rotate(e.a);
+      ctx.rotate(e.a); ctx.scale(e.r / 14, e.r / 14);   // 도형은 반경 14 기준
       ctx.fillStyle = fl ? '#fff' : '#7b3fa6'; poly(ctx, [16, 0, 0, -13, -14, -8, -8, 0, -14, 8, 0, 13]); ctx.fill();
       ctx.fillStyle = fl ? '#fff' : '#ff9f43'; circle(ctx, 2, 0, 4.5); ctx.fill();
     } else if (e.type === 'boss') {

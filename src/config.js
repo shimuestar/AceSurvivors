@@ -56,8 +56,9 @@ window.CFG = {
   },
 
   enemy: {
-    swarm:   { hp: 14, r: 11, speed: 135, turn: 2.0, touch: 8, xp: 1 },
-    shooter: { hp: 36, r: 14, speed: 110, turn: 1.6, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
+    // 1스테이지 일반 공중 적은 기관포(피해 6) 한 발에 죽습니다: hp 를 6 이하로 유지
+    swarm:   { hp: 5, r: 13, speed: 135, turn: 2.0, touch: 8, xp: 1 },
+    shooter: { hp: 6, r: 16, speed: 110, turn: 1.6, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, dmg: 9, xp: 4 },
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 270, xp: 18 },
