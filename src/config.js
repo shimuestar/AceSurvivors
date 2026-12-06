@@ -15,10 +15,16 @@ window.CFG = {
   },
 
   player: {
-    speed: 250,           // 순항 속도 (항상 전진)
-    boostMul: 1.6,        // 부스터 속도 배율
+    // 비행: W 로 전진, S 로 감속·정지. A/D 는 좌우 분사 — 빠를수록 선회, 느릴수록 옆으로 이동
+    speed: 250,           // W 를 누를 때의 순항 속도
+    boostMul: 1.6,        // 부스터(Shift) 속도 배율
     boostTurn: 0.7,       // 부스터 중 선회력 배율
-    turnRate: 3.0,        // 선회력 (라디안/초)
+    turnRate: 3.0,        // 순항 속도일 때 선회력 (라디안/초). 느려질수록 비례해서 줄어듦
+    thrust: 500,          // W 가속 (초당 속도 증가)
+    drag: 110,            // W 를 떼면 서서히 느려지는 정도 (초당 속도 감소)
+    brake: 900,           // S 감속 (초당 속도 감소). 0 까지 줄어 제자리에 멈춤
+    sideSpeed: 230,       // 멈춰 있을 때 A/D 좌우 이동 속도. 빠를수록 비례해서 줄어듦
+    sideAccel: 1300,      // 좌우 이동 속도가 바뀌는 빠르기
     hp: 100,
     shield: 50,
     shieldDelay: 4,       // 피격 후 쉴드 재충전 시작까지 대기
@@ -34,13 +40,6 @@ window.CFG = {
     counterWindow: 2.5,   // 반격(무료 3연발) 가능 시간
     magnet: 110           // 경험치 수집 반경
   },
-
-  // 측면 기동 (S 유지): 전진이 느려지고 A/D 가 좌우 이동이 됨. 기수는 그 방향에 고정
-  // forwardMul: 전진 속도 배율, speed: 좌우 이동 속도, accel: 속도가 바뀌는 빠르기
-  // unlimited: true 면 게이지 없이 무한. false 면 아래 게이지 규칙 적용
-  // time: 게이지(초), regen: 초당 회복, regenDelay: 놓은 뒤 회복 시작까지, minStart: 다시 켜려면 필요한 최소 게이지
-  // mouseAim: 측면 기동 중 기수가 마우스 커서를 향함. aimTurn: 그때 기수가 도는 빠르기(라디안/초)
-  strafe: { enabled: true, unlimited: true, mouseAim: true, aimTurn: 7, forwardMul: 0.2, speed: 240, accel: 1300, time: 3, regen: 0.8, regenDelay: 0.6, minStart: 0.6 },
 
   // 기본 무기: 기관포 - 공중 전용. auto: true 면 버튼 없이 계속 자동 발사
   // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. 0 이면 끔. assistTurn: 날아가는 탄의 보정 선회력

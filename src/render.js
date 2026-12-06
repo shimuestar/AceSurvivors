@@ -35,16 +35,17 @@
 
     ctx.save();
     ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET);
-    const fl = (p.boosting ? 24 : p.strafing ? 4 : 10) + Math.random() * 6;
+    // 주 엔진: 가속 중에는 길게, 그냥 날 때는 짧게, 멈춰 있으면 거의 꺼짐
+    const fl = (p.boosting ? 24 : p.thrusting ? 12 : p.fwd > 20 ? 5 : 2) + Math.random() * (p.thrusting ? 6 : 2);
     ctx.fillStyle = p.boosting ? '#ffe08a' : '#ff9f43';
     poly(ctx, [-14, -3, -14 - fl, 0, -14, 3]); ctx.fill();
     if (Math.abs(p.lat) > 25) {
       // 옆으로 미는 분사: 움직이는 방향의 반대쪽 옆구리에서 나옴 (+y 가 기체 오른쪽)
-      const s = p.lat > 0 ? -1 : 1, sl = 7 + Math.random() * 7 * Math.min(1, Math.abs(p.lat) / C.strafe.speed);
+      const s = p.lat > 0 ? -1 : 1, sl = 7 + Math.random() * 7 * Math.min(1, Math.abs(p.lat) / C.player.sideSpeed);
       ctx.fillStyle = '#9ff0ff';
       poly(ctx, [-3, s * 6, 0, s * (6 + sl), 3, s * 6]); ctx.fill();
     }
-    if (p.strafing && p.fwd < C.player.speed * 0.6) {
+    if (p.braking && p.fwd > 5) {
       // 감속 분사: 기수 앞 양쪽
       ctx.fillStyle = 'rgba(160,240,255,0.8)';
       poly(ctx, [12, -4, 16 + Math.random() * 5, -6, 12, -2]); ctx.fill();
@@ -289,17 +290,6 @@
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAirShadow(ctx, e);
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAir(ctx, e);
 
-    // 측면 기동 중 마우스 조준점: 기수가 향하는 곳
-    if (p.strafing && C.strafe.mouseAim && G.mouse.has) {
-      const mx = G.mouse.x, my = G.mouse.y;
-      ctx.strokeStyle = 'rgba(159,240,255,0.35)'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 8]);
-      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(mx, my); ctx.stroke(); ctx.setLineDash([]);
-      ctx.strokeStyle = '#9ff0ff'; ctx.lineWidth = 2;
-      circle(ctx, mx, my, 10); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(mx - 16, my); ctx.lineTo(mx - 6, my); ctx.moveTo(mx + 6, my); ctx.lineTo(mx + 16, my);
-      ctx.moveTo(mx, my - 16); ctx.lineTo(mx, my - 6); ctx.moveTo(mx, my + 6); ctx.lineTo(mx, my + 16); ctx.stroke();
-    }
-
     // 미사일이 노릴 대상 (L 을 누르면 여기로 감): 노란 마름모
     const ml = p.mslLock;
     if (ml && !ml.dead) {
@@ -414,11 +404,11 @@
     }
     label(ctx, '롤  Space', 18, by - 2, 12, '#7dfcff');
     bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
-    if (C.strafe.enabled && !(G.test && G.test.noStrafe)) {
-      label(ctx, '측면 기동  S + 마우스', 18, by + 18, 12, p.strafeLock && !p.strafing ? '#7f8fb0' : '#9ff0ff');
-      if (C.strafe.unlimited) label(ctx, p.strafing ? '사용 중' : '무한', 160, by + 18, 12, p.strafing ? '#ffffff' : '#9ff0ff');
-      else bar(ctx, 160, by + 10, 70, 5, p.strafeG / C.strafe.time, p.strafing ? '#ffffff' : p.strafeLock ? '#55607a' : '#9ff0ff');
-    }
+    // 속도계: 순항 속도까지 채우면 막대 끝 (부스터는 흰색으로 넘침)
+    const P = C.player, spd = p.fwd / P.speed;
+    label(ctx, '속도  W ▲ S ▼', 18, by + 18, 12, p.braking ? '#ffb27a' : p.thrusting ? '#9ff0ff' : '#c8dafc');
+    bar(ctx, 132, by + 10, 70, 5, Math.min(1, spd), p.boosting ? '#ffffff' : p.braking ? '#ffb27a' : '#9ff0ff');
+    label(ctx, p.fwd < 8 ? '정지 — A / D 옆 이동' : String(Math.round(p.fwd)), 210, by + 18, 11, p.fwd < 8 ? '#ffb27a' : '#c8dafc');
 
     // 화면 밖 목표 표시
     for (const e of G.enemies) {

@@ -31,11 +31,11 @@ const shot = async (name) => { if (shotDir) await page.screenshot({ path: path.j
 await shot('01-title');
 
 await page.keyboard.press('Enter');
-await page.keyboard.down('KeyJ');
+await page.keyboard.down('KeyW');
 await page.keyboard.down('KeyD');
 await page.waitForTimeout(1500);
 await page.keyboard.up('KeyD');
-await page.keyboard.up('KeyJ');
+await page.keyboard.up('KeyW');
 await shot('02-start');
 
 // 봇: 가장 가까운 둥지(없으면 보스)로 날아가 폭격하고, 탄이 가까우면 롤, 반격 기회엔 미사일.
@@ -58,7 +58,7 @@ const result = await page.evaluate(async ({ god }) => {
       const want = Math.atan2(tgt.y - p.y, tgt.x - p.x), diff = U.angDiff(p.a, want);
       I.left = diff < -0.05; I.right = diff > 0.05;
     }
-    I.gun = true; I.bomb = true;
+    I.gun = true; I.bomb = true; I.thrust = true;
     if (f % 45 === 0 || p.counterT > 0) G.fireMissile();
     for (const b of G.ebullets) if (U.dist(b.x, b.y, p.x, p.y) < 26) { G.roll(); break; }
     for (const m of G.emissiles) if (m.homing && U.dist(m.x, m.y, p.x, p.y) < 40) { G.roll(); break; }
