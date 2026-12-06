@@ -15,10 +15,15 @@
 
   // ---------------------------------------------------------------- 입력
   // 조향은 키보드 전용입니다. 마우스는 버튼(발사)만 쓰고, 위치는 조향에 쓰지 않습니다.
+  // 게임이 다른 페이지 안(iframe)에 들어 있으면 클릭해야 키보드 입력이 게임으로 옵니다.
+  // 클릭의 기본 동작(포커스 이동)을 막지 않고, 캔버스에 직접 포커스를 줍니다.
+  function focusGame() {
+    try { window.focus(); cv.focus({ preventScroll: true }); } catch (err) { /* 무시 */ }
+  }
   cv.addEventListener('mousedown', (e) => {
+    focusGame();
     if (e.button === 0) I.gun = true;
     if (e.button === 2) I.bomb = true;
-    e.preventDefault();
   });
   window.addEventListener('mouseup', (e) => {
     if (e.button === 0) I.gun = false;
@@ -50,7 +55,7 @@
       case 'Enter': if (G.state === 'title') G.start(); break;
       case 'KeyR': if (G.state === 'dead' || G.state === 'clear') G.start(); break;
       case 'KeyP': case 'Escape':
-        if (G.state === 'playing') G.state = 'paused';
+        if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
         else if (G.state === 'paused') G.state = 'playing';
         break;
     }
@@ -94,12 +99,16 @@
             '<span class="lv">' + (lv === 0 ? '신규' : 'Lv ' + lv + ' → ' + (lv + 1)) + '</span></button>';
         }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3</p></div>';
     },
-    paused: () => '<div class="panel"><h2>일시정지</h2><p class="hint">P 로 계속</p></div>',
+    paused: () => '<div class="panel"><h2>일시정지</h2>' +
+      (G.pauseWhy === 'focus' ? '<p class="goal">키보드 입력이 게임 밖으로 나갔습니다.<br>아래 버튼이나 게임 화면을 클릭하면 계속됩니다.</p>' : '') +
+      '<button class="btn" data-act="resume">계속하기 (클릭 또는 P)</button></div>',
     dead: () => '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + '<button class="btn" data-act="start">다시 출격 (R)</button></div>',
     clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + '<button class="btn" data-act="start">다시 하기 (R)</button></div>'
   };
 
   ov.addEventListener('click', (e) => {
+    focusGame();
+    if (G.state === 'paused') { G.state = 'playing'; return; }   // 일시정지 화면은 어디를 눌러도 계속
     const t = e.target.closest('[data-act],[data-card]');
     if (!t) return;
     if (t.dataset.act === 'start') G.start();
@@ -108,7 +117,7 @@
 
   let shown = '';
   function syncOverlay() {
-    const key = G.state + ':' + G.choiceVer;
+    const key = G.state + ':' + G.choiceVer + ':' + (G.state === 'paused' ? G.pauseWhy : '');
     if (key === shown) return;
     shown = key;
     const make = screens[G.state];
@@ -125,6 +134,8 @@
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    // 키보드 포커스를 잃으면(채팅창 등) 조작 불능 상태로 맞지 않도록 자동 일시정지
+    if (G.state === 'playing' && !document.hasFocus()) { G.state = 'paused'; G.pauseWhy = 'focus'; }
     G.updateCamera(dt);
     G.update(dt);
     R.draw(ctx);
