@@ -1,0 +1,141 @@
+// 입력, 화면 크기, 메인 루프, 오버레이(시작/레벨업/결과) 화면
+(function () {
+  'use strict';
+  const G = window.G, R = window.R, C = window.CFG;
+  const cv = document.getElementById('game'), ctx = cv.getContext('2d'), ov = document.getElementById('overlay');
+  const I = G.input;
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = window.innerWidth, h = window.innerHeight;
+    cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
+    G.view = { w: cv.width, h: cv.height, dpr, zoom: Math.min(cv.height / C.view.height, cv.width / 1040) };
+  }
+  window.addEventListener('resize', resize);
+
+  // ---------------------------------------------------------------- 입력
+  cv.addEventListener('mousemove', (e) => {
+    G.mouse.sx = e.clientX * G.view.dpr; G.mouse.sy = e.clientY * G.view.dpr; I.mode = 'mouse';
+  });
+  cv.addEventListener('mousedown', (e) => {
+    if (e.button === 0) I.gun = true;
+    if (e.button === 2) I.bomb = true;
+    e.preventDefault();
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) I.gun = false;
+    if (e.button === 2) I.bomb = false;
+  });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.left = I.right = false; });
+
+  function setKey(code, down) {
+    switch (code) {
+      case 'KeyA': case 'ArrowLeft': I.left = down; if (down) I.mode = 'keys'; return true;
+      case 'KeyD': case 'ArrowRight': I.right = down; if (down) I.mode = 'keys'; return true;
+      case 'ShiftLeft': case 'ShiftRight': I.boost = down; return true;
+      case 'KeyJ': I.gun = down; return true;
+      case 'KeyK': I.bomb = down; return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (setKey(e.code, true)) { e.preventDefault(); return; }
+    if (e.repeat) return;
+    switch (e.code) {
+      case 'Space': e.preventDefault(); G.roll(); break;
+      case 'KeyQ': case 'KeyL': G.fireMissile(); break;
+      case 'Digit1': case 'Numpad1': G.choose(0); break;
+      case 'Digit2': case 'Numpad2': G.choose(1); break;
+      case 'Digit3': case 'Numpad3': G.choose(2); break;
+      case 'Enter': if (G.state === 'title') G.start(); break;
+      case 'KeyR': if (G.state === 'dead' || G.state === 'clear') G.start(); break;
+      case 'KeyP': case 'Escape':
+        if (G.state === 'playing') G.state = 'paused';
+        else if (G.state === 'paused') G.state = 'playing';
+        break;
+    }
+  });
+  window.addEventListener('keyup', (e) => { setKey(e.code, false); });
+
+  // ---------------------------------------------------------------- 오버레이
+  const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+
+  function stats() {
+    const p = G.player;
+    return '<div class="stats">' +
+      '<span>시간 <b>' + mmss(G.t) + '</b></span>' +
+      '<span>레벨 <b>' + p.level + '</b></span>' +
+      '<span>격추 <b>' + p.kills + '</b></span>' +
+      '<span>저스트 회피 <b>' + p.perfects + '</b></span>' +
+      '<span>둥지 <b>' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal + '</b></span></div>';
+  }
+
+  const screens = {
+    title: () =>
+      '<div class="panel"><h1>ACE SURVIVORS</h1><p class="sub">프로토타입 · 스테이지 1</p>' +
+      '<p class="goal">둥지 5개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
+      '<table class="keys">' +
+      '<tr><th>선회</th><td>마우스 방향 (또는 A / D)</td></tr>' +
+      '<tr><th>기관포</th><td>좌클릭 유지 (J) — 공중 적 전용</td></tr>' +
+      '<tr><th>폭탄</th><td>우클릭 (K) — 기수 앞 조준점, 지상 적 전용</td></tr>' +
+      '<tr><th>미사일</th><td>Q (L) — 공중·지상 유도</td></tr>' +
+      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
+      '<tr><th>부스터</th><td>Shift 유지</td></tr>' +
+      '<tr><th>일시정지</th><td>P</td></tr></table>' +
+      '<button class="btn" data-act="start">출격 (Enter)</button></div>',
+    levelup: () => {
+      const p = G.player;
+      return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
+        G.choices.map((c, i) => {
+          const lv = p.cards[c.id] || 0;
+          return '<button class="card tag-' + c.tag + '" data-card="' + i + '">' +
+            '<span class="num">' + (i + 1) + '</span><span class="tag">' + c.tag + '</span>' +
+            '<strong>' + c.name + '</strong><em>' + c.desc + '</em>' +
+            '<span class="lv">' + (lv === 0 ? '신규' : 'Lv ' + lv + ' → ' + (lv + 1)) + '</span></button>';
+        }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3</p></div>';
+    },
+    paused: () => '<div class="panel"><h2>일시정지</h2><p class="hint">P 로 계속</p></div>',
+    dead: () => '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + '<button class="btn" data-act="start">다시 출격 (R)</button></div>',
+    clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + '<button class="btn" data-act="start">다시 하기 (R)</button></div>'
+  };
+
+  ov.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-act],[data-card]');
+    if (!t) return;
+    if (t.dataset.act === 'start') G.start();
+    else if (t.dataset.card !== undefined) G.choose(Number(t.dataset.card));
+  });
+
+  let shown = '';
+  function syncOverlay() {
+    const key = G.state + ':' + G.choiceVer;
+    if (key === shown) return;
+    shown = key;
+    const make = screens[G.state];
+    ov.innerHTML = make ? make() : '';
+    ov.className = make ? 'on' : '';
+    if (make) I.gun = I.bomb = false;
+  }
+
+  // ---------------------------------------------------------------- 루프
+  // 테스트용: 실시간을 기다리지 않고 n프레임 진행
+  G.step = (n, dt) => { for (let i = 0; i < n; i++) { G.updateCamera(dt); G.update(dt); } };
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    G.updateCamera(dt);
+    G.update(dt);
+    R.draw(ctx);
+    syncOverlay();
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  G.reset();
+  G.mouse.sx = G.view.w / 2; G.mouse.sy = G.view.h / 2 - 200;
+  requestAnimationFrame(frame);
+})();

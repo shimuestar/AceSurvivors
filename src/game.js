@@ -1,0 +1,651 @@
+// 게임 규칙 전체: 플레이어, 무기, 적, 탄, 경험치, 목표, 보스.
+(function () {
+  'use strict';
+  const C = window.CFG, U = window.U, W = window.W, Cards = window.Cards;
+  const TAU = U.TAU;
+
+  const G = window.G = {
+    state: 'title',            // title | playing | levelup | paused | dead | clear
+    input: { gun: false, bomb: false, boost: false, left: false, right: false, mode: 'mouse' },
+    mouse: { sx: 0, sy: 0, x: 0, y: 0 },
+    view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
+    choiceVer: 0
+  };
+
+  const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
+
+  // ---------------------------------------------------------------- 초기화
+  G.reset = function () {
+    const S = C.world.size, P = C.player;
+    W.init(C.world.seed);
+    G.t = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
+    G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
+    G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
+    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.creeps = []; G.timers = [];
+    G.choices = [];
+    G.player = {
+      x: S / 2, y: S / 2, a: -Math.PI / 2,
+      hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
+      rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0, boosting: false, flash: 0, shieldFlash: 0,
+      gunT: 0, bombT: 0, msl: C.missile.max, mslT: 0, counterT: 0,
+      turretT: 0, podT: 1, laserT: 1, droneA: 0,
+      level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
+      cards: {},
+      mods: {
+        gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0,
+        mslMax: 0, mslDmg: 1, counterBonus: 0,
+        turret: 0, pod: 0, drone: 0, laser: 0,
+        shieldRegen: 1, shieldDelay: 1, turn: 1, rollCd: 1, magnet: 1
+      }
+    };
+    G.cam = { x: S / 2, y: S / 2 };
+    place();
+  };
+
+  G.start = function () { G.reset(); G.state = 'playing'; G.say('둥지를 모두 파괴하라', 3); };
+
+  function mk(type, x, y, extra) {
+    const d = C.enemy[type];
+    const e = {
+      type, x, y, a: U.rand(TAU), hp: d.hp, maxHp: d.hp, r: d.r, ground: !!d.ground,
+      t: U.rand(0.5, (d.cd || 1) + 0.5), flash: 0, ph: U.rand(TAU), dead: false
+    };
+    if (extra) Object.assign(e, extra);
+    G.enemies.push(e);
+    return e;
+  }
+
+  // 둥지와 호위 포대, 바다 포대 배치 (시드 고정)
+  function place() {
+    const S = C.world.size, rnd = U.rng(C.world.seed + 99), cx = S / 2, cy = S / 2;
+    const hives = [];
+    let gap = 1250;
+    for (let tries = 0; hives.length < C.world.hives && tries < 8000; tries++) {
+      if (tries % 800 === 799) gap *= 0.85;
+      const x = 450 + rnd() * (S - 900), y = 450 + rnd() * (S - 900);
+      if (tries < 7000 && !W.isLand(x, y)) continue;
+      if (U.dist(x, y, cx, cy) < 950) continue;
+      if (hives.some((h) => U.dist(x, y, h.x, h.y) < gap)) continue;
+      hives.push({ x, y });
+    }
+    for (const h of hives) {
+      const hive = mk('hive', h.x, h.y, { kids: 0 });
+      G.creeps.push({ x: h.x, y: h.y, r: C.enemy.hive.creep, hive, k: 1 });
+      for (let i = 0; i < 3; i++) {
+        const a = rnd() * TAU, d = 140 + rnd() * 190;
+        const x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d;
+        mk(i < 2 ? 'turret' : 'sam', x, y, { sea: !W.isLand(x, y) });
+      }
+    }
+    let placed = 0;
+    for (let tries = 0; placed < C.world.seaTurrets && tries < 4000; tries++) {
+      const x = 300 + rnd() * (S - 600), y = 300 + rnd() * (S - 600);
+      if (W.isLand(x, y)) continue;
+      if (U.dist(x, y, cx, cy) < 700) continue;
+      mk(rnd() < 0.3 ? 'sam' : 'turret', x, y, { sea: true });
+      placed++;
+    }
+    G.hivesTotal = G.hivesLeft = hives.length;
+  }
+
+  // ---------------------------------------------------------------- 도구
+  G.say = (s, dur) => { G.msg = { s, t: dur || 2.2 }; };
+  G.after = (delay, fn) => { G.timers.push({ t: delay, fn }); };
+
+  function boom(x, y, r, col) { G.fx.push({ k: 'boom', x, y, r, t: 0, T: 0.35, col: col || '#ffd27a' }); }
+  function spark(x, y, col) { G.fx.push({ k: 'spark', x, y, t: 0, T: 0.18, col: col || '#fff' }); }
+  function text(x, y, s, col) { G.fx.push({ k: 'text', x, y, s, t: 0, T: 0.9, col: col || '#fff' }); }
+
+  function pickTargets(n, o) {
+    const p = G.player, list = [];
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      if (o.airOnly && e.ground) continue;
+      if (o.groundOnly && !e.ground) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
+      if (d > o.range) continue;
+      let score = d;
+      if (o.cone && Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))) < o.cone) score -= 2000;
+      list.push([score, e]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    return list.slice(0, n).map((v) => v[1]);
+  }
+
+  function damage(e, d, quiet) {
+    if (e.dead) return;
+    e.hp -= d; if (!quiet) e.flash = 0.08;
+    if (e.hp <= 0) kill(e);
+  }
+
+  function kill(e) {
+    if (e.dead) return;
+    e.dead = true;
+    const d = C.enemy[e.type], p = G.player;
+    p.kills++;
+    boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
+    if (e.owner) e.owner.kids--;
+    const v = d.xp;
+    if (v > 0) {
+      const n = Math.min(10, Math.ceil(v));
+      for (let i = 0; i < n; i++) {
+        if (G.gems.length > 400) break;
+        const a = U.rand(TAU), s = U.rand(20, 90);
+        G.gems.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: v / n, life: 40 });
+      }
+    }
+    if (e.type === 'hive') {
+      G.hivesLeft--;
+      G.shake = 12;
+      boom(e.x, e.y, 180, '#c77dff');
+      if (G.hivesLeft > 0) {
+        G.say('둥지 파괴  ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal, 2.5);
+      } else if (!G.bossQueued) {
+        G.bossQueued = true;
+        G.say('모든 둥지 파괴 — 모체가 깨어난다', 3.5);
+        G.after(3, spawnBoss);
+      }
+    }
+    if (e.type === 'boss') {
+      G.boss = null;
+      for (let i = 0; i < 14; i++) G.after(i * 0.08, () => boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'));
+      for (const o of G.enemies) if (!o.dead && !o.ground && o !== e) { o.dead = true; boom(o.x, o.y, o.r * 2, '#ffd27a'); }
+      G.ebullets.length = 0; G.emissiles.length = 0;
+      G.shake = 18;
+      G.clearTime = G.t;
+      G.after(1.6, () => { G.state = 'clear'; });
+    }
+  }
+
+  function spawnBoss() {
+    const p = G.player, S = C.world.size, a = U.rand(TAU);
+    const x = U.clamp(p.x + Math.cos(a) * 850, 300, S - 300), y = U.clamp(p.y + Math.sin(a) * 850, 300, S - 300);
+    G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
+    G.say('모체 출현', 3);
+  }
+
+  // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
+  function hurt(d) {
+    const p = G.player;
+    if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing') return false;
+    p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
+    p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
+    if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
+    if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); }
+    if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.state = 'dead'; }
+    return true;
+  }
+
+  // 저스트 회피: 슬로모션 + 무료 반격 기회
+  function perfect() {
+    const p = G.player, P = C.player;
+    if (p.counterT > 0 || p.rollPerfect) return;   // 롤 한 번에 한 번만
+    p.rollPerfect = true;
+    p.counterT = P.counterWindow;
+    p.perfects++;
+    G.slowT = P.slowmoTime;
+    text(p.x, p.y - 34, 'EVADED', '#7dfcff');
+  }
+
+  // ---------------------------------------------------------------- 플레이어 행동
+  G.roll = function () {
+    const p = G.player;
+    if (G.state !== 'playing' || p.rollCd > 0) return;
+    p.rollT = C.player.rollTime; p.rollAge = 0; p.rollPerfect = false;
+    p.rollCd = C.player.rollCd * p.mods.rollCd;
+  };
+
+  function launch(target, off, dmg, mini) {
+    const p = G.player, M = C.missile;
+    G.missiles.push({
+      x: p.x, y: p.y, a: p.a + off, target, speed: mini ? M.speed * 0.9 : M.speed,
+      turn: M.turn, life: M.life, dmg, mini: !!mini, dead: false
+    });
+  }
+
+  G.fireMissile = function () {
+    const p = G.player, M = C.missile;
+    if (G.state !== 'playing') return;
+    const dmg = M.dmg * p.mods.mslDmg;
+    if (p.counterT > 0) {
+      const n = M.counterCount + p.mods.counterBonus;
+      const ts = pickTargets(n, { range: M.lockRange * 1.2, cone: M.lockCone });
+      for (let i = 0; i < n; i++) launch(ts.length ? ts[i % ts.length] : null, (i - (n - 1) / 2) * 0.35, dmg, false);
+      p.counterT = 0;
+      G.slowT = Math.min(G.slowT, 0.12);
+      text(p.x, p.y - 34, 'COUNTER ×' + n, '#ffe066');
+      return;
+    }
+    if (p.msl <= 0) return;
+    const t = pickTargets(1, { range: M.lockRange, cone: M.lockCone })[0] || null;
+    launch(t, 0, dmg, false);
+    p.msl--;
+  };
+
+  function fireGun() {
+    const p = G.player, g = C.gun, n = p.mods.barrels;
+    for (let i = 0; i < n; i++) {
+      const a = p.a + (i - (n - 1) / 2) * 0.07 + U.rand(-g.spread, g.spread);
+      G.pbullets.push({
+        x: p.x + Math.cos(p.a) * 16, y: p.y + Math.sin(p.a) * 16,
+        vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
+        life: g.life, dmg: g.dmg * p.mods.gunDmg, dead: false
+      });
+    }
+  }
+
+  function bombTarget() {
+    const p = G.player;
+    return { x: p.x + Math.cos(p.a) * C.bomb.dist, y: p.y + Math.sin(p.a) * C.bomb.dist };
+  }
+  G.bombTarget = bombTarget;
+
+  function dropBomb() {
+    const p = G.player, b = C.bomb, t = bombTarget();
+    G.bombs.push({ x: p.x, y: p.y, tx: t.x, ty: t.y, t: 0, T: b.fall, r: b.radius * p.mods.bombRadius, dmg: b.dmg, dead: false });
+    for (let i = 0; i < p.mods.cluster * 2; i++) {
+      const a = U.rand(TAU), d = U.rand(40, 95);
+      G.bombs.push({
+        x: p.x, y: p.y, tx: t.x + Math.cos(a) * d, ty: t.y + Math.sin(a) * d,
+        t: -0.1 * (i + 1), T: b.fall, r: b.radius * 0.6 * p.mods.bombRadius, dmg: b.dmg * 0.5, dead: false
+      });
+    }
+  }
+
+  // 폭발은 지상 객체에만 피해를 줍니다.
+  function explode(x, y, r, dmg) {
+    boom(x, y, r, '#ff9f5a');
+    G.shake = Math.min(10, G.shake + 2);
+    for (const e of G.enemies) {
+      if (e.dead || !e.ground) continue;
+      if (U.dist(x, y, e.x, e.y) < r + e.r * 0.6) damage(e, dmg);
+    }
+  }
+
+  function updatePlayer(dt) {
+    const p = G.player, P = C.player, I = G.input, S = C.world.size;
+    const turn = P.turnRate * p.mods.turn * (I.boost ? P.boostTurn : 1);
+    const m = 60;
+    G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
+    if (G.outside) {
+      p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), turn * dt);
+    } else if (I.mode === 'keys') {
+      if (I.left) p.a -= turn * dt;
+      if (I.right) p.a += turn * dt;
+    } else {
+      const dx = G.mouse.x - p.x, dy = G.mouse.y - p.y;
+      if (dx * dx + dy * dy > 1600) p.a = U.turnToward(p.a, Math.atan2(dy, dx), turn * dt);
+    }
+    p.boosting = I.boost;
+    const sp = P.speed * (I.boost ? P.boostMul : 1);
+    p.x += Math.cos(p.a) * sp * dt;
+    p.y += Math.sin(p.a) * sp * dt;
+
+    if (p.rollT > 0) { p.rollT -= dt; p.rollAge += dt; }
+    if (p.rollCd > 0) p.rollCd -= dt;
+    if (p.counterT > 0) p.counterT -= dt;
+    if (p.inv > 0) p.inv -= dt;
+    if (p.flash > 0) p.flash -= dt;
+    if (p.shieldFlash > 0) p.shieldFlash -= dt;
+
+    // 쉴드 재충전
+    if (p.shieldT > 0) p.shieldT -= dt;
+    else if (p.shield < p.maxShield) p.shield = Math.min(p.maxShield, p.shield + P.shieldRegen * p.mods.shieldRegen * dt);
+
+    // 수동 무기
+    p.gunT -= dt;
+    if (I.gun && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
+    p.bombT -= dt;
+    if (I.bomb && p.bombT <= 0) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
+    const max = C.missile.max + p.mods.mslMax;
+    if (p.msl < max) {
+      p.mslT += dt;
+      if (p.mslT >= C.missile.reload) { p.msl++; p.mslT = 0; }
+    } else p.mslT = 0;
+  }
+
+  // 자동 파츠
+  function updateParts(dt) {
+    const p = G.player, m = p.mods, PT = C.parts;
+    if (m.turret > 0) {
+      p.turretT -= dt;
+      if (p.turretT <= 0) {
+        const t = pickTargets(1, { range: PT.turret.range, airOnly: true })[0];
+        if (t) {
+          const a = Math.atan2(t.y - p.y, t.x - p.x);
+          G.pbullets.push({
+            x: p.x, y: p.y, vx: Math.cos(a) * PT.turret.speed, vy: Math.sin(a) * PT.turret.speed,
+            life: 0.7, dmg: PT.turret.dmg * m.gunDmg, auto: true, dead: false
+          });
+          p.turretT = PT.turret.cd / Math.pow(m.turret, 0.8);
+        } else p.turretT = 0.15;
+      }
+    }
+    if (m.pod > 0) {
+      p.podT -= dt;
+      if (p.podT <= 0) {
+        const n = m.pod + 1, ts = pickTargets(n, { range: PT.pod.range });
+        if (ts.length) {
+          for (let i = 0; i < n; i++) launch(ts[i % ts.length], (i % 2 ? 1 : -1) * (0.6 + 0.15 * i), PT.pod.dmg * m.mslDmg, true);
+          p.podT = PT.pod.cd;
+        } else p.podT = 0.3;
+      }
+    }
+    if (m.drone > 0) {
+      p.droneA += PT.drone.spin * dt;
+      for (let i = 0; i < m.drone; i++) {
+        const a = p.droneA + (i * TAU) / m.drone;
+        const x = p.x + Math.cos(a) * PT.drone.radius, y = p.y + Math.sin(a) * PT.drone.radius;
+        for (const e of G.enemies) {
+          if (e.dead || e.ground) continue;
+          if (U.dist(x, y, e.x, e.y) < e.r + PT.drone.hitR) damage(e, PT.drone.dps * dt, true);
+        }
+      }
+    }
+    if (m.laser > 0) {
+      p.laserT -= dt;
+      if (p.laserT <= 0) {
+        const t = pickTargets(1, { range: PT.laser.range, groundOnly: true })[0];
+        if (t) {
+          G.fx.push({ k: 'beam', x: p.x, y: p.y, x2: t.x, y2: t.y, t: 0, T: 0.18 });
+          damage(t, PT.laser.dmg * m.laser);
+          p.laserT = PT.laser.cd;
+        } else p.laserT = 0.3;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 적
+  function ebullet(x, y, a, speed, dmg, r) {
+    if (G.ebullets.length > 900) return;
+    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: 7, dmg, dead: false });
+  }
+  function emissile(x, y, a) {
+    const M = C.emissile;
+    G.emissiles.push({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false });
+  }
+
+  function updateSpawner(dt) {
+    const S = C.spawn;
+    G.spawnT -= dt;
+    if (G.spawnT > 0) return;
+    const k = Math.min(1, G.t / S.rampTime);
+    G.spawnT = U.lerp(S.start, S.end, k) * (G.boss ? 1.7 : 1);
+    let air = 0;
+    for (const e of G.enemies) if (!e.ground) air++;
+    if (air >= S.cap) return;
+    const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]);
+    const x = U.clamp(p.x + Math.cos(a) * d, -150, size + 150), y = U.clamp(p.y + Math.sin(a) * d, -150, size + 150);
+    const n = Math.min(6, 2 + Math.floor(G.t / 90));
+    for (let i = 0; i < n; i++) mk('swarm', x + U.rand(-50, 50), y + U.rand(-50, 50));
+    if (Math.random() < Math.min(0.55, 0.15 + G.t / 600)) mk('shooter', x, y);
+  }
+
+  function orbitMove(e, d, dt, dist, ang) {
+    let want = ang;
+    if (dist < d.orbit - 60) want = ang + Math.PI;
+    else if (dist < d.orbit + 60) want = ang + Math.PI / 2;
+    e.a = U.turnToward(e.a, want, d.turn * dt);
+    e.x += Math.cos(e.a) * d.speed * dt;
+    e.y += Math.sin(e.a) * d.speed * dt;
+  }
+
+  function updateBoss(e, dt, dist, ang) {
+    const d = C.enemy.boss, p = G.player;
+    orbitMove(e, d, dt, dist, ang);
+    if (e.touchT > 0) e.touchT -= dt;
+    if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch)) e.touchT = 0.6; }
+    e.t -= dt;
+    if (e.t > 0) return;
+    const rage = e.hp < e.maxHp * 0.5;
+    e.pat = (e.pat + 1) % 4;
+    const aim = () => Math.atan2(p.y - e.y, p.x - e.x);
+    if (e.pat === 0) {
+      // 방사형 탄막: 틈 사이로 빠지거나 롤로 뚫기
+      const count = rage ? 26 : 20, waves = rage ? 3 : 2;
+      for (let w = 0; w < waves; w++) {
+        G.after(w * 0.55, () => {
+          if (e.dead) return;
+          e.spin += Math.PI / count;
+          for (let i = 0; i < count; i++) {
+            const a = e.spin + (i * TAU) / count;
+            ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a, 125, 10, 6);
+          }
+        });
+      }
+    } else if (e.pat === 1) {
+      // 조준 부채꼴
+      for (let w = 0; w < 3; w++) {
+        G.after(w * 0.35, () => {
+          if (e.dead) return;
+          const a = aim();
+          for (let i = -3; i <= 3; i++) ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a + i * 0.13, 190, 10, 5);
+        });
+      }
+    } else if (e.pat === 2) {
+      const n = rage ? 6 : 4;
+      for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-40, 40), e.y + U.rand(-40, 40));
+    } else {
+      const n = rage ? 3 : 2;
+      for (let i = 0; i < n; i++) G.after(i * 0.4, () => { if (!e.dead) emissile(e.x, e.y, aim() + U.rand(-0.6, 0.6)); });
+    }
+    e.t = rage ? 2.2 : 3.0;
+  }
+
+  function updateEnemies(dt) {
+    const p = G.player, E = C.enemy, S = C.world.size;
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      if (e.flash > 0) e.flash -= dt;
+      const d = E[e.type];
+      const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      switch (e.type) {
+        case 'swarm': {
+          e.ph += dt * 3;
+          e.a = U.turnToward(e.a, ang + Math.sin(e.ph) * 0.35, d.turn * dt);
+          e.x += Math.cos(e.a) * d.speed * dt;
+          e.y += Math.sin(e.a) * d.speed * dt;
+          if (dist < e.r + C.player.hitR + 3 && hurt(d.touch)) kill(e);
+          break;
+        }
+        case 'shooter': {
+          orbitMove(e, d, dt, dist, ang);
+          e.t -= dt;
+          if (e.t <= 0 && dist < 540) {
+            for (let i = -1; i <= 1; i++) ebullet(e.x, e.y, ang + i * 0.2, d.bulletSpeed, d.dmg, 5);
+            e.t = d.cd;
+          }
+          break;
+        }
+        case 'turret': {
+          e.a = ang;
+          e.t -= dt;
+          if (e.t <= 0 && dist < d.range) {
+            for (let i = 0; i < d.burst; i++) {
+              G.after(i * 0.18, () => {
+                if (e.dead) return;
+                ebullet(e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), d.bulletSpeed, d.dmg, 5);
+              });
+            }
+            e.t = d.cd;
+          }
+          break;
+        }
+        case 'sam': {
+          e.t -= dt;
+          if (e.t <= 0 && dist < d.range) { emissile(e.x, e.y, ang); e.t = d.cd; }
+          break;
+        }
+        case 'hive': {
+          e.ph += dt;
+          e.t -= dt;
+          if (e.t <= 0 && dist < d.aggro && e.kids < d.cap) {
+            for (let i = 0; i < d.brood; i++) { mk('swarm', e.x + U.rand(-20, 20), e.y + U.rand(-20, 20), { owner: e }); e.kids++; }
+            e.t = d.cd;
+          }
+          break;
+        }
+        case 'boss': updateBoss(e, dt, dist, ang); break;
+      }
+      // 공중 적은 구역 밖으로 멀리 못 나가고, 보스는 항상 구역 안에 머뭅니다.
+      const lim = e.type === 'boss' ? -200 : 250;
+      if (!e.ground) { e.x = U.clamp(e.x, -lim, S + lim); e.y = U.clamp(e.y, -lim, S + lim); }
+    }
+    for (const c of G.creeps) if (c.hive.dead && c.k > 0) c.k = Math.max(0, c.k - dt * 0.5);
+  }
+
+  // ---------------------------------------------------------------- 탄, 폭탄, 미사일
+  function updateShots(dt) {
+    const p = G.player, P = C.player;
+
+    for (const b of G.pbullets) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0) { b.dead = true; continue; }
+      for (const e of G.enemies) {
+        if (e.dead || e.ground) continue;   // 기관포는 공중 전용
+        const dx = e.x - b.x, dy = e.y - b.y, rr = e.r + 4;
+        if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg); spark(b.x, b.y, '#fff3b0'); b.dead = true; break; }
+      }
+    }
+
+    for (const b of G.bombs) {
+      b.t += dt;
+      if (b.t >= b.T) { explode(b.tx, b.ty, b.r, b.dmg); b.dead = true; }
+    }
+
+    for (const m of G.missiles) {
+      m.life -= dt;
+      if (m.life <= 0) { m.dead = true; continue; }
+      if (!m.target || m.target.dead) m.target = nearestEnemy(m.x, m.y, 520);
+      if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * dt);
+      m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+      for (const e of G.enemies) {
+        if (e.dead) continue;
+        const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
+        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg); boom(m.x, m.y, m.mini ? 22 : 34, '#ffe066'); m.dead = true; break; }
+      }
+    }
+
+    const rolling = p.rollT > 0;
+    for (const b of G.ebullets) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0) { b.dead = true; continue; }
+      const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy;
+      if (rolling) {
+        if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect();
+        continue;
+      }
+      const rr = b.r + P.hitR;
+      if (d2 < rr * rr && hurt(b.dmg)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); }
+    }
+
+    for (const m of G.emissiles) {
+      m.life -= dt;
+      if (m.life <= 0) { m.dead = true; boom(m.x, m.y, 20, '#aaa'); continue; }
+      const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
+      if (m.homing) m.a = U.turnToward(m.a, Math.atan2(dy, dx), m.turn * dt);
+      m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+      if (m.homing && dist < 20) {
+        if (rolling) { m.homing = false; m.life = Math.min(m.life, 1); perfect(); }   // 롤로 흘려보냄
+        else if (hurt(m.dmg)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
+      }
+    }
+  }
+
+  function nearestEnemy(x, y, range) {
+    let best = null, bd = range * range;
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
+      if (d2 < bd) { bd = d2; best = e; }
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- 경험치와 레벨업
+  function updateGems(dt) {
+    const p = G.player, mr = C.player.magnet * p.mods.magnet;
+    for (const g of G.gems) {
+      g.life -= dt;
+      if (g.life <= 0) { g.dead = true; continue; }
+      const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
+      if (d < 18) {
+        g.dead = true;
+        p.xp += g.v;
+        while (p.xp >= p.xpNeed) { p.xp -= p.xpNeed; p.level++; p.xpNeed = xpNeed(p.level); G.pending++; }
+        continue;
+      }
+      if (d < mr || g.pull) {
+        g.pull = true;
+        g.x += (dx / d) * 560 * dt; g.y += (dy / d) * 560 * dt;
+      } else {
+        g.x += g.vx * dt; g.y += g.vy * dt;
+        g.vx *= 1 - 3 * dt; g.vy *= 1 - 3 * dt;
+      }
+    }
+  }
+
+  function openLevelUp() {
+    G.state = 'levelup';
+    G.choices = Cards.draw(G.player, 3);
+    G.choiceVer++;
+  }
+
+  G.choose = function (i) {
+    if (G.state !== 'levelup') return;
+    const card = G.choices[i];
+    if (!card) return;
+    Cards.take(G.player, card);
+    G.pending--;
+    if (G.pending > 0) { G.choices = Cards.draw(G.player, 3); G.choiceVer++; }
+    else G.state = 'playing';
+  };
+
+  // ---------------------------------------------------------------- 메인 업데이트
+  function sweep() {
+    const alive = (o) => !o.dead;
+    G.enemies = G.enemies.filter(alive);
+    G.pbullets = G.pbullets.filter(alive);
+    G.bombs = G.bombs.filter(alive);
+    G.missiles = G.missiles.filter(alive);
+    G.ebullets = G.ebullets.filter(alive);
+    G.emissiles = G.emissiles.filter(alive);
+    G.gems = G.gems.filter(alive);
+    G.fx = G.fx.filter((f) => f.t < f.T);
+  }
+
+  G.update = function (realDt) {
+    if (G.state !== 'playing') return;
+    let scale = 1;
+    if (G.slowT > 0) { G.slowT -= realDt; scale = C.player.slowmoScale; }
+    const dt = realDt * scale;
+    G.t += dt;
+
+    const timers = G.timers; G.timers = [];
+    for (const tm of timers) { tm.t -= dt; if (tm.t <= 0) tm.fn(); else G.timers.push(tm); }
+
+    updatePlayer(dt);
+    updateParts(dt);
+    updateSpawner(dt);
+    updateEnemies(dt);
+    updateShots(dt);
+    updateGems(dt);
+    for (const f of G.fx) f.t += realDt;
+    sweep();
+
+    if (G.msg) { G.msg.t -= realDt; if (G.msg.t <= 0) G.msg = null; }
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - realDt * 30);
+    if (G.state === 'playing' && G.pending > 0) openLevelUp();
+  };
+
+  // 카메라는 기수 방향을 조금 앞서 봅니다. 마우스의 월드 좌표도 여기서 갱신합니다.
+  G.updateCamera = function (realDt) {
+    const p = G.player, v = G.view;
+    if (!p) return;
+    const tx = p.x + Math.cos(p.a) * C.view.lookAhead, ty = p.y + Math.sin(p.a) * C.view.lookAhead;
+    const k = Math.min(1, realDt * 5);
+    G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
+    G.mouse.x = G.cam.x + (G.mouse.sx - v.w / 2) / v.zoom;
+    G.mouse.y = G.cam.y + (G.mouse.sy - v.h / 2) / v.zoom;
+  };
+})();

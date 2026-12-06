@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ace Survivors — 프로토타입</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1a33; }
+  body { font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #eaf2ff; user-select: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6, 12, 26, 0.62); padding: 16px; box-sizing: border-box; }
+  #overlay.on { display: flex; }
+  .panel { width: min(560px, 100%); background: rgba(13, 26, 52, 0.94); border: 1px solid rgba(140, 180, 255, 0.28); border-radius: 10px; padding: 26px 28px; box-sizing: border-box; text-align: center; max-height: 100%; overflow: auto; }
+  .panel.wide { width: min(820px, 100%); }
+  h1 { margin: 0; font-size: 34px; letter-spacing: 0.12em; }
+  h2 { margin: 0 0 16px; font-size: 24px; }
+  h2.bad { color: #ff6b81; } h2.good { color: #8cf5a0; }
+  .sub { margin: 4px 0 14px; color: #8fb0e8; font-size: 13px; letter-spacing: 0.08em; }
+  .goal { margin: 0 0 16px; font-size: 15px; line-height: 1.5; }
+  .keys { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; margin-bottom: 20px; }
+  .keys th { width: 84px; padding: 6px 10px 6px 0; color: #9fc2ff; font-weight: 700; vertical-align: top; white-space: nowrap; }
+  .keys td { padding: 6px 0; line-height: 1.45; }
+  .keys tr + tr { border-top: 1px solid rgba(140, 180, 255, 0.14); }
+  .btn { font: inherit; font-size: 16px; font-weight: 700; color: #0b1a33; background: #ffd43b; border: 0; border-radius: 6px; padding: 12px 26px; cursor: pointer; }
+  .btn:hover { background: #ffe066; }
+  .cards { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .card { position: relative; flex: 1 1 200px; max-width: 250px; min-height: 190px; font: inherit; color: inherit; text-align: left; background: #14274d; border: 2px solid rgba(140, 180, 255, 0.3); border-radius: 8px; padding: 18px 16px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+  .card:hover { border-color: #ffd43b; background: #1a3262; }
+  .card strong { font-size: 18px; }
+  .card em { font-style: normal; font-size: 14px; line-height: 1.45; color: #c8dafc; flex: 1; }
+  .card .tag { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 3px; }
+  .tag-수동 .tag { background: #ffd43b; color: #2b2100; }
+  .tag-자동 .tag { background: #5ef2ff; color: #00323a; }
+  .tag-기체 .tag { background: #8cf5a0; color: #053112; }
+  .card .num { position: absolute; top: 10px; right: 12px; font-size: 13px; font-weight: 700; color: #8fb0e8; border: 1px solid rgba(140, 180, 255, 0.4); border-radius: 3px; padding: 0 6px; }
+  .card .lv { font-size: 12px; color: #9fc2ff; }
+  .hint { margin: 16px 0 0; font-size: 13px; color: #8fb0e8; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: center; margin: 0 0 22px; font-size: 15px; color: #c8dafc; }
+  .stats b { color: #fff; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="overlay"></div>
+<script src="src/config.js"></script>
+<script src="src/util.js"></script>
+<script src="src/world.js"></script>
+<script src="src/cards.js"></script>
+<script src="src/game.js"></script>
+<script src="src/render.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

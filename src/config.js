@@ -1,0 +1,75 @@
+// 모든 밸런스 수치는 이 파일에 모아 둡니다. 숫자만 바꿔서 손맛을 조절하세요.
+// 거리 단위는 "월드 픽셀", 시간 단위는 초입니다.
+window.CFG = {
+  view: {
+    height: 780,      // 화면 세로에 보이는 월드 높이 (작을수록 확대)
+    lookAhead: 120    // 카메라가 기수 방향으로 앞서 보는 거리
+  },
+
+  world: {
+    size: 5200,       // 정사각형 작전 구역 한 변
+    seed: 20261206,   // 지형과 배치 시드
+    cell: 16,         // 지형 한 칸 크기
+    hives: 5,         // 파괴 목표 둥지 수
+    seaTurrets: 8     // 바다 위 부유 포대 수
+  },
+
+  player: {
+    speed: 250,           // 순항 속도 (항상 전진)
+    boostMul: 1.6,        // 부스터 속도 배율
+    boostTurn: 0.7,       // 부스터 중 선회력 배율
+    turnRate: 3.0,        // 선회력 (라디안/초)
+    hp: 100,
+    shield: 50,
+    shieldDelay: 4,       // 피격 후 쉴드 재충전 시작까지 대기
+    shieldRegen: 14,      // 쉴드 초당 회복량
+    hitR: 7,              // 피격 판정 반경 (기체 그림보다 작음)
+    hitInvuln: 0.2,       // 피격 직후 짧은 무적 (여러 발 동시 피격 방지)
+    grazeR: 22,           // 저스트 회피로 인정하는 근접 반경
+    rollTime: 0.45,       // 롤 지속 = 무적 시간
+    rollCd: 1.3,          // 롤 재사용 대기
+    perfectWindow: 0.28,  // 롤 시작 후 이 시간 안에 탄이 스치면 저스트 회피
+    slowmoTime: 0.9,      // 저스트 회피 슬로모션 길이 (실시간)
+    slowmoScale: 0.3,     // 슬로모션 배속
+    counterWindow: 2.5,   // 반격(무료 3연발) 가능 시간
+    magnet: 110           // 경험치 수집 반경
+  },
+
+  // 수동 무기 1: 기관포 (좌클릭) - 공중 전용
+  gun: { rate: 9, dmg: 6, speed: 760, life: 0.8, spread: 0.035 },
+
+  // 수동 무기 2: 폭탄 (우클릭) - 지상 전용, 기수 앞 조준점에 떨어짐
+  bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55 },
+
+  // 수동 무기 3: 유도 미사일 (Q) - 공중/지상 모두
+  missile: {
+    max: 4, reload: 4, dmg: 40, speed: 430, turn: 5, life: 3.5,
+    lockRange: 800, lockCone: 0.9, counterCount: 3
+  },
+
+  // 자동 파츠 (카드로 획득)
+  parts: {
+    turret: { range: 430, cd: 0.55, dmg: 5, speed: 720 },   // 공중 자동 사격
+    pod:    { cd: 3.2, dmg: 18, range: 650 },               // 자동 유도탄
+    drone:  { radius: 62, dps: 45, hitR: 22, spin: 3.2 },   // 주위를 도는 접촉 드론
+    laser:  { cd: 2.2, dmg: 28, range: 420 }                // 지상 자동 타격
+  },
+
+  enemy: {
+    swarm:   { hp: 14, r: 11, speed: 185, turn: 2.3, touch: 8, xp: 1 },
+    shooter: { hp: 36, r: 14, speed: 150, turn: 1.8, orbit: 330, cd: 2.4, bulletSpeed: 170, dmg: 9, xp: 3 },
+    turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 165, dmg: 9, xp: 4 },
+    sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
+    hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 270, xp: 18 },
+    boss:    { hp: 4200, r: 62, speed: 125, turn: 1.2, orbit: 380, touch: 20, xp: 0 }
+  },
+
+  // 적 유도 미사일 (지대공 포자, 보스)
+  emissile: { speed: 300, turn: 2.3, life: 6, dmg: 22 },
+
+  // 주변에서 계속 몰려오는 공중 적
+  spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
+
+  // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
+  xp: { base: 8, perLevel: 6, pow: 1.2 }
+};
