@@ -37,11 +37,45 @@
   .hint { margin: 16px 0 0; font-size: 13px; color: #8fb0e8; }
   .stats { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: center; margin: 0 0 22px; font-size: 15px; color: #c8dafc; }
   .stats b { color: #fff; font-variant-numeric: tabular-nums; }
+  .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn.alt { background: #5ef2ff; } .btn.alt:hover { background: #9ff7ff; }
+
+  /* 테스트 모드 패널 */
+  body.testing #game { width: calc(100% - 280px); }   /* 캔버스는 width:auto 가 고유 크기라 직접 계산 */
+  body.testing #overlay { right: 280px; }
+  #testpanel { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: 280px; box-sizing: border-box; overflow-y: auto; background: #0d1a34; border-left: 1px solid rgba(140, 180, 255, 0.25); padding: 10px 12px 24px; font-size: 13px; }
+  body.testing #testpanel { display: block; }
+  #testpanel button { font: inherit; font-size: 12px; color: #eaf2ff; background: #1a3262; border: 1px solid rgba(140, 180, 255, 0.3); border-radius: 4px; padding: 5px 8px; cursor: pointer; }
+  #testpanel button:hover { border-color: #ffd43b; }
+  #testpanel section { margin-top: 14px; }
+  #testpanel h4 { margin: 0 0 6px; font-size: 13px; color: #9fc2ff; }
+  #testpanel h4 small, #testpanel .muted { font-weight: 400; color: #6f8fc4; font-size: 11px; }
+  .tp-head { display: flex; align-items: center; justify-content: space-between; }
+  .tp-head b { font-size: 15px; color: #ffd43b; }
+  .tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .tp-row { display: flex; gap: 5px; margin-top: 6px; }
+  .tp-row button { flex: 1; }
+  #testpanel button.tog { text-align: left; }
+  #testpanel button.tog::before { content: "○ "; color: #6f8fc4; }
+  #testpanel button.tog.on { background: #23497a; border-color: #5ef2ff; }
+  #testpanel button.tog.on::before { content: "● "; color: #5ef2ff; }
+  .tp-tag { margin: 10px 0 4px; font-size: 11px; font-weight: 700; }
+  .tp-tag.tag-수동 { color: #ffd43b; } .tp-tag.tag-자동 { color: #5ef2ff; } .tp-tag.tag-기체 { color: #8cf5a0; }
+  .tp-card { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 4px; padding: 3px 0; border-top: 1px solid rgba(140, 180, 255, 0.1); }
+  .tp-card .nm { line-height: 1.25; } .tp-card .nm small { display: block; color: #7f9cc9; font-size: 11px; }
+  .tp-card.has .nm { color: #fff; font-weight: 700; }
+  .tp-card button { width: 24px; padding: 2px 0; }
+  .tp-card .lv { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; color: #c8dafc; }
+  .tp-dps { display: grid; grid-template-columns: 74px 1fr 44px; align-items: center; gap: 6px; margin: 3px 0; }
+  .tp-dps i { display: block; height: 8px; background: #ffd43b; border-radius: 2px; }
+  .tp-dps b { text-align: right; font-variant-numeric: tabular-nums; }
+  .tp-total { margin: 6px 0 8px; color: #fff; }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="overlay"></div>
+<div id="testpanel"></div>
 <script src="src/config.js"></script>
 <script src="src/util.js"></script>
 <script src="src/world.js"></script>
@@ -49,5 +83,6 @@
 <script src="src/game.js"></script>
 <script src="src/render.js"></script>
 <script src="src/main.js"></script>
+<script src="src/testmode.js"></script>
 </body>
 </html>

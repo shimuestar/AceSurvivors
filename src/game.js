@@ -12,6 +12,12 @@
   };
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
+  const baseMods = () => ({
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0,
+    mslMax: 0, mslDmg: 1, counterBonus: 0,
+    turret: 0, pod: 0, drone: 0, laser: 0,
+    shieldRegen: 1, shieldDelay: 1, turn: 1, rollCd: 1, magnet: 1
+  });
 
   // ---------------------------------------------------------------- 초기화
   G.reset = function () {
@@ -30,18 +36,13 @@
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
       cards: {},
-      mods: {
-        gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0,
-        mslMax: 0, mslDmg: 1, counterBonus: 0,
-        turret: 0, pod: 0, drone: 0, laser: 0,
-        shieldRegen: 1, shieldDelay: 1, turn: 1, rollCd: 1, magnet: 1
-      }
+      mods: baseMods()
     };
     G.cam = { x: S / 2, y: S / 2 };
     place();
   };
 
-  G.start = function () { G.reset(); G.state = 'playing'; G.say('둥지를 모두 파괴하라', 3); };
+  G.start = function () { G.test = null; G.reset(); G.state = 'playing'; G.say('둥지를 모두 파괴하라', 3); };
 
   function mk(type, x, y, extra) {
     const d = C.enemy[type];
@@ -111,8 +112,12 @@
     return list.slice(0, n).map((v) => v[1]);
   }
 
-  function damage(e, d, quiet) {
+  function damage(e, d, quiet, src) {
     if (e.dead) return;
+    if (G.test) {
+      G.test.hits.push({ t: G.t, src: src || '기타', d });
+      if (G.test.immortal) { if (!quiet) e.flash = 0.08; return; }   // 허수아비: 피해만 기록하고 죽지 않음
+    }
     e.hp -= d; if (!quiet) e.flash = 0.08;
     if (e.hp <= 0) kill(e);
   }
@@ -125,7 +130,7 @@
     boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
     if (e.owner) e.owner.kids--;
     const v = d.xp;
-    if (v > 0) {
+    if (v > 0 && !(G.test && !G.test.xp)) {
       const n = Math.min(10, Math.ceil(v));
       for (let i = 0; i < n; i++) {
         if (G.gems.length > 400) break;
@@ -133,7 +138,7 @@
         G.gems.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: v / n, life: 40 });
       }
     }
-    if (e.type === 'hive') {
+    if (e.type === 'hive' && !G.test) {
       G.hivesLeft--;
       G.shake = 12;
       boom(e.x, e.y, 180, '#c77dff');
@@ -148,6 +153,8 @@
     if (e.type === 'boss') {
       G.boss = null;
       for (let i = 0; i < 14; i++) G.after(i * 0.08, () => boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'));
+      G.shake = 18;
+      if (G.test) return;   // 테스트 모드에서는 보스를 잡아도 클리어되지 않음
       for (const o of G.enemies) if (!o.dead && !o.ground && o !== e) { o.dead = true; boom(o.x, o.y, o.r * 2, '#ffd27a'); }
       G.ebullets.length = 0; G.emissiles.length = 0;
       G.shake = 18;
@@ -167,6 +174,7 @@
   function hurt(d) {
     const p = G.player;
     if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing') return false;
+    if (G.test && G.test.god) { p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true; }   // 맞은 표시만
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
     p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
     if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
@@ -291,7 +299,7 @@
     G.shake = Math.min(10, G.shake + 2);
     for (const e of G.enemies) {
       if (e.dead || !e.ground) continue;
-      if (U.dist(x, y, e.x, e.y) < r + e.r * 0.6) damage(e, dmg);
+      if (U.dist(x, y, e.x, e.y) < r + e.r * 0.6) damage(e, dmg, false, '폭탄');
     }
   }
 
@@ -308,7 +316,7 @@
       if (I.right) p.a += turn * dt;
     }
     p.boosting = I.boost;
-    const sp = P.speed * (I.boost ? P.boostMul : 1);
+    const sp = (G.test && G.test.hover) ? 0 : P.speed * (I.boost ? P.boostMul : 1);   // 테스트 모드 제자리 비행
     p.x += Math.cos(p.a) * sp * dt;
     p.y += Math.sin(p.a) * sp * dt;
 
@@ -334,6 +342,7 @@
       p.mslT += dt;
       if (p.mslT >= C.missile.reload) { p.msl++; p.mslT = 0; }
     } else p.mslT = 0;
+    if (G.test && G.test.infMsl) p.msl = max;
   }
 
   // 자동 파츠
@@ -370,7 +379,7 @@
         const x = p.x + Math.cos(a) * PT.drone.radius, y = p.y + Math.sin(a) * PT.drone.radius;
         for (const e of G.enemies) {
           if (e.dead || e.ground) continue;
-          if (U.dist(x, y, e.x, e.y) < e.r + PT.drone.hitR) damage(e, PT.drone.dps * dt, true);
+          if (U.dist(x, y, e.x, e.y) < e.r + PT.drone.hitR) damage(e, PT.drone.dps * dt, true, '궤도 드론');
         }
       }
     }
@@ -380,7 +389,7 @@
         const t = pickTargets(1, { range: PT.laser.range, groundOnly: true })[0];
         if (t) {
           G.fx.push({ k: 'beam', x: p.x, y: p.y, x2: t.x, y2: t.y, t: 0, T: 0.18 });
-          damage(t, PT.laser.dmg * m.laser);
+          damage(t, PT.laser.dmg * m.laser, false, '대지 레이저');
           p.laserT = PT.laser.cd;
         } else p.laserT = 0.3;
       }
@@ -399,6 +408,7 @@
   }
 
   function updateSpawner(dt) {
+    if (G.test && !G.test.spawner) return;
     const S = C.spawn;
     G.spawnT -= dt;
     if (G.spawnT > 0) return;
@@ -470,6 +480,7 @@
     for (const e of G.enemies) {
       if (e.dead) continue;
       if (e.flash > 0) e.flash -= dt;
+      if (G.test && G.test.freeze) continue;   // 적 정지: 움직이지도 쏘지도 않음
       const d = E[e.type];
       const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       switch (e.type) {
@@ -545,7 +556,7 @@
       for (const e of G.enemies) {
         if (e.dead || e.ground) continue;   // 기관포는 공중 전용
         const dx = e.x - b.x, dy = e.y - b.y, rr = e.r + 4;
-        if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg); spark(b.x, b.y, '#fff3b0'); b.dead = true; break; }
+        if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, '#fff3b0'); b.dead = true; break; }
       }
     }
 
@@ -563,7 +574,7 @@
       for (const e of G.enemies) {
         if (e.dead) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
-        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg); boom(m.x, m.y, m.mini ? 22 : 34, '#ffe066'); m.dead = true; break; }
+        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 22 : 34, '#ffe066'); m.dead = true; break; }
       }
     }
 
@@ -687,7 +698,82 @@
 
     if (G.msg) { G.msg.t -= realDt; if (G.msg.t <= 0) G.msg = null; }
     if (G.shake > 0) G.shake = Math.max(0, G.shake - realDt * 30);
+    if (G.test) {
+      const hits = G.test.hits, cut = G.t - 5;
+      let i = 0; while (i < hits.length && hits[i].t < cut) i++;
+      if (i) hits.splice(0, i);
+    }
     if (G.state === 'playing' && G.pending > 0) openLevelUp();
+  };
+
+  // ---------------------------------------------------------------- 테스트 모드
+  // 기술을 빨리 익히기 위한 샌드박스: 빈 맵, 카드 즉시 적용, 원하는 적 소환, 기술별 초당 피해량.
+  G.startTest = function () {
+    G.test = { god: true, hover: false, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, hits: [], since: 0 };
+    G.reset();
+    G.enemies = []; G.creeps = []; G.hivesTotal = G.hivesLeft = 0;
+    G.state = 'playing';
+    G.say('테스트 모드', 2);
+  };
+
+  G.exitTest = function () { G.test = null; G.reset(); G.state = 'title'; };
+
+  // 기수 앞에 적을 불러냄 (n 마리를 옆으로 나란히)
+  G.testSpawn = function (type, n) {
+    const p = G.player, d = C.enemy[type];
+    if (!G.test || !d) return;
+    n = n || 1;
+    for (let i = 0; i < n; i++) {
+      const side = (i - (n - 1) / 2) * (d.r * 3 + 24);
+      const dist = type === 'boss' ? 520 : d.ground ? 380 : 340;
+      const x = p.x + Math.cos(p.a) * dist + Math.cos(p.a + Math.PI / 2) * side;
+      const y = p.y + Math.sin(p.a) * dist + Math.sin(p.a + Math.PI / 2) * side;
+      if (type === 'boss') {
+        if (G.boss && !G.boss.dead) return;
+        G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
+      } else {
+        const e = mk(type, x, y, type === 'hive' ? { kids: 0 } : d.ground ? { sea: !W.isLand(x, y) } : null);
+        if (!e.ground) e.a = Math.atan2(p.y - y, p.x - x);
+      }
+    }
+  };
+
+  G.testClear = function () {
+    G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = [];
+    G.missiles = []; G.bombs = []; G.pbullets = []; G.gems = []; G.timers = [];
+  };
+
+  // 카드 레벨을 바로 정함. 보정치를 처음부터 다시 계산하므로 내리는 것도 정확함
+  function rebuild(counts) {
+    const p = G.player, P = C.player;
+    p.cards = {}; p.mods = baseMods(); p.maxHp = P.hp; p.maxShield = P.shield;
+    for (const d of Cards.defs) for (let i = 0; i < (counts[d.id] || 0); i++) Cards.take(p, d);
+    p.hp = p.maxHp; p.shield = p.maxShield; p.msl = C.missile.max + p.mods.mslMax;
+  }
+  G.testSetCard = function (id, lv) {
+    const def = Cards.defs.find((d) => d.id === id);
+    if (!G.test || !def) return;
+    const counts = Object.assign({}, G.player.cards);
+    counts[id] = U.clamp(lv, 0, def.max);
+    rebuild(counts);
+  };
+  G.testAllCards = function (full) {
+    if (!G.test) return;
+    const counts = {};
+    if (full) for (const d of Cards.defs) counts[d.id] = d.max;
+    rebuild(counts);
+  };
+
+  G.testLevelUp = function () { if (G.test && G.state === 'playing') G.pending++; };
+  G.testResetMeter = function () { if (G.test) { G.test.hits = []; G.test.since = G.t; } };
+
+  // 최근 5초(측정 시작이 더 최근이면 그 이후) 기술별 초당 피해량
+  G.testDps = function () {
+    const T = G.test;
+    if (!T) return [];
+    const span = U.clamp(G.t - T.since, 1, 5), sum = {};
+    for (const h of T.hits) if (h.t >= G.t - 5) sum[h.src] = (sum[h.src] || 0) + h.d;
+    return Object.keys(sum).map((k) => ({ src: k, dps: sum[k] / span })).sort((a, b) => b.dps - a.dps);
   };
 
   // 카메라는 기수 방향을 조금 앞서 봅니다.

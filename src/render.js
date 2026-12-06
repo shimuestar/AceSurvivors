@@ -345,6 +345,8 @@
       const bw = Math.min(460, w * 0.5);
       label(ctx, '모체', w / 2, 30, 13, '#ffd43b', 'center', 800);
       bar(ctx, w / 2 - bw / 2, 38, bw, 12, G.boss.hp / G.boss.maxHp, G.boss.hp < G.boss.maxHp * 0.5 ? '#ff2d55' : '#c77dff');
+    } else if (G.test) {
+      label(ctx, '테스트 모드', w / 2, 32, 15, '#ffd43b', 'center', 800);
     } else {
       const done = G.hivesTotal - G.hivesLeft;
       label(ctx, G.hivesLeft > 0 ? '둥지 파괴  ' + done + ' / ' + G.hivesTotal : '모체 접근 중', w / 2, 32, 15, '#f3c4ff', 'center', 800);

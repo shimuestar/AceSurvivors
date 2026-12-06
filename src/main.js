@@ -7,7 +7,8 @@
 
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = window.innerWidth, h = window.innerHeight;
+    const r = cv.getBoundingClientRect();   // 테스트 모드에서는 오른쪽 패널만큼 좁아짐
+    const w = r.width || window.innerWidth, h = r.height || window.innerHeight;
     cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.max(1, Math.round(h * dpr));
     G.view = { w: cv.width, h: cv.height, dpr, zoom: Math.min(cv.height / C.view.height, cv.width / 1040) };
   }
@@ -20,6 +21,7 @@
   function focusGame() {
     try { window.focus(); cv.focus({ preventScroll: true }); } catch (err) { /* 무시 */ }
   }
+  G.focusGame = focusGame;
   cv.addEventListener('mousedown', (e) => {
     focusGame();
     if (e.button === 0) I.gun = true;
@@ -53,7 +55,10 @@
       case 'Digit2': case 'Numpad2': G.choose(1); break;
       case 'Digit3': case 'Numpad3': G.choose(2); break;
       case 'Enter': if (G.state === 'title') G.start(); break;
-      case 'KeyR': if (G.state === 'dead' || G.state === 'clear') G.start(); break;
+      case 'KeyT': if (G.state === 'title') G.startTest(); break;
+      case 'KeyR':
+        if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.start(); }
+        break;
       case 'KeyP': case 'Escape':
         if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
         else if (G.state === 'paused') G.state = 'playing';
@@ -87,7 +92,9 @@
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + L로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 (또는 W / ↑)</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr></table>' +
-      '<button class="btn" data-act="start">출격 (Enter)</button></div>',
+      '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +
+      '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
+      '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
     levelup: () => {
       const p = G.player;
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
@@ -102,7 +109,10 @@
     paused: () => '<div class="panel"><h2>일시정지</h2>' +
       (G.pauseWhy === 'focus' ? '<p class="goal">키보드 입력이 게임 밖으로 나갔습니다.<br>아래 버튼이나 게임 화면을 클릭하면 계속됩니다.</p>' : '') +
       '<button class="btn" data-act="resume">계속하기 (클릭 또는 P)</button></div>',
-    dead: () => '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + '<button class="btn" data-act="start">다시 출격 (R)</button></div>',
+    dead: () => G.test
+      ? '<div class="panel"><h2 class="bad">격추됨</h2><p class="goal">테스트 모드에서 무적을 꺼 둔 상태였습니다.</p>' +
+        '<button class="btn" data-act="test">테스트 다시 시작 (R)</button></div>'
+      : '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + '<button class="btn" data-act="start">다시 출격 (R)</button></div>',
     clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + '<button class="btn" data-act="start">다시 하기 (R)</button></div>'
   };
 
@@ -112,6 +122,7 @@
     const t = e.target.closest('[data-act],[data-card]');
     if (!t) return;
     if (t.dataset.act === 'start') G.start();
+    else if (t.dataset.act === 'test') G.startTest();
     else if (t.dataset.card !== undefined) G.choose(Number(t.dataset.card));
   });
 
