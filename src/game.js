@@ -363,16 +363,16 @@
     const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (back ? P.reverseTurnMul : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow;
     if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
     else if (dir) p.a += dir * Math.min(turn * dt, Math.abs(off));   // 커서 방향을 넘어서 돌지 않음 (떨림 방지)
-    // 좌우 이동 (A / D): 기수 기준 옆으로 미는 분사. 막 누르면 sidePowerMin, 누르고 있으면 sideRamp 초에 걸쳐 최대
+    // 좌우 이동 (A / D): 화면 기준 왼쪽·오른쪽으로 미는 분사. 막 누르면 sidePowerMin, 누르고 있으면 sideRamp 초에 걸쳐 최대
     const sd = G.outside ? 0 : (I.right ? 1 : 0) - (I.left ? 1 : 0);
     if (sd !== 0 && sd === p.sideDir) p.sidePow = Math.min(1, p.sidePow + ((1 - P.sidePowerMin) / P.sideRamp) * dt);
     else p.sidePow = sd !== 0 ? P.sidePowerMin : 0;
     p.sideDir = sd;
     const latT = sd * P.sideSpeed * p.sidePow;
     p.lat += U.clamp(latT - p.lat, -P.sideAccel * dt, P.sideAccel * dt);
-    const side = p.a + Math.PI / 2;
-    p.x += (Math.cos(p.a) * p.fwd + Math.cos(side) * p.lat) * dt;
-    p.y += (Math.sin(p.a) * p.fwd + Math.sin(side) * p.lat) * dt;
+    // 앞뒤(fwd)는 기수 방향, 좌우(lat)는 화면 가로 방향 (카메라가 돌지 않으므로 월드 x 축)
+    p.x += (Math.cos(p.a) * p.fwd + p.lat) * dt;
+    p.y += Math.sin(p.a) * p.fwd * dt;
 
     if (p.rollT > 0) { p.rollT -= dt; p.rollAge += dt; }
     if (p.rollCd > 0) p.rollCd -= dt;

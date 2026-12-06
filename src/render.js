@@ -39,12 +39,6 @@
     const fl = (p.boosting ? 24 : p.thrusting ? 12 : p.braking ? 0 : p.fwd > 20 ? 5 : 2) + Math.random() * (p.thrusting ? 6 : 2);
     ctx.fillStyle = p.boosting ? '#ffe08a' : '#ff9f43';
     poly(ctx, [-14, -3, -14 - fl, 0, -14, 3]); ctx.fill();
-    if (p.sideDir !== 0) {
-      // 좌우 분사 (A / D): 미는 방향의 반대쪽 옆구리에서 나옴 (+y 가 기체 오른쪽). 출력이 오를수록 길어짐
-      const s = p.sideDir > 0 ? -1 : 1, sl = 5 + 13 * p.sidePow + Math.random() * 4;
-      ctx.fillStyle = p.sidePow >= 1 ? '#ffffff' : '#9ff0ff';
-      poly(ctx, [-4, s * 6, -1, s * (6 + sl), 2, s * 6]); ctx.fill();
-    }
     if (p.braking) {
       // 감속 분사: 기수 앞 양쪽
       ctx.fillStyle = 'rgba(160,240,255,0.8)';
@@ -58,6 +52,13 @@
     ctx.fillStyle = hit ? '#fff' : '#7d86a3'; poly(ctx, JET_BODY); ctx.fill();
     ctx.fillStyle = '#39c6e0'; ctx.beginPath(); ctx.ellipse(7, 0, 5, 2.2, 0, 0, TAU); ctx.fill();
     ctx.restore();
+
+    if (p.sideDir !== 0) {
+      // 좌우 분사 (A / D): 화면 기준이라 화면 가로 방향으로, 미는 방향의 반대쪽에서 나옴. 출력이 오를수록 길어짐
+      const s = p.sideDir > 0 ? -1 : 1, sl = 6 + 16 * p.sidePow + Math.random() * 5;
+      ctx.fillStyle = p.sidePow >= 1 ? '#ffffff' : '#9ff0ff';
+      poly(ctx, [p.x + s * 12, p.y - 3, p.x + s * (12 + sl), p.y, p.x + s * 12, p.y + 3]); ctx.fill();
+    }
 
     if (p.shield > 0.5) {
       const a = p.shieldFlash > 0 ? 0.85 : 0.12 + 0.2 * (p.shield / p.maxShield);
