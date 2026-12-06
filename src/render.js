@@ -233,7 +233,48 @@
     }
   };
 
-  const SKINS = [SKIN_JET, SKIN_GUNSHIP, SKIN_NASA, SKIN_STAR];
+  // 5. 소형 요격기 (오리지널): 화살촉 모양 + 뒤쪽 큰 엔진 하나. 짙은 흑연색에 노란 표시, 청록 조종석
+  const IC_BODY = [18, 0, 5, -4.5, -5, -12.5, -9, -12, -6.5, -4.2, -11, -3.4, -11, 3.4, -6.5, 4.2, -9, 12, -5, 12.5, 5, 4.5];
+  const IC_ENG = [[-13, 0]];
+  const IC_RCS = [[12, -2], [12, 2], [-7, -12.5], [-7, 12.5]];
+  const SKIN_INTERCEPTOR = {
+    name: '소형 요격기',
+    shadow(ctx) { poly(ctx, IC_BODY); ctx.fill(); circle(ctx, -11, 0, 3.6); ctx.fill(); },
+    draw(ctx, S) {
+      const { p, col, hit } = S;
+      const f = forward(S), eng = p.boosting ? 0.75 + 0.6 * f : f;
+      if (eng > 0.05) plume(ctx, S, IC_ENG, eng * 19, 3.4, 'rgba(90,230,220,0.5)', 'rgba(230,255,252,0.95)');
+      puffs(ctx, S, IC_RCS, '200,250,245', 0.75);
+      ctx.save();
+      ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.scale(JET, JET * S.roll);
+      // 기수 밑 단포
+      ctx.strokeStyle = col('#22262e'); ctx.lineWidth = 1.6; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(20.5, 0); ctx.stroke();
+      ctx.fillStyle = '#fff3b0'; ctx.fillRect(20, -0.8, 1.2, 1.6);
+      // 엔진 하우징
+      ctx.fillStyle = col('#2a2f3a'); circle(ctx, -11, 0, 3.6); ctx.fill();
+      ctx.fillStyle = hit ? '#fff' : (eng > 0.05 ? '#bffcf6' : '#1f6b68'); circle(ctx, -11.6, 0, 2.2); ctx.fill();
+      // 몸체
+      ctx.fillStyle = col('#3d4452'); poly(ctx, IC_BODY); ctx.fill();
+      ctx.fillStyle = col('#59617a'); poly(ctx, [18, 0, 5, -4.5, -6.5, -4.2, -6.5, 4.2, 5, 4.5]); ctx.fill();
+      ctx.fillStyle = col('#4a5264'); poly(ctx, [5, -4.5, -5, -12.5, -6.5, -4.2]); ctx.fill(); poly(ctx, [5, 4.5, -5, 12.5, -6.5, 4.2]); ctx.fill();
+      // 노란 표시 (날개 끝 갈매기 무늬)
+      ctx.fillStyle = col('#f2c230');
+      poly(ctx, [-3.2, -9.2, -4.6, -12.1, -5.8, -11.8, -4.4, -8.9]); ctx.fill();
+      poly(ctx, [-3.2, 9.2, -4.6, 12.1, -5.8, 11.8, -4.4, 8.9]); ctx.fill();
+      ctx.fillRect(-10.4, -0.5, 3, 1);
+      if (!hit) {
+        ctx.strokeStyle = 'rgba(20,24,30,0.55)'; ctx.lineWidth = 0.5;
+        ctx.beginPath(); ctx.moveTo(5, -4.5); ctx.lineTo(-6.5, -4.2); ctx.moveTo(5, 4.5); ctx.lineTo(-6.5, 4.2); ctx.stroke();
+      }
+      // 조종석
+      ctx.fillStyle = col('#1aa6a0'); ctx.beginPath(); ctx.ellipse(5.5, 0, 5.2, 2.2, 0, 0, TAU); ctx.fill();
+      if (!hit) { ctx.fillStyle = 'rgba(220,255,250,0.7)'; ctx.beginPath(); ctx.ellipse(7.6, -0.8, 1.8, 0.6, 0, 0, TAU); ctx.fill(); }
+      ctx.restore();
+    }
+  };
+
+  const SKINS = [SKIN_JET, SKIN_GUNSHIP, SKIN_NASA, SKIN_STAR, SKIN_INTERCEPTOR];
   let skinIx = 2, skinMsgAt = -1e9;
   try { const s = parseInt(localStorage.getItem('ace.skin'), 10); if (s >= 0 && s < SKINS.length) skinIx = s; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = SKINS.length;
