@@ -6,7 +6,8 @@
 
   const G = window.G = {
     state: 'title',            // title | playing | levelup | paused | dead | clear
-    input: { gun: false, bomb: false, boost: false, left: false, right: false },
+    input: { gun: false, bomb: false, boost: false, aim: null },   // aim: 테스트 봇이 커서 대신 쓰는 월드 좌표
+    mouse: { has: false, sx: 0, sy: 0, x: 0, y: 0 },   // 커서 (화면 좌표 sx/sy, 월드 좌표 x/y)
     view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
     choiceVer: 0
   };
@@ -343,11 +344,17 @@
     }
     p.reversing = p.fwd < -1;
 
-    // 좌우 분사 출력: 막 눌렀을 때 sidePowerMin, 계속 누르면 sideRamp 초에 걸쳐 최대(1)까지
-    const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
-    if (dir !== 0 && dir === p.sideDir) p.sidePow = Math.min(1, p.sidePow + ((1 - P.sidePowerMin) / P.sideRamp) * dt);
-    else p.sidePow = dir !== 0 ? P.sidePowerMin : 0;
-    p.sideDir = dir;
+    // 좌우 분사 (A/D 대신 마우스): 커서가 기수 오른쪽이면 D, 왼쪽이면 A. 기수와 커서의 각도가 클수록 출력이 큼 (aimFullDeg 에서 최대)
+    let dir = 0, pow = 0;
+    const aim = I.aim || (G.mouse.has ? G.mouse : null);
+    if (aim) {
+      const dx = aim.x - p.x, dy = aim.y - p.y;
+      if (dx * dx + dy * dy > P.aimDeadR * P.aimDeadR) {
+        const off = U.angDiff(p.a, Math.atan2(dy, dx)), deg = (Math.abs(off) * 180) / Math.PI;
+        if (deg > P.aimDeadDeg) { dir = off > 0 ? 1 : -1; pow = Math.min(1, deg / P.aimFullDeg); }
+      }
+    }
+    p.sideDir = dir; p.sidePow = pow;
 
     // 빠를수록 선회, 느릴수록 옆으로 이동. 후진도 같음 (k = 전진은 순항 속도 대비, 후진은 후진 최고 속도 대비)
     const back = p.fwd < 0;
@@ -847,5 +854,8 @@
     const tx = p.x + Math.cos(p.a) * C.view.lookAhead, ty = p.y + Math.sin(p.a) * C.view.lookAhead;
     const k = Math.min(1, realDt * 5);
     G.cam.x += (tx - G.cam.x) * k; G.cam.y += (ty - G.cam.y) * k;
+    const v = G.view;
+    G.mouse.x = G.cam.x + (G.mouse.sx - v.w / 2) / v.zoom;
+    G.mouse.y = G.cam.y + (G.mouse.sy - v.h / 2) / v.zoom;
   };
 })();

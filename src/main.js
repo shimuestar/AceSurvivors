@@ -15,7 +15,12 @@
   window.addEventListener('resize', resize);
 
   // ---------------------------------------------------------------- 입력
-  // 비행은 키보드 전용입니다. 마우스는 버튼(미사일, 폭탄)만 씁니다.
+  // 마우스 커서 위치가 좌우 분사(예전 A/D)를 맡습니다. 커서가 캔버스를 벗어나면 좌우 분사 없음
+  cv.addEventListener('mousemove', (e) => {
+    const r = cv.getBoundingClientRect();
+    G.mouse.sx = (e.clientX - r.left) * G.view.dpr; G.mouse.sy = (e.clientY - r.top) * G.view.dpr; G.mouse.has = true;
+  });
+  cv.addEventListener('mouseleave', () => { G.mouse.has = false; });
   // 게임이 다른 페이지 안(iframe)에 들어 있으면 클릭해야 키보드 입력이 게임으로 옵니다.
   // 클릭의 기본 동작(포커스 이동)을 막지 않고, 캔버스에 직접 포커스를 줍니다.
   function focusGame() {
@@ -33,12 +38,10 @@
     if (e.button === 2) I.bomb = false;
   });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.left = I.right = I.thrust = I.brake = false; });
+  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.thrust = I.brake = false; });
 
   function setKey(code, down) {
     switch (code) {
-      case 'KeyA': case 'ArrowLeft': I.left = down; return true;
-      case 'KeyD': case 'ArrowRight': I.right = down; return true;
       case 'KeyW': case 'ArrowUp': I.thrust = down; return true;
       case 'KeyS': case 'ArrowDown': I.brake = down; return true;
       case 'ShiftLeft': case 'ShiftRight': I.boost = down; return true;
@@ -93,7 +96,7 @@
       '<table class="keys">' +
       '<tr><th>전진</th><td>W 유지 (또는 ↑) — 떼면 서서히 느려져 아주 느리게 전진</td></tr>' +
       '<tr><th>감속·후진</th><td>S 유지 (또는 ↓) — 자동차처럼 먼저 감속하고, 멈춘 뒤 계속 누르면 후진</td></tr>' +
-      '<tr><th>좌우</th><td>A / D (또는 ← / →) — 빠를 때는 선회(후진 중에도), 느리거나 멈춰 있으면 옆으로 이동. 누르고 있을수록 출력이 올라감 (최대 있음)</td></tr>' +
+      '<tr><th>좌우</th><td>마우스 — 커서가 기수 오른쪽이면 오른쪽 분사, 왼쪽이면 왼쪽 분사. 빠를 때는 커서 쪽으로 선회(후진 중에도), 느리거나 멈춰 있으면 커서 쪽으로 옆 이동. 커서가 기수에서 멀리 벗어날수록 출력이 큼</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용, 기수 좌우 10도 안의 적은 자동 조준</td></tr>' +
       '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
       '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용</td></tr>' +

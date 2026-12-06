@@ -32,9 +32,8 @@ await shot('01-title');
 
 await page.keyboard.press('Enter');
 await page.keyboard.down('KeyW');
-await page.keyboard.down('KeyD');
+await page.mouse.move(1100, 200);
 await page.waitForTimeout(1500);
-await page.keyboard.up('KeyD');
 await page.keyboard.up('KeyW');
 await shot('02-start');
 
@@ -54,10 +53,7 @@ const result = await page.evaluate(async ({ god }) => {
       const d = U.dist(e.x, e.y, p.x, p.y);
       if (d < bd) { bd = d; tgt = e; }
     }
-    if (tgt) {
-      const want = Math.atan2(tgt.y - p.y, tgt.x - p.x), diff = U.angDiff(p.a, want);
-      I.left = diff < -0.05; I.right = diff > 0.05;
-    }
+    I.aim = tgt ? { x: tgt.x, y: tgt.y } : null;   // 마우스 커서 대신 목표를 겨눔
     I.gun = true; I.bomb = true; I.thrust = true;
     if (f % 45 === 0 || p.counterT > 0) G.fireMissile();
     for (const b of G.ebullets) if (U.dist(b.x, b.y, p.x, p.y) < 26) { G.roll(); break; }
