@@ -262,3 +262,155 @@
     return {};
   };
 })();
+
+// ---------------------------------------------------------------- 화면 아래 가운데 스킬 바 (아이콘 + 쿨타임)
+(function () {
+  'use strict';
+  const G = window.G, C = window.CFG;
+  const TAU = Math.PI * 2;
+
+  // 칸 상태: ready 쓸 수 있음, frac 남은 쿨타임 비율(0~1), secs 남은 초, count/max 충전 수, next 다음 충전 진행(0~1), pct 게이지 글자
+  function cd(id) {
+    const p = G.player, m = p.mods;
+    if (id === 'missile') {
+      const max = C.missile.max + m.mslMax, next = p.msl < max ? p.mslT / C.missile.reload : 1;
+      return { ready: p.msl > 0, count: p.msl, max, next, frac: p.msl > 0 ? 0 : 1 - next, secs: C.missile.reload - p.mslT };
+    }
+    if (id === 'bomb') {
+      const tot = C.bomb.cd * m.bombCd, rem = Math.max(0, p.bombT);
+      return { ready: rem <= 0, frac: rem / tot, secs: rem };
+    }
+    if (id === 'emp') {
+      const k = p.emp / C.emp.cost;
+      return { ready: k >= 1, frac: 1 - k, pct: Math.floor(k * 100) + '%' };
+    }
+    if (id === 'beam') {
+      const tot = C.beam.cd * m.beamCd, rem = Math.max(0, p.beamCd);
+      const charge = p.beamOn ? Math.min(1, p.beamC / (C.beam.charge * m.beamCharge)) : 0;
+      return { ready: rem <= 0, frac: rem / tot, secs: rem, charging: p.beamOn, charge };
+    }
+    if (id === 'flare') {
+      const max = C.flare.max + m.flareMax, tot = C.flare.cd * m.flareCd, next = p.flares < max ? p.flareT / tot : 1;
+      return { ready: p.flares > 0, count: p.flares, max, next, frac: p.flares > 0 ? 0 : 1 - next, secs: tot - p.flareT };
+    }
+    return { ready: true, frac: 0 };
+  }
+  G.skillCd = cd;
+
+  // 아이콘 (가운데 0,0 기준, 크기 약 ±14)
+  const ICON = {
+    missile(ctx) {
+      ctx.rotate(-Math.PI / 4);
+      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(7, -3.5); ctx.lineTo(-9, -3.5); ctx.lineTo(-9, 3.5); ctx.lineTo(7, 3.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-5, -3.5); ctx.lineTo(-12, -8); ctx.lineTo(-12, -3.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-5, 3.5); ctx.lineTo(-12, 8); ctx.lineTo(-12, 3.5); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(-17, 0); ctx.lineTo(-12, 2); ctx.closePath(); ctx.fill();
+    },
+    bomb(ctx) {
+      ctx.beginPath(); ctx.arc(0, 3, 9, 0, TAU); ctx.fill();
+      ctx.fillRect(-3, -10, 6, 6);
+      ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(-8, -14); ctx.lineTo(-3, -6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(3, -10); ctx.lineTo(8, -14); ctx.lineTo(3, -6); ctx.closePath(); ctx.fill();
+    },
+    emp(ctx) {
+      ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, TAU); ctx.fill();
+      ctx.lineWidth = 2.4;
+      for (const r of [7.5, 12]) {
+        ctx.beginPath(); ctx.arc(0, 0, r, -0.9, 0.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
+      }
+    },
+    beam(ctx) {
+      ctx.rotate(-Math.PI / 4);
+      ctx.beginPath(); ctx.arc(-9, 0, 5, 0, TAU); ctx.fill();
+      ctx.fillRect(-6, -2.5, 21, 5);
+      ctx.globalAlpha *= 0.45; ctx.fillRect(-6, -5, 21, 10);
+    },
+    flare(ctx) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? 3 : 11; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(9, 9, 2.2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(-10, 8, 1.6, 0, TAU); ctx.fill();
+    }
+  };
+
+  const lastReady = [true, true, true, true], flashAt = [-9, -9, -9, -9];
+  function rrect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  G.drawSkillBar = function (ctx, w, h, font) {
+    if (!G.player || G.state === 'title' || G.state === 'loadout') return;
+    const S = 58, gap = 12, n = 4, x0 = w / 2 - (n * S + (n - 1) * gap) / 2, y0 = h - S - 22;
+    const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
+    const now = performance.now() / 1000, p = G.player;
+    const counterOn = p.counterT > 0, mslSlot = G.loadout.indexOf('missile');
+    for (let i = 0; i < n; i++) {
+      const id = G.loadout[i], sk = G.SKILLS[id], st = cd(id), x = x0 + i * (S + gap), y = y0;
+      if (st.ready && !lastReady[i]) flashAt[i] = now;   // 막 준비됨: 테두리가 잠깐 번쩍
+      lastReady[i] = st.ready;
+      // 바탕
+      ctx.save();
+      rrect(ctx, x, y, S, S, 9);
+      ctx.fillStyle = 'rgba(10,18,36,0.94)'; ctx.fill();
+      ctx.clip();
+      // 아이콘
+      ctx.save();
+      ctx.translate(x + S / 2, y + S / 2 - 2);
+      ctx.fillStyle = ctx.strokeStyle = st.ready ? sk.color : 'rgba(200,210,230,0.45)';
+      ICON[id](ctx);
+      ctx.restore();
+      // 쿨타임: 남은 만큼 어둡게 덮고 시계 방향으로 걷힘
+      if (st.frac > 0.001) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.beginPath(); ctx.moveTo(x + S / 2, y + S / 2);
+        ctx.arc(x + S / 2, y + S / 2, S, -Math.PI / 2, -Math.PI / 2 + TAU * st.frac); ctx.closePath(); ctx.fill();
+      }
+      // 레이저 충전 중: 아래에서 위로 차오름
+      if (st.charging) {
+        ctx.fillStyle = st.charge >= 1 ? 'rgba(255,255,255,0.35)' : 'rgba(255,138,216,0.3)';
+        ctx.fillRect(x, y + S * (1 - st.charge), S, S * st.charge);
+      }
+      // 충전형(미사일·플레어): 아래쪽에 다음 한 발 진행 막대
+      if (st.max !== undefined && st.count < st.max) {
+        ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(x, y + S - 4, S, 4);
+        ctx.fillStyle = sk.color; ctx.fillRect(x, y + S - 4, S * st.next, 4);
+      }
+      ctx.restore();
+      // 테두리: 쓸 수 있으면 스킬 색, 막 준비됐으면 번쩍, 반격 대기 중이면 금색 깜빡임
+      const fl = Math.max(0, 1 - (now - flashAt[i]) / 0.5);
+      const counterHere = counterOn && (i === mslSlot || mslSlot < 0);
+      rrect(ctx, x, y, S, S, 9);
+      ctx.lineWidth = counterHere ? 3.5 : 2 + fl * 2;
+      ctx.strokeStyle = counterHere ? (Math.sin(now * 20) > 0 ? '#fff3b0' : '#ffb300')
+        : fl > 0 ? 'rgba(255,255,255,' + (0.5 + 0.5 * fl) + ')'
+        : st.ready ? sk.color : 'rgba(140,160,200,0.35)';
+      ctx.stroke();
+      if (fl > 0) { ctx.save(); ctx.globalAlpha = fl * 0.6; ctx.shadowColor = sk.color; ctx.shadowBlur = 18; ctx.stroke(); ctx.restore(); }
+      // 글자: 남은 초 / 게이지 %
+      ctx.textAlign = 'center';
+      const txt = !st.ready ? (st.pct || (st.secs > 0 ? (st.secs < 10 ? st.secs.toFixed(1) : Math.ceil(st.secs) + '') : '')) : '';
+      if (txt) {
+        ctx.font = '800 15px ' + font;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(txt, x + S / 2, y + S / 2 + 6);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(txt, x + S / 2, y + S / 2 + 6);
+      }
+      // 남은 충전 수 (오른쪽 아래)
+      if (st.max !== undefined) {
+        ctx.font = '800 12px ' + font; ctx.textAlign = 'right';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(String(st.count), x + S - 5, y + S - 7);
+        ctx.fillStyle = st.count > 0 ? '#ffffff' : '#ff8a99'; ctx.fillText(String(st.count), x + S - 5, y + S - 7);
+      }
+      // 키 이름 (위)
+      ctx.font = '800 11px ' + font; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(keys[i], x + S / 2 + 1, y - 5);
+      ctx.fillStyle = st.ready ? sk.color : '#8a9cc0'; ctx.fillText(keys[i], x + S / 2, y - 6);
+      // 스킬 이름 (아래)
+      ctx.font = '700 10px ' + font;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(sk.short, x + S / 2 + 1, y + S + 14);
+      ctx.fillStyle = '#c8dafc'; ctx.fillText(sk.short, x + S / 2, y + S + 13);
+    }
+  };
+})();

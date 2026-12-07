@@ -709,6 +709,7 @@
       else if (e.type === 'boss') edgeMarker(ctx, e, '#ff2d55', w, h);
     }
     drawMinimap(ctx, w, h);
+    if (G.drawSkillBar) G.drawSkillBar(ctx, w, h, FONT);
 
     if (p.counterT > 0) {
       const ms = G.loadout.indexOf('missile'), ck = ms >= 0 ? G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'][ms] : '스킬 버튼';
