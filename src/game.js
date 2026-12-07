@@ -62,7 +62,7 @@
   G.reset = function () {
     const S = C.world.size, P = C.player;
     W.init(C.world.seed);
-    if (window.B3 && !window.B3.ok) { try { window.B3.init(); } catch (err) { console.error(err); } }   // 3D 배경 (지형이 같으면 한 번만)
+    if (window.T2) window.T2.init(C.look.px);   // 복셀 지형 (높이 단계·블록)
     G.t = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
