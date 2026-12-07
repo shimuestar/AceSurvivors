@@ -116,7 +116,7 @@
     if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
     else if (G.state === 'paused') G.state = 'playing';
     else if (G.state === 'title') G.openLoadout();
-    else if (G.state === 'loadout') G.start();
+    else if (G.state === 'loadout') G.launch();
   }
   function view() {
     if (G.state === 'title') G.startTest();

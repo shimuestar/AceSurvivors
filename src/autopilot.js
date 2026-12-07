@@ -15,6 +15,13 @@
   G.ai = null;              // 켜져 있으면 AI 상태 객체
   G.aiSpeed = 1;
   G.aiRuns = [];            // 끝난 판 기록 (최근 8판)
+  G.aiRandomEach = false;   // 켜면 AI 가 다시 출격할 때마다 장착을 무작위로 바꿈 (저장됨)
+  try { G.aiRandomEach = localStorage.getItem('ace.aiRand') === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.aiToggleRandom = function () {
+    G.aiRandomEach = !G.aiRandomEach;
+    try { localStorage.setItem('ace.aiRand', G.aiRandomEach ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
+    G.choiceVer++;
+  };
 
   function newRun() {
     return {
@@ -122,7 +129,11 @@
     if (G.state === 'dead' || G.state === 'clear') {
       if (!ai.ended) { ai.ended = true; finishRun(); }
       ai.endT += dt;
-      if (ai.endT > 3) { G.start(); ai.run = newRun(); ai.run.t0 = G.t; ai.ended = false; ai.endT = 0; event('다시 출격 (' + (G.aiRuns.length + 1) + '판째)', '#9ff0ff'); }
+      if (ai.endT > 3) {
+        if (G.aiRandomEach) G.randomLoadout();
+        G.start(); ai.run = newRun(); ai.run.t0 = G.t; ai.ended = false; ai.endT = 0;
+        event('다시 출격 (' + (G.aiRuns.length + 1) + '판째) — 장착: ' + G.loadout.map((id) => G.SKILLS[id].short).join(' · '), '#9ff0ff');
+      }
       return;
     }
     if (G.state !== 'playing') return;
@@ -290,8 +301,8 @@
     const rows = G.aiRuns.map((r) => {
       const top = Object.entries(r.hurtBy).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => k + ' ' + Math.round(v)).join(', ');
       return '<tr><td>' + r.n + '</td><td class="' + (r.result === '클리어' ? 'good' : 'bad') + '">' + r.result + '</td><td>' + mmss(r.time) + '</td><td>' + r.level + '</td><td>' + r.hives + '/' + r.hivesTotal +
-        '</td><td>' + r.dmg + '</td><td>' + (top || '-') + '</td><td>' + (r.cause || '-') + '</td><td>' + (r.stuck || 0) + '</td></tr>';
+        '</td><td>' + r.dmg + '</td><td>' + (top || '-') + '</td><td>' + (r.cause || '-') + '</td><td>' + (r.stuck || 0) + '</td><td class="lo">' + r.loadout + '</td></tr>';
     }).join('');
-    return '<table class="airep"><tr><th>판</th><th>결과</th><th>시간</th><th>Lv</th><th>둥지</th><th>받은 피해</th><th>많이 맞은 것</th><th>마지막 피격</th><th>막힘</th></tr>' + rows + '</table>';
+    return '<table class="airep"><tr><th>판</th><th>결과</th><th>시간</th><th>Lv</th><th>둥지</th><th>받은 피해</th><th>많이 맞은 것</th><th>마지막 피격</th><th>막힘</th><th>장착</th></tr>' + rows + '</table>';
   };
 })();

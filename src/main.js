@@ -64,7 +64,7 @@
       case 'KeyG': G.toggleOpt('gunAssist'); break;
       case 'KeyB': G.toggleOpt('bombAssist'); break;
       case 'KeyM': G.toggleSound(); break;
-      case 'KeyO': if (G.state === 'title') G.aiStart(true); else G.aiToggle(); break;
+      case 'KeyO': if (G.state === 'title') G.openLoadout(true); else G.aiToggle(); break;
       case 'Minus': case 'NumpadSubtract': if (G.ai) G.aiSetSpeed(-1); break;
       case 'Equal': case 'NumpadAdd': if (G.ai) G.aiSetSpeed(1); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
@@ -92,10 +92,14 @@
   function loadoutKey(code) {
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[code];
     if (n !== undefined) G.selectSlot(n);
-    else if (code === 'Enter') G.start();
+    else if (code === 'Enter') G.launch();
+    else if (code === 'KeyR') G.randomLoadout();
     else if (code === 'Escape') G.state = 'title';
   }
-  G.openLoadout = function () { G.test = null; G.loadoutSel = 0; G.state = 'loadout'; G.choiceVer++; };
+  // forAI: AI 관전으로 출격할 장착 화면
+  G.openLoadout = function (forAI) { G.test = null; G.loadoutSel = 0; G.loadoutForAI = !!forAI; G.state = 'loadout'; G.choiceVer++; };
+  // 장착 화면의 출격 버튼: 직접 플레이 또는 AI 관전
+  G.launch = function () { if (G.loadoutForAI) G.aiStart(true); else G.start(); };
 
   // ---------------------------------------------------------------- 오버레이
   const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -139,7 +143,7 @@
       '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장 · AI 관전: 지금 장착한 스킬로 AI 가 대신 플레이하고 문제점을 기록</p></div>',
     loadout: () => {
       const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'], sel = G.loadoutSel;
-      return '<div class="panel wide"><h2>스킬 장착</h2><p class="goal"><b>1.</b> 위에서 칸을 고르고 &nbsp;<b>2.</b> 아래에서 넣을 스킬을 고르세요.' +
+      return '<div class="panel wide"><h2>스킬 장착' + (G.loadoutForAI ? ' · AI 관전' : '') + '</h2><p class="goal"><b>1.</b> 위에서 칸을 고르고 &nbsp;<b>2.</b> 아래에서 넣을 스킬을 고르세요.' +
         ' 다른 칸에 있던 스킬을 넣으면 두 칸이 서로 바뀝니다.<br>레벨업 카드에는 장착한 스킬의 강화만 나옵니다.</p>' +
         '<div class="slots">' + G.loadout.map((id, i) => {
           const S = G.SKILLS[id];
@@ -153,8 +157,11 @@
             '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
             '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
         }).join('') + '</div>' +
-        '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
-        '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
+        '<div class="btns"><button class="btn" data-act="start">' + (G.loadoutForAI ? 'AI 관전 시작' : '출격') + ' (Enter)</button>' +
+        '<button class="btn alt" data-act="random">랜덤 장착 (R)</button>' +
+        (G.loadoutForAI ? '<button class="btn ' + (G.aiRandomEach ? 'alt' : 'ghost') + '" data-act="ai-rand">매 판 랜덤: ' + (G.aiRandomEach ? '켬' : '끔') + '</button>' : '') +
+        '<button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
+        '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기, R 랜덤 · 패드: 방향 패드로 옮기고 A' + (G.loadoutForAI ? ' · 매 판 랜덤을 켜면 AI 가 다시 출격할 때마다 장착이 바뀜' : '') + '</p></div>';
     },
     levelup: () => {
       const p = G.player;
@@ -199,9 +206,11 @@
     if (e.target.closest('button')) G.sfx('ui');
     const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill]');
     const act = t && t.dataset.act;
-    if (act === 'start') G.start();
+    if (act === 'start') G.launch();
     else if (act === 'loadout') G.openLoadout();
-    else if (act === 'ai') G.aiStart(true);
+    else if (act === 'ai') G.openLoadout(true);
+    else if (act === 'random') G.randomLoadout();
+    else if (act === 'ai-rand') G.aiToggleRandom();
     else if (act === 'ai-off') { G.aiStop(); if (G.state === 'paused') G.state = 'playing'; }
     else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
     else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
