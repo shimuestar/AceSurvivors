@@ -60,6 +60,7 @@
       case 'Space': e.preventDefault(); G.roll(); break;
       case 'KeyG': G.toggleOpt('gunAssist'); break;
       case 'KeyB': G.toggleOpt('bombAssist'); break;
+      case 'KeyM': G.toggleSound(); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
       case 'KeyQ': case 'KeyL': G.fireMissile(); break;
@@ -115,7 +116,7 @@
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 디자인 바꾸기 (성능은 같음)</td></tr>' +
-      '<tr><th>일시정지</th><td>P</td></tr>' +
+      '<tr><th>일시정지 · 소리</th><td>P 일시정지 · M 소리 켜기/끄기 (임시 합성음)</td></tr>' +
       '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · RT 미사일 · LT 폭탄 · RB 롤 · LB 부스터 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
       padNote() + '</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter · A)</button>' +
@@ -159,6 +160,7 @@
 
   ov.addEventListener('click', (e) => {
     focusGame();
+    if (e.target.closest('button')) G.sfx('ui');
     const t = e.target.closest('[data-act],[data-card]');
     const act = t && t.dataset.act;
     if (act === 'start') G.start();

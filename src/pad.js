@@ -74,7 +74,7 @@
     bs.forEach((b, i) => b.classList.toggle('padsel', G.device === 'pad' && i === navIx));
     return bs;
   }
-  function navMove(d) { const bs = markNav(); if (bs.length) { navIx = (navIx + d + bs.length) % bs.length; markNav(); } }
+  function navMove(d) { const bs = markNav(); if (bs.length) { navIx = (navIx + d + bs.length) % bs.length; markNav(); G.sfx('ui'); } }
 
   function back() {
     if (G.state === 'paused') G.state = 'playing';

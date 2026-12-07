@@ -12,6 +12,7 @@
     choiceVer: 0,
     device: 'kbm',             // 마지막으로 만진 입력 장치: 'kbm' (키보드·마우스) | 'pad' (게임패드)
     rumble: () => {},          // 패드 진동 (pad.js 가 채움)
+    sfx: () => {},             // 효과음 (audio.js 가 채움)
     opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn }   // 플레이 옵션 (켜고 끄는 시험용 기능)
   };
 
@@ -117,6 +118,7 @@
     if (G.player) {
       if (k === 'gunAssist') G.player.assist = null;
       text(G.player.x, G.player.y - 34, OPTS[k][1] + ' ' + (G.opt[k] ? '켬' : '끔'), G.opt[k] ? '#fff3b0' : '#9fb3d9');
+      G.sfx('ui');
     }
   };
   G.toggleGunAssist = () => G.toggleOpt('gunAssist');
@@ -154,6 +156,7 @@
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
     boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
+    G.sfx(e.type === 'hive' || e.type === 'boss' ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
     if (e.owner) e.owner.kids--;
     const v = d.xp;
     if (v > 0 && !(G.test && !G.test.xp)) {
@@ -178,14 +181,14 @@
     }
     if (e.type === 'boss') {
       G.boss = null;
-      for (let i = 0; i < 14; i++) G.after(i * 0.08, () => boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'));
+      for (let i = 0; i < 14; i++) G.after(i * 0.08, () => { boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'); if (i % 4 === 3) G.sfx('boomBig'); });
       G.shake = 18;
       if (G.test) return;   // 테스트 모드에서는 보스를 잡아도 클리어되지 않음
       for (const o of G.enemies) if (!o.dead && !o.ground && o !== e) { o.dead = true; boom(o.x, o.y, o.r * 2, '#ffd27a'); }
       G.ebullets.length = 0; G.emissiles.length = 0;
       G.shake = 18;
       G.clearTime = G.t;
-      G.after(1.6, () => { G.state = 'clear'; });
+      G.after(1.6, () => { G.state = 'clear'; G.sfx('clear'); });
     }
   }
 
@@ -194,6 +197,7 @@
     const x = U.clamp(p.x + Math.cos(a) * 850, 300, S - 300), y = U.clamp(p.y + Math.sin(a) * 850, 300, S - 300);
     G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
     G.say('모체 출현', 3);
+    G.sfx('boss');
   }
 
   // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
@@ -204,9 +208,9 @@
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
     p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
     if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
-    if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); }
-    else G.rumble(0.25, 0.4, 90);   // 쉴드로 막음
-    if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.state = 'dead'; }
+    if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt'); }
+    else { G.rumble(0.25, 0.4, 90); G.sfx('shield'); }   // 쉴드로 막음
+    if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.state = 'dead'; G.sfx('death'); }
     return true;
   }
 
@@ -220,6 +224,7 @@
     G.slowT = P.slowmoTime;
     text(p.x, p.y - 34, 'EVADED', '#7dfcff');
     G.rumble(1, 0.2, 240);
+    G.sfx('perfect');
   }
 
   // ---------------------------------------------------------------- 플레이어 행동
@@ -228,6 +233,7 @@
     if (G.state !== 'playing' || p.rollCd > 0) return;
     p.rollT = C.player.rollTime; p.rollAge = 0; p.rollPerfect = false;
     p.rollCd = C.player.rollCd * p.mods.rollCd;
+    G.sfx('roll');
   };
 
   // 좌우 날개에서 번갈아 떨어져 나가며 점화
@@ -236,6 +242,7 @@
     const p = G.player, M = C.missile;
     wing = -wing;
     const side = p.a + Math.PI / 2, w = (mini ? 9 : 13) * wing;
+    G.sfx(mini ? 'pod' : 'missile');
     G.missiles.push({
       x: p.x + Math.cos(side) * w, y: p.y + Math.sin(side) * w, a: p.a + off, target,
       speed: M.launchSpeed, max: mini ? M.speed * 0.9 : M.speed,
@@ -254,10 +261,12 @@
       p.counterT = 0;
       G.slowT = Math.min(G.slowT, 0.12);
       text(p.x, p.y - 34, 'COUNTER ×' + n, '#ffe066');
+      G.sfx('counter');
       return;
     }
     if (p.msl <= 0) {
       if (G.t - (p.emptyMsgT || -9) > 0.6) { text(p.x, p.y - 34, '미사일 재장전 중', '#9fb3d9'); p.emptyMsgT = G.t; }
+      G.sfx('empty');
       return;
     }
     const t = pickTargets(1, { range: M.lockRange, cone: M.lockCone })[0] || null;
@@ -296,6 +305,7 @@
     const ox = p.x + Math.cos(p.a) * 16, oy = p.y + Math.sin(p.a) * 16;
     const t = p.assist && !p.assist.dead ? p.assist : null;
     let base = p.a;
+    G.sfx('gun');
     if (t) {
       // 대상이 움직이는 방향을 감안해 도착 지점을 겨냥
       const sp = C.enemy[t.type].speed || 0, tt = U.dist(ox, oy, t.x, t.y) / g.speed;
@@ -328,6 +338,7 @@
 
   function dropBomb() {
     const p = G.player, b = C.bomb, t = bombTarget();
+    G.sfx('bombDrop');
     G.bombs.push({ x: p.x, y: p.y, tx: t.x, ty: t.y, t: 0, T: b.fall, r: b.radius * p.mods.bombRadius, dmg: b.dmg, dead: false });
     for (let i = 0; i < p.mods.cluster * 2; i++) {
       const a = U.rand(TAU), d = U.rand(40, 95);
@@ -341,6 +352,7 @@
   // 폭발은 지상 객체에만 피해를 줍니다.
   function explode(x, y, r, dmg) {
     boom(x, y, r, '#ff9f5a');
+    G.sfx('explode', x, y);
     G.shake = Math.min(10, G.shake + 2);
     for (const e of G.enemies) {
       if (e.dead || !e.ground) continue;
@@ -366,7 +378,7 @@
     if (G.test && G.test.infBoost) p.boost = P.boostMax;
     if (p.boosting) {
       p.boost = Math.max(0, p.boost - dt); p.boostT = 0;
-      if (p.boost <= 0) { p.boostOut = true; text(p.x, p.y - 34, '부스터 과열', '#ff8a99'); }
+      if (p.boost <= 0) { p.boostOut = true; text(p.x, p.y - 34, '부스터 과열', '#ff8a99'); G.sfx('overheat'); }
     } else {
       p.boostT += dt;
       if (p.boostT >= P.boostRegenDelay) p.boost = Math.min(P.boostMax, p.boost + P.boostRegen * dt);
@@ -443,6 +455,7 @@
             x: p.x, y: p.y, vx: Math.cos(a) * PT.turret.speed, vy: Math.sin(a) * PT.turret.speed,
             life: 0.7, dmg: PT.turret.dmg * m.gunDmg, auto: true, dead: false
           });
+          G.sfx('turret');
           p.turretT = PT.turret.cd / Math.pow(m.turret, 0.8);
         } else p.turretT = 0.15;
       }
@@ -475,6 +488,7 @@
         if (t) {
           G.fx.push({ k: 'beam', x: p.x, y: p.y, x2: t.x, y2: t.y, t: 0, T: 0.18 });
           damage(t, PT.laser.dmg * m.laser, false, '대지 레이저');
+          G.sfx('laser');
           p.laserT = PT.laser.cd;
         } else p.laserT = 0.3;
       }
@@ -485,10 +499,12 @@
   // range 를 주면 그 거리만큼 날아간 뒤 사라집니다 (지상 포대의 탄). 없으면 7초 동안 유지.
   function ebullet(x, y, a, speed, dmg, r, range) {
     if (G.ebullets.length > 900) return;
+    G.sfx('eshot', x, y);
     G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false });
   }
   function emissile(x, y, a) {
     const M = C.emissile;
+    G.sfx('elaunch', x, y);
     G.emissiles.push({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false });
   }
 
@@ -650,7 +666,7 @@
         if (m.dead) continue;
         if (segDist2(ox, oy, b.x, b.y, m.x, m.y) < C.emissile.shootR * C.emissile.shootR) {
           m.dead = true; b.dead = true;
-          boom(m.x, m.y, 30, '#ffb36b'); spark(m.x, m.y, '#fff');
+          boom(m.x, m.y, 30, '#ffb36b'); spark(m.x, m.y, '#fff'); G.sfx('shootDown', m.x, m.y);
           break;
         }
       }
@@ -663,7 +679,7 @@
 
     for (const m of G.missiles) {
       m.life -= dt;
-      if (m.life <= 0) { m.dead = true; boom(m.x, m.y, m.mini ? 14 : 20, '#d8d8d8'); continue; }   // 연료가 다하면 공중 폭발
+      if (m.life <= 0) { m.dead = true; boom(m.x, m.y, m.mini ? 14 : 20, '#d8d8d8'); G.sfx('pop', m.x, m.y); continue; }   // 연료가 다하면 공중 폭발
       if (!m.target || m.target.dead) m.target = nearestEnemy(m.x, m.y, 520);
       if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * dt);
       m.speed = Math.min(m.max, m.speed + C.missile.accel * dt);
@@ -676,7 +692,7 @@
       for (const e of G.enemies) {
         if (e.dead) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
-        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 22 : 34, '#ffe066'); m.dead = true; break; }
+        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 22 : 34, '#ffe066'); G.sfx('mslHit', m.x, m.y); m.dead = true; break; }
       }
     }
 
@@ -702,7 +718,7 @@
       m.life -= dt;
       if (m.life <= 0) {
         if (m.homing) loseLock(m);
-        else { m.dead = true; boom(m.x, m.y, 20, '#aaa'); continue; }
+        else { m.dead = true; boom(m.x, m.y, 20, '#aaa'); G.sfx('pop', m.x, m.y); continue; }
       }
       const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
       if (m.homing) m.a = U.turnToward(m.a, Math.atan2(dy, dx), m.turn * dt);
@@ -737,6 +753,7 @@
       if (d < 18) {
         g.dead = true;
         p.xp += g.v;
+        G.sfx('pick');
         while (p.xp >= p.xpNeed) { p.xp -= p.xpNeed; p.level++; p.xpNeed = xpNeed(p.level); G.pending++; }
         continue;
       }
@@ -752,6 +769,7 @@
 
   function openLevelUp() {
     G.state = 'levelup';
+    G.sfx('levelup');
     G.choices = Cards.draw(G.player, 3);
     G.choiceVer++;
   }
