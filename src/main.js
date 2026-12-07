@@ -88,11 +88,11 @@
   // 출격 전 장착 화면 키: 1~4 로 칸 바꾸기, Enter 출격, Esc 뒤로
   function loadoutKey(code) {
     const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[code];
-    if (n !== undefined) G.cycleSlot(n, 1);
+    if (n !== undefined) G.selectSlot(n);
     else if (code === 'Enter') G.start();
     else if (code === 'Escape') G.state = 'title';
   }
-  G.openLoadout = function () { G.test = null; G.state = 'loadout'; G.choiceVer++; };
+  G.openLoadout = function () { G.test = null; G.loadoutSel = 0; G.state = 'loadout'; G.choiceVer++; };
 
   // ---------------------------------------------------------------- 오버레이
   const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -134,17 +134,23 @@
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
       '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
     loadout: () => {
-      const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
-      const left = G.SKILL_IDS.filter((id) => !G.equipped(id));
-      return '<div class="panel wide"><h2>스킬 장착</h2><p class="goal">칸을 누를 때마다 스킬이 바뀝니다. 다른 칸에 있는 스킬을 고르면 두 칸이 서로 바뀝니다.<br>레벨업 카드에는 장착한 스킬의 강화만 나옵니다.</p>' +
+      const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'], sel = G.loadoutSel;
+      return '<div class="panel wide"><h2>스킬 장착</h2><p class="goal"><b>1.</b> 위에서 칸을 고르고 &nbsp;<b>2.</b> 아래에서 넣을 스킬을 고르세요.' +
+        ' 다른 칸에 있던 스킬을 넣으면 두 칸이 서로 바뀝니다.<br>레벨업 카드에는 장착한 스킬의 강화만 나옵니다.</p>' +
         '<div class="slots">' + G.loadout.map((id, i) => {
           const S = G.SKILLS[id];
-          return '<button class="slot" data-slot="' + i + '" style="--c:' + S.color + '">' +
-            '<span class="key">' + keys[i] + '</span><strong>' + S.name + '</strong><em>' + S.desc + '</em><span class="next">바꾸기 ▸</span></button>';
+          return '<button class="slot' + (i === sel ? ' sel' : '') + '" data-slot="' + i + '" style="--c:' + S.color + '">' +
+            '<span class="key">' + keys[i] + '</span><strong>' + S.name + '</strong>' +
+            (i === sel ? '<span class="here">▼ 여기에 넣을 스킬을 고르세요</span>' : '<span class="next">이 칸 고르기</span>') + '</button>';
         }).join('') + '</div>' +
-        '<p class="cardsum">장착 안 함: ' + left.map((id) => '<b style="color:' + G.SKILLS[id].color + '">' + G.SKILLS[id].name + '</b>').join(', ') + '</p>' +
+        '<div class="skills">' + G.SKILL_IDS.map((id) => {
+          const S = G.SKILLS[id], at = G.loadout.indexOf(id);
+          return '<button class="skill' + (at === sel ? ' cur' : '') + '" data-skill="' + id + '" style="--c:' + S.color + '">' +
+            '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
+            '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
+        }).join('') + '</div>' +
         '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
-        '<p class="hint">키보드 1 · 2 · 3 · 4 로 칸 바꾸기 · 패드는 방향 패드로 고르고 A</p></div>';
+        '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
     },
     levelup: () => {
       const p = G.player;
@@ -185,11 +191,12 @@
   ov.addEventListener('click', (e) => {
     focusGame();
     if (e.target.closest('button')) G.sfx('ui');
-    const t = e.target.closest('[data-act],[data-card],[data-slot]');
+    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill]');
     const act = t && t.dataset.act;
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
-    else if (t && t.dataset.slot !== undefined) G.cycleSlot(Number(t.dataset.slot), 1);
+    else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
+    else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
     else if (act === 'test') G.startTest();
     else if (act === 'test-carry') G.testFromGame();
     else if (act === 'title') G.exitTest();

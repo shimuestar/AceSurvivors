@@ -37,7 +37,7 @@
     } catch (e) { return true; }
   })();
   G.padSeen = false;   // 이 페이지에서 패드를 한 번이라도 인식했는지
-  let prev = [], aimDir = null, navT = 0, navIx = 0, navFirst = null, pulseT = 0;
+  let prev = [], aimDir = null, navT = 0, navIx = 0, navFirst = null, navState = null, navCount = 0, pulseT = 0;
 
   // 스틱 값에서 중앙 데드존을 빼고 0~1 로 다시 펼침
   function stick(x, y, dead) {
@@ -83,12 +83,29 @@
   function markNav() {
     const bs = navButtons();
     if (!bs.length) return bs;
-    if (bs[0] !== navFirst) { navFirst = bs[0]; navIx = 0; }   // 화면이 바뀌면 첫 버튼부터
+    // 다른 화면으로 바뀌면 첫 버튼부터. 같은 화면이 다시 그려진 것(장착 화면에서 스킬을 넣은 뒤 등)이면 자리 유지
+    if (bs[0] !== navFirst) { if (G.state !== navState || bs.length !== navCount) navIx = 0; navFirst = bs[0]; navState = G.state; navCount = bs.length; }
     navIx = Math.max(0, Math.min(bs.length - 1, navIx));
     bs.forEach((b, i) => b.classList.toggle('padsel', G.device === 'pad' && i === navIx));
     return bs;
   }
-  function navMove(d) { const bs = markNav(); if (bs.length) { navIx = (navIx + d + bs.length) % bs.length; markNav(); G.sfx('ui'); } }
+  // 방향 고르기: 누른 방향에 있는 버튼 중 가장 가까운 것으로 (화면 배치 기준)
+  function navMove(dx, dy) {
+    const bs = markNav();
+    if (!bs.length) return;
+    const r0 = bs[navIx].getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+    let best = -1, bd = Infinity;
+    bs.forEach((b, i) => {
+      if (i === navIx) return;
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+      const along = x * dx + y * dy, side = Math.abs(x * dy - y * dx);
+      if (along <= 4) return;
+      const score = along + side * 2.5;
+      if (score < bd) { bd = score; best = i; }
+    });
+    if (best < 0) return;   // 그쪽에 버튼이 없으면 그대로
+    navIx = best; markNav(); G.sfx('ui');
+  }
 
   function back() {
     if (G.state === 'paused') G.state = 'playing';
@@ -177,12 +194,14 @@
       I.move = null; I.boost = false; l3Boost = false;
       if (was.length) SLOT_BTN.forEach((b, i) => { if (was[b] && !now[b]) G.skillUp(i); });
       // 메뉴 고르기: 방향 패드 또는 왼쪽 스틱 (누르고 있으면 천천히 반복)
-      let nd = 0;
-      if (hit(BTN.UP) || hit(BTN.LEFT)) nd = -1;
-      if (hit(BTN.DOWN) || hit(BTN.RIGHT)) nd = 1;
-      const sx = ax[0] || 0, sy = ax[1] || 0, sv = Math.abs(sx) > Math.abs(sy) ? sx : sy;
-      if (Math.abs(sv) > NAV) { navT -= dt; if (navT <= 0) { nd = sv > 0 ? 1 : -1; navT = 0.28; } } else navT = 0;
-      if (nd) navMove(nd);
+      let ndx = 0, ndy = 0;
+      if (hit(BTN.UP)) ndy = -1; else if (hit(BTN.DOWN)) ndy = 1; else if (hit(BTN.LEFT)) ndx = -1; else if (hit(BTN.RIGHT)) ndx = 1;
+      const sx = ax[0] || 0, sy = ax[1] || 0;
+      if (Math.max(Math.abs(sx), Math.abs(sy)) > NAV) {
+        navT -= dt;
+        if (navT <= 0) { if (Math.abs(sx) > Math.abs(sy)) ndx = sx > 0 ? 1 : -1; else ndy = sy > 0 ? 1 : -1; navT = 0.28; }
+      } else navT = 0;
+      if (ndx || ndy) navMove(ndx, ndy);
       const bs = markNav();
       if (hit(BTN.A) && bs[navIx]) bs[navIx].click();
       else if (hit(BTN.B)) back();

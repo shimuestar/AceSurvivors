@@ -42,6 +42,9 @@
     try { localStorage.setItem('ace.loadout', JSON.stringify(G.loadout)); } catch (e) { /* 저장 안 되는 환경 */ }
     G.choiceVer++;
   };
+  G.loadoutSel = 0;   // 장착 화면에서 고른 칸 (여기에 다음으로 고른 스킬이 들어감)
+  G.selectSlot = function (slot) { G.loadoutSel = slot; G.choiceVer++; };
+  G.putSkill = function (id) { G.setSlot(G.loadoutSel, id); };
   G.cycleSlot = function (slot, d) {
     const ids = G.SKILL_IDS, i = ids.indexOf(G.loadout[slot]);
     G.setSlot(slot, ids[(i + (d || 1) + ids.length) % ids.length]);

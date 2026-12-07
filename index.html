@@ -11,7 +11,7 @@
   #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6, 12, 26, 0.62); padding: 16px; box-sizing: border-box; }
   #overlay.on { display: flex; }
   .panel { width: min(560px, 100%); background: rgba(13, 26, 52, 0.94); border: 1px solid rgba(140, 180, 255, 0.28); border-radius: 10px; padding: 26px 28px; box-sizing: border-box; text-align: center; max-height: 100%; overflow: auto; }
-  .panel.wide { width: min(820px, 100%); }
+  .panel.wide { width: min(880px, 100%); }
   .panel.title { width: min(780px, 100%); padding: 20px 26px; }
   .panel.title .keys { font-size: 13px; margin-bottom: 14px; }
   .panel.title .keys th, .panel.title .keys td { padding-top: 4px; padding-bottom: 4px; }
@@ -51,13 +51,21 @@
 
   /* 테스트 모드 패널 */
   body.testing #game { width: calc(100% - 280px); }   /* 캔버스는 width:auto 가 고유 크기라 직접 계산 */
-  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 6px 0 14px; }
-  .slot { background: rgba(255,255,255,0.05); border: 2px solid var(--c); border-radius: 8px; color: #e8eefc; padding: 12px 10px; text-align: left; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 6px; min-height: 150px; }
-  .slot:hover { background: rgba(255,255,255,0.1); }
+  .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 6px 0 12px; }
+  .slot { background: rgba(255,255,255,0.04); border: 2px solid rgba(140,180,255,0.3); border-radius: 8px; color: #e8eefc; padding: 10px; text-align: left; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 6px; }
+  .slot:hover { background: rgba(255,255,255,0.09); }
+  .slot.sel { border-color: #ffd43b; background: rgba(255,212,59,0.12); box-shadow: 0 0 0 2px rgba(255,212,59,0.35); }
   .slot .key { font-size: 12px; font-weight: 800; color: #0d1a34; background: var(--c); align-self: flex-start; padding: 2px 7px; border-radius: 4px; }
   .slot strong { color: var(--c); font-size: 16px; }
-  .slot em { font-style: normal; font-size: 12px; line-height: 1.45; color: #b9c7e6; flex: 1; }
   .slot .next { font-size: 11px; color: #8a9cc0; }
+  .slot .here { font-size: 11px; color: #ffd43b; font-weight: 700; }
+  .skills { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+  .skill { background: rgba(255,255,255,0.04); border: 2px solid var(--c); border-radius: 8px; color: #e8eefc; padding: 10px 9px; text-align: left; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 5px; min-height: 140px; }
+  .skill:hover { background: rgba(255,255,255,0.1); }
+  .skill.cur { background: rgba(255,212,59,0.12); }
+  .skill strong { color: var(--c); font-size: 14px; }
+  .skill em { font-style: normal; font-size: 11.5px; line-height: 1.4; color: #b9c7e6; flex: 1; }
+  .skill .where { font-size: 11px; color: #8a9cc0; }
   #overlay button.padsel { outline: 3px solid #ffd43b; outline-offset: 3px; }   /* 패드로 고른 버튼 */
   body.testing #overlay { right: 280px; }
   #testpanel { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: 280px; box-sizing: border-box; overflow-y: auto; background: #0d1a34; border-left: 1px solid rgba(140, 180, 255, 0.25); padding: 10px 12px 24px; font-size: 13px; }
