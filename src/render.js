@@ -667,7 +667,7 @@
       ctx.fillStyle = i < p.msl ? '#ffe066' : 'rgba(255,255,255,0.22)';
       ctx.fillRect(132 + i * 9, by - 32, 5, 11);
     }
-    label(ctx, pad ? '롤  LB' : '롤  Space', 18, by - 2, 12, '#7dfcff');
+    label(ctx, pad ? '롤  RB' : '롤  Space', 18, by - 2, 12, '#7dfcff');
     bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
     // 속도계: 최고 속도에서 막대 끝, 부스터 중에는 흰색
     const P = C.player, drift = !p.moving && p.spd <= P.idleSpeed + 3;
@@ -676,7 +676,7 @@
     label(ctx, p.spd < 8 ? '정지' : drift ? '떠감' : String(Math.round(p.spd)), 210, by + 18, 11, drift ? '#9fb3d9' : '#c8dafc');
     // 부스터 연료: 과열(다 씀)이면 빨간색, 다시 쓸 수 있을 만큼 찰 때까지 깜빡임
     const bk = p.boost / P.boostMax, bcol = p.boostOut ? (Math.sin(G.t * 14) > 0 ? '#ff5d73' : '#7a2f3a') : p.boosting ? '#ffffff' : '#ffd88a';
-    label(ctx, pad ? '부스터  RB' : '부스터  Shift', 18, by + 38, 12, p.boostOut ? '#ff8a99' : '#ffd88a');
+    label(ctx, pad ? '부스터  LB' : '부스터  Shift', 18, by + 38, 12, p.boostOut ? '#ff8a99' : '#ffd88a');
     bar(ctx, 132, by + 30, 70, 5, bk, bcol);
     if (p.boostOut) label(ctx, '과열', 210, by + 38, 11, '#ff8a99');
 

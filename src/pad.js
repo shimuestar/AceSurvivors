@@ -1,5 +1,5 @@
 // 엑스박스 게임패드 (브라우저 Gamepad API, 표준 배치)
-// 전투: 왼쪽 스틱 이동 · 오른쪽 스틱 기수 방향 · RT 미사일 · LT 폭탄 · LB 롤 · RB 부스터(누르는 동안)
+// 전투: 왼쪽 스틱 이동 · 오른쪽 스틱 기수 방향 · RT 미사일 · LT 폭탄 · RB 롤 · LB 부스터(누르는 동안)
 // 메뉴: ≡ 일시정지 · ⧉ 테스트 모드 · 방향 패드/왼쪽 스틱으로 버튼 고르기 · A 확인 · B 뒤로
 // 전투 중 방향 패드: ← → 기체 디자인 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준
 // 키보드·마우스와 패드 중 마지막에 만진 쪽이 G.device ('kbm' | 'pad') 가 됩니다.
@@ -115,11 +115,11 @@
       // 방향: 오른쪽 스틱 방향으로 기수를 돌림. 놓으면 마지막 방향 유지
       if (rs) aimDir = { x: rs.x / rs.l, y: rs.y / rs.l };
       if (p && aimDir) I.aim = { x: p.x + aimDir.x * 300, y: p.y + aimDir.y * 300 };
-      I.boost = now[BTN.RB];
+      I.boost = now[BTN.LB];
       I.bomb = now[BTN.LT];
       if (hit(BTN.LT)) I.bombTap = true;
       if (hit(BTN.RT)) G.fireMissile();
-      if (hit(BTN.LB)) G.roll();
+      if (hit(BTN.RB)) G.roll();
       if (hit(BTN.LEFT)) R.cycleSkin(-1);
       if (hit(BTN.RIGHT)) R.cycleSkin(1);
       if (hit(BTN.UP)) G.toggleOpt('gunAssist');
