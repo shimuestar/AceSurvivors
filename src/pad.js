@@ -14,6 +14,16 @@
   const DEAD_MOVE = 0.2, DEAD_AIM = 0.3, TRIG = 0.5, NAV = 0.6;
 
   G.device = 'kbm';
+  // 브라우저가 이 페이지(다른 페이지 안에 든 iframe 등)에 패드 입력을 막았는지
+  G.padBlocked = (function () {
+    try {
+      const pol = document.permissionsPolicy || document.featurePolicy;
+      if (pol && pol.allowsFeature && !pol.allowsFeature('gamepad')) return true;
+      if (navigator.getGamepads) navigator.getGamepads();
+      return !navigator.getGamepads;
+    } catch (e) { return true; }
+  })();
+  G.padSeen = false;   // 이 페이지에서 패드를 한 번이라도 인식했는지
   let prev = [], aimDir = null, navT = 0, navIx = 0, navFirst = null, pulseT = 0;
 
   // 스틱 값에서 중앙 데드존을 빼고 0~1 로 다시 펼침
@@ -84,6 +94,7 @@
   G.pollPad = function (dt) {
     const pad = getPad();
     if (!pad) { prev = []; return; }
+    if (!G.padSeen) { G.padSeen = true; G.choiceVer++; }   // 시작 화면 안내 문구 갱신
     const val = (i) => (pad.buttons[i] ? pad.buttons[i].value : 0);
     const down = (i) => i === BTN.LT || i === BTN.RT ? val(i) > TRIG : !!(pad.buttons[i] && pad.buttons[i].pressed);
     const now = pad.buttons.map((_, i) => down(i)), was = prev;

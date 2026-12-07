@@ -95,6 +95,13 @@
       '<span>둥지 <b>' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal + '</b></span></div>';
   }
 
+  // 패드 인식 상태 안내
+  function padNote() {
+    if (G.padSeen) return '<br><b class="good">패드 연결됨</b>';
+    if (G.padBlocked) return '<br><b class="bad">이 화면에서는 브라우저가 패드 입력을 막고 있습니다. 게임 파일(AceSurvivors.html)을 내려받아 직접 열어 주세요.</b>';
+    return '<br><span class="hint">패드가 안 잡히면 이 화면을 한 번 클릭한 뒤 패드 버튼을 아무거나 눌러 주세요.</span>';
+  }
+
   const screens = {
     title: () =>
       '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">프로토타입 · 스테이지 1</p>' +
@@ -109,7 +116,8 @@
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 디자인 바꾸기 (성능은 같음)</td></tr>' +
       '<tr><th>일시정지</th><td>P</td></tr>' +
-      '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · RT 미사일 · LT 폭탄 · RB 롤 · LB 부스터 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로</td></tr></table>' +
+      '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · RT 미사일 · LT 폭탄 · RB 롤 · LB 부스터 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
+      padNote() + '</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="start">출격 (Enter · A)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
       '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
