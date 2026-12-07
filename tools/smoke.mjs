@@ -30,7 +30,9 @@ await page.waitForTimeout(400);
 const shot = async (name) => { if (shotDir) await page.screenshot({ path: path.join(shotDir, name + '.png') }); };
 await shot('01-title');
 
-await page.keyboard.press('Enter');
+await page.keyboard.press('Enter');   // 시작 화면 → 스킬 장착 화면
+await page.waitForTimeout(100);
+await page.keyboard.press('Enter');   // 출격
 await page.keyboard.down('KeyW');
 await page.mouse.move(1100, 200);
 await page.waitForTimeout(1500);

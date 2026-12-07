@@ -21,8 +21,31 @@
     gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0,
     mslMax: 0, mslDmg: 1, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
+    empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
     shieldRegen: 1, shieldDelay: 1, turn: 1, rollCd: 1, magnet: 1
   });
+
+  // ---------------------------------------------------------------- 수동 스킬 장착 (4칸)
+  // 칸 순서: 0 = LT·Q·좌클릭, 1 = RT·E·우클릭, 2 = LB·F, 3 = RB·C. 출격 전 화면에서 고르고 저장됨
+  G.SKILL_IDS = ['missile', 'bomb', 'emp', 'beam', 'flare'];
+  G.loadout = C.loadout.slice();
+  try {
+    const v = JSON.parse(localStorage.getItem('ace.loadout') || 'null');
+    if (Array.isArray(v) && v.length === 4 && v.every((s) => G.SKILL_IDS.includes(s)) && new Set(v).size === 4) G.loadout = v;
+  } catch (e) { /* 저장 안 되는 환경 */ }
+  G.equipped = (id) => G.loadout.includes(id);
+  // 칸의 스킬을 바꿈. 이미 다른 칸에 있는 스킬을 고르면 두 칸이 서로 바뀜
+  G.setSlot = function (slot, id) {
+    const other = G.loadout.indexOf(id);
+    if (other >= 0) G.loadout[other] = G.loadout[slot];
+    G.loadout[slot] = id;
+    try { localStorage.setItem('ace.loadout', JSON.stringify(G.loadout)); } catch (e) { /* 저장 안 되는 환경 */ }
+    G.choiceVer++;
+  };
+  G.cycleSlot = function (slot, d) {
+    const ids = G.SKILL_IDS, i = ids.indexOf(G.loadout[slot]);
+    G.setSlot(slot, ids[(i + (d || 1) + ids.length) % ids.length]);
+  };
 
   // ---------------------------------------------------------------- 초기화
   G.reset = function () {
@@ -31,7 +54,7 @@
     G.t = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
-    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.creeps = []; G.timers = [];
+    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.creeps = []; G.timers = []; G.flares = [];
     G.choices = [];
     G.player = {
       x: S / 2, y: S / 2, a: -Math.PI / 2,
@@ -39,6 +62,7 @@
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
       vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, boost: P.boostMax, boostT: 0, boostOut: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
+      emp: 0, beamOn: false, beamC: 0, beamCd: 0, flares: C.flare.max, flareT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
       cards: {},
@@ -112,6 +136,9 @@
   for (const k in OPTS) {
     try { const v = localStorage.getItem(OPTS[k][0]); if (v !== null) G.opt[k] = v === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
   }
+  // 다른 파일(skills.js)에서 쓰는 내부 도구
+  G.lib = { damage, boom, spark, text: (...a) => text(...a), hurt, pickTargets: (...a) => pickTargets(...a), segDist2, kill };
+
   G.toggleOpt = function (k) {
     G.opt[k] = !G.opt[k];
     try { localStorage.setItem(OPTS[k][0], G.opt[k] ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
@@ -253,6 +280,7 @@
   G.fireMissile = function () {
     const p = G.player, M = C.missile;
     if (G.state !== 'playing') return;
+    if (p.counterT <= 0 && !G.equipped('missile')) return;
     const dmg = M.dmg * p.mods.mslDmg;
     if (p.counterT > 0) {
       const n = M.counterCount + p.mods.counterBonus;
@@ -427,12 +455,12 @@
 
     // 수동 무기
     p.assist = assistTarget();
-    p.mslLock = (p.msl > 0 || p.counterT > 0) ? pickTargets(1, { range: C.missile.lockRange, cone: C.missile.lockCone })[0] || null : null;
+    p.mslLock = ((p.msl > 0 && G.equipped('missile')) || p.counterT > 0) ? pickTargets(1, { range: C.missile.lockRange, cone: C.missile.lockCone })[0] || null : null;
     p.gunT -= dt;
     if ((C.gun.auto || I.gun) && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     p.bombT -= dt;
     // bombTap: 아주 짧게 눌렀다 떼도(한 프레임 안) 한 번은 투하되도록 기억
-    if ((I.bomb || I.bombTap) && p.bombT <= 0) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
+    if ((I.bomb || I.bombTap) && p.bombT <= 0 && G.equipped('bomb')) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
     I.bombTap = false;
     const max = C.missile.max + p.mods.mslMax;
     if (p.msl < max) {
@@ -582,6 +610,7 @@
       if (e.dead) continue;
       if (e.flash > 0) e.flash -= dt;
       if (G.test && G.test.freeze) continue;   // 적 정지: 움직이지도 쏘지도 않음
+      if (e.stun > 0) { e.stun -= dt; continue; }   // EMP 에 맞아 잠깐 멈춤
       const d = E[e.type];
       const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       switch (e.type) {
@@ -703,10 +732,12 @@
       const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy;
       if (rolling) {
         if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect();
-        continue;
+      } else {
+        const rr = b.r + P.hitR;
+        if (d2 < rr * rr && hurt(b.dmg)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
       }
-      const rr = b.r + P.hitR;
-      if (d2 < rr * rr && hurt(b.dmg)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); }
+      // 스침: 맞지 않고 가까이 지나간 탄은 한 발에 한 번 EMP 게이지를 채움
+      if (!b.grazed && d2 < C.emp.grazeR * C.emp.grazeR) { b.grazed = true; G.grazeGain(C.emp.graze, b.x, b.y); }
     }
 
     // 추적을 잃은 유도탄: 옆으로 빗나가 잠시 뒤 혼자 터집니다 (회피 성공과 추적 시간 종료가 같은 연출)
@@ -720,9 +751,19 @@
         if (m.homing) loseLock(m);
         else { m.dead = true; boom(m.x, m.y, 20, '#aaa'); G.sfx('pop', m.x, m.y); continue; }
       }
+      // 플레어에 홀린 미사일: 플레어를 쫓아가 거기서 터짐. 플레어가 다 타면 추적을 잃음
+      if (m.decoy) {
+        const f = m.decoy;
+        if (f.dead) { m.decoy = null; loseLock(m); continue; }
+        m.a = U.turnToward(m.a, Math.atan2(f.y - m.y, f.x - m.x), m.turn * 1.6 * dt);
+        m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+        if (U.dist(m.x, m.y, f.x, f.y) < 16) { m.dead = true; boom(m.x, m.y, 26, '#ffd27a'); G.sfx('pop', m.x, m.y); }
+        continue;
+      }
       const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
       if (m.homing) m.a = U.turnToward(m.a, Math.atan2(dy, dx), m.turn * dt);
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+      if (m.homing && !m.grazed && dist < 60) { m.grazed = true; G.grazeGain(C.emp.grazeMissile, m.x, m.y); }
       if (m.homing) {
         if (rolling && dist < C.emissile.evadeR) {
           // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
@@ -808,6 +849,7 @@
     for (const tm of timers) { tm.t -= dt; if (tm.t <= 0) tm.fn(); else G.timers.push(tm); }
 
     updatePlayer(dt);
+    if (G.updateSkills) G.updateSkills(dt);
     updateParts(dt);
     updateSpawner(dt);
     updateEnemies(dt);
@@ -881,7 +923,7 @@
     const p = G.player, P = C.player;
     p.cards = {}; p.mods = baseMods(); p.maxHp = P.hp; p.maxShield = P.shield;
     for (const d of Cards.defs) for (let i = 0; i < (counts[d.id] || 0); i++) Cards.take(p, d);
-    p.hp = p.maxHp; p.shield = p.maxShield; p.msl = C.missile.max + p.mods.mslMax;
+    p.hp = p.maxHp; p.shield = p.maxShield; p.msl = C.missile.max + p.mods.mslMax; p.flares = C.flare.max + p.mods.flareMax;
   }
   G.testSetCard = function (id, lv) {
     const def = Cards.defs.find((d) => d.id === id);

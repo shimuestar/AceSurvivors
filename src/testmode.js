@@ -10,7 +10,7 @@
     ['immortal', '적 불사', '허수아비: 맞아도 죽지 않고 피해만 기록'],
     ['spawner', '적 자동 생성', '일반 게임처럼 공중 적이 계속 몰려옴'],
     ['xp', '경험치 획득', '켜면 적을 잡을 때 레벨업 카드가 뜸'],
-    ['infMsl', '미사일 무한', '미사일이 줄지 않음'],
+    ['infMsl', '스킬 무한', '미사일·EMP 게이지·플레어가 줄지 않고 레이저 냉각 없음'],
     ['infBoost', '부스터 무한', '부스터 연료가 줄지 않음']
   ];
   const SPAWNS = [
@@ -29,6 +29,10 @@
     for (const [k, name, tip] of TOGGLES) h += '<button class="tog" data-tog="' + k + '" title="' + tip + '">' + name + '</button>';
     h += '<button class="tog" data-opt="gunAssist" title="기수 좌우 10도 안의 공중 적을 기관포가 자동으로 겨냥 (G 키)">기관포 자동 조준</button>';
     h += '<button class="tog" data-opt="bombAssist" title="조준점 반경 130 안의 지상 적 위로 폭탄이 자동으로 떨어짐 (B 키)">폭탄 자동 조준</button>';
+    h += '</div></section>';
+
+    h += '<section><h4>장착 스킬 <small>누를 때마다 바뀜</small></h4><div class="tp-grid">';
+    for (let i = 0; i < 4; i++) h += '<button data-slot="' + i + '"></button>';
     h += '</div></section>';
 
     h += '<section><h4>적 소환 <small>기수 앞에 나타남</small></h4><div class="tp-grid">';
@@ -58,6 +62,7 @@
     const ds = b.dataset, cards = G.player.cards;
     if (ds.tog) G.test[ds.tog] = !G.test[ds.tog];
     else if (ds.opt) G.toggleOpt(ds.opt);
+    else if (ds.slot !== undefined) { G.skillReleaseAll(); G.cycleSlot(Number(ds.slot), 1); }
     else if (ds.spawn) G.testSpawn(ds.spawn, Number(ds.n));
     else if (ds.inc) G.testSetCard(ds.inc, (cards[ds.inc] || 0) + 1);
     else if (ds.dec) G.testSetCard(ds.dec, (cards[ds.dec] || 0) - 1);
@@ -93,6 +98,11 @@
     if (!on) return;
     for (const b of panel.querySelectorAll('[data-tog]')) b.classList.toggle('on', !!G.test[b.dataset.tog]);
     for (const b of panel.querySelectorAll('[data-opt]')) b.classList.toggle('on', !!G.opt[b.dataset.opt]);
+    const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
+    for (const b of panel.querySelectorAll('[data-slot]')) {
+      const i = Number(b.dataset.slot), txt = keys[i] + ' · ' + G.SKILLS[G.loadout[i]].short;
+      if (b.textContent !== txt) b.textContent = txt;
+    }
     for (const s of panel.querySelectorAll('[data-lv]')) {
       const d = Cards.defs.find((x) => x.id === s.dataset.lv), n = G.player.cards[d.id] || 0;
       s.textContent = n + '/' + d.max;

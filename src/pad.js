@@ -1,5 +1,5 @@
 // 엑스박스 게임패드 (브라우저 Gamepad API, 표준 배치)
-// 전투: 왼쪽 스틱 이동 · 오른쪽 스틱 기수 방향 · LT 미사일 · RT 폭탄 · RB/R3 롤 · LB 부스터(누르는 동안) / L3 부스터(한 번 누르면 켜짐)
+// 전투: 왼쪽 스틱 이동 · 오른쪽 스틱 기수 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐)
 // 메뉴: ≡ 일시정지 · ⧉ 테스트 모드 · 방향 패드/왼쪽 스틱으로 버튼 고르기 · A 확인 · B 뒤로
 // 전투 중 방향 패드: ← → 기체 디자인 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준
 // 키보드·마우스와 패드 중 마지막에 만진 쪽이 G.device ('kbm' | 'pad') 가 됩니다.
@@ -11,6 +11,7 @@
 
   // 표준 배치 버튼 번호
   const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+  const SLOT_BTN = [6, 7, 4, 5];   // 스킬 칸 0~3 = LT, RT, LB, RB
   const DEAD_MOVE = 0.2, DEAD_AIM = 0.2, TRIG = 0.5, NAV = 0.6;
 
   G.device = 'kbm';
@@ -91,12 +92,14 @@
 
   function back() {
     if (G.state === 'paused') G.state = 'playing';
+    else if (G.state === 'loadout') G.state = 'title';
     else if (G.state === 'dead' || G.state === 'clear') G.exitTest();
   }
   function menu() {
     if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
     else if (G.state === 'paused') G.state = 'playing';
-    else if (G.state === 'title') G.start();
+    else if (G.state === 'title') G.openLoadout();
+    else if (G.state === 'loadout') G.start();
   }
   function view() {
     if (G.state === 'title') G.startTest();
@@ -158,11 +161,10 @@
       }
       if (hit(BTN.L3)) l3Boost = !l3Boost;
       if (!ls || (p && p.boostOut)) l3Boost = false;
-      I.boost = now[BTN.LB] || l3Boost;
-      I.bomb = now[BTN.RT];
-      if (hit(BTN.RT)) I.bombTap = true;
-      if (hit(BTN.LT)) G.fireMissile();
-      if (hit(BTN.RB) || hit(BTN.R3)) G.roll();
+      I.boost = l3Boost;
+      // 수동 스킬 4칸: 누를 때와 뗄 때 (차지 레이저는 떼는 순간 발사)
+      SLOT_BTN.forEach((b, i) => { if (hit(b)) G.skillDown(i); else if (was[b] && !now[b]) G.skillUp(i); });
+      if (hit(BTN.R3)) G.roll();
       if (hit(BTN.LEFT)) R.cycleSkin(-1);
       if (hit(BTN.RIGHT)) R.cycleSkin(1);
       if (hit(BTN.UP)) G.toggleOpt('gunAssist');
@@ -172,7 +174,8 @@
       pulseT -= dt;
       if (pulseT <= 0 && G.emissiles.some((m) => !m.dead && m.homing)) { G.rumble(0, 0.35, 70); pulseT = 0.55; }
     } else {
-      I.move = null; I.boost = false; I.bomb = false; l3Boost = false;
+      I.move = null; I.boost = false; l3Boost = false;
+      if (was.length) SLOT_BTN.forEach((b, i) => { if (was[b] && !now[b]) G.skillUp(i); });
       // 메뉴 고르기: 방향 패드 또는 왼쪽 스틱 (누르고 있으면 천천히 반복)
       let nd = 0;
       if (hit(BTN.UP) || hit(BTN.LEFT)) nd = -1;

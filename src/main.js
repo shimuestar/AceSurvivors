@@ -29,16 +29,16 @@
   G.focusGame = focusGame;
   cv.addEventListener('mousedown', (e) => {
     focusGame();
-    // 기관포가 자동이면 좌클릭은 미사일, 아니면 기관포
-    if (e.button === 0) { if (C.gun.auto) G.fireMissile(); else I.gun = true; }
-    if (e.button === 2) { I.bomb = true; I.bombTap = true; }
+    // 좌클릭 = 1번 칸(Q), 우클릭 = 2번 칸(E). 기관포가 자동이 아니면 좌클릭은 기관포
+    if (e.button === 0) { if (C.gun.auto) G.skillDown(0); else I.gun = true; }
+    if (e.button === 2) G.skillDown(1);
   });
   window.addEventListener('mouseup', (e) => {
-    if (e.button === 0) I.gun = false;
-    if (e.button === 2) I.bomb = false;
+    if (e.button === 0) { I.gun = false; G.skillUp(0); }
+    if (e.button === 2) G.skillUp(1);
   });
   window.addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.up = I.down = I.left = I.right = false; });
+  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.up = I.down = I.left = I.right = false; G.skillReleaseAll(); });
 
   function setKey(code, down) {
     switch (code) {
@@ -48,14 +48,17 @@
       case 'KeyD': case 'ArrowRight': I.right = down; return true;
       case 'ShiftLeft': case 'ShiftRight': I.boost = down; return true;
       case 'KeyJ': I.gun = down; return true;
-      case 'KeyK': case 'KeyE': I.bomb = down; if (down) I.bombTap = true; return true;
     }
     return false;
   }
+  // 수동 스킬 4칸: Q(L) / E(K) / F / C
+  const SLOT_OF = { KeyQ: 0, KeyL: 0, KeyE: 1, KeyK: 1, KeyF: 2, KeyC: 3 };
 
   window.addEventListener('keydown', (e) => {
     if (setKey(e.code, true)) { e.preventDefault(); return; }
     if (e.repeat) return;
+    if (G.state === 'loadout') { loadoutKey(e.code); return; }
+    if (SLOT_OF[e.code] !== undefined) { G.skillDown(SLOT_OF[e.code]); return; }
     switch (e.code) {
       case 'Space': e.preventDefault(); G.roll(); break;
       case 'KeyG': G.toggleOpt('gunAssist'); break;
@@ -63,17 +66,16 @@
       case 'KeyM': G.toggleSound(); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
-      case 'KeyQ': case 'KeyL': G.fireMissile(); break;
       case 'Digit1': case 'Numpad1': G.choose(0); break;
       case 'Digit2': case 'Numpad2': G.choose(1); break;
       case 'Digit3': case 'Numpad3': G.choose(2); break;
-      case 'Enter': if (G.state === 'title') G.start(); break;
+      case 'Enter': if (G.state === 'title') G.openLoadout(); break;
       case 'KeyT':
         if (G.state === 'title') G.startTest();
         else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
         break;
       case 'KeyR':
-        if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.start(); }
+        if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.openLoadout(); }
         break;
       case 'KeyP': case 'Escape':
         if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
@@ -81,7 +83,16 @@
         break;
     }
   });
-  window.addEventListener('keyup', (e) => { setKey(e.code, false); });
+  window.addEventListener('keyup', (e) => { setKey(e.code, false); if (SLOT_OF[e.code] !== undefined) G.skillUp(SLOT_OF[e.code]); });
+
+  // 출격 전 장착 화면 키: 1~4 로 칸 바꾸기, Enter 출격, Esc 뒤로
+  function loadoutKey(code) {
+    const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[code];
+    if (n !== undefined) G.cycleSlot(n, 1);
+    else if (code === 'Enter') G.start();
+    else if (code === 'Escape') G.state = 'title';
+  }
+  G.openLoadout = function () { G.test = null; G.state = 'loadout'; G.choiceVer++; };
 
   // ---------------------------------------------------------------- 오버레이
   const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -111,17 +122,30 @@
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
-      '<tr><th>미사일</th><td>Q 또는 좌클릭 — 공중·지상 유도</td></tr>' +
-      '<tr><th>폭탄</th><td>E 또는 우클릭 — 기수 앞 조준점, 지상 적 전용. B 키로 자동 조준(조준점 근처 적 위로 낙하) 켜기/끄기</td></tr>' +
-      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
+      '<tr><th>수동 스킬 4칸</th><td>Q·좌클릭 / E·우클릭 / F / C (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움</td></tr>' +
+      '<tr><th>폭탄 조준</th><td>B 키로 폭탄 자동 조준(조준점 근처 적 위로 낙하) 켜기/끄기</td></tr>' +
+      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 미사일 버튼으로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 디자인 바꾸기 (성능은 같음)</td></tr>' +
       '<tr><th>일시정지 · 소리</th><td>P 일시정지 · M 소리 켜기/끄기 (임시 합성음)</td></tr>' +
-      '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · LT 미사일 · RT 폭탄 · RB 또는 R3 롤 · LB 부스터(누르는 동안) 또는 L3(한 번 누르면 켜짐) · Y 조준 방식(커서 이동 / 좌우 회전 / 스틱 방향) · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
+      '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐) · Y 조준 방식 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
       padNote() + '</td></tr></table>' +
-      '<div class="btns"><button class="btn" data-act="start">출격 (Enter · A)</button>' +
+      '<div class="btns"><button class="btn" data-act="loadout">출격 (Enter · A)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
       '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
+    loadout: () => {
+      const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
+      const left = G.SKILL_IDS.filter((id) => !G.equipped(id));
+      return '<div class="panel wide"><h2>스킬 장착</h2><p class="goal">칸을 누를 때마다 스킬이 바뀝니다. 다른 칸에 있는 스킬을 고르면 두 칸이 서로 바뀝니다.<br>레벨업 카드에는 장착한 스킬의 강화만 나옵니다.</p>' +
+        '<div class="slots">' + G.loadout.map((id, i) => {
+          const S = G.SKILLS[id];
+          return '<button class="slot" data-slot="' + i + '" style="--c:' + S.color + '">' +
+            '<span class="key">' + keys[i] + '</span><strong>' + S.name + '</strong><em>' + S.desc + '</em><span class="next">바꾸기 ▸</span></button>';
+        }).join('') + '</div>' +
+        '<p class="cardsum">장착 안 함: ' + left.map((id) => '<b style="color:' + G.SKILLS[id].color + '">' + G.SKILLS[id].name + '</b>').join(', ') + '</p>' +
+        '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
+        '<p class="hint">키보드 1 · 2 · 3 · 4 로 칸 바꾸기 · 패드는 방향 패드로 고르고 A</p></div>';
+    },
     levelup: () => {
       const p = G.player;
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
@@ -153,7 +177,7 @@
   function resultButtons(again) {
     const cards = G.cardSummary();
     return (cards ? '<p class="cardsum">카드: ' + cards + '</p>' : '') +
-      '<div class="btns col"><button class="btn" data-act="start">' + again + ' (R)</button>' +
+      '<div class="btns col"><button class="btn" data-act="loadout">' + again + ' (R)</button>' +
       (cards ? '<button class="btn alt" data-act="test-carry">이 카드 구성으로 테스트 (T)</button>' : '') +
       '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
   }
@@ -161,9 +185,11 @@
   ov.addEventListener('click', (e) => {
     focusGame();
     if (e.target.closest('button')) G.sfx('ui');
-    const t = e.target.closest('[data-act],[data-card]');
+    const t = e.target.closest('[data-act],[data-card],[data-slot]');
     const act = t && t.dataset.act;
     if (act === 'start') G.start();
+    else if (act === 'loadout') G.openLoadout();
+    else if (t && t.dataset.slot !== undefined) G.cycleSlot(Number(t.dataset.slot), 1);
     else if (act === 'test') G.startTest();
     else if (act === 'test-carry') G.testFromGame();
     else if (act === 'title') G.exitTest();

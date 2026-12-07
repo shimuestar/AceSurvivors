@@ -500,6 +500,8 @@
       } else if (f.k === 'beam') {
         ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#9dff8a'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke(); ctx.globalAlpha = 1;
+      } else if (G.drawSkillFx && G.drawSkillFx(ctx, f)) {
+        // EMP·차지 레이저·스침 (skills.js)
       } else if (f.k === 'text') {
         ctx.globalAlpha = 1 - k * k; ctx.fillStyle = f.col; ctx.font = '800 18px ' + FONT; ctx.textAlign = 'center';
         ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3;
@@ -529,8 +531,8 @@
     for (const e of G.enemies) if (e.ground && inView(e.x, e.y, 80)) drawGround(ctx, e);
 
     // 폭탄 조준점 (기수 앞 지면)
-    const bt = G.bombTarget(), ready = p.bombT <= 0;
-    if (bt.lock) {
+    const bt = G.bombTarget(), ready = p.bombT <= 0, hasBomb = G.equipped('bomb');
+    if (bt.lock && hasBomb) {
       // 폭탄 조준 보조가 잡은 지상 대상
       const r = bt.lock.r + 10;
       ctx.strokeStyle = ready ? '#ffb27a' : 'rgba(255,178,122,0.4)'; ctx.lineWidth = 2.5;
@@ -539,10 +541,12 @@
         ctx.beginPath(); ctx.arc(bt.x, bt.y, r, a - 0.4, a + 0.4); ctx.stroke();
       }
     }
-    ctx.strokeStyle = ready ? 'rgba(255,170,90,0.9)' : 'rgba(255,170,90,0.3)'; ctx.lineWidth = 2;
-    circle(ctx, bt.x, bt.y, 9); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(bt.x - 15, bt.y); ctx.lineTo(bt.x - 5, bt.y); ctx.moveTo(bt.x + 5, bt.y); ctx.lineTo(bt.x + 15, bt.y);
-    ctx.moveTo(bt.x, bt.y - 15); ctx.lineTo(bt.x, bt.y - 5); ctx.moveTo(bt.x, bt.y + 5); ctx.lineTo(bt.x, bt.y + 15); ctx.stroke();
+    if (hasBomb) {
+      ctx.strokeStyle = ready ? 'rgba(255,170,90,0.9)' : 'rgba(255,170,90,0.3)'; ctx.lineWidth = 2;
+      circle(ctx, bt.x, bt.y, 9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bt.x - 15, bt.y); ctx.lineTo(bt.x - 5, bt.y); ctx.moveTo(bt.x + 5, bt.y); ctx.lineTo(bt.x + 15, bt.y);
+      ctx.moveTo(bt.x, bt.y - 15); ctx.lineTo(bt.x, bt.y - 5); ctx.moveTo(bt.x, bt.y + 5); ctx.lineTo(bt.x, bt.y + 15); ctx.stroke();
+    }
 
     for (const g of G.gems) {
       if (!inView(g.x, g.y, 10)) continue;
@@ -582,6 +586,7 @@
       }
     }
 
+    if (G.drawSkillsWorld) G.drawSkillsWorld(ctx);
     if (G.state !== 'dead') drawPlayer(ctx);
     drawShots(ctx);
     drawFx(ctx);
@@ -663,31 +668,40 @@
     }
     label(ctx, mmss(G.t), w / 2, 66, 12, '#dfe8ff', 'center');
 
-    // 무기 상태
-    const by = h - 62, M = C.missile, max = M.max + p.mods.mslMax, pad = G.device === 'pad';
-    if (pad) label(ctx, '조준 방식  Y: ' + G.padAimName(), 18, by - 82, 12, '#c8dafc');
-    label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
-    label(ctx, (pad ? '↑' : 'G') + (G.opt.gunAssist ? ' 자동 조준' : ' 조준 보조 끔'), 210, by - 62, 11, G.opt.gunAssist ? '#fff3b0' : '#8a9cc0');
-    label(ctx, pad ? '폭탄  RT' : '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
-    label(ctx, (pad ? '↓' : 'B') + (G.opt.bombAssist ? ' 자동 조준' : ' 조준 보조 끔'), 210, by - 42, 11, G.opt.bombAssist ? '#ffb27a' : '#8a9cc0');
-    bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
-    label(ctx, pad ? '미사일  LT' : '미사일  Q / 좌클릭', 18, by - 22, 12, '#ffe066');
-    for (let i = 0; i < max; i++) {
-      ctx.fillStyle = i < p.msl ? '#ffe066' : 'rgba(255,255,255,0.22)';
-      ctx.fillRect(132 + i * 9, by - 32, 5, 11);
+    // 무기 상태: 아래에서부터 부스터 · 이동 · 롤 · 장착 스킬 4칸 · 기관포 (패드면 맨 위에 조준 방식)
+    const pad = G.device === 'pad', keys = G.SLOT_KEYS[pad ? 'pad' : 'kbm'];
+    const rows = 8 + (pad ? 1 : 0);
+    let y = h - 22 - (rows - 1) * 20;
+    const row = (text, col) => { label(ctx, text, 18, y, 12, col); const yy = y; y += 20; return yy; };
+    if (pad) row('조준 방식  Y: ' + G.padAimName(), '#c8dafc');
+    let yy = row(C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', '#fff3b0');
+    label(ctx, (pad ? '↑' : 'G') + (G.opt.gunAssist ? ' 자동 조준' : ' 조준 보조 끔'), 210, yy, 11, G.opt.gunAssist ? '#fff3b0' : '#8a9cc0');
+    for (let i = 0; i < 4; i++) {
+      const id = G.loadout[i], S = G.SKILLS[id], st = G.skillStatus(id);
+      yy = row(keys[i] + '  ' + S.short, S.color);
+      if (st.pips !== undefined) {
+        for (let k = 0; k < st.max; k++) {
+          ctx.fillStyle = k < st.pips ? S.color : 'rgba(255,255,255,0.22)';
+          ctx.fillRect(132 + k * 9, yy - 10, 5, 11);
+        }
+      } else if (st.bar !== undefined) {
+        const col = st.charging ? (st.ready ? '#ffffff' : '#ffd6f2') : st.ready ? (Math.sin(G.t * 8) > 0 ? '#ffffff' : S.color) : S.color;
+        bar(ctx, 132, yy - 8, 70, 5, st.bar, col);
+      }
+      if (st.note) label(ctx, st.note, 210, yy, 11, st.ready ? S.color : '#8a9cc0');
     }
-    label(ctx, pad ? '롤  RB / R3' : '롤  Space', 18, by - 2, 12, '#7dfcff');
-    bar(ctx, 132, by - 10, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
+    yy = row(pad ? '롤  R3' : '롤  Space', '#7dfcff');
+    bar(ctx, 132, yy - 8, 70, 5, 1 - Math.max(0, p.rollCd) / (C.player.rollCd * p.mods.rollCd), '#7dfcff');
     // 속도계: 최고 속도에서 막대 끝, 부스터 중에는 흰색
     const P = C.player, drift = !p.moving && p.spd <= P.idleSpeed + 3;
-    label(ctx, pad ? '이동  왼쪽 스틱' : '이동  WASD', 18, by + 18, 12, p.moving ? '#9ff0ff' : '#c8dafc');
-    bar(ctx, 132, by + 10, 70, 5, Math.min(1, p.spd / P.speed), p.boosting ? '#ffffff' : '#9ff0ff');
-    label(ctx, p.spd < 8 ? '정지' : drift ? '떠감' : String(Math.round(p.spd)), 210, by + 18, 11, drift ? '#9fb3d9' : '#c8dafc');
+    yy = row(pad ? '이동  왼쪽 스틱' : '이동  WASD', p.moving ? '#9ff0ff' : '#c8dafc');
+    bar(ctx, 132, yy - 8, 70, 5, Math.min(1, p.spd / P.speed), p.boosting ? '#ffffff' : '#9ff0ff');
+    label(ctx, p.spd < 8 ? '정지' : drift ? '떠감' : String(Math.round(p.spd)), 210, yy, 11, drift ? '#9fb3d9' : '#c8dafc');
     // 부스터 연료: 과열(다 씀)이면 빨간색, 다시 쓸 수 있을 만큼 찰 때까지 깜빡임
     const bk = p.boost / P.boostMax, bcol = p.boostOut ? (Math.sin(G.t * 14) > 0 ? '#ff5d73' : '#7a2f3a') : p.boosting ? '#ffffff' : '#ffd88a';
-    label(ctx, pad ? '부스터  LB / L3' : '부스터  Shift', 18, by + 38, 12, p.boostOut ? '#ff8a99' : '#ffd88a');
-    bar(ctx, 132, by + 30, 70, 5, bk, bcol);
-    if (p.boostOut) label(ctx, '과열', 210, by + 38, 11, '#ff8a99');
+    yy = row(pad ? '부스터  L3' : '부스터  Shift', p.boostOut ? '#ff8a99' : '#ffd88a');
+    bar(ctx, 132, yy - 8, 70, 5, bk, bcol);
+    if (p.boostOut) label(ctx, '과열', 210, yy, 11, '#ff8a99');
 
     // 화면 밖 목표 표시
     for (const e of G.enemies) {
@@ -696,7 +710,10 @@
     }
     drawMinimap(ctx, w, h);
 
-    if (p.counterT > 0) label(ctx, 'Q — 반격 3연발', w / 2, h / 2 + 90, 22, '#ffe066', 'center', 800);
+    if (p.counterT > 0) {
+      const ms = G.loadout.indexOf('missile'), ck = ms >= 0 ? G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'][ms] : '스킬 버튼';
+      label(ctx, ck + ' — 반격 3연발', w / 2, h / 2 + 90, 22, '#ffe066', 'center', 800);
+    }
     if (G.outside) label(ctx, '작전 구역 이탈 — 자동 복귀 중', w / 2, h / 2 - 90, 16, '#ff8787', 'center', 800);
     if (G.msg) {
       ctx.globalAlpha = Math.min(1, G.msg.t * 2);

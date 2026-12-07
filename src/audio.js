@@ -79,6 +79,12 @@
     boomBig: { gap: 0.1, play() { noise('lowpass', 1000, 60, 1.2, 0.8); tone('sine', 70, 28, 1.0, 0.7); noise('lowpass', 600, 80, 0.9, 0.4, 0.12); } },
     pop: { gap: 0.05, play() { noise('lowpass', 1800, 300, 0.15, 0.15); } },
     shootDown: { gap: 0.05, play() { noise('lowpass', 3500, 300, 0.22, 0.35); tone('triangle', 1400, 1800, 0.1, 0.1, 0.03); } },
+    emp: { gap: 0.3, play() { noise('lowpass', 2500, 80, 0.9, 0.7); tone('sawtooth', 1800, 60, 0.7, 0.18); tone('sine', 90, 30, 0.8, 0.6); } },
+    beamCharge: { gap: 0.2, play() { tone('sine', 180, 900, 0.9, 0.07); tone('triangle', 360, 1800, 0.9, 0.03); } },
+    beamFire: { gap: 0.1, play() { tone('sawtooth', 900, 200, 0.35, 0.2); noise('bandpass', 3000, 600, 0.35, 0.3, 0, 1.5); } },
+    beamFull: { gap: 0.1, play() { tone('sawtooth', 1200, 120, 0.55, 0.25); tone('square', 600, 80, 0.5, 0.12); noise('bandpass', 4000, 500, 0.5, 0.45, 0, 1.2); } },
+    flare: { gap: 0.15, play() { noise('highpass', 2500, 800, 0.5, 0.25); [0, 0.06, 0.12].forEach((d) => tone('square', 700, 500, 0.04, 0.06, d)); } },
+    ready: { gap: 0.3, play() { tone('triangle', 1320, 1320, 0.08, 0.1); tone('triangle', 1760, 1760, 0.12, 0.1, 0.07); } },
     // 기체
     roll: { gap: 0.1, play() { noise('bandpass', 300, 2200, 0.32, 0.22, 0, 1.6); } },
     perfect: { gap: 0.2, play() { tone('sine', 110, 40, 0.8, 0.35); [880, 1320, 1760, 2640].forEach((f, i) => tone('triangle', f, f, 0.35, 0.09, i * 0.05)); } },

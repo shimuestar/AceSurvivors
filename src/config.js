@@ -71,6 +71,25 @@ window.CFG = {
   // assistOn: 처음 켤 때 폭탄 자동 조준을 켤지. 게임 중 B 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false },
 
+  // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
+  // 게이지: 가만히 있어도 초당 passive 만큼, 적 탄이 grazeR 안을 스쳐 가면 한 발마다 graze 만큼, 적 미사일이 스치면 grazeMissile 만큼 참
+  // stun: 멈추는 시간(초), bossStun: 보스는 이만큼만. dmg: 범위 안 적에게 주는 피해
+  emp: { cost: 100, passive: 2.5, graze: 9, grazeMissile: 18, grazeR: 36, radius: 260, stun: 1.2, bossStun: 0.4, dmg: 8 },
+
+  // 수동 스킬 5: 차지 레이저 - 누르고 있으면 충전, 떼면 기수 방향으로 관통 광선
+  // charge: 가득 차는 시간(초). minCharge: 이보다 짧게 누르면 취소. 피해·굵기는 충전량에 비례 (최소 35%)
+  // len: 광선 길이, cd: 발사 뒤 재사용 대기. 공중 적만 맞음 (카드로 지상까지)
+  beam: { charge: 1.0, minCharge: 0.2, dmg: 160, width: 16, len: 950, cd: 2.2 },
+
+  // 수동 스킬 6: 플레어 - 기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감
+  // max: 최대 충전 수, cd: 한 발 다시 차는 시간(초), count: 한 번에 뿌리는 섬광탄 수, life: 타는 시간
+  // lureR: 플레어가 타는 동안 기체에서 이 거리 안의 적 미사일은 플레어로 방향을 바꿈
+  flare: { max: 2, cd: 7, count: 3, life: 2.6, lureR: 600 },
+
+  // 수동 스킬 슬롯 기본 장착 (LT·Q / RT·E / LB·F / RB·C). 출격 전 화면에서 바꾸고 저장됨
+  // 스킬: missile 유도 미사일, bomb 폭탄, emp EMP 충격파, beam 차지 레이저, flare 플레어
+  loadout: ['missile', 'bomb', 'emp', 'beam'],
+
   // 수동 무기 3: 유도 미사일 (L) - 공중/지상 모두
   // 날개 아래에서 떨어져(launchSpeed) 점화 후 speed 까지 가속(accel). 기체보다 확실히 빨라 앞으로 치고 나감
   missile: {
