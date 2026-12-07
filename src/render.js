@@ -553,6 +553,14 @@
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAirShadow(ctx, e);
     for (const e of G.enemies) if (!e.ground && inView(e.x, e.y, 120)) drawAir(ctx, e);
 
+    // 패드 '커서 이동' 조준 방식의 커서 (작은 십자)
+    const pc = G.padCursor && G.padCursor();
+    if (pc && G.state === 'playing') {
+      ctx.strokeStyle = 'rgba(200,235,255,0.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(pc.x - 8, pc.y); ctx.lineTo(pc.x - 3, pc.y); ctx.moveTo(pc.x + 3, pc.y); ctx.lineTo(pc.x + 8, pc.y);
+      ctx.moveTo(pc.x, pc.y - 8); ctx.lineTo(pc.x, pc.y - 3); ctx.moveTo(pc.x, pc.y + 3); ctx.lineTo(pc.x, pc.y + 8); ctx.stroke();
+    }
+
     // 미사일이 노릴 대상 (L 을 누르면 여기로 감): 노란 마름모
     const ml = p.mslLock;
     if (ml && !ml.dead) {
@@ -657,6 +665,7 @@
 
     // 무기 상태
     const by = h - 62, M = C.missile, max = M.max + p.mods.mslMax, pad = G.device === 'pad';
+    if (pad) label(ctx, '조준 방식  Y: ' + G.padAimName(), 18, by - 82, 12, '#c8dafc');
     label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
     label(ctx, (pad ? '↑' : 'G') + (G.opt.gunAssist ? ' 자동 조준' : ' 조준 보조 끔'), 210, by - 62, 11, G.opt.gunAssist ? '#fff3b0' : '#8a9cc0');
     label(ctx, pad ? '폭탄  RT' : '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');

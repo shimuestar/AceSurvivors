@@ -5,15 +5,26 @@
 // 키보드·마우스와 패드 중 마지막에 만진 쪽이 G.device ('kbm' | 'pad') 가 됩니다.
 (function () {
   'use strict';
-  const G = window.G, R = window.R;
+  const G = window.G, R = window.R, C = window.CFG;
   const I = G.input;
   const cv = document.getElementById('game'), ov = document.getElementById('overlay');
 
   // 표준 배치 버튼 번호
   const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
-  const DEAD_MOVE = 0.2, DEAD_AIM = 0.3, TRIG = 0.5, NAV = 0.6;
+  const DEAD_MOVE = 0.2, DEAD_AIM = 0.2, TRIG = 0.5, NAV = 0.6;
 
   G.device = 'kbm';
+  // 오른쪽 스틱 조준 방식 (Y 버튼으로 바꿈, 저장됨)
+  //  cursor:   스틱이 보이지 않는 커서를 움직이고 기수가 그 커서를 따라감. 살짝 밀면 조금만 돎 (마우스와 같은 느낌)
+  //  turn:     스틱을 좌우로 민 만큼의 속도로 기수가 돎. 놓으면 그 자리에서 멈춤
+  //  absolute: 스틱이 가리키는 방향으로 기수가 끝까지 돎 (일반적인 트윈스틱)
+  const AIM_MODES = ['cursor', 'turn', 'absolute'];
+  const AIM_NAMES = { cursor: '커서 이동', turn: '좌우 회전', absolute: '스틱 방향' };
+  G.padAimMode = 'cursor';
+  try { const v = localStorage.getItem('ace.padAim'); if (AIM_MODES.includes(v)) G.padAimMode = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.padAimName = () => AIM_NAMES[G.padAimMode];
+  const CUR_SPEED = 1200, CUR_MAX = 420, CUR_MIN = 60;   // 커서 이동: 최고 속도(초당), 기체에서 최대·최소 거리
+  let cur = null;   // 커서 방식에서 기체 기준 커서 위치
   // 브라우저가 이 페이지(다른 페이지 안에 든 iframe 등)에 패드 입력을 막았는지
   G.padBlocked = (function () {
     try {
@@ -49,6 +60,7 @@
       I.move = null; I.aim = null; I.boost = false; I.bomb = false;
     } else {
       aimDir = G.player ? { x: Math.cos(G.player.a), y: Math.sin(G.player.a) } : { x: 1, y: 0 };
+      cur = null;
     }
   }
   // 키보드·마우스를 만지면 그쪽으로 돌아감
@@ -90,6 +102,30 @@
     else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
   }
 
+  // 오른쪽 스틱으로 기수 돌리기 (방식별)
+  function aimWith(rs, p, dt) {
+    const mode = G.padAimMode;
+    if (mode === 'cursor') {
+      if (!cur) cur = { x: Math.cos(p.a) * 250, y: Math.sin(p.a) * 250 };
+      if (rs) {
+        const v = CUR_SPEED * (0.3 * rs.l + 0.7 * rs.l * rs.l);   // 살짝 밀면 천천히, 끝까지 밀면 빠르게
+        cur.x += (rs.x / rs.l) * v * dt; cur.y += (rs.y / rs.l) * v * dt;
+        const d = Math.hypot(cur.x, cur.y);
+        if (d > CUR_MAX) { cur.x *= CUR_MAX / d; cur.y *= CUR_MAX / d; }
+        if (d < CUR_MIN && d > 0) { cur.x *= CUR_MIN / d; cur.y *= CUR_MIN / d; }   // 기체 위로 지나가며 휙 뒤집히지 않게
+      }
+      I.aim = { x: p.x + cur.x, y: p.y + cur.y };
+    } else if (mode === 'turn') {
+      // 좌우로 민 만큼 기수 앞쪽 옆에 목표를 둠: 많이 밀수록 빨리 돎, 놓으면 정면이라 멈춤
+      const k = rs ? rs.x : 0, a = p.a + k * (C.player.aimFullDeg * Math.PI / 180);
+      I.aim = k ? { x: p.x + Math.cos(a) * 300, y: p.y + Math.sin(a) * 300 } : null;
+    } else {
+      if (rs) aimDir = { x: rs.x / rs.l, y: rs.y / rs.l };
+      if (aimDir) I.aim = { x: p.x + aimDir.x * 300, y: p.y + aimDir.y * 300 };
+    }
+  }
+  G.padCursor = () => (G.device === 'pad' && G.padAimMode === 'cursor' && cur && G.player ? { x: G.player.x + cur.x, y: G.player.y + cur.y } : null);
+
   // ---------------------------------------------------------------- 매 프레임 (main.js 루프 맨 앞에서 부름)
   G.pollPad = function (dt) {
     const pad = getPad();
@@ -112,9 +148,13 @@
     if (playing) {
       // 이동: 기울인 만큼 (아날로그)
       I.move = ls ? { x: ls.x, y: ls.y } : null;
-      // 방향: 오른쪽 스틱 방향으로 기수를 돌림. 놓으면 마지막 방향 유지
-      if (rs) aimDir = { x: rs.x / rs.l, y: rs.y / rs.l };
-      if (p && aimDir) I.aim = { x: p.x + aimDir.x * 300, y: p.y + aimDir.y * 300 };
+      if (p) aimWith(rs, p, dt);
+      if (hit(BTN.Y)) {
+        G.padAimMode = AIM_MODES[(AIM_MODES.indexOf(G.padAimMode) + 1) % AIM_MODES.length];
+        try { localStorage.setItem('ace.padAim', G.padAimMode); } catch (e) { /* 저장 안 되는 환경 */ }
+        cur = null; aimDir = { x: Math.cos(p.a), y: Math.sin(p.a) };
+        G.say('조준 방식: ' + G.padAimName(), 1.5); G.sfx('ui');
+      }
       I.boost = now[BTN.LB];
       I.bomb = now[BTN.RT];
       if (hit(BTN.RT)) I.bombTap = true;
