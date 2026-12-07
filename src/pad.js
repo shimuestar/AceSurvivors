@@ -166,7 +166,9 @@
 
     const p = G.player, playing = G.state === 'playing';
 
-    if (playing) {
+    if (playing && G.ai) {
+      // AI 가 조종 중: 패드는 메뉴·일시정지만
+    } else if (playing) {
       // 이동: 기울인 만큼 (아날로그)
       I.move = ls ? { x: ls.x, y: ls.y } : null;
       if (p) aimWith(rs, p, dt);

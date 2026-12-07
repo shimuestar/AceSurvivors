@@ -64,6 +64,9 @@
       case 'KeyG': G.toggleOpt('gunAssist'); break;
       case 'KeyB': G.toggleOpt('bombAssist'); break;
       case 'KeyM': G.toggleSound(); break;
+      case 'KeyO': if (G.state === 'title') G.aiStart(true); else G.aiToggle(); break;
+      case 'Minus': case 'NumpadSubtract': if (G.ai) G.aiSetSpeed(-1); break;
+      case 'Equal': case 'NumpadAdd': if (G.ai) G.aiSetSpeed(1); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
       case 'Digit1': case 'Numpad1': G.choose(0); break;
@@ -131,8 +134,9 @@
       '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐) · Y 조준 방식 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
       padNote() + '</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="loadout">출격 (Enter · A)</button>' +
-      '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
-      '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
+      '<button class="btn alt" data-act="test">테스트 모드 (T)</button>' +
+      '<button class="btn ghost" data-act="ai">AI 관전 (O)</button></div>' +
+      '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장 · AI 관전: 지금 장착한 스킬로 AI 가 대신 플레이하고 문제점을 기록</p></div>',
     loadout: () => {
       const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'], sel = G.loadoutSel;
       return '<div class="panel wide"><h2>스킬 장착</h2><p class="goal"><b>1.</b> 위에서 칸을 고르고 &nbsp;<b>2.</b> 아래에서 넣을 스킬을 고르세요.' +
@@ -165,10 +169,12 @@
     },
     paused: () => {
       const cards = G.cardSummary();
-      return '<div class="panel"><h2>일시정지' + (G.test ? ' · 테스트 모드' : '') + '</h2>' +
+      return '<div class="panel' + (G.ai || G.aiRuns.length ? ' wide' : '') + '"><h2>일시정지' + (G.test ? ' · 테스트 모드' : '') + (G.ai ? ' · AI 관전' : '') + '</h2>' +
         (G.pauseWhy === 'focus' ? '<p class="goal">키보드 입력이 게임 밖으로 나갔습니다.<br>빈 곳을 클릭하거나 계속하기를 누르면 이어집니다.</p>' : '') +
         (!G.test ? '<p class="cardsum">' + (cards ? '지금 카드: ' + cards : '아직 고른 카드가 없습니다') + '</p>' : '') +
+        (G.ai || G.aiRuns.length ? '<h3 class="sub">AI 관전 기록</h3>' + (G.aiReport() || '<p class="hint">아직 끝난 판이 없습니다</p>') : '') +
         '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button>' +
+        (G.ai ? '<button class="btn alt" data-act="ai-off">AI 끄고 직접 조종 (O)</button>' : '') +
         (!G.test ? '<button class="btn alt" data-act="test-carry">테스트 모드로 — 지금 카드 그대로 (T)</button>' : '') +
         '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
     },
@@ -182,7 +188,7 @@
   // 결과 화면 버튼: 다시 하기 + 이 카드로 테스트 + 시작 화면
   function resultButtons(again) {
     const cards = G.cardSummary();
-    return (cards ? '<p class="cardsum">카드: ' + cards + '</p>' : '') +
+    return (G.ai ? '<p class="goal">AI 관전 중 — 3초 뒤 다시 출격합니다 (O 로 끄기)</p>' : '') + (cards ? '<p class="cardsum">카드: ' + cards + '</p>' : '') +
       '<div class="btns col"><button class="btn" data-act="loadout">' + again + ' (R)</button>' +
       (cards ? '<button class="btn alt" data-act="test-carry">이 카드 구성으로 테스트 (T)</button>' : '') +
       '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
@@ -195,6 +201,8 @@
     const act = t && t.dataset.act;
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
+    else if (act === 'ai') G.aiStart(true);
+    else if (act === 'ai-off') { G.aiStop(); if (G.state === 'paused') G.state = 'playing'; }
     else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
     else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
     else if (act === 'test') G.startTest();
@@ -218,7 +226,7 @@
 
   // ---------------------------------------------------------------- 루프
   // 테스트용: 실시간을 기다리지 않고 n프레임 진행
-  G.step = (n, dt) => { for (let i = 0; i < n; i++) { G.updateCamera(dt); G.update(dt); } };
+  G.step = (n, dt) => { for (let i = 0; i < n; i++) { if (G.ai) G.aiStep(dt); G.updateCamera(dt); G.update(dt); } };
 
   let last = performance.now();
   function frame(now) {
@@ -226,10 +234,12 @@
     last = now;
     // 키보드 포커스를 잃으면(채팅창 등) 조작 불능 상태로 맞지 않도록 자동 일시정지
     // (패드로 할 때는 키보드 포커스와 상관없으므로 멈추지 않음)
-    if (G.state === 'playing' && G.device !== 'pad' && !document.hasFocus()) { G.state = 'paused'; G.pauseWhy = 'focus'; }
+    // (패드로 하거나 AI 가 조종 중일 때는 키보드 포커스와 상관없으므로 멈추지 않음)
+    if (G.state === 'playing' && G.device !== 'pad' && !G.ai && !document.hasFocus()) { G.state = 'paused'; G.pauseWhy = 'focus'; }
     if (G.pollPad) G.pollPad(dt);
-    G.updateCamera(dt);
-    G.update(dt);
+    // AI 관전 배속: 한 화면에 여러 단계 진행
+    const n = G.ai ? G.aiSpeed : 1;
+    for (let i = 0; i < n; i++) { if (G.ai) G.aiStep(dt); G.updateCamera(dt); G.update(dt); }
     R.draw(ctx);
     syncOverlay();
     requestAnimationFrame(frame);

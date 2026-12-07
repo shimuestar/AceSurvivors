@@ -185,6 +185,7 @@
     e.dead = true;
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
+    if (G.onKill) G.onKill(e);
     boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
     G.sfx(e.type === 'hive' || e.type === 'boss' ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
     if (e.owner) e.owner.kids--;
@@ -231,8 +232,9 @@
   }
 
   // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
-  function hurt(d) {
-    const p = G.player;
+  // src: 무엇에 맞았는지 (AI 관전 모드의 문제점 기록용)
+  function hurt(d, src) {
+    const p = G.player, d0 = d;
     if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing') return false;
     if (G.test && G.test.god) { p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true; }   // 맞은 표시만
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
@@ -240,6 +242,7 @@
     if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
     if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt'); }
     else { G.rumble(0.25, 0.4, 90); G.sfx('shield'); }   // 쉴드로 막음
+    if (G.onHurt) G.onHurt(d0, src || '기타', p.hp <= 0);
     if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.state = 'dead'; G.sfx('death'); }
     return true;
   }
@@ -531,12 +534,12 @@
   function ebullet(x, y, a, speed, dmg, r, range) {
     if (G.ebullets.length > 900) return;
     G.sfx('eshot', x, y);
-    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false });
+    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false, src: G._src });
   }
-  function emissile(x, y, a) {
+  function emissile(x, y, a, src) {
     const M = C.emissile;
     G.sfx('elaunch', x, y);
-    G.emissiles.push({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false });
+    G.emissiles.push({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false, src: src || G._src });
   }
 
   function updateSpawner(dt) {
@@ -569,7 +572,7 @@
     const d = C.enemy.boss, p = G.player;
     orbitMove(e, d, dt, dist, ang);
     if (e.touchT > 0) e.touchT -= dt;
-    if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch)) e.touchT = 0.6; }
+    if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch, 'boss:충돌')) e.touchT = 0.6; }
     e.t -= dt;
     if (e.t > 0) return;
     const rage = e.hp < e.maxHp * 0.5;
@@ -602,7 +605,7 @@
       for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-40, 40), e.y + U.rand(-40, 40));
     } else {
       const n = rage ? 3 : 2;
-      for (let i = 0; i < n; i++) G.after(i * 0.4, () => { if (!e.dead) emissile(e.x, e.y, aim() + U.rand(-0.6, 0.6)); });
+      for (let i = 0; i < n; i++) G.after(i * 0.4, () => { if (!e.dead) emissile(e.x, e.y, aim() + U.rand(-0.6, 0.6), 'boss'); });
     }
     e.t = rage ? 2.2 : 3.0;
   }
@@ -614,6 +617,7 @@
       if (e.flash > 0) e.flash -= dt;
       if (G.test && G.test.freeze) continue;   // 적 정지: 움직이지도 쏘지도 않음
       if (e.stun > 0) { e.stun -= dt; continue; }   // EMP 에 맞아 잠깐 멈춤
+      G._src = e.type;   // 이 적이 쏘는 탄에 출처를 남김
       const d = E[e.type];
       const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       switch (e.type) {
@@ -622,7 +626,7 @@
           e.a = U.turnToward(e.a, ang + Math.sin(e.ph) * 0.35, d.turn * dt);
           e.x += Math.cos(e.a) * d.speed * dt;
           e.y += Math.sin(e.a) * d.speed * dt;
-          if (dist < e.r + C.player.hitR + 3 && hurt(d.touch)) kill(e);
+          if (dist < e.r + C.player.hitR + 3 && hurt(d.touch, 'swarm:충돌')) kill(e);
           break;
         }
         case 'shooter': {
@@ -737,7 +741,7 @@
         if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect();
       } else {
         const rr = b.r + P.hitR;
-        if (d2 < rr * rr && hurt(b.dmg)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
+        if (d2 < rr * rr && hurt(b.dmg, (b.src || '?') + ':탄')) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
       }
       // 스침: 맞지 않고 가까이 지나간 탄은 한 발에 한 번 EMP 게이지를 채움
       if (!b.grazed && d2 < C.emp.grazeR * C.emp.grazeR) { b.grazed = true; G.grazeGain(C.emp.graze, b.x, b.y); }
@@ -772,7 +776,7 @@
           // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
           loseLock(m);
           perfect();
-        } else if (dist < 20 && hurt(m.dmg)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
+        } else if (dist < 20 && hurt(m.dmg, (m.src || '?') + ':미사일')) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
       }
     }
   }
@@ -894,7 +898,7 @@
     return parts.join(' · ');
   };
 
-  G.exitTest = function () { G.test = null; G.reset(); G.state = 'title'; };
+  G.exitTest = function () { if (G.ai && G.aiStop) G.aiStop(); G.test = null; G.reset(); G.state = 'title'; };
 
   // 기수 앞에 적을 불러냄 (n 마리를 옆으로 나란히)
   G.testSpawn = function (type, n) {

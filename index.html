@@ -66,6 +66,10 @@
   .skill strong { color: var(--c); font-size: 14px; }
   .skill em { font-style: normal; font-size: 11.5px; line-height: 1.4; color: #b9c7e6; flex: 1; }
   .skill .where { font-size: 11px; color: #8a9cc0; }
+  .airep { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0 14px; }
+  .airep th, .airep td { padding: 4px 6px; border-bottom: 1px solid rgba(140,180,255,0.15); text-align: center; }
+  .airep th { color: #9fc2ff; font-weight: 700; }
+  .airep .good { color: #8cf5a0; } .airep .bad { color: #ff8a99; }
   #overlay button.padsel { outline: 3px solid #ffd43b; outline-offset: 3px; }   /* 패드로 고른 버튼 */
   body.testing #overlay { right: 280px; }
   #testpanel { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: 280px; box-sizing: border-box; overflow-y: auto; background: #0d1a34; border-left: 1px solid rgba(140, 180, 255, 0.25); padding: 10px 12px 24px; font-size: 13px; }
@@ -108,6 +112,7 @@
 <script src="src/game.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/skills.js"></script>
+<script src="src/autopilot.js"></script>
 <script src="src/render.js"></script>
 <script src="src/main.js"></script>
 <script src="src/testmode.js"></script>

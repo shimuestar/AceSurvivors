@@ -587,6 +587,7 @@
     }
 
     if (G.drawSkillsWorld) G.drawSkillsWorld(ctx);
+    if (G.drawAIWorld) G.drawAIWorld(ctx);
     if (G.state !== 'dead') drawPlayer(ctx);
     drawShots(ctx);
     drawFx(ctx);
@@ -710,6 +711,7 @@
     }
     drawMinimap(ctx, w, h);
     if (G.drawSkillBar) G.drawSkillBar(ctx, w, h, FONT);
+    if (G.drawAI) G.drawAI(ctx, w, h, FONT);
 
     if (p.counterT > 0) {
       const ms = G.loadout.indexOf('missile'), ck = ms >= 0 ? G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'][ms] : '스킬 버튼';
