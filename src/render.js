@@ -659,10 +659,10 @@
     const by = h - 62, M = C.missile, max = M.max + p.mods.mslMax, pad = G.device === 'pad';
     label(ctx, C.gun.auto ? '기관포  자동' : '기관포  좌클릭 / J', 18, by - 62, 12, '#fff3b0');
     label(ctx, (pad ? '↑' : 'G') + (G.opt.gunAssist ? ' 자동 조준' : ' 조준 보조 끔'), 210, by - 62, 11, G.opt.gunAssist ? '#fff3b0' : '#8a9cc0');
-    label(ctx, pad ? '폭탄  LT' : '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
+    label(ctx, pad ? '폭탄  RT' : '폭탄  E / 우클릭', 18, by - 42, 12, '#ffb27a');
     label(ctx, (pad ? '↓' : 'B') + (G.opt.bombAssist ? ' 자동 조준' : ' 조준 보조 끔'), 210, by - 42, 11, G.opt.bombAssist ? '#ffb27a' : '#8a9cc0');
     bar(ctx, 132, by - 50, 70, 5, 1 - Math.max(0, p.bombT) / (C.bomb.cd * p.mods.bombCd), '#ffb27a');
-    label(ctx, pad ? '미사일  RT' : '미사일  Q / 좌클릭', 18, by - 22, 12, '#ffe066');
+    label(ctx, pad ? '미사일  LT' : '미사일  Q / 좌클릭', 18, by - 22, 12, '#ffe066');
     for (let i = 0; i < max; i++) {
       ctx.fillStyle = i < p.msl ? '#ffe066' : 'rgba(255,255,255,0.22)';
       ctx.fillRect(132 + i * 9, by - 32, 5, 11);
