@@ -65,7 +65,7 @@
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
       vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, boost: P.boostMax, boostT: 0, boostOut: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
-      emp: 0, beamOn: false, beamC: 0, beamCd: 0, flares: C.flare.max, flareT: 0,
+      emp: 0, beamOn: false, beamC: 0, beamCd: 0, beamFire: null, flares: C.flare.max, flareT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
       cards: {},

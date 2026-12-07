@@ -74,12 +74,13 @@ window.CFG = {
   // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
   // 게이지: 가만히 있어도 초당 passive 만큼, 적 탄이 grazeR 안을 스쳐 가면 한 발마다 graze 만큼, 적 미사일이 스치면 grazeMissile 만큼 참
   // stun: 멈추는 시간(초), bossStun: 보스는 이만큼만. dmg: 범위 안 적에게 주는 피해
-  emp: { cost: 100, passive: 2.5, graze: 9, grazeMissile: 18, grazeR: 36, radius: 260, stun: 1.2, bossStun: 0.4, dmg: 8 },
+  emp: { cost: 100, passive: 5, graze: 9, grazeMissile: 18, grazeR: 36, radius: 260, stun: 1.2, bossStun: 0.4, dmg: 8 },
 
   // 수동 스킬 5: 차지 레이저 - 누르고 있으면 충전, 떼면 기수 방향으로 관통 광선
   // charge: 가득 차는 시간(초). minCharge: 이보다 짧게 누르면 취소. 피해·굵기는 충전량에 비례 (최소 35%)
-  // len: 광선 길이, cd: 발사 뒤 재사용 대기. 공중 적만 맞음 (카드로 지상까지)
-  beam: { charge: 1.0, minCharge: 0.2, dmg: 160, width: 16, len: 950, cd: 2.2 },
+  // dur: 광선이 나가 있는 시간(초). 그동안 기수를 따라 돌며, 광선 안에 계속 있으면 dmg 만큼 피해 (휘두르면 여러 적을 쓸 수 있음)
+  // len: 광선 길이, cd: 발사 뒤 재사용 대기. 공중·지상 모두 맞음
+  beam: { charge: 1.0, minCharge: 0.2, dmg: 160, width: 16, len: 950, cd: 2.2, dur: 0.64 },
 
   // 수동 스킬 6: 플레어 - 기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감
   // max: 최대 충전 수, cd: 한 발 다시 차는 시간(초), count: 한 번에 뿌리는 섬광탄 수, life: 타는 시간

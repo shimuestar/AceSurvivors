@@ -19,7 +19,7 @@
     { id: 'empGain', tag: '수동', skill: 'emp', name: '스침 충전', max: 3, desc: 'EMP 게이지가 차는 속도 +40%', apply: (m) => { m.empGain *= 1.4; } },
     { id: 'beamDmg', tag: '수동', skill: 'beam', name: '고출력 렌즈', max: 4, desc: '차지 레이저 피해 +30%', apply: (m) => { m.beamDmg *= 1.3; } },
     { id: 'beamCharge', tag: '수동', skill: 'beam', name: '급속 충전', max: 3, desc: '차지 레이저 충전 시간 -20%, 재사용 대기 -15%', apply: (m) => { m.beamCharge *= 0.8; m.beamCd *= 0.85; } },
-    { id: 'beamGround', tag: '수동', skill: 'beam', name: '관통 광선', max: 2, desc: '차지 레이저가 지상 적도 맞힘, 굵기 +40%', apply: (m) => { m.beamGround += 1; } },
+    { id: 'beamGround', tag: '수동', skill: 'beam', name: '광선 확장', max: 2, desc: '차지 레이저 굵기 +40%', apply: (m) => { m.beamGround += 1; } },
     { id: 'flareMax', tag: '수동', skill: 'flare', name: '플레어 탄창', max: 2, desc: '플레어 최대 충전 +1', apply: (m, p) => { m.flareMax += 1; p.flares += 1; } },
     { id: 'flareCd', tag: '수동', skill: 'flare', name: '플레어 재장전', max: 3, desc: '플레어 다시 차는 시간 -20%', apply: (m) => { m.flareCd *= 0.8; } },
     { id: 'flareCount', tag: '수동', skill: 'flare', name: '섬광 강화', max: 2, desc: '한 번에 뿌리는 섬광탄 +2, 타는 시간 +30%', apply: (m) => { m.flareCount += 1; } },

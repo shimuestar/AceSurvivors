@@ -12,7 +12,7 @@
     missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 탄창 4발, 4초마다 1발 충전' },
     bomb: { name: '폭탄', short: '폭탄', color: '#ffb27a', desc: '기수 앞 조준점에 떨어지는 지상 전용 폭탄. 누르고 있으면 연속 투하' },
     emp: { name: 'EMP 충격파', short: 'EMP', color: '#7dfcff', desc: '주변 적 탄과 미사일을 지우고 적을 잠깐 멈춤. 적 탄이 기체를 스쳐 갈수록 게이지가 빨리 참' },
-    beam: { name: '차지 레이저', short: '레이저', color: '#ff8ad8', desc: '누르고 있으면 충전, 떼면 기수 방향으로 관통 광선. 오래 모을수록 강함. 보스 공략용' },
+    beam: { name: '차지 레이저', short: '레이저', color: '#ff8ad8', desc: '누르고 있으면 충전, 떼면 기수 방향으로 관통 광선이 잠시 나감(기수를 돌리면 광선도 돎). 공중·지상 모두. 오래 모을수록 강함' },
     flare: { name: '플레어', short: '플레어', color: '#ffcf6b', desc: '기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감. 2회 충전' }
   };
   G.SKILLS = SKILLS;
@@ -101,22 +101,37 @@
     if (p.beamC < B.minCharge) { p.beamC = 0; return; }   // 너무 짧게 누름: 취소
     const frac = Math.min(1, p.beamC / beamChargeTime());
     p.beamC = 0;
-    const dmg = B.dmg * m.beamDmg * (0.35 + 0.65 * frac);
-    const w = B.width * (0.55 + 0.45 * frac) * (1 + 0.4 * m.beamGround);
-    const ca = Math.cos(p.a), sa = Math.sin(p.a);
-    const x1 = p.x + ca * 18, y1 = p.y + sa * 18, x2 = p.x + ca * B.len, y2 = p.y + sa * B.len;
-    for (const e of G.enemies) {
-      if (e.dead || (e.ground && m.beamGround <= 0)) continue;
-      const rr = w / 2 + e.r;
-      if (L().segDist2(x1, y1, x2, y2, e.x, e.y) < rr * rr) { L().damage(e, dmg, false, '차지 레이저'); L().spark(e.x, e.y, '#ffd6f2'); }
-    }
-    // 광선이 지나간 자리의 적 탄·미사일도 지움
-    for (const b of G.ebullets) if (!b.dead && L().segDist2(x1, y1, x2, y2, b.x, b.y) < (w / 2 + b.r) * (w / 2 + b.r)) b.dead = true;
-    for (const mm of G.emissiles) if (!mm.dead && L().segDist2(x1, y1, x2, y2, mm.x, mm.y) < (w / 2 + 6) * (w / 2 + 6)) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#ff8ad8'); }
-    G.fx.push({ k: 'chargebeam', x: x1, y: y1, x2, y2, w, t: 0, T: 0.32, frac });
+    // 광선은 dur 초 동안 나가 있으며 기수를 따라 돎. 광선 안에 계속 있던 적은 dmg 만큼 맞음
+    p.beamFire = {
+      t: B.dur, T: B.dur, frac,
+      dps: (B.dmg * m.beamDmg * (0.35 + 0.65 * frac)) / B.dur,
+      w: B.width * (0.55 + 0.45 * frac) * (1 + 0.4 * m.beamGround)
+    };
     p.beamCd = B.cd * m.beamCd;
     G.shake = Math.min(12, G.shake + 3 + 5 * frac);
-    G.sfx(frac >= 1 ? 'beamFull' : 'beamFire'); G.rumble(0.4 + 0.5 * frac, 0.3, 200);
+    G.sfx(frac >= 1 ? 'beamFull' : 'beamFire'); G.rumble(0.4 + 0.5 * frac, 0.3, Math.round(B.dur * 1000));
+  }
+  function beamSeg(p) {
+    const ca = Math.cos(p.a), sa = Math.sin(p.a);
+    return [p.x + ca * 18, p.y + sa * 18, p.x + ca * C.beam.len, p.y + sa * C.beam.len];
+  }
+  function updateBeam(dt) {
+    const p = G.player, bf = p.beamFire;
+    if (!bf) return;
+    bf.t -= dt;
+    if (bf.t <= 0 || G.state === 'dead') { p.beamFire = null; return; }
+    const [x1, y1, x2, y2] = beamSeg(p), w = bf.w, seg = L().segDist2;
+    bf.sparkT = (bf.sparkT || 0) - dt;
+    const spark = bf.sparkT <= 0;
+    if (spark) bf.sparkT = 0.08;
+    for (const e of G.enemies) {   // 공중·지상 모두
+      if (e.dead) continue;
+      const rr = w / 2 + e.r;
+      if (seg(x1, y1, x2, y2, e.x, e.y) < rr * rr) { L().damage(e, bf.dps * dt, false, '차지 레이저'); if (spark) L().spark(e.x, e.y, '#ffd6f2'); }
+    }
+    // 광선이 지나간 자리의 적 탄·미사일도 지움
+    for (const b of G.ebullets) if (!b.dead && seg(x1, y1, x2, y2, b.x, b.y) < (w / 2 + b.r) * (w / 2 + b.r)) b.dead = true;
+    for (const mm of G.emissiles) if (!mm.dead && seg(x1, y1, x2, y2, mm.x, mm.y) < (w / 2 + 6) * (w / 2 + 6)) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#ff8ad8'); }
   }
 
   // ---------------------------------------------------------------- 플레어
@@ -147,7 +162,8 @@
       if (before < C.emp.cost && p.emp >= C.emp.cost) { L().text(p.x, p.y - 34, 'EMP 준비', '#7dfcff'); G.sfx('ready'); }
     }
     if (inf) p.emp = C.emp.cost;
-    // 레이저 충전·냉각
+    // 레이저 충전·냉각·발사 중
+    updateBeam(dt);
     if (p.beamCd > 0) p.beamCd -= dt;
     if (inf) p.beamCd = 0;
     if (p.beamOn) {
@@ -203,6 +219,19 @@
       ctx.strokeStyle = 'rgba(125,252,255,' + (0.4 + 0.4 * Math.sin(G.t * 30)) + ')'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, TAU); ctx.stroke();
     }
+    // 레이저 발사 중: 기수를 따라 도는 광선
+    if (p.beamFire) {
+      const bf = p.beamFire, [x1, y1, x2, y2] = beamSeg(p), a = Math.min(1, bf.t / (bf.T * 0.3));
+      const w = bf.w * (0.85 + 0.15 * Math.sin(G.t * 60));
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,90,200,' + 0.45 * a + ')'; ctx.lineWidth = w * 1.8;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,214,242,' + a + ')'; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = w * 0.35;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
     // 레이저 충전 중: 기수 앞 빛 덩어리 + 옅은 조준선
     if (p.beamOn && G.state !== 'dead') {
       const k = Math.min(1, p.beamC / beamChargeTime()), ca = Math.cos(p.a), sa = Math.sin(p.a);
@@ -226,18 +255,6 @@
       ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.stroke();
       ctx.fillStyle = 'rgba(125,252,255,' + 0.12 * (1 - k) + ')';
       ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill();
-      return true;
-    }
-    if (f.k === 'chargebeam') {
-      const a = 1 - k, w = f.w * (1 - 0.5 * k);
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255,90,200,' + 0.45 * a + ')'; ctx.lineWidth = w * 1.8;
-      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,214,242,' + a + ')'; ctx.lineWidth = w;
-      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = w * 0.35;
-      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke();
-      ctx.lineCap = 'butt';
       return true;
     }
     if (f.k === 'graze') {
