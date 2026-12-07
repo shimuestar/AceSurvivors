@@ -725,12 +725,214 @@
     }
   }
 
+
+  // ================================================================ 픽셀 화면 (2D 픽셀 객체 + 3D 배경)
+  // 화면을 저해상도(한 점 = 월드 2픽셀)로 그린 뒤 확대. 배경(바다·섬·구름·지상 객체·그림자)은 bg3d.js 의 WebGL 로,
+  // 공중 객체·탄·효과는 2D 픽셀로. HUD 는 원래 해상도 그대로. V 키로 예전 화면과 바꿔 볼 수 있음
+  const L = C.look;
+  let pixelOn = L.pixel;
+  try { const sv = localStorage.getItem('ace.pixel'); if (sv !== null) pixelOn = sv === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
+  R.togglePixel = () => { pixelOn = !pixelOn; try { localStorage.setItem('ace.pixel', pixelOn ? '1' : '0'); } catch (e) { /* 무시 */ } };
+  R.pixelOn = () => pixelOn && !!window.PX && window.B3 && window.B3.ok;
+  const PXM = window.PX, SPR = PXM ? PXM.SPR : null;
+  const mkc = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  let lc = null, lg = null, lic = null, lig = null;
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+  const bay = (x, y) => BAY[(y & 3) * 4 + (x & 3)];
+  const FIRE = ['#fffdf0', '#fff2b8', '#ffd870', '#ffaa3c', '#ff7424', '#e2461c', '#a8261a', '#5c1a16'];
+  const hash3 = (x, y, z) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function pxl(g, x, y, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), 1, 1); }
+  function lineP(g, x0, y0, x1, y1, c, w) {
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy; g.fillStyle = c; const o = Math.floor((w || 1) / 2);
+    for (let n = 0; n < 2000; n++) { g.fillRect(x0 - o, y0 - o, w || 1, w || 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  }
+  function ditherDisc(g, cx, cy, r, c, a) { cx = Math.round(cx); cy = Math.round(cy); const R2 = Math.ceil(r); g.fillStyle = c; for (let y = -R2; y <= R2; y++) for (let x = -R2; x <= R2; x++) { if (x * x + y * y > r * r) continue; if (bay(cx + x, cy + y) > a) continue; g.fillRect(cx + x, cy + y, 1, 1); } }
+  function ringP(g, cx, cy, r, c) { cx = Math.round(cx); cy = Math.round(cy); r = Math.round(r); if (r < 1) return; g.fillStyle = c; let x = r, y = 0, e = 1 - r; while (x >= y) { for (const [a, b] of [[x, y], [y, x], [-y, x], [-x, y], [-x, -y], [-y, -x], [y, -x], [x, -y]]) g.fillRect(cx + a, cy + b, 1, 1); y++; if (e < 0) e += 2 * y + 1; else { x--; e += 2 * (y - x) + 1; } } }
+  const rgbaCache = {}; const rgbaA = (c) => { if (!rgbaCache[c]) { const n = parseInt(c.slice(1), 16); rgbaCache[c] = 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',A)'; } return rgbaCache[c]; };
+  function glowL(x, y, r, c, a) { if (!L.light || a <= 0 || r <= 0) return; const g = lig.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgbaA(c).replace('A', Math.min(1, a))); g.addColorStop(1, rgbaA(c).replace('A', 0)); lig.fillStyle = g; lig.fillRect(x - r, y - r, r * 2, r * 2); }
+  const altRatio = () => 41.77 / (41.77 + L.altitude);   // 시안의 '비행 고도'와 같은 원근 (땅이 기체보다 작게 보이는 비율)
+
+  function drawPixel(ctx) {
+    const v = G.view, z = v.zoom, s = L.px, p = G.player, cx = G.cam.x, cy = G.cam.y;
+    const LW = Math.max(16, Math.round(v.w / z / s)), LH = Math.max(16, Math.round(v.h / z / s));
+    if (!lc || lc.width !== LW || lc.height !== LH) { lc = mkc(LW, LH); lg = lc.getContext('2d'); lic = mkc(LW, LH); lig = lic.getContext('2d'); }
+    const cam = window.B3.camera({ LH, s, ratio: altRatio(), cx, cy }), A = cam.A;
+    const shx = Math.round((Math.random() - 0.5) * G.shake / s), shy = Math.round((Math.random() - 0.5) * G.shake / s);
+    const LX = (x) => (x - cx) / s + LW / 2 + shx, LY = (y) => (y - cy) / s + LH / 2 + shy;
+    const gp = (x, y, h) => window.B3.proj(cam, cx, cy, x, y, h);   // 높이 h 의 점이 보이는 자리 (기체 높이 평면 좌표)
+    const vx0 = cx - LW * s / 2, vx1 = cx + LW * s / 2, vy0 = cy - LH * s / 2, vy1 = cy + LH * s / 2;
+    const vis = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
+    const gvis = (x, y, m) => { const q = gp(x, y, 0); return vis(q.x, q.y, m); };
+    view = { x0: vx0, x1: vx1, y0: vy0, y1: vy1 };
+    lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, LW, LH); lg.imageSmoothingEnabled = false;
+    lig.globalCompositeOperation = 'source-over'; lig.clearRect(0, 0, LW, LH); lig.globalCompositeOperation = 'lighter';
+    const world = () => lg.setTransform(1 / s, 0, 0, 1 / s, LW / 2 - cx / s + shx, LH / 2 - cy / s + shy);
+    const ident = () => lg.setTransform(1, 0, 0, 1, 0, 0);
+    const spr = (set, x, y, a, flash, k) => { const f = set.at(a), sz = f.size * (k || 1); lg.drawImage(flash ? f.flash : f.cv, Math.round(LX(x) - sz / 2), Math.round(LY(y) - sz / 2), Math.round(sz), Math.round(sz)); return f; };
+
+    // ---- 3D 배경 입력
+    const ground = [], shadows = [];
+    for (const e of G.enemies) {
+      if (!e.ground || e.dead || !gvis(e.x, e.y, 120)) continue;
+      const set = e.type === 'hive' ? SPR.hive : e.type === 'sam' ? SPR.sam : SPR.turret;
+      ground.push([set, e.type === 'hive' ? 0 : e.type === 'turret' ? e.a : Math.atan2(p.y - e.y, p.x - e.x), e.x, e.y, e.flash > 0]);
+    }
+    if (G.state !== 'dead') shadows.push([SPR.ship, p.a, p.x, p.y, A]);
+    for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 200)) shadows.push([SPR[e.type] || SPR.swarm, e.type === 'boss' ? G.t * 0.4 : e.a, e.x, e.y, A]);
+    for (const m of G.missiles) if (vis(m.x, m.y, 100)) shadows.push([SPR.missile, m.a, m.x, m.y, A]);
+    const bombH = (b) => { const k = U.clamp(b.t / b.T, 0, 1); return [U.lerp(b.x, b.tx, k), U.lerp(b.y, b.ty, k), A * (1 - k * k)]; };
+    for (const b of G.bombs) if (b.t >= 0) { const [bx, by, bh] = bombH(b); shadows.push([SPR.bomb, Math.atan2(b.ty - b.y, b.tx - b.x), bx, by, bh]); }
+    const bg = window.B3.render({ LW, LH, cam, t: G.t, bg: L.bg, opt: { cloud: L.cloud, cshadow: L.cloudShadow, oshadow: L.objShadow }, shadowK: L.shadow,
+      creeps: G.creeps.filter((c) => c.k > 0).map((c) => [c.x, c.y, c.r, c.k]), ground, shadows });
+
+    // ---- 지상 객체 위의 표시 (체력·빛) : 땅에 보이는 자리에
+    for (const e of G.enemies) {
+      if (!e.ground || e.dead || !gvis(e.x, e.y, 80)) continue;
+      const q = gp(e.x, e.y, 0);
+      if (e.type === 'hive') for (const [lx, ly, c] of SPR.hive.frames[0].lights) glowL(LX(q.x) + lx, LY(q.y) + ly, 7, c, 0.2 + 0.12 * Math.sin(G.t * 3 + lx));
+      else glowL(LX(q.x), LY(q.y), 7, '#ff4a3a', 0.3 + 0.2 * Math.sin(G.t * 5 + e.x));
+      if (e.hp < e.maxHp) { const w = e.type === 'hive' ? 30 : 14, x = Math.round(LX(q.x) - w / 2), y = Math.round(LY(q.y) - (e.type === 'hive' ? 30 : 13)); lg.fillStyle = '#16020c'; lg.fillRect(x - 1, y - 1, w + 2, 4); lg.fillStyle = '#ff5d73'; lg.fillRect(x, y, Math.round(w * Math.max(0, e.hp / e.maxHp)), 2); }
+    }
+    // 폭탄 조준점 (땅 위)
+    const bt = G.bombTarget(), ready = p.bombT <= 0, hasBomb = G.equipped('bomb');
+    if (hasBomb && G.state !== 'dead') {
+      const q = gp(bt.x, bt.y, 0), x = Math.round(LX(q.x)), y = Math.round(LY(q.y)), c = ready ? '#ffb27a' : '#7a5040';
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { pxl(lg, x + dx * 5, y + dy * 5, c); pxl(lg, x + dx * 4, y + dy * 5, c); pxl(lg, x + dx * 5, y + dy * 4, c); }
+      pxl(lg, x, y, c);
+      if (bt.lock) { const lq = gp(bt.lock.x, bt.lock.y, 0); ringP(lg, LX(lq.x), LY(lq.y), bt.lock.r / s * cam.ratio + 4, ready ? '#ffb27a' : '#7a5040'); }
+    }
+    // 경험치
+    for (const gm of G.gems) {
+      if (!vis(gm.x, gm.y, 10)) continue;
+      const x = LX(gm.x), y = LY(gm.y), k = Math.floor(G.t * 8 + gm.x) % 4;
+      pxl(lg, x, y - 1, '#d8ffff'); pxl(lg, x - 1, y, '#5ae0ff'); pxl(lg, x + 1, y, '#5ae0ff'); pxl(lg, x, y + 1, '#2a9ac8'); pxl(lg, x, y, k ? '#9ff4ff' : '#ffffff');
+      glowL(x, y, 5, '#5ae0ff', 0.35);
+    }
+    // 떨어지는 폭탄: 땅에 가까울수록 작게 + 떨어질 자리 표시
+    for (const b of G.bombs) {
+      if (b.t < 0) continue;
+      const [bx, by, bh] = bombH(b), q = gp(bx, by, bh), e = bh / A, set = SPR.bombs[Math.min(6, Math.round((1 - e) * 6))];
+      const tq = gp(b.tx, b.ty, 0), on = Math.floor(G.t * 10) % 2;
+      ringP(lg, LX(tq.x), LY(tq.y), b.r / s * cam.ratio * (1.2 - 0.2 * (1 - e)), on ? '#ffd870' : '#ff7424');
+      const f = set.at(Math.atan2(b.ty - b.y, b.tx - b.x)); lg.drawImage(f.cv, Math.round(LX(q.x) - f.size / 2), Math.round(LY(q.y) - f.size / 2));
+    }
+    // 연기 (점무늬 반투명)
+    for (const f of G.fx) if (f.k === 'smoke') { const k = f.t / f.T; ditherDisc(lg, LX(f.x), LY(f.y), (f.r * (1 + 2.2 * k)) / s, k < 0.3 ? '#f2f4f8' : k < 0.6 ? '#b8bec8' : '#7a808c', 0.75 * (1 - k)); }
+    // 공중 적
+    for (const e of G.enemies) {
+      if (e.ground || e.dead || !vis(e.x, e.y, 80)) continue;
+      const set = SPR[e.type] || SPR.swarm, f = spr(set, e.x, e.y, e.type === 'boss' ? G.t * 0.4 : e.a, e.flash > 0);
+      for (const [lx, ly, c] of f.lights) glowL(LX(e.x) + lx, LY(e.y) + ly, e.type === 'swarm' ? 5 : 8, c, 0.55);
+      if (e.type === 'shooter' && e.hp < e.maxHp) { const x = Math.round(LX(e.x) - 7), y = Math.round(LY(e.y) - 14); lg.fillStyle = '#16020c'; lg.fillRect(x - 1, y - 1, 16, 4); lg.fillStyle = '#ff5d73'; lg.fillRect(x, y, Math.round(14 * Math.max(0, e.hp / e.maxHp)), 2); }
+    }
+    // 스킬·AI 표시 (도형 그대로, 저해상도라 점으로 보임)
+    world();
+    if (G.drawSkillsWorld) G.drawSkillsWorld(lg);
+    if (G.drawAIWorld) G.drawAIWorld(lg);
+    ident();
+    // 플레이어
+    if (G.state !== 'dead') {
+      const P = C.player, roll = p.rollT > 0 ? Math.cos((1 - p.rollT / P.rollTime) * TAU) : 1, f = SPR.ship.at(p.a), x = Math.round(LX(p.x)), y = Math.round(LY(p.y));
+      // 엔진 불꽃 (점)
+      const ca = Math.cos(p.a), sa = Math.sin(p.a), fl = 3 + (p.boosting ? 4 : 1) * Math.random();
+      for (const sd of [-1, 1]) { const ex = x - ca * 12 - sa * 4 * sd * Math.abs(roll), ey = y - sa * 12 + ca * 4 * sd * Math.abs(roll); lineP(lg, ex, ey, ex - ca * fl, ey - sa * fl, '#ffb84a', 1); pxl(lg, ex, ey, '#ffffff'); glowL(ex, ey, 6, p.boosting ? '#ffd88a' : '#9fe8ff', 0.4); }
+      if (Math.abs(roll) < 0.999) {   // 롤: 날개 방향으로 납작하게
+        lg.save(); lg.translate(x, y); lg.rotate(p.a); lg.scale(1, Math.max(0.12, Math.abs(roll))); lg.rotate(-p.a);
+        lg.drawImage(p.flash > 0 ? f.flash : f.cv, -f.size / 2, -f.size / 2); lg.restore();
+      } else lg.drawImage(p.flash > 0 ? f.flash : f.cv, x - f.size / 2, y - f.size / 2);
+      for (const [lx, ly, c] of f.lights) glowL(x + lx, y + ly, 6, c, 0.4);
+      if (p.shield > 0.5) ringP(lg, x, y, 16, p.shieldFlash > 0 ? '#ffffff' : '#6fd8ff');
+      if (p.counterT > 0 && Math.sin(G.t * 30) > 0) ringP(lg, x, y, 19, '#ffe066');
+      const m = p.mods;
+      for (let i = 0; i < m.drone; i++) { const a = p.droneA + (i * TAU) / m.drone, r = C.parts.drone.radius, dx = LX(p.x + Math.cos(a) * r), dy = LY(p.y + Math.sin(a) * r); ditherDisc(lg, dx, dy, 3, '#1f7fae', 1); ditherDisc(lg, dx, dy, 2, '#7dfcff', 1); pxl(lg, dx, dy, '#ffffff'); glowL(dx, dy, 6, '#7dfcff', 0.4); }
+    }
+    // 미사일
+    for (const m of G.missiles) {
+      if (!vis(m.x, m.y, 40)) continue;
+      spr(SPR.missile, m.x, m.y, m.a, false, m.mini ? 0.75 : 1);
+      if (m.speed > C.missile.launchSpeed + 60) { const tx = LX(m.x) - Math.cos(m.a) * 7, ty = LY(m.y) - Math.sin(m.a) * 7; pxl(lg, tx, ty, '#ffffff'); pxl(lg, tx - Math.cos(m.a), ty - Math.sin(m.a), '#ffb84a'); glowL(tx, ty, 8, '#ffb84a', 0.6); }
+    }
+    // 적 미사일: 지대공(SAM)은 땅에서 솟아오르며 커짐, 추락 중이면 작아짐
+    for (const m of G.emissiles) {
+      if (!vis(m.x, m.y, 60)) continue;
+      if (m._t0 === undefined) m._t0 = G.t;
+      const fromGround = m.src === 'sam', rise = fromGround ? U.clamp((G.t - m._t0) / 0.7, 0, 1) : 1;
+      const h = A * rise, q = gp(m.x, m.y, h);
+      let k = 0.35 + 0.65 * rise; if (!m.homing) k *= 0.55 + 0.45 * U.clamp(m.life / C.emissile.fallTime, 0, 1);
+      const blink = m.homing && m.life < C.emissile.blinkTime && Math.floor(m.life * (m.life < C.emissile.blinkTime * 0.4 ? 24 : 12)) % 2 === 0;
+      spr(SPR.emsl, q.x, q.y, m.a, blink, k);
+      glowL(LX(q.x), LY(q.y), 10 * k, '#ff3a4a', 0.5 + 0.3 * Math.sin(G.t * 20));
+    }
+    // 기관포 탄 (점 선)
+    for (const b of G.pbullets) {
+      if (!vis(b.x, b.y, 30)) continue;
+      const tier = b.tier, x0 = LX(b.x), y0 = LY(b.y), x1 = LX(b.x - b.vx * 0.018), y1 = LY(b.y - b.vy * 0.018);
+      const col = b.auto ? '#8ef6ff' : tier ? tier.color : '#ffc24a';
+      lineP(lg, x0 + 1, y0 + 1, x1 + 1, y1 + 1, '#1a0e04', 2); lineP(lg, x0, y0, x1, y1, col, tier && tier.width > 3 ? 2 : 1); pxl(lg, x0, y0, '#fff6d0');
+      glowL(x0, y0, 5, tier && tier.glow ? tier.glow : '#ffc060', 0.25);
+    }
+    // 적 탄: 지상 포대 탄은 땅에서 점처럼 출발해 솟아오르며 커짐
+    for (const b of G.ebullets) {
+      if (!vis(b.x, b.y, 40)) continue;
+      if (b._t0 === undefined) b._t0 = G.t;
+      const fromGround = b.src === 'turret' || b.src === 'hive', rise = fromGround ? U.clamp((G.t - b._t0) / 0.55, 0, 1) : 1, q = gp(b.x, b.y, A * rise);
+      const r = (b.r / s) * (0.25 + 0.75 * rise), x = LX(q.x), y = LY(q.y);
+      if (b.life < 0.3 && Math.floor(G.t * 20) % 2) continue;
+      ditherDisc(lg, x, y, r + 1.2, '#16020c', 1); ditherDisc(lg, x, y, r, '#e0208a', 1); ditherDisc(lg, x, y, r * 0.55, '#ff9ad0', 1); pxl(lg, x, y, '#ffffff');
+      glowL(x, y, 4 + r * 2, '#ff3aa0', 0.5);
+    }
+    // 효과: 폭발(섬광 → 불덩이 → 고리), 불똥, 광선. 지상 폭발은 땅에 보이는 자리·크기로
+    for (const f of G.fx) {
+      const k = f.t / f.T;
+      if (f.k === 'boom') {
+        const gnd = f.col === '#ff9f5a', q = gnd ? gp(f.x, f.y, 0) : { x: f.x, y: f.y, k: 1 };
+        const R2 = (f.r / s) * q.k * (0.45 + 0.75 * Math.sqrt(k)), x0 = Math.round(LX(q.x)), y0 = Math.round(LY(q.y)), Rc = Math.ceil(R2), seed = (f.x * 7 + f.y * 13) | 0;
+        for (let y = -Rc; y <= Rc; y++) for (let x = -Rc; x <= Rc; x++) { const dd = Math.hypot(x, y) / R2; if (dd > 1) continue; const n = hash3(x + seed, y, (f.t * 30) | 0), vv = 1 - dd * 0.85 + (n - 0.5) * 0.55 - k * 1.25; if (vv <= 0.02) continue; lg.fillStyle = FIRE[U.clamp(Math.floor((1 - vv) * FIRE.length), 0, FIRE.length - 1)]; lg.fillRect(x0 + x, y0 + y, 1, 1); }
+        if (k < 0.35) ringP(lg, x0, y0, R2 + 2 + k * 14, k < 0.15 ? '#ffffff' : '#ffd890');
+        glowL(x0, y0, R2 * 3.2, '#ff9a40', 0.7 * (1 - k * 1.3));
+      } else if (f.k === 'spark') { const x = LX(f.x), y = LY(f.y); ringP(lg, x, y, 1 + 3 * k, k < 0.5 ? '#ffffff' : '#ffd890'); glowL(x, y, 5, '#ffb050', 0.5 * (1 - k)); }
+      else if (f.k === 'beam') { if (k < 0.7) lineP(lg, LX(f.x), LY(f.y), LX(f.x2), LY(f.y2), '#9dff8a', 1); }
+      else if (f.k !== 'smoke' && f.k !== 'text' && G.drawSkillFx) { world(); G.drawSkillFx(lg, f); ident(); }
+    }
+    // 표시: 미사일 목표, 조준 보조, 패드 커서, 유도 미사일 경고
+    const ml = p.mslLock;
+    if (ml && !ml.dead) { const q = ml.ground ? gp(ml.x, ml.y, 0) : ml, x = Math.round(LX(q.x)), y = Math.round(LY(q.y)), r = Math.round(ml.r / s) + 6, c = p.counterT > 0 ? '#ffffff' : '#ffe066'; for (let i = -r; i <= r; i++) { pxl(lg, x + i, y - (r - Math.abs(i)), c); pxl(lg, x + i, y + (r - Math.abs(i)), c); } }
+    const at = p.assist;
+    if (at && !at.dead) { const q = at.ground ? gp(at.x, at.y, 0) : at, x = Math.round(LX(q.x)), y = Math.round(LY(q.y)), r = Math.round(at.r / s) + 4; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { pxl(lg, x + dx * r, y + dy * r, '#fff3b0'); pxl(lg, x + dx * (r - 1), y + dy * r, '#fff3b0'); pxl(lg, x + dx * r, y + dy * (r - 1), '#fff3b0'); } }
+    const pc = G.padCursor && G.padCursor();
+    if (pc && G.state === 'playing') { const x = Math.round(LX(pc.x)), y = Math.round(LY(pc.y)); for (const d of [2, 3, 4]) { pxl(lg, x - d, y, '#c8ebff'); pxl(lg, x + d, y, '#c8ebff'); pxl(lg, x, y - d, '#c8ebff'); pxl(lg, x, y + d, '#c8ebff'); } }
+    let near = Infinity;
+    for (const m of G.emissiles) if (m.homing) near = Math.min(near, U.dist(m.x, m.y, p.x, p.y));
+    if (near < 700 && G.state !== 'dead') { ringP(lg, LX(p.x), LY(p.y), 10, '#ff2d55'); ringP(lg, LX(p.x), LY(p.y), 10 + near * 0.1, '#ffd43b'); }
+
+    // ---- 합성: 3D 배경 → 픽셀 층 → 빛 → 빛 번짐
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+    if (bg) ctx.drawImage(bg, 0, 0, v.w, v.h); else { ctx.fillStyle = '#1f4f9a'; ctx.fillRect(0, 0, v.w, v.h); }
+    ctx.drawImage(lc, 0, 0, v.w, v.h);
+    ctx.imageSmoothingEnabled = true;
+    if (L.light) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45; ctx.drawImage(lic, 0, 0, v.w, v.h); }
+    if (L.bloom) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.16; ctx.filter = 'blur(' + Math.round(10 * v.w / 960) + 'px)'; ctx.drawImage(lic, 0, 0, v.w, v.h); ctx.filter = 'none'; }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    if (L.grade) {
+      ctx.globalCompositeOperation = 'soft-light'; const gr = ctx.createLinearGradient(0, 0, v.w, v.h); gr.addColorStop(0, 'rgba(40,140,170,0.3)'); gr.addColorStop(1, 'rgba(255,150,70,0.24)'); ctx.fillStyle = gr; ctx.fillRect(0, 0, v.w, v.h);
+      ctx.globalCompositeOperation = 'source-over'; const vg = ctx.createRadialGradient(v.w / 2, v.h / 2, v.h * 0.45, v.w / 2, v.h / 2, v.w * 0.7); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,4,12,0.4)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, v.w, v.h);
+    }
+    // 떠오르는 글자 효과는 원래 해상도로 (흐려지지 않게)
+    for (const f of G.fx) {
+      if (f.k !== 'text') continue;
+      const k = f.t / f.T, x = (f.x - cx) * z + v.w / 2, y = (f.y - 26 * k - cy) * z + v.h / 2;
+      ctx.globalAlpha = 1 - k * k; ctx.fillStyle = f.col; ctx.font = '800 ' + Math.round(18 * z) + 'px ' + FONT; ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 3 * z; ctx.strokeText(f.s, x, y); ctx.fillText(f.s, x, y); ctx.globalAlpha = 1;
+    }
+  }
+
   R.draw = function (ctx) {
     const v = G.view;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#143a73'; ctx.fillRect(0, 0, v.w, v.h);
     if (!G.player) return;
-    drawWorld(ctx);
+    if (R.pixelOn()) drawPixel(ctx); else drawWorld(ctx);
     drawHud(ctx);
   };
 })();

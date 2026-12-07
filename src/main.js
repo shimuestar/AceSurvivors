@@ -64,6 +64,7 @@
       case 'KeyG': G.toggleOpt('gunAssist'); break;
       case 'KeyB': G.toggleOpt('bombAssist'); break;
       case 'KeyM': G.toggleSound(); break;
+      case 'KeyV': R.togglePixel(); break;
       case 'KeyO': if (G.state === 'title') G.openLoadout(true); else G.aiToggle(); break;
       case 'Minus': case 'NumpadSubtract': if (G.ai) G.aiSetSpeed(-1); break;
       case 'Equal': case 'NumpadAdd': if (G.ai) G.aiSetSpeed(1); break;
