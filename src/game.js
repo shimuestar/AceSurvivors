@@ -10,6 +10,8 @@
     mouse: { has: false, sx: 0, sy: 0, x: 0, y: 0 },   // 커서 (화면 좌표 sx/sy, 월드 좌표 x/y)
     view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
     choiceVer: 0,
+    device: 'kbm',             // 마지막으로 만진 입력 장치: 'kbm' (키보드·마우스) | 'pad' (게임패드)
+    rumble: () => {},          // 패드 진동 (pad.js 가 채움)
     opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn }   // 플레이 옵션 (켜고 끄는 시험용 기능)
   };
 
@@ -202,7 +204,8 @@
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
     p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
     if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
-    if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); }
+    if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); }
+    else G.rumble(0.25, 0.4, 90);   // 쉴드로 막음
     if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.state = 'dead'; }
     return true;
   }
@@ -216,6 +219,7 @@
     p.perfects++;
     G.slowT = P.slowmoTime;
     text(p.x, p.y - 34, 'EVADED', '#7dfcff');
+    G.rumble(1, 0.2, 240);
   }
 
   // ---------------------------------------------------------------- 플레이어 행동

@@ -12,6 +12,10 @@
   #overlay.on { display: flex; }
   .panel { width: min(560px, 100%); background: rgba(13, 26, 52, 0.94); border: 1px solid rgba(140, 180, 255, 0.28); border-radius: 10px; padding: 26px 28px; box-sizing: border-box; text-align: center; max-height: 100%; overflow: auto; }
   .panel.wide { width: min(820px, 100%); }
+  .panel.title { width: min(780px, 100%); padding: 20px 26px; }
+  .panel.title .keys { font-size: 13px; margin-bottom: 14px; }
+  .panel.title .keys th, .panel.title .keys td { padding-top: 4px; padding-bottom: 4px; }
+  .panel.title .keys th { width: 96px; }
   h1 { margin: 0; font-size: 34px; letter-spacing: 0.12em; }
   h2 { margin: 0 0 16px; font-size: 24px; }
   h2.bad { color: #ff6b81; } h2.good { color: #8cf5a0; }
@@ -46,6 +50,7 @@
 
   /* 테스트 모드 패널 */
   body.testing #game { width: calc(100% - 280px); }   /* 캔버스는 width:auto 가 고유 크기라 직접 계산 */
+  #overlay button.padsel { outline: 3px solid #ffd43b; outline-offset: 3px; }   /* 패드로 고른 버튼 */
   body.testing #overlay { right: 280px; }
   #testpanel { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: 280px; box-sizing: border-box; overflow-y: auto; background: #0d1a34; border-left: 1px solid rgba(140, 180, 255, 0.25); padding: 10px 12px 24px; font-size: 13px; }
   body.testing #testpanel { display: block; }
@@ -88,5 +93,6 @@
 <script src="src/render.js"></script>
 <script src="src/main.js"></script>
 <script src="src/testmode.js"></script>
+<script src="src/pad.js"></script>
 </body>
 </html>

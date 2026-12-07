@@ -97,7 +97,7 @@
 
   const screens = {
     title: () =>
-      '<div class="panel"><h1>ACE SURVIVORS</h1><p class="sub">프로토타입 · 스테이지 1</p>' +
+      '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">프로토타입 · 스테이지 1</p>' +
       '<p class="goal">둥지 5개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
       '<table class="keys">' +
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
@@ -108,8 +108,9 @@
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + Q로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 디자인 바꾸기 (성능은 같음)</td></tr>' +
-      '<tr><th>일시정지</th><td>P</td></tr></table>' +
-      '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button>' +
+      '<tr><th>일시정지</th><td>P</td></tr>' +
+      '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · RT 미사일 · LT 폭탄 · RB 롤 · LB 부스터 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로</td></tr></table>' +
+      '<div class="btns"><button class="btn" data-act="start">출격 (Enter · A)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
       '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
     levelup: () => {
@@ -121,7 +122,7 @@
             '<span class="num">' + (i + 1) + '</span><span class="tag">' + c.tag + '</span>' +
             '<strong>' + c.name + '</strong><em>' + c.desc + '</em>' +
             '<span class="lv">' + (lv === 0 ? '신규' : 'Lv ' + lv + ' → ' + (lv + 1)) + '</span></button>';
-        }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3</p></div>';
+        }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3 · 패드는 ← → 로 고르고 A</p></div>';
     },
     paused: () => {
       const cards = G.cardSummary();
@@ -181,7 +182,9 @@
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     // 키보드 포커스를 잃으면(채팅창 등) 조작 불능 상태로 맞지 않도록 자동 일시정지
-    if (G.state === 'playing' && !document.hasFocus()) { G.state = 'paused'; G.pauseWhy = 'focus'; }
+    // (패드로 할 때는 키보드 포커스와 상관없으므로 멈추지 않음)
+    if (G.state === 'playing' && G.device !== 'pad' && !document.hasFocus()) { G.state = 'paused'; G.pauseWhy = 'focus'; }
+    if (G.pollPad) G.pollPad(dt);
     G.updateCamera(dt);
     G.update(dt);
     R.draw(ctx);
