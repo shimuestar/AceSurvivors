@@ -1,5 +1,5 @@
 // 엑스박스 게임패드 (브라우저 Gamepad API, 표준 배치)
-// 전투: 왼쪽 스틱 이동 · 오른쪽 스틱 기수 방향 · LT 미사일 · RT 폭탄 · RB 롤 · LB 부스터(누르는 동안)
+// 전투: 왼쪽 스틱 이동 · 오른쪽 스틱 기수 방향 · LT 미사일 · RT 폭탄 · RB/R3 롤 · LB 부스터(누르는 동안) / L3 부스터(한 번 누르면 켜짐)
 // 메뉴: ≡ 일시정지 · ⧉ 테스트 모드 · 방향 패드/왼쪽 스틱으로 버튼 고르기 · A 확인 · B 뒤로
 // 전투 중 방향 패드: ← → 기체 디자인 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준
 // 키보드·마우스와 패드 중 마지막에 만진 쪽이 G.device ('kbm' | 'pad') 가 됩니다.
@@ -25,6 +25,7 @@
   G.padAimName = () => AIM_NAMES[G.padAimMode];
   const CUR_SPEED = 1200, CUR_MAX = 420, CUR_MIN = 60;   // 커서 이동: 최고 속도(초당), 기체에서 최대·최소 거리
   let cur = null;   // 커서 방식에서 기체 기준 커서 위치
+  let l3Boost = false;   // L3 로 켠 부스터: 이동을 멈추거나, 연료가 바닥나거나, L3 를 다시 누르면 꺼짐
   // 브라우저가 이 페이지(다른 페이지 안에 든 iframe 등)에 패드 입력을 막았는지
   G.padBlocked = (function () {
     try {
@@ -155,11 +156,13 @@
         cur = null; aimDir = { x: Math.cos(p.a), y: Math.sin(p.a) };
         G.say('조준 방식: ' + G.padAimName(), 1.5); G.sfx('ui');
       }
-      I.boost = now[BTN.LB];
+      if (hit(BTN.L3)) l3Boost = !l3Boost;
+      if (!ls || (p && p.boostOut)) l3Boost = false;
+      I.boost = now[BTN.LB] || l3Boost;
       I.bomb = now[BTN.RT];
       if (hit(BTN.RT)) I.bombTap = true;
       if (hit(BTN.LT)) G.fireMissile();
-      if (hit(BTN.RB)) G.roll();
+      if (hit(BTN.RB) || hit(BTN.R3)) G.roll();
       if (hit(BTN.LEFT)) R.cycleSkin(-1);
       if (hit(BTN.RIGHT)) R.cycleSkin(1);
       if (hit(BTN.UP)) G.toggleOpt('gunAssist');
@@ -169,7 +172,7 @@
       pulseT -= dt;
       if (pulseT <= 0 && G.emissiles.some((m) => !m.dead && m.homing)) { G.rumble(0, 0.35, 70); pulseT = 0.55; }
     } else {
-      I.move = null; I.boost = false; I.bomb = false;
+      I.move = null; I.boost = false; I.bomb = false; l3Boost = false;
       // 메뉴 고르기: 방향 패드 또는 왼쪽 스틱 (누르고 있으면 천천히 반복)
       let nd = 0;
       if (hit(BTN.UP) || hit(BTN.LEFT)) nd = -1;
