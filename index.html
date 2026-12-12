@@ -3368,6 +3368,7 @@ window.PXSTYLE = {
   const vis = (x, y, m) => { const ax = X(x), ay = Y(y), k = m / S; return ax > -k && ax < bw + k && ay > -k && ay < bh + k; };
   function rect(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
   function disc(cx, cy, r, col) {
+    if (!(r < 400)) return;
     ctx.fillStyle = col;
     const ri = Math.round(r);
     if (ri < 1) { if (r >= 0) ctx.fillRect(cx, cy, 1, 1); return; }
@@ -3377,6 +3378,7 @@ window.PXSTYLE = {
   // 같은 원판을 그림 한 장으로 만들어 두고 한 번에 찍음 (폭발 연기처럼 큰 원을 많이 그릴 때)
   const discCache = new Map();
   function discFast(cx, cy, r, col) {
+    if (!(r < 400)) return;   // 잘못된 크기(NaN·무한대)로 거대한 그림을 만들다 멈추지 않게
     const ri = Math.round(r);
     if (ri < 3 || typeof col !== 'string') return disc(cx, cy, r, col);
     const key = ri + col;
@@ -3733,7 +3735,7 @@ window.PXSTYLE = {
     }
   }
   // ---------------------------------------------------------------- 피격 연출: 기체 흔들림, 붉은 번쩍임, 불꽃·연기
-  let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0;
+  let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0, smoke0 = 1;
   const HIT = { missile: { dur: 0.55, amp: 3.2, push: 3, flash: 0.32, smoke: 1.4 }, touch: { dur: 0.4, amp: 2.2, push: 2, flash: 0.24, smoke: 0.6 }, bullet: { dur: 0.2, amp: 1, push: 1, flash: 0.12, smoke: 0 } };
   function hitKick(p) {
     const h = p.hitFx;
@@ -3750,12 +3752,12 @@ window.PXSTYLE = {
           for (let i = 0; i < 5; i++) { const a = h.a + Math.PI + rnd(-1, 1), v = rnd(80, 220); PT.push({ k: 'shard', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.5, 1), drag: 1.8, dl: 0, ang: rnd(0, TAU), spin: rnd(-14, 14), sz: 2, hot: Math.random() < 0.5, c: (DEB.player || DEB.def).c, st: 0 }); }
         } else for (let i = 0; i < 2; i++) PT.push({ k: 'fire', x: ix, y: iy, vx: rnd(-30, 30), vy: rnd(-30, 30), t: 0, T: rnd(0.08, 0.12), r: rnd(1.2, 1.8), drag: 4, dl: 0 });
       }
-      smokeT = Math.max(smokeT, c.smoke);
+      if (c.smoke > smokeT) { smokeT = c.smoke; smoke0 = c.smoke; }
     }
     const c = HIT[hitK] || HIT.touch, ht = now - hitAt, o = { ox: 0, oy: 0, tint: null, glow: 0, a: hitA };
     if (smokeT > 0 && G.state === 'playing') {   // 미사일에 맞은 뒤: 기체에서 잠깐 연기가 샘
       smokeT -= 1 / 60;
-      if (PT.length < 1400 && Math.random() < 0.45) PT.push({ k: 'smoke', x: p.x + rnd(-4, 4), y: p.y + rnd(-4, 4), vx: rnd(-10, 10) + 6, vy: rnd(-10, 10) + 2, t: 0, T: rnd(0.5, 1), r: rnd(3, 5) * (0.5 + smokeT / c.smoke * 0.5), drag: 2, dl: 0 });
+      if (PT.length < 1400 && Math.random() < 0.45) PT.push({ k: 'smoke', x: p.x + rnd(-4, 4), y: p.y + rnd(-4, 4), vx: rnd(-10, 10) + 6, vy: rnd(-10, 10) + 2, t: 0, T: rnd(0.5, 1), r: rnd(3, 5) * (0.5 + Math.min(1, smokeT / smoke0) * 0.5), drag: 2, dl: 0 });
     }
     if (ht < c.dur) {
       const k = 1 - ht / c.dur, dk = k * k, w = Math.sin(ht * 70);
