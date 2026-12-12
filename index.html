@@ -2811,74 +2811,195 @@ window.PXSTYLE = {
     ell(g, c, c, r * 0.3, r * 0.3, sphere(rage ? ['#a01f4f', '#ff8fb0', '#ffe0ea', '#ffffff'] : [GW[1], GW[3], GW[4], '#ffffff'], c, c, r * 0.3));
     return g;
   }
-  // 모체(보스): 위에서 내려다본 거대한 살덩이. 크기가 제각각인 혹 여러 개가 엉겨 붙은 비대칭 덩어리로,
-  // 혹마다 따로 숨 쉬듯 부풀고, 혹 사이 골은 깊게 그늘지며, 얇은 가장자리는 살빛이 비침.
-  // 가운데 젖은 구멍(괄약근)이 열렸다 닫히고, 그 옆에 반들거리는 검은 눈 세 개가 박혀 있음
-  const BOSS_FR = 12;
-  const BOSS_LOBES = (() => { const L = []; let sd = 7;
-    const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    L.push([0, 0, 0.74, 0]);                                                     // 몸통
-    for (let k = 0; k < 9; k++) { const a = rr() * TAU, d = 0.3 + rr() * 0.5; L.push([Math.cos(a) * d, Math.sin(a) * d, 0.26 + rr() * 0.26, rr() * TAU]); }
-    for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + rr() * 0.6; L.push([Math.cos(a) * 0.95, Math.sin(a) * 0.95, 0.16 + rr() * 0.07, rr() * TAU, a]); }   // 짧은 위족 (밀려 나왔다 들어감)
-    return L; })();
-  function bossFrame(r, rage, fi) {
-    sp.bossF = sp.bossF || {};
-    const key = (rage ? 'r' : 'n') + fi;
-    if (sp.bossF[key]) return sp.bossF[key];
-    const T = (fi / BOSS_FR) * TAU, R0 = Math.ceil(r * 1.4), sz = R0 * 2 + 1, c = R0;
-    const cv = mkCanvas(sz, sz), cx2 = cv.getContext('2d'), img = cx2.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
-    const SK = (rage ? ['#140608', '#2e0c10', '#521a1c', '#7a2c28', '#a24a3a', '#c8765e', '#e2a88a'] : ['#0c0610', '#1e0e22', '#361a3a', '#52284e', '#723c62', '#965878', '#bc8296']).map(C3);
-    const SSS = rage ? C3('#e8482e') : C3('#c8506a'), GLW = rage ? C3('#ff6a2a') : C3('#a8d84a'), PUS = rage ? C3('#ffb070') : C3('#d8d27a');
-    // 혹들: 위치는 고정, 크기만 혹마다 다른 박자로 숨 쉼. 위족은 바깥으로 밀려 나왔다 들어감
-    const lobes = BOSS_LOBES.map(([x, y, rad, ph, out]) => {
-      if (out != null) { const e = 0.06 * Math.sin(T + ph); return [c + (x + Math.cos(out) * e) * r, c + (y + Math.sin(out) * e) * r, rad * r * (1 + 0.1 * Math.sin(T + ph))]; }
-      return [c + x * r, c + y * r, rad * r * (1 + 0.045 * Math.sin(T + ph))];
-    });
-    const F = new Float32Array(sz * sz), Hd = new Float32Array(sz * sz);   // F: 덩어리 윤곽, Hd: 높이 (혹마다 둥근 돔, 겹치는 곳은 골)
-    for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
-      let f = 0, hm = 0;
-      for (const [lx, ly, lr] of lobes) { const q = ((x - lx) ** 2 + (y - ly) ** 2) / (lr * lr); if (q < 2.2) f += (1 - q / 2.2) ** 2; if (q < 1.3) hm = Math.max(hm, Math.sqrt(Math.max(0, 1.3 - q)) * lr); }
-      const nz = vnoise(x / 5, y / 5, 321) - 0.5;
-      F[y * sz + x] = f + nz * 0.12;   // 울퉁불퉁한 살결
-      Hd[y * sz + x] = hm + nz * 0.9;   // 살결은 매끈하게 (돌처럼 거칠지 않게)
-    }
-    // 고름 혹: 둥근 작은 돔 (반투명한 누런 머리, 반사광)
-    const PUSL = []; { let sd = 11 + (rage ? 5 : 0); const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-      for (let k = 0; k < 5; k++) { const a = rr() * TAU, dd = rr() * 0.75 * r; PUSL.push([c + Math.cos(a) * dd, c + Math.sin(a) * dd, 1.6 + rr() * 1.8 * (1 + 0.15 * Math.sin(T + k))]); } }
-    const TH = 0.42, ink = u32('#000000'), Lx = -0.55, Ly = -0.62;
-    const ox = c + r * 0.06, oy = c + r * 0.04, open = 0.35 + 0.65 * Math.max(0, Math.sin(T));   // 가운데 구멍
-    for (let y = 1; y < sz - 1; y++) for (let x = 1; x < sz - 1; x++) {
-      const i = y * sz + x, f = F[i];
-      if (f < TH) { if (F[i - 1] >= TH || F[i + 1] >= TH || F[i - sz] >= TH || F[i + sz] >= TH) d[i] = ink; continue; }
-      const nx = (Hd[i - 1] - Hd[i + 1]) * 0.5, ny = (Hd[i - sz] - Hd[i + sz]) * 0.5, nl = Math.hypot(nx, ny, 1);
-      const dot = (nx * Lx + ny * Ly) / nl, flat = 1 / nl;                 // 옆으로 기운 정도 / 평평한 정도
-      const lap = (Hd[i - 1] + Hd[i + 1] + Hd[i - sz] + Hd[i + sz] - 4 * Hd[i]) * 0.08;   // 오목하면 +: 혹 사이 골
-      const thin = Math.min(1, (f - TH) / 0.35);                           // 가장자리일수록 얇음
-      let lv = 0.3 + dot * 0.42 + flat * 0.12 + thin * 0.18 - Math.max(0, lap) * 4.5;
-      const mot = vnoise(x / 6, y / 6, 323);
-      lv -= mot > 0.64 ? 0.08 : 0;
-      lv = Math.max(0, Math.min(1, lv));
-      let col = SK[Math.min(6, Math.floor(lv * 6.99))];
-      if (thin < 0.35) col = lerpC(col, SSS, (0.35 - thin) * 0.9 * Math.max(0.3, lv));   // 얇은 가장자리로 비치는 살빛
-      // 혈관: 가지 친 검붉은 줄, 맥박이 퍼질 때 희미하게 빛남
-      const vn = Math.abs(vnoise(x / 8, y / 8, 325) - 0.5) + Math.abs(vnoise(x / 3.5, y / 3.5, 327) - 0.5) * 0.3;
-      const dq = Math.hypot(x - c, y - c) / r, pulse = Math.max(0, Math.sin(T * 2 - dq * 6)) ** 3;
-      if (vn < 0.035) col = lerpC(lerpC(col, SSS, 0.45 * Math.max(0.4, lv)), GLW, pulse * 0.55); else if (vn < 0.055) col = lerpC(col, SK[1], 0.25);
-      // 고름 혹: 반투명한 누런 머리
-      for (const [px, py, pr] of PUSL) { const pd = Math.hypot(x - px, y - py) / pr; if (pd < 1) { col = pd > 0.75 ? lerpC(col, SK[1], 0.5) : lerpC(col, PUS, 0.25 + (1 - pd) * 0.3); if (Math.abs(x - px + pr * 0.35) < 0.6 && Math.abs(y - py + pr * 0.35) < 0.6) col = lerpC(col, C3('#fffbe0'), 0.6); } }
-      // 가운데 구멍: 주름이 모여드는 젖은 괄약근, 열리면 안쪽 발광
-      const odx = x - ox, ody = y - oy, od = Math.hypot(odx * 0.8, ody * 1.25) / (r * 0.22);
-      if (od < 1.8) {
-        const fold = Math.abs(Math.sin(Math.atan2(ody, odx) * 7)), hole = open * 0.75;
-        if (od < hole) col = od < hole * 0.55 ? lerpC(C3('#050203'), GLW, 0.8 * open) : C3('#0a0406');
-        else if (od < 1.8) col = lerpC(col, fold < 0.25 ? SK[0] : SK[4], (1.8 - od) / 1.8 * 0.55);
-      }
-      // 젖은 살갗의 반짝임
-      if (dot > 0.5 && lap < 0.01) col = lerpC(col, C3('#f4e8f0'), Math.min(0.55, (dot - 0.5) * 2.2));   // 둥근 혹마다 젖은 반사광
-      d[i] = ((255 << 24) | (Math.round(col[2]) << 16) | (Math.round(col[1]) << 8) | Math.round(col[0])) >>> 0;
+  // ---------------------------------------------------------------- 모체(보스): 크툴루풍 파츠 조립
+  // 등(몸통)·머리·날개 2장·팔 2개(발톱)·얼굴 촉수 7개·꼬리 촉수 3개를 따로 그려 두고 매 프레임 조립해 움직임을 만듦.
+  // 머리는 화면 아래(남쪽)를 보고, 얼굴 촉수 끝과 눈은 플레이어 쪽으로 향함. 빛은 늘 왼쪽 위.
+  const BOSS_L = [-0.55, -0.62, 0.56];
+  const pxv = (c) => ((255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0])) >>> 0;
+  const rp = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length)))];
+  function bossPal(rage) {
+    return rage ? {
+      skin: ['#0a0405', '#1c0a0a', '#341412', '#52221a', '#723626', '#94503a', '#b87458'].map(C3),
+      memb: ['#080304', '#160809', '#2a1012', '#401a1a', '#5a2a24', '#763c30'].map(C3),
+      bone: ['#1e0e0c', '#3e2018', '#6a3e2c', '#9a6a50', '#c89c7c'].map(C3),
+      eye: '#ff5a2a', eyeHot: '#ffe0b0', lid: '#52221a',
+    } : {
+      skin: ['#05080a', '#0e1616', '#1a2824', '#283a32', '#3a5042', '#536a54', '#788c6e'].map(C3),
+      memb: ['#06050a', '#120e18', '#1e1828', '#2c2238', '#3e3048', '#56445e'].map(C3),
+      bone: ['#161c1a', '#2e3a34', '#4e5e50', '#768672', '#a2ae94'].map(C3),
+      eye: '#c8ff4a', eyeHot: '#f6ffd8', lid: '#283a32',
+    };
+  }
+  const HM = { m: 0 };
+  // 높이 지도로 칠한 그림: sample(x, y) → 높이(0 이하는 빈칸, HM.m 에 재질), pick(m, 빛, 오목함) → 색
+  function hfSprite(w, h, sample, pick, wet) {
+    const cv = mkCanvas(w, h), cx2 = cv.getContext('2d'), img = cx2.createImageData(w, h), d = new Uint32Array(img.data.buffer);
+    const H = new Float32Array(w * h), M = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { HM.m = 0; H[y * w + x] = sample(x + 0.5, y + 0.5); M[y * w + x] = HM.m; }
+    const g = (xx, yy) => (xx < 0 || yy < 0 || xx >= w || yy >= h) ? 0 : Math.max(0, H[yy * w + xx]);
+    const ink = pxv([0, 0, 0]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, hv = H[i];
+      if (hv <= 0) { if (g(x - 1, y) > 0 || g(x + 1, y) > 0 || g(x, y - 1) > 0 || g(x, y + 1) > 0) d[i] = ink; continue; }
+      const nx = (g(x - 1, y) - g(x + 1, y)) * 0.5, ny = (g(x, y - 1) - g(x, y + 1)) * 0.5, nl = Math.hypot(nx, ny, 1);
+      const dot = (nx * BOSS_L[0] + ny * BOSS_L[1] + BOSS_L[2]) / nl;
+      const lap = g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4 * hv;
+      let col = pick(M[i], (dot - 0.05) / 0.95, lap, x, y);
+      if (wet && dot > 0.9 && lap < 0) col = lerpC(col, C3('#eef4e8'), Math.min(0.45, (dot - 0.9) * 5));
+      d[i] = pxv(col);
     }
     cx2.putImageData(img, 0, 0);
-    return (sp.bossF[key] = cv);
+    return cv;
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L));
+    return [Math.hypot(px - ax - vx * t, py - ay - vy * t), t];
+  }
+  function inPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; }
+  // 둥근 마디(촉수·팔 조각): 공 모양 명암, 검은 테두리용 공
+  const ballCache = new Map();
+  function ballSpr(ramp, rad, dark, tag) {
+    const key = tag + '|' + rad + '|' + dark; let cv = ballCache.get(key); if (cv) return cv;
+    const n = Math.ceil(rad) + 1, sz = n * 2 + 1; cv = mkCanvas(sz, sz);
+    const c2 = cv.getContext('2d'), img = c2.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
+    for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+      const dx = x - n, dy = y - n, q = (dx * dx + dy * dy) / (rad * rad); if (q > 1) continue;
+      if (!ramp) { d[y * sz + x] = pxv([0, 0, 0]); continue; }
+      const nz = Math.sqrt(1 - q), dot = (dx / rad) * BOSS_L[0] + (dy / rad) * BOSS_L[1] + nz * BOSS_L[2];
+      d[y * sz + x] = pxv(rp(ramp, (dot + 0.1) / 1.05 - dark));
+    }
+    c2.putImageData(img, 0, 0); ballCache.set(key, cv); return cv;
+  }
+  const WING_FR = 8, HEAD_FR = 4;
+  const BOSS = { parts: {}, cv: null, eyes: [] };
+  function bossParts(rage) {
+    const key = rage ? 'r' : 'n'; if (BOSS.parts[key]) return BOSS.parts[key];
+    const k = sp.rB / 30, P = bossPal(rage), seedR = rage ? 1 : 0;
+    const skinPick = (m, lv, lap, x, y) => { let v = lv - Math.max(0, lap) * 0.09; if (vnoise(x / 5, y / 5, 401) > 0.63) v -= 0.1; return rp(P.skin, v); };
+    // 등: 굽은 등과 가운데 등뼈 돌기, 근육 덩이와 비늘 같은 잔주름
+    const bw = Math.ceil(36 * k) + 4, bh = Math.ceil(32 * k) + 4;
+    const back = hfSprite(bw, bh, (x, y) => {
+      const dx = x - bw / 2, dy = y - bh / 2, q = (dx / (17 * k)) ** 2 + (dy / (14.5 * k)) ** 2 + (vnoise(x / 4, y / 4, 402) - 0.5) * 0.2;
+      if (q >= 1) return 0;
+      const spine = Math.max(0, 1 - Math.abs(dx) / (2.4 * k)) * (0.55 + 0.45 * Math.abs(Math.sin(dy / (1.6 * k)))) * 4 * k;
+      return Math.sqrt(1 - q) * 10 * k + spine + vnoise(x / 6, y / 6, 403) * 3 * k + vnoise(x / 1.8, y / 1.8, 404) * 0.9;
+    }, skinPick, true);
+    // 머리: 북쪽이 부푼 문어 머리, 세로 주름, 깊은 눈두덩. 숨 쉬는 4장
+    const hw = Math.ceil(30 * k) + 4, hh = Math.ceil(38 * k) + 4;
+    const eyeL = [-5 * k, 9 * k], eyeR = [5 * k, 9 * k];
+    const head = [];
+    for (let f = 0; f < HEAD_FR; f++) {
+      const br = 1 + 0.035 * Math.sin((f / HEAD_FR) * TAU);
+      head.push(hfSprite(hw, hh, (x, y) => {
+        const dx = x - hw / 2, dy = y - hh / 2, ry = 16.5 * k * br, rx = 12.5 * k * br * (1 + 0.2 * Math.max(-1, Math.min(1, -dy / ry)));
+        const q = (dx / rx) ** 2 + (dy / ry) ** 2 + (vnoise(x / 4, y / 4, 405 + seedR) - 0.5) * 0.12;
+        if (q >= 1) return 0;
+        let hv = Math.sqrt(1 - q) * 13 * k;
+        if (dy < 4 * k) hv += Math.sin(dx / (1.5 * k) + vnoise(x / 6, y / 6, 406) * 3) * 0.9 * k * Math.min(1, (4 * k - dy) / (8 * k));   // 세로 주름
+        for (const [ex, ey] of [eyeL, eyeR]) {
+          const b = (dx - ex) ** 2 + (dy - ey + 2.4 * k) ** 2, s = (dx - ex) ** 2 / 1.6 + (dy - ey) ** 2;
+          hv += 2.6 * k * Math.exp(-b / (5 * k * k)) - 3.2 * k * Math.exp(-s / (2.6 * k * k));    // 눈두덩 / 눈구멍
+        }
+        return hv + vnoise(x / 2, y / 2, 407) * 0.8;
+      }, skinPick, true));
+    }
+    // 날개: 박쥐 날개 (팔뼈 → 손목 → 손가락뼈 3개, 사이에 처진 막). 펄럭임 8장, 좌우 따로 칠함 (빛 방향 유지)
+    const ww = Math.ceil(46 * k) + 6, wh = Math.ceil(40 * k) + 6, rootX = 3, rootY = Math.ceil(30 * k) + 3;
+    const wing = { L: [], R: [], rootX, rootY, ww };
+    for (let f = 0; f < WING_FR; f++) {
+      const sp2 = 0.58 + 0.42 * (0.5 + 0.5 * Math.cos((f / WING_FR) * TAU));
+      const wr = [18 * sp2 * k, 3 * k], t1 = [43 * sp2 * k, 7 * k], t2 = [41 * sp2 * k, -14 * k], t3 = [27 * sp2 * k, -27 * k], tr = [4 * k, -17 * k];
+      const mid = (a, b) => [(a[0] + b[0]) / 2 * 0.72 + wr[0] * 0.28, (a[1] + b[1]) / 2 * 0.72 + wr[1] * 0.28];
+      const poly = [[0, 0], wr, t1, mid(t1, t2), t2, mid(t2, t3), t3, mid(t3, tr), tr];
+      const bones = [[[0, 0], wr, 2.0 * k, 1.5 * k], [wr, t1, 1.4 * k, 0.5 * k], [wr, t2, 1.3 * k, 0.5 * k], [wr, t3, 1.2 * k, 0.5 * k], [wr, [wr[0] + 1.5 * k, wr[1] + 4 * k], 0.9 * k, 0.4 * k]];
+      for (const side of ['L', 'R']) {
+        wing[side].push(hfSprite(ww, wh, (x, y) => {
+          const u = side === 'R' ? x - rootX : ww - x - rootX, v = y - rootY;
+          let bh2 = 0;
+          for (const [a, b, w0, w1] of bones) { const [dd, t] = segDist(u, v, a[0], a[1], b[0], b[1]), bw2 = w0 + (w1 - w0) * t; if (dd < bw2) bh2 = Math.max(bh2, (1 - dd / bw2) ** 0.6 * 2.6 * k); }
+          const inside = inPoly(poly, u, v);
+          if (!inside && bh2 <= 0) return 0;
+          if (bh2 > 0.9) { HM.m = 1; return 1.4 + bh2; }
+          let dmin = 99; for (const [a, b] of bones) dmin = Math.min(dmin, segDist(u, v, a[0], a[1], b[0], b[1])[0]);
+          return 1.6 - Math.min(dmin, 7 * k) * 0.13 + vnoise(u / 3, v / 3, 408) * 0.3;
+        }, (m, lv, lap, x, y) => {
+          if (m === 1) return rp(P.bone, lv);
+          let c = rp(P.memb, lv * 0.9);
+          if (Math.abs(vnoise(x / 4, y / 4, 409 + (side === 'R' ? 1 : 0)) - 0.5) < 0.025) c = lerpC(c, P.memb[0], 0.5);   // 막의 핏줄
+          return c;
+        }, false));
+      }
+    }
+    return (BOSS.parts[key] = { k, P, back, head, wing, hw, hh, bw, bh, eyeL, eyeR });
+  }
+  // 촉수·팔: 마디 공을 촘촘히 이어 그림 (먼저 검은 테두리, 다음에 살). band 마디마다 살짝 어두운 고리
+  function chain(bx, pts, ramp, tag, band) {
+    for (const [x, y, r] of pts) { const rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(null, rq + 1, 0, 'ink'); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
+    for (let i = 0; i < pts.length; i++) { const [x, y, r] = pts[i], rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(ramp, rq, band && i % band === band - 1 ? 0.14 : 0, tag); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
+  }
+  function tentPts(x0, y0, a0, len, r0, r1, t, ph, amp, bend, curl) {
+    const pts = [], n = Math.max(4, Math.round(len / 1.1));
+    let x = x0, y = y0;
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1), a = a0 + amp * Math.sin(t - u * 4.2 + ph) * (0.25 + u) + bend * u + curl * u * u * u;
+      pts.push([x, y, r0 + (r1 - r0) * Math.pow(u, 0.85)]);
+      x += Math.cos(a) * 1.1; y += Math.sin(a) * 1.1;
+    }
+    return pts;
+  }
+  function bossCompose(e) {
+    const rage = e.hp < e.maxHp * 0.5, B = bossParts(rage), k = B.k, P = B.P, p = G.player;
+    const W = Math.ceil(124 * k) + 8, Hh = Math.ceil(116 * k) + 8;
+    if (!BOSS.cv || BOSS.cv.width !== W || BOSS.cv.height !== Hh) BOSS.cv = mkCanvas(W, Hh);
+    const cv = BOSS.cv, bx = cv.getContext('2d');
+    bx.clearRect(0, 0, W, Hh); bx.imageSmoothingEnabled = false;
+    const cx = W >> 1, cy = Hh >> 1, t = now * (rage ? 1.35 : 1);
+    const fl = t * 3.6, bob = Math.round(Math.sin(fl) * 1.2);        // 날갯짓에 맞춰 몸이 살짝 오르내림
+    let aim = Math.atan2(p.y - e.y, p.x - e.x) - Math.PI / 2; aim = Math.atan2(Math.sin(aim), Math.cos(aim)); aim = Math.max(-1, Math.min(1, aim));
+    const by = cy + bob;
+    // 꼬리 촉수 3개 (등 뒤로 늘어짐)
+    for (let i = 0; i < 3; i++) chain(bx, tentPts(cx + (i - 1) * 5 * k, by - 20 * k, -Math.PI / 2 + (i - 1) * 0.45, 30 * k, 3.2 * k, 0.7, t * 2.2, i * 2.1, 0.32, 0, (i - 1) * 0.8), P.skin, rage ? 'sr' : 'sn', 4);
+    // 날개 2장
+    const wf = Math.floor((((fl / TAU) % 1) + 1) % 1 * WING_FR) % WING_FR, Wg = B.wing;
+    bx.drawImage(Wg.R[wf], cx + Math.round(11 * k) - Wg.rootX, by - Math.round(9 * k) - Wg.rootY);
+    bx.drawImage(Wg.L[wf], cx - Math.round(11 * k) - (Wg.ww - Wg.rootX), by - Math.round(9 * k) - Wg.rootY);
+    // 등
+    bx.drawImage(B.back, cx - (B.bw >> 1), by - Math.round(11 * k) - (B.bh >> 1));
+    // 팔 2개: 어깨 → 팔꿈치 → 손, 발톱 3개. 번갈아 앞으로 뻗었다 움츠림
+    for (const s of [-1, 1]) {
+      const reach = Math.sin(t * 1.3 + (s > 0 ? 0 : Math.PI)) * 0.5 + 0.5;
+      const sx = cx + s * 12 * k, sy = by - 3 * k, ex = cx + s * (21 - reach * 3) * k, ey = by + (7 + reach * 4) * k, hx = cx + s * (15 + aim * s * 3) * k, hy = by + (17 + reach * 7) * k;
+      const pts = [];
+      for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push([sx + (ex - sx) * u, sy + (ey - sy) * u, (3.6 - u * 0.6) * k]); }
+      for (let i = 1; i <= 8; i++) { const u = i / 8; pts.push([ex + (hx - ex) * u, ey + (hy - ey) * u, (3.0 - u * 0.5) * k]); }
+      chain(bx, pts, P.skin, rage ? 'sr' : 'sn', 0);
+      for (let c = -1; c <= 1; c++) {   // 발톱: 뼈색으로 가늘게 휘어짐
+        const a = Math.atan2(hy - ey, hx - ex) + c * 0.5;
+        chain(bx, tentPts(hx + Math.cos(a) * 2 * k, hy + Math.sin(a) * 2 * k, a, 6 * k, 1.1 * k, 0.5, 0, 0, 0, 0, -s * 0.9 * (1 - reach * 0.6)), P.bone, rage ? 'br' : 'bn', 0);
+      }
+    }
+    // 얼굴 촉수 7개: 턱 아래로 늘어져 꿈틀대고, 끝은 플레이어 쪽으로 휨
+    for (let i = 0; i < 7; i++) {
+      const u = (i - 3) / 3, x0 = cx + u * 6.5 * k, y0 = by + (17 - Math.abs(u) * 2.5) * k;
+      const len = (28 - Math.abs(u) * 7 + Math.sin(t * 0.9 + i) * 2.5) * k;
+      chain(bx, tentPts(x0, y0, Math.PI / 2 + u * 0.42, len, 3.0 * k, 0.6, t * 2.8, i * 1.7, 0.42, aim * 0.9, Math.sin(t * 1.7 + i * 2.3) * 1.2), P.skin, rage ? 'sr' : 'sn', 3);
+    }
+    // 머리
+    const hf = Math.floor((t * 1.6) % HEAD_FR), hx0 = cx - (B.hw >> 1), hy0 = by + Math.round(3 * k) - (B.hh >> 1);
+    bx.drawImage(B.head[hf], hx0, hy0);
+    // 눈: 깊은 눈구멍 속 가늘게 빛나는 눈. 플레이어 쪽으로 동공이 움직이고 가끔 감음
+    BOSS.eyes = [];
+    const blink = (t % 4.3) < 0.14, look = Math.round(aim * 1.2);
+    for (const [ex, ey] of [B.eyeL, B.eyeR]) {
+      const x = hx0 + Math.round((B.hw >> 1) + ex), y = hy0 + Math.round((B.hh >> 1) + ey);
+      if (blink) { bx.fillStyle = P.lid; bx.fillRect(x - 2, y, 5, 1); continue; }
+      bx.fillStyle = P.eye; bx.fillRect(x - 2, y, 5, 1); bx.fillRect(x - 1, y - 1, 3, 1);
+      bx.fillStyle = P.eyeHot; bx.fillRect(x - 1 + (ex < 0 ? 0 : 1), y - 1, 1, 1);
+      bx.fillStyle = '#000000'; bx.fillRect(x + look, y - 1, 1, 2);
+      BOSS.eyes.push([x, y]);
+    }
+    tintCache.delete(cv);   // 매 프레임 다시 조립하므로 그림자·번쩍임 색칠 캐시를 비움
+    return cv;
   }
   function missileGrid(mini, ramp, tipRamp) {
     if (mini) {   // 유도탄 포드: 가늘고 짧은 소형 다트, 청록 탄두
@@ -3906,7 +4027,7 @@ window.PXSTYLE = {
     }
   }
   function airCv(e) {
-    if (e.type === 'boss') return bossFrame(sp.rB, e.hp < e.maxHp * 0.5, Math.floor(now * 7) % BOSS_FR);
+    if (e.type === 'boss') return bossCompose(e);
     return rot(e.type === 'swarm' ? sp.swarm : sp.shooter, e.a + Math.PI / 2, ROT);
   }
   // 그림자: 같은 모양을 오른쪽 아래로 밀어 어둡게. k 가 클수록 높이 떠 있음 (지상 객체는 작게)
@@ -3931,9 +4052,9 @@ window.PXSTYLE = {
     for (const [e, cv, x, y] of list) {
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
-        // 가운데 구멍에서 새어 나오는 희미한 빛 (열릴 때 밝아짐)
-        const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB, rage = e.hp < e.maxHp * 0.5, op = Math.max(0, Math.sin(((Math.floor(now * 7) % BOSS_FR) / BOSS_FR) * TAU));
-        glow(x + 0.5 + r * 0.06, y + 0.5 + r * 0.04, r * 0.35, rage ? '#ff5a2a' : '#a8d84a', 0.12 + 0.25 * op);
+        // 눈빛 (빛 레이어)
+        const a = Math.atan2(p.y - e.y, p.x - e.x), rage = e.hp < e.maxHp * 0.5, cvb = BOSS.cv;
+        for (const [ex, ey] of BOSS.eyes) glow(Math.round(x - cvb.width / 2) + ex + 0.5, Math.round(y - cvb.height / 2) + ey + 0.5, 3.5, rage ? '#ff5a2a' : '#c8ff4a', 0.45);
         if (e.flash > 0 && G.state === 'playing' && Math.random() < 0.35) {   // 맞은 쪽 살갗에서 녹색 피가 튐
           const ba = a + rnd(-0.9, 0.9), br = e.r * 0.7;
           bloodSpurt(e.x + Math.cos(ba) * br, e.y + Math.sin(ba) * br, ba, 4, 110, 0.7);
@@ -4582,9 +4703,7 @@ window.PXSTYLE = {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
     if (lg) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, lightCv.width, lightCv.height); lg.globalCompositeOperation = 'lighter'; }
     if (c.canvas.id === 'game') { const cur = G.state === 'playing' && G.player ? 'none' : 'default'; if (c.canvas.style.cursor !== cur) c.canvas.style.cursor = cur; }   // 마우스 커서는 일시정지 때만
-    if (G.bossQueued && (!sp.bossF || Object.keys(sp.bossF).length < BOSS_FR * 2)) {   // 모체가 깨어나기 전 3초 동안 그림을 한 장씩 미리 그려 둠 (등장 순간 끊김 방지)
-      for (let n = 0; n < BOSS_FR * 2; n++) { const rg = n >= BOSS_FR; if (!sp.bossF || !sp.bossF[(rg ? 'r' : 'n') + (n % BOSS_FR)]) { bossFrame(sp.rB, rg, n % BOSS_FR); break; } }
-    }
+    if (G.bossQueued) { if (!BOSS.parts.n) bossParts(false); else if (!BOSS.parts.r) bossParts(true); }   // 모체가 깨어나기 전에 파츠를 미리 그려 둠
     if (!G.player) return;
     const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
