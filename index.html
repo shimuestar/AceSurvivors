@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ace Survivors — 프로토타입</title>
+<title>Ace Survivors v2</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1a33; }
   body { font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: #eaf2ff; user-select: none; }
@@ -66,10 +67,6 @@
   .skill strong { color: var(--c); font-size: 14px; }
   .skill em { font-style: normal; font-size: 11.5px; line-height: 1.4; color: #b9c7e6; flex: 1; }
   .skill .where { font-size: 11px; color: #8a9cc0; }
-  .airep { width: 100%; border-collapse: collapse; font-size: 12px; margin: 4px 0 14px; }
-  .airep th, .airep td { padding: 4px 6px; border-bottom: 1px solid rgba(140,180,255,0.15); text-align: center; }
-  .airep th { color: #9fc2ff; font-weight: 700; }
-  .airep .good { color: #8cf5a0; } .airep .bad { color: #ff8a99; } .airep .lo { font-size: 11px; color: #b9c7e6; }
   #overlay button.padsel { outline: 3px solid #ffd43b; outline-offset: 3px; }   /* 패드로 고른 버튼 */
   body.testing #overlay { right: 280px; }
   #testpanel { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: 280px; box-sizing: border-box; overflow-y: auto; background: #0d1a34; border-left: 1px solid rgba(140, 180, 255, 0.25); padding: 10px 12px 24px; font-size: 13px; }
@@ -99,25 +96,3703 @@
   .tp-dps i { display: block; height: 8px; background: #ffd43b; border-radius: 2px; }
   .tp-dps b { text-align: right; font-variant-numeric: tabular-nums; }
   .tp-total { margin: 6px 0 8px; color: #fff; }
+
+  /* ───── 픽셀 화면: 한글 픽셀 글꼴(갈무리), 각진 테두리, 점 그림자. 글꼴 크기는 갈무리가 또렷한 배수(12·15·30px)만 씀 ───── */
+  #game { image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; background: #2a4a55; }
+  html, body { background: #182c33; }
+  body { font-family: Galmuri11, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size: 12px; color: #eef2f6; }
+  #overlay *, #testpanel * { font-weight: 400; }
+  #overlay { background: repeating-conic-gradient(rgba(10, 12, 18, 0.88) 0% 25%, rgba(10, 12, 18, 0.62) 0% 50%) 0 0 / 4px 4px; }
+  .panel { background: #1b1f2a; border: 2px solid #12141c; border-radius: 0; box-shadow: 0 0 0 2px #5a6578, 8px 8px 0 2px rgba(0, 0, 0, 0.5); }
+  h1 { font: 45px/1.1 Galmuri14, Galmuri11, sans-serif; letter-spacing: 0.06em; color: #ffffff; text-shadow: 3px 3px 0 #2a8fb5, 6px 6px 0 #12141c; padding-bottom: 6px; }
+  h2 { font: 30px/1.2 Galmuri14, Galmuri11, sans-serif; }
+  .sub { font-size: 12px; color: #9be9ff; }
+  .goal { font: 15px/1.6 Galmuri14, Galmuri11, sans-serif; }
+  .keys, .panel.title .keys { font-size: 12px; }
+  .keys th { color: #9be9ff; } .keys td { line-height: 1.6; }
+  .keys tr + tr { border-top: 2px solid #2a3040; }
+  .btn { font: 15px/1.2 Galmuri14, Galmuri11, sans-serif; color: #12141c; background: #ffe27a; border: 2px solid #12141c; border-radius: 0; box-shadow: 4px 4px 0 #12141c; padding: 10px 22px; }
+  .btn:hover { background: #fff3b0; } .btn:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #12141c; }
+  .btn.alt { background: #9be9ff; } .btn.alt:hover { background: #d0f6ff; }
+  .btn.ghost { background: #2a3040; color: #d9e2ea; border: 2px solid #12141c; } .btn.ghost:hover { background: #3a4256; }
+  .card { background: #232836; border: 2px solid #12141c; border-radius: 0; box-shadow: 0 0 0 2px #4a5468, 6px 6px 0 2px rgba(0, 0, 0, 0.5); }
+  .card:hover { background: #2c3346; border-color: #12141c; box-shadow: 0 0 0 2px #ffe27a, 6px 6px 0 2px rgba(0, 0, 0, 0.5); }
+  .card strong, .slot strong, .skill strong { font: 15px/1.3 Galmuri14, Galmuri11, sans-serif; }
+  .card em, .skill em { font-size: 12px; line-height: 1.6; color: #b8c4cf; }
+  .card .tag, .card .num, .slot .key { border-radius: 0; font-size: 12px; }
+  .card .lv, .hint, .cardsum, .slot .next, .slot .here, .skill .where { font-size: 12px; }
+  .stats { font: 15px/1.5 Galmuri14, Galmuri11, sans-serif; }
+  .slot, .skill { background: #232836; border-radius: 0; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45); }
+  .slot { border-color: #4a5468; }
+  .slot.sel { border-color: #ffe27a; background: #2e3140; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45); }
+  .skill.cur { background: #2e3140; }
+  .pxi { width: 42px; height: 42px; image-rendering: pixelated; display: block; }
+  #overlay button.padsel { outline: 4px solid #ffe27a; outline-offset: 2px; }
+  #testpanel { background: #1b1f2a; border-left: 2px solid #12141c; font-size: 12px; }
+  #testpanel button { font-size: 12px; background: #2a3040; border: 2px solid #12141c; border-radius: 0; }
+  #testpanel button:hover { border-color: #ffe27a; }
+  #testpanel button.tog.on { background: #2a8fb5; border-color: #12141c; }
+  #testpanel h4 { font-size: 12px; color: #9be9ff; }
+  .tp-head b { font: 15px/1.2 Galmuri14, Galmuri11, sans-serif; color: #ffe27a; }
+  #testpanel h4 small, #testpanel .muted, .tp-card .nm small, .tp-tag { font: 10px/1.4 Galmuri9, Galmuri11, sans-serif; }
+  .tp-dps i { border-radius: 0; }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="overlay"></div>
 <div id="testpanel"></div>
-<script src="src/config.js"></script>
-<script src="src/util.js"></script>
-<script src="src/world.js"></script>
-<script src="src/cards.js"></script>
-<script src="src/game.js"></script>
-<script src="src/pixel.js"></script>
-<script src="src/terrain.js"></script>
-<script src="src/audio.js"></script>
-<script src="src/skills.js"></script>
-<script src="src/autopilot.js"></script>
-<script src="src/render.js"></script>
-<script src="src/main.js"></script>
-<script src="src/testmode.js"></script>
-<script src="src/pad.js"></script>
+<script>
+// 모든 밸런스 수치는 이 파일에 모아 둡니다. 숫자만 바꿔서 손맛을 조절하세요.
+// 거리 단위는 "월드 픽셀", 시간 단위는 초입니다.
+window.CFG = {
+  // 픽셀 화면. rot: 기체·적 회전을 끊는 방향 수 (클수록 부드럽게 돎), shadows: 공중 객체 그림자
+  // 그림과 색은 sprites.js 의 PXSPRITES / PXSTYLE 에 있음
+  pixel: { rot: 32, shadows: true },
+
+  view: {
+    height: 780,      // 화면 세로에 보이는 월드 높이 (작을수록 확대)
+    // 카메라는 기체에 고정 (기체가 항상 화면 가운데). mouseLead 를 0 보다 크게 하면 커서 쪽으로 그 비율만큼 앞을 더 보여 주지만,
+    // 마우스를 움직일 때마다 화면이 같이 움직여 흔들려 보이므로 0 으로 둠
+    mouseLead: 0
+  },
+
+  world: {
+    size: 5200,       // 정사각형 작전 구역 한 변
+    seed: 20261206,   // 지형과 배치 시드
+    cell: 16,         // 지형 한 칸 크기
+    hives: 5,         // 파괴 목표 둥지 수
+    seaTurrets: 8     // 바다 위 부유 포대 수
+  },
+
+  player: {
+    // 이동은 화면 기준 WASD (W 위, S 아래, A 왼쪽, D 오른쪽). 기수 방향과 상관없음. 가속·관성 있음
+    // 방향(기수)은 마우스: 기수가 커서 쪽으로 돎 (화면 가운데에서 커서를 향하는 방향). 멈춰 있어도 돎
+    speed: 250,           // 이동 최고 속도
+    boostMul: 1.6,        // 부스터(Shift) 속도 배율
+    boostTurn: 0.7,       // 부스터 중 선회력 배율
+    boostMax: 2,          // 부스터 연료: 연속으로 쓸 수 있는 시간(초)
+    boostRegenDelay: 0.8, // 부스터를 놓은 뒤 연료가 다시 차기 시작하기까지(초)
+    boostRegen: 0.5,      // 초당 다시 차는 연료(초). 0.5 면 다 비운 뒤 4초에 가득
+    boostRestart: 0.3,    // 다 비우면 이만큼(비율) 다시 찰 때까지 부스터를 못 씀
+    accel: 800,           // 키를 누를 때 가속 (초당 속도 변화). 0 -> 250 까지 약 0.3초
+    decel: 500,           // 키를 떼면 이 빠르기로 느려짐
+    counterMul: 1.6,      // 움직이던 반대쪽으로 누르면 이 배율만큼 더 빠르게 방향이 바뀜
+    idleSpeed: 35,        // 아무 키도 안 누르면 기수 쪽으로 이 속도로 아주 느리게 떠감 (0 이면 완전히 멈춤)
+    turnRate: 3.4,        // 최고 속도일 때 선회력 (라디안/초)
+    standTurn: 0.6,       // 멈춰 있을 때 선회력 배율. 속도가 오를수록 1 까지 커짐
+    aimFullDeg: 12,       // 커서가 기수에서 이 각도(도) 이상 벗어나면 선회 출력 최대
+    aimMinPow: 0.35,      // 그보다 가까워도 최소 이 출력은 유지 (끝에서 흐물흐물해지지 않도록)
+    aimDeadDeg: 1,        // 이 각도 안이면 정면으로 보고 선회 멈춤
+    aimDeadR: 30,         // 커서가 기체에서 이 거리 안이면 무시
+    hp: 100,
+    shield: 50,
+    shieldDelay: 4,       // 피격 후 쉴드 재충전 시작까지 대기
+    shieldRegen: 14,      // 쉴드 초당 회복량
+    hitR: 7,              // 피격 판정 반경 (기체 그림보다 작음)
+    hitInvuln: 0.2,       // 피격 직후 짧은 무적 (여러 발 동시 피격 방지)
+    grazeR: 22,           // 저스트 회피로 인정하는 근접 반경
+    rollTime: 0.45,       // 롤 지속 = 무적 시간
+    rollCd: 1.3,          // 롤 재사용 대기
+    perfectWindow: 0.28,  // 롤 시작 후 이 시간 안에 탄이 스치면 저스트 회피
+    slowmoTime: 0.9,      // 저스트 회피 슬로모션 길이 (실시간)
+    slowmoScale: 0.3,     // 슬로모션 배속
+    counterWindow: 2.5,   // 반격(무료 3연발) 가능 시간
+    magnet: 110           // 경험치 수집 반경
+  },
+
+  // 기본 무기: 기관포 - 공중 전용. auto: true 면 버튼 없이 계속 자동 발사
+  // assistDeg: 기수 좌우 이 각도(도) 안의 공중 적은 자동 조준. assistTurn: 날아가는 탄의 보정 선회력
+  // assistOn: 처음 켤 때 자동 조준을 켤지. 게임 중 G 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
+  // 사정거리 = speed × life (1300 × 0.65 = 845). 조준 보조도 이 거리까지 적을 잡음
+  gun: { auto: true, rate: 9, dmg: 6, speed: 1300, life: 0.65, spread: 0.03, assistDeg: 10, assistTurn: 4, assistOn: false },
+
+  // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
+  gunTiers: [
+    { from: 0, color: '#fff3b0', width: 3,   glow: null },        // 0단계: 연노랑
+    { from: 1, color: '#ffb347', width: 3.5, glow: null },        // 1~2단계: 주황
+    { from: 3, color: '#ff6a3d', width: 4,   glow: '#ffd0a0' },   // 3~4단계: 붉은 주황
+    { from: 5, color: '#ffffff', width: 5,   glow: '#6fd8ff' }    // 5단계(최대): 흰 심 + 푸른 빛
+  ],
+
+  // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
+  // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐
+  // assistOn: 처음 켤 때 폭탄 자동 조준을 켤지. 게임 중 B 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
+  bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false },
+
+  // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
+  // 게이지: 가만히 있어도 초당 passive 만큼, 적 탄이 grazeR 안을 스쳐 가면 한 발마다 graze 만큼, 적 미사일이 스치면 grazeMissile 만큼 참
+  // stun: 멈추는 시간(초), bossStun: 보스는 이만큼만. dmg: 범위 안 적에게 주는 피해
+  emp: { cost: 100, passive: 2.5, graze: 9, grazeMissile: 18, grazeR: 36, radius: 260, stun: 1.2, bossStun: 0.4, dmg: 8 },
+
+  // 수동 스킬 5: 차지 레이저 - 누르고 있으면 충전, 떼면 기수 방향으로 관통 광선
+  // charge: 가득 차는 시간(초). minCharge: 이보다 짧게 누르면 취소. 피해·굵기는 충전량에 비례 (최소 35%)
+  // len: 광선 길이, cd: 발사 뒤 재사용 대기. 공중 적만 맞음 (카드로 지상까지)
+  beam: { charge: 1.0, minCharge: 0.2, dmg: 160, width: 16, len: 950, cd: 2.2 },
+
+  // 수동 스킬 6: 플레어 - 기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감
+  // max: 최대 충전 수, cd: 한 발 다시 차는 시간(초), count: 한 번에 뿌리는 섬광탄 수, life: 타는 시간
+  // lureR: 플레어가 타는 동안 기체에서 이 거리 안의 적 미사일은 플레어로 방향을 바꿈
+  flare: { max: 2, cd: 7, count: 3, life: 2.6, lureR: 600 },
+
+  // 수동 스킬 슬롯 기본 장착 (LT·Q / RT·E / LB·F / RB·C). 출격 전 화면에서 바꾸고 저장됨
+  // 스킬: missile 유도 미사일, bomb 폭탄, emp EMP 충격파, beam 차지 레이저, flare 플레어
+  loadout: ['missile', 'bomb', 'emp', 'beam'],
+
+  // 수동 무기 3: 유도 미사일 (L) - 공중/지상 모두
+  // 날개 아래에서 떨어져(launchSpeed) 점화 후 speed 까지 가속(accel). 기체보다 확실히 빨라 앞으로 치고 나감
+  missile: {
+    max: 4, reload: 4, dmg: 40, speed: 600, launchSpeed: 230, accel: 1400, turn: 5, life: 3,
+    lockRange: 800, lockCone: 0.9, counterCount: 3
+  },
+
+  // 자동 파츠 (카드로 획득)
+  parts: {
+    turret: { range: 430, cd: 0.55, dmg: 5, speed: 1100 },   // 공중 자동 사격
+    pod:    { cd: 3.2, dmg: 18, range: 650 },               // 자동 유도탄
+    drone:  { radius: 62, dps: 45, hitR: 22, spin: 3.2 },   // 주위를 도는 접촉 드론
+    laser:  { cd: 2.2, dmg: 28, range: 420 }                // 지상 자동 타격
+  },
+
+  enemy: {
+    // 1스테이지 일반 공중 적은 기관포(피해 6) 한 발에 죽습니다: hp 를 6 이하로 유지
+    // turn = 선회력(라디안/초). 작을수록 크게 원을 그리며 돌고(선회 반경 = speed / turn), 클수록 제자리에서 급하게 꺾습니다.
+    swarm:   { hp: 5, r: 13, speed: 135, turn: 1.1, touch: 8, xp: 1 },
+    shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
+    turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
+    sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
+    hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 270, xp: 18 },
+    boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
+  },
+
+  // 적 유도 미사일 (지대공 포자, 보스)
+  // life: 추적 시간(초). 지나면 추적을 잃고 추락. evadeR: 롤 중 이 거리 안에 들어오면 추적을 잃음. fallTime: 추적을 잃은 뒤 터지기까지
+  // blinkTime: 추적이 끝나기 이 시간(초) 전부터 깜빡임
+  // shootR: 기관포 탄이 이 거리 안을 지나가면 미사일이 터짐
+  // 추적 거리 = speed × life (340 × 4.8 = 약 1630)
+  emissile: { speed: 340, turn: 2.1, life: 4.8, dmg: 22, evadeR: 45, fallTime: 0.35, blinkTime: 1, shootR: 12 },
+
+  // 주변에서 계속 몰려오는 공중 적
+  spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
+
+  // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
+  xp: { base: 8, perLevel: 6, pow: 1.2 }
+};
+
+</script>
+<script>
+// 공용 수학 도구
+(function () {
+  'use strict';
+  const U = window.U = {};
+  U.TAU = Math.PI * 2;
+  U.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  U.lerp = (a, b, t) => a + (b - a) * t;
+  U.rand = (a, b) => (b === undefined ? Math.random() * (a === undefined ? 1 : a) : a + Math.random() * (b - a));
+  U.pick = (arr) => arr[(Math.random() * arr.length) | 0];
+  U.dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+
+  // a에서 b로 가는 가장 짧은 각도 차 (-PI..PI)
+  U.angDiff = (a, b) => {
+    let d = (b - a) % U.TAU;
+    if (d > Math.PI) d -= U.TAU;
+    if (d < -Math.PI) d += U.TAU;
+    return d;
+  };
+  U.turnToward = (a, target, maxStep) => a + U.clamp(U.angDiff(a, target), -maxStep, maxStep);
+
+  // 시드 고정 난수 (지형/배치 재현용)
+  U.rng = (seed) => {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  function hash(ix, iy, seed) {
+    let h = (ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  // 부드러운 값 노이즈 (0..1)
+  U.noise = (x, y, seed) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy, seed), b = hash(ix + 1, iy, seed);
+    const c = hash(ix, iy + 1, seed), d = hash(ix + 1, iy + 1, seed);
+    return U.lerp(U.lerp(a, b, sx), U.lerp(c, d, sx), sy);
+  };
+})();
+
+</script>
+<script>
+// 지형: 노이즈로 만든 섬과 바다. 지상 객체는 땅/바다 어디에 있는지 여기서 판정합니다.
+(function () {
+  'use strict';
+  const U = window.U;
+  const W = window.W = { canvas: null, seed: 0 };
+
+  W.height = (x, y) =>
+    U.noise(x / 720, y / 720, W.seed) * 0.62 +
+    U.noise(x / 260, y / 260, W.seed + 11) * 0.28 +
+    U.noise(x / 90, y / 90, W.seed + 23) * 0.10;
+
+  W.LAND = 0.535;
+  W.isLand = (x, y) => W.height(x, y) > W.LAND;
+
+  function color(h) {
+    if (h < 0.44) return '#1b56a8';
+    if (h < 0.49) return '#2168bf';
+    if (h < 0.52) return '#2f80d4';
+    if (h < W.LAND) return '#58a9e3';
+    if (h < 0.555) return '#e3d09b';
+    if (h < 0.62) return '#57b24d';
+    if (h < 0.69) return '#3f9642';
+    if (h < 0.75) return '#2f7a3a';
+    return '#8b8e86';
+  }
+
+  W.init = (seed) => {
+    const C = window.CFG.world;
+    W.seed = seed;
+    const n = Math.ceil(C.size / C.cell);
+    const cv = document.createElement('canvas');
+    cv.width = n; cv.height = n;
+    const ctx = cv.getContext('2d');
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = color(W.height((i + 0.5) * C.cell, (j + 0.5) * C.cell));
+        ctx.fillRect(i, j, 1, 1);
+      }
+    }
+    W.canvas = cv;
+  };
+})();
+
+</script>
+<script>
+// 레벨업 카드. 태그: 수동(직접 쏘는 무기) / 자동(파츠) / 기체.
+// apply(m, p): m = 플레이어 보정치(mods), p = 플레이어
+// skill: 이 수동 스킬을 장착했을 때만 레벨업 카드에 나옴 (없으면 항상)
+(function () {
+  'use strict';
+
+  const defs = [
+    // 수동 무기
+    { id: 'gunRate', tag: '수동', name: '기관포 연사', max: 5, desc: '기관포 연사 속도 +20%', apply: (m) => { m.gunRate *= 1.2; } },
+    { id: 'gunDmg', tag: '수동', name: '철갑탄', max: 5, desc: '기관포 피해 +25% (1·3·5단계에서 탄 색이 바뀜)', apply: (m) => { m.gunDmg *= 1.25; } },
+    { id: 'barrels', tag: '수동', name: '다연장 총열', max: 3, desc: '기관포 총열 +1', apply: (m) => { m.barrels += 1; } },
+    { id: 'bombRadius', tag: '수동', skill: 'bomb', name: '대형 탄두', max: 4, desc: '폭탄 폭발 반경 +25%', apply: (m) => { m.bombRadius *= 1.25; } },
+    { id: 'bombCd', tag: '수동', skill: 'bomb', name: '신속 투하', max: 4, desc: '폭탄 재장전 시간 -20%', apply: (m) => { m.bombCd *= 0.8; } },
+    { id: 'cluster', tag: '수동', skill: 'bomb', name: '집속탄', max: 3, desc: '폭탄마다 자탄 +2', apply: (m) => { m.cluster += 1; } },
+    { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
+    { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
+    { id: 'empRadius', tag: '수동', skill: 'emp', name: 'EMP 증폭', max: 3, desc: 'EMP 범위 +25%', apply: (m) => { m.empRadius *= 1.25; } },
+    { id: 'empStun', tag: '수동', skill: 'emp', name: 'EMP 과부하', max: 3, desc: 'EMP 정지 시간 +0.6초, 피해 2배', apply: (m) => { m.empStun += 1; } },
+    { id: 'empGain', tag: '수동', skill: 'emp', name: '스침 충전', max: 3, desc: 'EMP 게이지가 차는 속도 +40%', apply: (m) => { m.empGain *= 1.4; } },
+    { id: 'beamDmg', tag: '수동', skill: 'beam', name: '고출력 렌즈', max: 4, desc: '차지 레이저 피해 +30%', apply: (m) => { m.beamDmg *= 1.3; } },
+    { id: 'beamCharge', tag: '수동', skill: 'beam', name: '급속 충전', max: 3, desc: '차지 레이저 충전 시간 -20%, 재사용 대기 -15%', apply: (m) => { m.beamCharge *= 0.8; m.beamCd *= 0.85; } },
+    { id: 'beamGround', tag: '수동', skill: 'beam', name: '관통 광선', max: 2, desc: '차지 레이저가 지상 적도 맞힘, 굵기 +40%', apply: (m) => { m.beamGround += 1; } },
+    { id: 'flareMax', tag: '수동', skill: 'flare', name: '플레어 탄창', max: 2, desc: '플레어 최대 충전 +1', apply: (m, p) => { m.flareMax += 1; p.flares += 1; } },
+    { id: 'flareCd', tag: '수동', skill: 'flare', name: '플레어 재장전', max: 3, desc: '플레어 다시 차는 시간 -20%', apply: (m) => { m.flareCd *= 0.8; } },
+    { id: 'flareCount', tag: '수동', skill: 'flare', name: '섬광 강화', max: 2, desc: '한 번에 뿌리는 섬광탄 +2, 타는 시간 +30%', apply: (m) => { m.flareCount += 1; } },
+
+    // 자동 파츠
+    { id: 'turret', tag: '자동', name: '자동 포탑', max: 5, desc: '가까운 공중 적을 자동 사격 (레벨마다 연사 증가)', apply: (m) => { m.turret += 1; } },
+    { id: 'pod', tag: '자동', name: '유도탄 포드', max: 5, desc: '주기적으로 유도탄 자동 발사 (레벨마다 +1발)', apply: (m) => { m.pod += 1; } },
+    { id: 'drone', tag: '자동', name: '궤도 드론', max: 4, desc: '기체 주위를 돌며 닿은 공중 적에게 피해 (레벨마다 +1기)', apply: (m) => { m.drone += 1; } },
+    { id: 'laser', tag: '자동', name: '대지 레이저', max: 5, desc: '가까운 지상 적을 자동 타격 (레벨마다 피해 증가)', apply: (m) => { m.laser += 1; } },
+
+    // 기체
+    { id: 'shield', tag: '기체', name: '쉴드 증설', max: 5, desc: '쉴드 최대치 +25', apply: (m, p) => { p.maxShield += 25; p.shield += 25; } },
+    { id: 'shieldRegen', tag: '기체', name: '쉴드 재충전', max: 3, desc: '쉴드 회복 +40%, 대기 시간 -15%', apply: (m) => { m.shieldRegen *= 1.4; m.shieldDelay *= 0.85; } },
+    { id: 'hull', tag: '기체', name: '장갑 보강', max: 5, desc: '최대 HP +25, HP 30 회복', apply: (m, p) => { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 30); } },
+    { id: 'turn', tag: '기체', name: '기동 날개', max: 4, desc: '선회력 +12%', apply: (m) => { m.turn *= 1.12; } },
+    { id: 'rollCd', tag: '기체', name: '롤 냉각', max: 3, desc: '롤 재사용 대기 -20%', apply: (m) => { m.rollCd *= 0.8; } },
+    { id: 'magnet', tag: '기체', name: '수집 자석', max: 3, desc: '경험치 수집 범위 +50%', apply: (m) => { m.magnet *= 1.5; } }
+  ];
+
+  const heal = { id: 'heal', tag: '기체', name: '응급 수리', max: 999, desc: 'HP 40 회복', apply: (m, p) => { p.hp = Math.min(p.maxHp, p.hp + 40); } };
+
+  function draw(p, n) {
+    // 장착하지 않은 수동 스킬의 카드는 나오지 않음
+    const pool = defs.filter((d) => (p.cards[d.id] || 0) < d.max && (!d.skill || window.G.equipped(d.skill)));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    const out = pool.slice(0, n);
+    while (out.length < n) out.push(heal);
+    return out;
+  }
+
+  function take(p, card) {
+    p.cards[card.id] = (p.cards[card.id] || 0) + 1;
+    card.apply(p.mods, p);
+  }
+
+  window.Cards = { defs, draw, take };
+})();
+
+</script>
+<script>
+// 게임 규칙 전체: 플레이어, 무기, 적, 탄, 경험치, 목표, 보스.
+(function () {
+  'use strict';
+  const C = window.CFG, U = window.U, W = window.W, Cards = window.Cards;
+  const TAU = U.TAU;
+
+  const G = window.G = {
+    state: 'title',            // title | playing | levelup | paused | dead | clear
+    input: { gun: false, bomb: false, boost: false, aim: null },   // aim: 테스트 봇이 커서 대신 쓰는 월드 좌표
+    mouse: { has: false, sx: 0, sy: 0, x: 0, y: 0 },   // 커서 (화면 좌표 sx/sy, 월드 좌표 x/y)
+    view: { w: 1280, h: 720, dpr: 1, zoom: 1 },
+    choiceVer: 0,
+    device: 'kbm',             // 마지막으로 만진 입력 장치: 'kbm' (키보드·마우스) | 'pad' (게임패드)
+    rumble: () => {},          // 패드 진동 (pad.js 가 채움)
+    sfx: () => {},             // 효과음 (audio.js 가 채움)
+    opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn }   // 플레이 옵션 (켜고 끄는 시험용 기능)
+  };
+
+  const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
+  const baseMods = () => ({
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0,
+    mslMax: 0, mslDmg: 1, counterBonus: 0,
+    turret: 0, pod: 0, drone: 0, laser: 0,
+    empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
+    shieldRegen: 1, shieldDelay: 1, turn: 1, rollCd: 1, magnet: 1
+  });
+
+  // ---------------------------------------------------------------- 수동 스킬 장착 (4칸)
+  // 칸 순서: 0 = LT·Q·좌클릭, 1 = RT·E·우클릭, 2 = LB·F, 3 = RB·C. 출격 전 화면에서 고르고 저장됨
+  G.SKILL_IDS = ['missile', 'bomb', 'emp', 'beam', 'flare'];
+  G.loadout = C.loadout.slice();
+  try {
+    const v = JSON.parse(localStorage.getItem('ace.loadout') || 'null');
+    if (Array.isArray(v) && v.length === 4 && v.every((s) => G.SKILL_IDS.includes(s)) && new Set(v).size === 4) G.loadout = v;
+  } catch (e) { /* 저장 안 되는 환경 */ }
+  G.equipped = (id) => G.loadout.includes(id);
+  // 칸의 스킬을 바꿈. 이미 다른 칸에 있는 스킬을 고르면 두 칸이 서로 바뀜
+  G.setSlot = function (slot, id) {
+    const other = G.loadout.indexOf(id);
+    if (other >= 0) G.loadout[other] = G.loadout[slot];
+    G.loadout[slot] = id;
+    try { localStorage.setItem('ace.loadout', JSON.stringify(G.loadout)); } catch (e) { /* 저장 안 되는 환경 */ }
+    G.choiceVer++;
+  };
+  G.loadoutSel = 0;   // 장착 화면에서 고른 칸 (여기에 다음으로 고른 스킬이 들어감)
+  G.selectSlot = function (slot) { G.loadoutSel = slot; G.choiceVer++; };
+  G.putSkill = function (id) { G.setSlot(G.loadoutSel, id); };
+  G.cycleSlot = function (slot, d) {
+    const ids = G.SKILL_IDS, i = ids.indexOf(G.loadout[slot]);
+    G.setSlot(slot, ids[(i + (d || 1) + ids.length) % ids.length]);
+  };
+
+  // ---------------------------------------------------------------- 초기화
+  G.reset = function () {
+    const S = C.world.size, P = C.player;
+    W.init(C.world.seed);
+    G.t = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
+    G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
+    G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
+    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.creeps = []; G.timers = []; G.flares = [];
+    G.choices = [];
+    G.player = {
+      x: S / 2, y: S / 2, a: -Math.PI / 2,
+      hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
+      rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
+      vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, boost: P.boostMax, boostT: 0, boostOut: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
+      gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
+      emp: 0, beamOn: false, beamC: 0, beamCd: 0, flares: C.flare.max, flareT: 0,
+      turretT: 0, podT: 1, laserT: 1, droneA: 0,
+      level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
+      cards: {},
+      mods: baseMods()
+    };
+    G.cam = { x: S / 2, y: S / 2 };
+    place();
+  };
+
+  G.start = function () { G.test = null; G.reset(); G.state = 'playing'; G.say('둥지를 모두 파괴하라 — W 로 전진', 3.5); };
+
+  function mk(type, x, y, extra) {
+    const d = C.enemy[type];
+    const e = {
+      type, x, y, a: U.rand(TAU), hp: d.hp, maxHp: d.hp, r: d.r, ground: !!d.ground,
+      t: U.rand(0.5, (d.cd || 1) + 0.5), flash: 0, ph: U.rand(TAU), dead: false
+    };
+    if (extra) Object.assign(e, extra);
+    G.enemies.push(e);
+    return e;
+  }
+
+  // 둥지와 호위 포대, 바다 포대 배치 (시드 고정)
+  function place() {
+    const S = C.world.size, rnd = U.rng(C.world.seed + 99), cx = S / 2, cy = S / 2;
+    const hives = [];
+    let gap = 1250;
+    for (let tries = 0; hives.length < C.world.hives && tries < 8000; tries++) {
+      if (tries % 800 === 799) gap *= 0.85;
+      const x = 450 + rnd() * (S - 900), y = 450 + rnd() * (S - 900);
+      if (tries < 7000 && !W.isLand(x, y)) continue;
+      if (U.dist(x, y, cx, cy) < 950) continue;
+      if (hives.some((h) => U.dist(x, y, h.x, h.y) < gap)) continue;
+      hives.push({ x, y });
+    }
+    for (const h of hives) {
+      const hive = mk('hive', h.x, h.y, { kids: 0 });
+      G.creeps.push({ x: h.x, y: h.y, r: C.enemy.hive.creep, hive, k: 1 });
+      for (let i = 0; i < 3; i++) {
+        const a = rnd() * TAU, d = 140 + rnd() * 190;
+        const x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d;
+        mk(i < 2 ? 'turret' : 'sam', x, y, { sea: !W.isLand(x, y) });
+      }
+    }
+    let placed = 0;
+    for (let tries = 0; placed < C.world.seaTurrets && tries < 4000; tries++) {
+      const x = 300 + rnd() * (S - 600), y = 300 + rnd() * (S - 600);
+      if (W.isLand(x, y)) continue;
+      if (U.dist(x, y, cx, cy) < 700) continue;
+      mk(rnd() < 0.3 ? 'sam' : 'turret', x, y, { sea: true });
+      placed++;
+    }
+    G.hivesTotal = G.hivesLeft = hives.length;
+  }
+
+  // ---------------------------------------------------------------- 도구
+  G.say = (s, dur) => { G.msg = { s, t: dur || 2.2 }; };
+  G.after = (delay, fn) => { G.timers.push({ t: delay, fn }); };
+
+  // 점 (px,py) 에서 선분 (ax,ay)-(bx,by) 까지 거리의 제곱
+  function segDist2(ax, ay, bx, by, px, py) {
+    const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / l2)) : 0;
+    const dx = ax + vx * t - px, dy = ay + vy * t - py;
+    return dx * dx + dy * dy;
+  }
+  function boom(x, y, r, col) { G.fx.push({ k: 'boom', x, y, r, t: 0, T: 0.35, col: col || '#ffd27a' }); }
+  function spark(x, y, col) { G.fx.push({ k: 'spark', x, y, t: 0, T: 0.18, col: col || '#fff' }); }
+  // 켜고 끄는 시험용 옵션: 기관포 자동 조준(G 키), 폭탄 자동 조준(B 키). 고른 값은 저장됨
+  const OPTS = { gunAssist: ['ace.gunAssist', '기관포 자동 조준'], bombAssist: ['ace.bombAssist', '폭탄 자동 조준'] };
+  for (const k in OPTS) {
+    try { const v = localStorage.getItem(OPTS[k][0]); if (v !== null) G.opt[k] = v === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
+  }
+  // 다른 파일(skills.js)에서 쓰는 내부 도구
+  G.lib = { damage, boom, spark, text: (...a) => text(...a), hurt, pickTargets: (...a) => pickTargets(...a), segDist2, kill };
+
+  G.toggleOpt = function (k) {
+    G.opt[k] = !G.opt[k];
+    try { localStorage.setItem(OPTS[k][0], G.opt[k] ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
+    if (G.player) {
+      if (k === 'gunAssist') G.player.assist = null;
+      text(G.player.x, G.player.y - 34, OPTS[k][1] + ' ' + (G.opt[k] ? '켬' : '끔'), G.opt[k] ? '#fff3b0' : '#9fb3d9');
+      G.sfx('ui');
+    }
+  };
+  G.toggleGunAssist = () => G.toggleOpt('gunAssist');
+  function text(x, y, s, col) { G.fx.push({ k: 'text', x, y, s, t: 0, T: 0.9, col: col || '#fff' }); }
+
+  function pickTargets(n, o) {
+    const p = G.player, list = [];
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      if (o.airOnly && e.ground) continue;
+      if (o.groundOnly && !e.ground) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
+      if (d > o.range) continue;
+      let score = d;
+      if (o.cone && Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))) < o.cone) score -= 2000;
+      list.push([score, e]);
+    }
+    list.sort((a, b) => a[0] - b[0]);
+    return list.slice(0, n).map((v) => v[1]);
+  }
+
+  function damage(e, d, quiet, src) {
+    if (e.dead) return;
+    if (G.test) {
+      G.test.hits.push({ t: G.t, src: src || '기타', d });
+      if (G.test.immortal) { if (!quiet) e.flash = 0.08; return; }   // 허수아비: 피해만 기록하고 죽지 않음
+    }
+    e.hp -= d; if (!quiet) e.flash = 0.08;
+    if (e.hp <= 0) kill(e);
+  }
+
+  function kill(e) {
+    if (e.dead) return;
+    e.dead = true;
+    const d = C.enemy[e.type], p = G.player;
+    p.kills++;
+    boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
+    G.sfx(e.type === 'hive' || e.type === 'boss' ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
+    if (e.owner) e.owner.kids--;
+    const v = d.xp;
+    if (v > 0 && !(G.test && !G.test.xp)) {
+      const n = Math.min(10, Math.ceil(v));
+      for (let i = 0; i < n; i++) {
+        if (G.gems.length > 400) break;
+        const a = U.rand(TAU), s = U.rand(20, 90);
+        G.gems.push({ x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: v / n, life: 40 });
+      }
+    }
+    if (e.type === 'hive' && !G.test) {
+      G.hivesLeft--;
+      G.shake = 12;
+      boom(e.x, e.y, 180, '#c77dff');
+      if (G.hivesLeft > 0) {
+        G.say('둥지 파괴  ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal, 2.5);
+      } else if (!G.bossQueued) {
+        G.bossQueued = true;
+        G.say('모든 둥지 파괴 — 모체가 깨어난다', 3.5);
+        G.after(3, spawnBoss);
+      }
+    }
+    if (e.type === 'boss') {
+      G.boss = null;
+      for (let i = 0; i < 14; i++) G.after(i * 0.08, () => { boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'); if (i % 4 === 3) G.sfx('boomBig'); });
+      G.shake = 18;
+      if (G.test) return;   // 테스트 모드에서는 보스를 잡아도 클리어되지 않음
+      for (const o of G.enemies) if (!o.dead && !o.ground && o !== e) { o.dead = true; boom(o.x, o.y, o.r * 2, '#ffd27a'); }
+      G.ebullets.length = 0; G.emissiles.length = 0;
+      G.shake = 18;
+      G.clearTime = G.t;
+      G.after(1.6, () => { G.state = 'clear'; G.sfx('clear'); });
+    }
+  }
+
+  function spawnBoss() {
+    const p = G.player, S = C.world.size, a = U.rand(TAU);
+    const x = U.clamp(p.x + Math.cos(a) * 850, 300, S - 300), y = U.clamp(p.y + Math.sin(a) * 850, 300, S - 300);
+    G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
+    G.say('모체 출현', 3);
+    G.sfx('boss');
+  }
+
+  // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
+  function hurt(d) {
+    const p = G.player;
+    if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing') return false;
+    if (G.test && G.test.god) { p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true; }   // 맞은 표시만
+    p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
+    p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
+    if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
+    if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt'); }
+    else { G.rumble(0.25, 0.4, 90); G.sfx('shield'); }   // 쉴드로 막음
+    if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.state = 'dead'; G.sfx('death'); }
+    return true;
+  }
+
+  // 저스트 회피: 슬로모션 + 무료 반격 기회
+  function perfect() {
+    const p = G.player, P = C.player;
+    if (p.counterT > 0 || p.rollPerfect) return;   // 롤 한 번에 한 번만
+    p.rollPerfect = true;
+    p.counterT = P.counterWindow;
+    p.perfects++;
+    G.slowT = P.slowmoTime;
+    text(p.x, p.y - 34, 'EVADED', '#7dfcff');
+    G.rumble(1, 0.2, 240);
+    G.sfx('perfect');
+  }
+
+  // ---------------------------------------------------------------- 플레이어 행동
+  G.roll = function () {
+    const p = G.player;
+    if (G.state !== 'playing' || p.rollCd > 0) return;
+    p.rollT = C.player.rollTime; p.rollAge = 0; p.rollPerfect = false;
+    p.rollCd = C.player.rollCd * p.mods.rollCd;
+    G.sfx('roll');
+  };
+
+  // 좌우 날개에서 번갈아 떨어져 나가며 점화
+  let wing = 1;
+  function launch(target, off, dmg, mini) {
+    const p = G.player, M = C.missile;
+    wing = -wing;
+    const side = p.a + Math.PI / 2, w = (mini ? 9 : 13) * wing;
+    G.sfx(mini ? 'pod' : 'missile');
+    G.missiles.push({
+      x: p.x + Math.cos(side) * w, y: p.y + Math.sin(side) * w, a: p.a + off, target,
+      speed: M.launchSpeed, max: mini ? M.speed * 0.9 : M.speed,
+      turn: M.turn, life: M.life, dmg, mini: !!mini, smokeT: 0, dead: false
+    });
+  }
+
+  G.fireMissile = function () {
+    const p = G.player, M = C.missile;
+    if (G.state !== 'playing') return;
+    if (p.counterT <= 0 && !G.equipped('missile')) return;
+    const dmg = M.dmg * p.mods.mslDmg;
+    if (p.counterT > 0) {
+      const n = M.counterCount + p.mods.counterBonus;
+      const ts = pickTargets(n, { range: M.lockRange * 1.2, cone: M.lockCone });
+      for (let i = 0; i < n; i++) launch(ts.length ? ts[i % ts.length] : null, (i - (n - 1) / 2) * 0.35, dmg, false);
+      p.counterT = 0;
+      G.slowT = Math.min(G.slowT, 0.12);
+      text(p.x, p.y - 34, 'COUNTER ×' + n, '#ffe066');
+      G.sfx('counter');
+      return;
+    }
+    if (p.msl <= 0) {
+      if (G.t - (p.emptyMsgT || -9) > 0.6) { text(p.x, p.y - 34, '미사일 재장전 중', '#9fb3d9'); p.emptyMsgT = G.t; }
+      G.sfx('empty');
+      return;
+    }
+    const t = pickTargets(1, { range: M.lockRange, cone: M.lockCone })[0] || null;
+    launch(t, 0, dmg, false);
+    p.msl--;
+  };
+
+  // 조준 보조: 기수 좌우 assistDeg 안, 사거리 안의 공중 적 중 가장 가까운 것
+  function assistTarget() {
+    const p = G.player, g = C.gun, cone = ((g.assistDeg || 0) * Math.PI) / 180;
+    if (cone <= 0 || !G.opt.gunAssist) return null;
+    const range = g.speed * g.life;
+    let best = null, bd = Infinity;
+    for (const e of G.enemies) {
+      if (e.dead || e.ground) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
+      if (d < 1 || d > range + e.r) continue;
+      const off = Math.abs(U.angDiff(p.a, Math.atan2(dy, dx)));
+      if (off > cone + Math.asin(Math.min(1, e.r / d))) continue;   // 적의 크기만큼 여유
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  // 철갑탄 레벨에 맞는 탄 모양
+  function gunTier() {
+    const lv = G.player.cards.gunDmg || 0;
+    let t = C.gunTiers[0];
+    for (const x of C.gunTiers) if (lv >= x.from) t = x;
+    return t;
+  }
+  G.gunTier = gunTier;
+
+  function fireGun() {
+    const p = G.player, g = C.gun, n = p.mods.barrels, tier = gunTier();
+    const ox = p.x + Math.cos(p.a) * 16, oy = p.y + Math.sin(p.a) * 16;
+    const t = p.assist && !p.assist.dead ? p.assist : null;
+    let base = p.a;
+    G.sfx('gun');
+    if (t) {
+      // 대상이 움직이는 방향을 감안해 도착 지점을 겨냥
+      const sp = C.enemy[t.type].speed || 0, tt = U.dist(ox, oy, t.x, t.y) / g.speed;
+      base = Math.atan2(t.y + Math.sin(t.a) * sp * tt - oy, t.x + Math.cos(t.a) * sp * tt - ox);
+    }
+    for (let i = 0; i < n; i++) {
+      const a = base + (i - (n - 1) / 2) * 0.07 + (t ? 0 : U.rand(-g.spread, g.spread));
+      G.pbullets.push({
+        x: ox, y: oy, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
+        life: g.life, dmg: g.dmg * p.mods.gunDmg, target: t, tier, dead: false
+      });
+    }
+  }
+
+  // 폭탄 낙하 지점: 기본은 기수 앞 조준점. 조준점 근처에 지상 적이 있으면 그 적 위로 보정합니다.
+  function bombTarget() {
+    const p = G.player, b = C.bomb;
+    const x = p.x + Math.cos(p.a) * b.dist, y = p.y + Math.sin(p.a) * b.dist;
+    let lock = null, bd = Infinity;
+    if (b.assistR > 0 && G.opt.bombAssist) {
+      for (const e of G.enemies) {
+        if (e.dead || !e.ground) continue;
+        const d = U.dist(x, y, e.x, e.y);
+        if (d < b.assistR + e.r && d < bd) { bd = d; lock = e; }
+      }
+    }
+    return lock ? { x: lock.x, y: lock.y, lock } : { x, y, lock: null };
+  }
+  G.bombTarget = bombTarget;
+
+  function dropBomb() {
+    const p = G.player, b = C.bomb, t = bombTarget();
+    G.sfx('bombDrop');
+    G.bombs.push({ x: p.x, y: p.y, tx: t.x, ty: t.y, t: 0, T: b.fall, r: b.radius * p.mods.bombRadius, dmg: b.dmg, dead: false });
+    for (let i = 0; i < p.mods.cluster * 2; i++) {
+      const a = U.rand(TAU), d = U.rand(40, 95);
+      G.bombs.push({
+        x: p.x, y: p.y, tx: t.x + Math.cos(a) * d, ty: t.y + Math.sin(a) * d,
+        t: -0.1 * (i + 1), T: b.fall, r: b.radius * 0.6 * p.mods.bombRadius, dmg: b.dmg * 0.5, dead: false
+      });
+    }
+  }
+
+  // 폭발은 지상 객체에만 피해를 줍니다.
+  function explode(x, y, r, dmg) {
+    boom(x, y, r, '#ff9f5a');
+    G.sfx('explode', x, y);
+    G.shake = Math.min(10, G.shake + 2);
+    for (const e of G.enemies) {
+      if (e.dead || !e.ground) continue;
+      if (U.dist(x, y, e.x, e.y) < r + e.r * 0.6) damage(e, dmg, false, '폭탄');
+    }
+  }
+
+  function updatePlayer(dt) {
+    const p = G.player, P = C.player, I = G.input, S = C.world.size;
+    const m = 60;
+    G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
+
+    // 이동 (화면 기준 WASD): W 위, S 아래, A 왼쪽, D 오른쪽. 대각선은 같은 속도로 맞춤
+    let ix = (I.right ? 1 : 0) - (I.left ? 1 : 0), iy = (I.down ? 1 : 0) - (I.up ? 1 : 0);
+    if (I.move) { ix = I.move.x; iy = I.move.y; }   // 테스트 봇용
+    if (G.outside) { const a = Math.atan2(S / 2 - p.y, S / 2 - p.x); ix = Math.cos(a); iy = Math.sin(a); }   // 구역 밖이면 자동 복귀
+    const il = Math.hypot(ix, iy);
+    if (il > 1) { ix /= il; iy /= il; }
+    p.moving = il > 0; p.moveX = ix; p.moveY = iy;
+    // 부스터: 연료를 쓰는 동안 줄고, 놓고 잠시 뒤 다시 참. 다 비우면 일정량 찰 때까지 못 씀
+    if (p.boostOut && p.boost >= P.boostMax * P.boostRestart) p.boostOut = false;
+    p.boosting = p.moving && I.boost && !p.boostOut && p.boost > 0;
+    if (G.test && G.test.infBoost) p.boost = P.boostMax;
+    if (p.boosting) {
+      p.boost = Math.max(0, p.boost - dt); p.boostT = 0;
+      if (p.boost <= 0) { p.boostOut = true; text(p.x, p.y - 34, '부스터 과열', '#ff8a99'); G.sfx('overheat'); }
+    } else {
+      p.boostT += dt;
+      if (p.boostT >= P.boostRegenDelay) p.boost = Math.min(P.boostMax, p.boost + P.boostRegen * dt);
+    }
+    const top = P.speed * (p.boosting ? P.boostMul : 1);
+    // 목표 속도: 누른 방향 × 최고 속도. 아무것도 안 누르면 기수 쪽으로 아주 느리게 (idleSpeed)
+    const tvx = p.moving ? ix * top : Math.cos(p.a) * P.idleSpeed;
+    const tvy = p.moving ? iy * top : Math.sin(p.a) * P.idleSpeed;
+    const dvx = tvx - p.vx, dvy = tvy - p.vy, dl = Math.hypot(dvx, dvy);
+    const counter = p.vx * tvx + p.vy * tvy < 0;   // 움직이던 반대쪽으로 누름
+    const rate = p.moving ? P.accel * (counter ? P.counterMul : 1) : P.decel;
+    if (dl > 0) { const st = Math.min(dl, rate * dt); p.vx += (dvx / dl) * st; p.vy += (dvy / dl) * st; }
+    p.spd = Math.hypot(p.vx, p.vy);
+
+    // 방향 (마우스): 기수가 커서 쪽으로 돎. 카메라가 기체에 고정돼 있어 '화면 가운데 → 커서' 방향이 곧 목표 방향
+    let dir = 0, pow = 0, off = 0;
+    const aim = I.aim || (G.mouse.has ? G.mouse : null);
+    if (aim) {
+      const dx = aim.x - p.x, dy = aim.y - p.y;
+      if (dx * dx + dy * dy > P.aimDeadR * P.aimDeadR) {
+        off = U.angDiff(p.a, Math.atan2(dy, dx));
+        const deg = (Math.abs(off) * 180) / Math.PI;
+        if (deg > P.aimDeadDeg) { dir = off > 0 ? 1 : -1; pow = U.clamp(deg / P.aimFullDeg, P.aimMinPow, 1); }
+      }
+    }
+    p.turnDir = dir; p.turnPow = pow;
+
+    // 선회력: 멈춰 있으면 standTurn 배, 빠를수록 1 배까지
+    const k = U.clamp(p.spd / P.speed, 0, 1);
+    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow;
+    if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
+    else if (dir) p.a += dir * Math.min(turn * dt, Math.abs(off));   // 커서 방향을 넘어서 돌지 않음 (떨림 방지)
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+
+    if (p.rollT > 0) { p.rollT -= dt; p.rollAge += dt; }
+    if (p.rollCd > 0) p.rollCd -= dt;
+    if (p.counterT > 0) p.counterT -= dt;
+    if (p.inv > 0) p.inv -= dt;
+    if (p.flash > 0) p.flash -= dt;
+    if (p.shieldFlash > 0) p.shieldFlash -= dt;
+
+    // 쉴드 재충전
+    if (p.shieldT > 0) p.shieldT -= dt;
+    else if (p.shield < p.maxShield) p.shield = Math.min(p.maxShield, p.shield + P.shieldRegen * p.mods.shieldRegen * dt);
+
+    // 수동 무기
+    p.assist = assistTarget();
+    p.mslLock = ((p.msl > 0 && G.equipped('missile')) || p.counterT > 0) ? pickTargets(1, { range: C.missile.lockRange, cone: C.missile.lockCone })[0] || null : null;
+    p.gunT -= dt;
+    if ((C.gun.auto || I.gun) && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
+    p.bombT -= dt;
+    // bombTap: 아주 짧게 눌렀다 떼도(한 프레임 안) 한 번은 투하되도록 기억
+    if ((I.bomb || I.bombTap) && p.bombT <= 0 && G.equipped('bomb')) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
+    I.bombTap = false;
+    const max = C.missile.max + p.mods.mslMax;
+    if (p.msl < max) {
+      p.mslT += dt;
+      if (p.mslT >= C.missile.reload) { p.msl++; p.mslT = 0; }
+    } else p.mslT = 0;
+    if (G.test && G.test.infMsl) p.msl = max;
+  }
+
+  // 자동 파츠
+  function updateParts(dt) {
+    const p = G.player, m = p.mods, PT = C.parts;
+    if (m.turret > 0) {
+      p.turretT -= dt;
+      if (p.turretT <= 0) {
+        const t = pickTargets(1, { range: PT.turret.range, airOnly: true })[0];
+        if (t) {
+          const a = Math.atan2(t.y - p.y, t.x - p.x);
+          G.pbullets.push({
+            x: p.x, y: p.y, vx: Math.cos(a) * PT.turret.speed, vy: Math.sin(a) * PT.turret.speed,
+            life: 0.7, dmg: PT.turret.dmg * m.gunDmg, auto: true, dead: false
+          });
+          G.sfx('turret');
+          p.turretT = PT.turret.cd / Math.pow(m.turret, 0.8);
+        } else p.turretT = 0.15;
+      }
+    }
+    if (m.pod > 0) {
+      p.podT -= dt;
+      if (p.podT <= 0) {
+        const n = m.pod + 1, ts = pickTargets(n, { range: PT.pod.range });
+        if (ts.length) {
+          for (let i = 0; i < n; i++) launch(ts[i % ts.length], (i % 2 ? 1 : -1) * (0.6 + 0.15 * i), PT.pod.dmg * m.mslDmg, true);
+          p.podT = PT.pod.cd;
+        } else p.podT = 0.3;
+      }
+    }
+    if (m.drone > 0) {
+      p.droneA += PT.drone.spin * dt;
+      for (let i = 0; i < m.drone; i++) {
+        const a = p.droneA + (i * TAU) / m.drone;
+        const x = p.x + Math.cos(a) * PT.drone.radius, y = p.y + Math.sin(a) * PT.drone.radius;
+        for (const e of G.enemies) {
+          if (e.dead || e.ground) continue;
+          if (U.dist(x, y, e.x, e.y) < e.r + PT.drone.hitR) damage(e, PT.drone.dps * dt, true, '궤도 드론');
+        }
+      }
+    }
+    if (m.laser > 0) {
+      p.laserT -= dt;
+      if (p.laserT <= 0) {
+        const t = pickTargets(1, { range: PT.laser.range, groundOnly: true })[0];
+        if (t) {
+          G.fx.push({ k: 'beam', x: p.x, y: p.y, x2: t.x, y2: t.y, t: 0, T: 0.18 });
+          damage(t, PT.laser.dmg * m.laser, false, '대지 레이저');
+          G.sfx('laser');
+          p.laserT = PT.laser.cd;
+        } else p.laserT = 0.3;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 적
+  // range 를 주면 그 거리만큼 날아간 뒤 사라집니다 (지상 포대의 탄). 없으면 7초 동안 유지.
+  function ebullet(x, y, a, speed, dmg, r, range) {
+    if (G.ebullets.length > 900) return;
+    G.sfx('eshot', x, y);
+    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false });
+  }
+  function emissile(x, y, a) {
+    const M = C.emissile;
+    G.sfx('elaunch', x, y);
+    G.emissiles.push({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false });
+  }
+
+  function updateSpawner(dt) {
+    if (G.test && !G.test.spawner) return;
+    const S = C.spawn;
+    G.spawnT -= dt;
+    if (G.spawnT > 0) return;
+    const k = Math.min(1, G.t / S.rampTime);
+    G.spawnT = U.lerp(S.start, S.end, k) * (G.boss ? 1.7 : 1);
+    let air = 0;
+    for (const e of G.enemies) if (!e.ground) air++;
+    if (air >= S.cap) return;
+    const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]);
+    const x = U.clamp(p.x + Math.cos(a) * d, -150, size + 150), y = U.clamp(p.y + Math.sin(a) * d, -150, size + 150);
+    const n = Math.min(6, 2 + Math.floor(G.t / 90));
+    for (let i = 0; i < n; i++) mk('swarm', x + U.rand(-50, 50), y + U.rand(-50, 50));
+    if (Math.random() < Math.min(0.55, 0.15 + G.t / 600)) mk('shooter', x, y);
+  }
+
+  function orbitMove(e, d, dt, dist, ang) {
+    let want = ang;
+    if (dist < d.orbit - 60) want = ang + Math.PI;
+    else if (dist < d.orbit + 60) want = ang + Math.PI / 2;
+    e.a = U.turnToward(e.a, want, d.turn * dt);
+    e.x += Math.cos(e.a) * d.speed * dt;
+    e.y += Math.sin(e.a) * d.speed * dt;
+  }
+
+  function updateBoss(e, dt, dist, ang) {
+    const d = C.enemy.boss, p = G.player;
+    orbitMove(e, d, dt, dist, ang);
+    if (e.touchT > 0) e.touchT -= dt;
+    if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch)) e.touchT = 0.6; }
+    e.t -= dt;
+    if (e.t > 0) return;
+    const rage = e.hp < e.maxHp * 0.5;
+    e.pat = (e.pat + 1) % 4;
+    const aim = () => Math.atan2(p.y - e.y, p.x - e.x);
+    if (e.pat === 0) {
+      // 방사형 탄막: 틈 사이로 빠지거나 롤로 뚫기
+      const count = rage ? 26 : 20, waves = rage ? 3 : 2;
+      for (let w = 0; w < waves; w++) {
+        G.after(w * 0.55, () => {
+          if (e.dead) return;
+          e.spin += Math.PI / count;
+          for (let i = 0; i < count; i++) {
+            const a = e.spin + (i * TAU) / count;
+            ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a, d.ringSpeed, 10, 6);
+          }
+        });
+      }
+    } else if (e.pat === 1) {
+      // 조준 부채꼴
+      for (let w = 0; w < 3; w++) {
+        G.after(w * 0.35, () => {
+          if (e.dead) return;
+          const a = aim();
+          for (let i = -3; i <= 3; i++) ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a + i * 0.13, d.fanSpeed, 10, 5);
+        });
+      }
+    } else if (e.pat === 2) {
+      const n = rage ? 6 : 4;
+      for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-40, 40), e.y + U.rand(-40, 40));
+    } else {
+      const n = rage ? 3 : 2;
+      for (let i = 0; i < n; i++) G.after(i * 0.4, () => { if (!e.dead) emissile(e.x, e.y, aim() + U.rand(-0.6, 0.6)); });
+    }
+    e.t = rage ? 2.2 : 3.0;
+  }
+
+  function updateEnemies(dt) {
+    const p = G.player, E = C.enemy, S = C.world.size;
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      if (e.flash > 0) e.flash -= dt;
+      if (G.test && G.test.freeze) continue;   // 적 정지: 움직이지도 쏘지도 않음
+      if (e.stun > 0) { e.stun -= dt; continue; }   // EMP 에 맞아 잠깐 멈춤
+      const d = E[e.type];
+      const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      switch (e.type) {
+        case 'swarm': {
+          e.ph += dt * 3;
+          e.a = U.turnToward(e.a, ang + Math.sin(e.ph) * 0.35, d.turn * dt);
+          e.x += Math.cos(e.a) * d.speed * dt;
+          e.y += Math.sin(e.a) * d.speed * dt;
+          if (dist < e.r + C.player.hitR + 3 && hurt(d.touch)) kill(e);
+          break;
+        }
+        case 'shooter': {
+          orbitMove(e, d, dt, dist, ang);
+          e.t -= dt;
+          if (e.t <= 0 && dist < 540) {
+            for (let i = -1; i <= 1; i++) ebullet(e.x, e.y, ang + i * 0.2, d.bulletSpeed, d.dmg, 5);
+            e.t = d.cd;
+          }
+          break;
+        }
+        case 'turret': {
+          e.a = ang;
+          e.t -= dt;
+          if (e.t <= 0 && dist < d.range) {
+            for (let i = 0; i < d.burst; i++) {
+              G.after(i * 0.18, () => {
+                if (e.dead) return;
+                ebullet(e.x, e.y, Math.atan2(p.y - e.y, p.x - e.x), d.bulletSpeed, d.dmg, 5, d.bulletRange);
+              });
+            }
+            e.t = d.cd;
+          }
+          break;
+        }
+        case 'sam': {
+          e.t -= dt;
+          if (e.t <= 0 && dist < d.range) { emissile(e.x, e.y, ang); e.t = d.cd; }
+          break;
+        }
+        case 'hive': {
+          e.ph += dt;
+          e.t -= dt;
+          if (e.t <= 0 && dist < d.aggro && e.kids < d.cap) {
+            for (let i = 0; i < d.brood; i++) { mk('swarm', e.x + U.rand(-20, 20), e.y + U.rand(-20, 20), { owner: e }); e.kids++; }
+            e.t = d.cd;
+          }
+          break;
+        }
+        case 'boss': updateBoss(e, dt, dist, ang); break;
+      }
+      // 공중 적은 구역 밖으로 멀리 못 나가고, 보스는 항상 구역 안에 머뭅니다.
+      const lim = e.type === 'boss' ? -200 : 250;
+      if (!e.ground) { e.x = U.clamp(e.x, -lim, S + lim); e.y = U.clamp(e.y, -lim, S + lim); }
+    }
+    for (const c of G.creeps) if (c.hive.dead && c.k > 0) c.k = Math.max(0, c.k - dt * 0.5);
+  }
+
+  // ---------------------------------------------------------------- 탄, 폭탄, 미사일
+  function updateShots(dt) {
+    const p = G.player, P = C.player;
+
+    for (const b of G.pbullets) {
+      // 조준 보조로 쏜 탄은 대상을 향해 살짝 휘어 들어갑니다 (지나친 뒤에는 돌아오지 않음)
+      if (b.target && !b.target.dead) {
+        const cur = Math.atan2(b.vy, b.vx), want = Math.atan2(b.target.y - b.y, b.target.x - b.x);
+        if (Math.abs(U.angDiff(cur, want)) < 0.7) {
+          const na = U.turnToward(cur, want, C.gun.assistTurn * dt), sp = Math.hypot(b.vx, b.vy);
+          b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp;
+        }
+      }
+      const ox = b.x, oy = b.y;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0) { b.dead = true; continue; }
+      for (const e of G.enemies) {
+        if (e.dead || e.ground) continue;   // 기관포는 공중 전용
+        const dx = e.x - b.x, dy = e.y - b.y, rr = e.r + 4;
+        if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
+      }
+      if (b.dead) continue;
+      // 적 유도 미사일도 탄에 맞으면 터짐. 탄이 빨라 한 프레임에 지나쳐 버리지 않게 이동한 선분 전체로 판정
+      for (const m of G.emissiles) {
+        if (m.dead) continue;
+        if (segDist2(ox, oy, b.x, b.y, m.x, m.y) < C.emissile.shootR * C.emissile.shootR) {
+          m.dead = true; b.dead = true;
+          boom(m.x, m.y, 30, '#ffb36b'); spark(m.x, m.y, '#fff'); G.sfx('shootDown', m.x, m.y);
+          break;
+        }
+      }
+    }
+
+    for (const b of G.bombs) {
+      b.t += dt;
+      if (b.t >= b.T) { explode(b.tx, b.ty, b.r, b.dmg); b.dead = true; }
+    }
+
+    for (const m of G.missiles) {
+      m.life -= dt;
+      if (m.life <= 0) { m.dead = true; boom(m.x, m.y, m.mini ? 14 : 20, '#d8d8d8'); G.sfx('pop', m.x, m.y); continue; }   // 연료가 다하면 공중 폭발
+      if (!m.target || m.target.dead) m.target = nearestEnemy(m.x, m.y, 520);
+      if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * dt);
+      m.speed = Math.min(m.max, m.speed + C.missile.accel * dt);
+      m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+      m.smokeT -= dt;
+      if (m.smokeT <= 0 && G.fx.length < 600) {   // 연기 꼬리
+        m.smokeT = 0.014;
+        G.fx.push({ k: 'smoke', x: m.x - Math.cos(m.a) * 10, y: m.y - Math.sin(m.a) * 10, r: m.mini ? 3.5 : 5, t: 0, T: m.mini ? 0.4 : 0.65 });
+      }
+      for (const e of G.enemies) {
+        if (e.dead) continue;
+        const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
+        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 22 : 34, '#ffe066'); G.sfx('mslHit', m.x, m.y); m.dead = true; break; }
+      }
+    }
+
+    const rolling = p.rollT > 0;
+    for (const b of G.ebullets) {
+      b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0) { b.dead = true; continue; }
+      const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy;
+      if (rolling) {
+        if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect();
+      } else {
+        const rr = b.r + P.hitR;
+        if (d2 < rr * rr && hurt(b.dmg)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
+      }
+      // 스침: 맞지 않고 가까이 지나간 탄은 한 발에 한 번 EMP 게이지를 채움
+      if (!b.grazed && d2 < C.emp.grazeR * C.emp.grazeR) { b.grazed = true; G.grazeGain(C.emp.graze, b.x, b.y); }
+    }
+
+    // 추적을 잃은 유도탄: 옆으로 빗나가 잠시 뒤 혼자 터집니다 (회피 성공과 추적 시간 종료가 같은 연출)
+    const loseLock = (m) => {
+      m.homing = false; m.life = C.emissile.fallTime;
+      m.a += (Math.random() < 0.5 ? -1 : 1) * U.rand(0.6, 1.0);
+    };
+    for (const m of G.emissiles) {
+      m.life -= dt;
+      if (m.life <= 0) {
+        if (m.homing) loseLock(m);
+        else { m.dead = true; boom(m.x, m.y, 20, '#aaa'); G.sfx('pop', m.x, m.y); continue; }
+      }
+      // 플레어에 홀린 미사일: 플레어를 쫓아가 거기서 터짐. 플레어가 다 타면 추적을 잃음
+      if (m.decoy) {
+        const f = m.decoy;
+        if (f.dead) { m.decoy = null; loseLock(m); continue; }
+        m.a = U.turnToward(m.a, Math.atan2(f.y - m.y, f.x - m.x), m.turn * 1.6 * dt);
+        m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+        if (U.dist(m.x, m.y, f.x, f.y) < 16) { m.dead = true; boom(m.x, m.y, 26, '#ffd27a'); G.sfx('pop', m.x, m.y); }
+        continue;
+      }
+      const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
+      if (m.homing) m.a = U.turnToward(m.a, Math.atan2(dy, dx), m.turn * dt);
+      m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+      if (m.homing && !m.grazed && dist < 60) { m.grazed = true; G.grazeGain(C.emp.grazeMissile, m.x, m.y); }
+      if (m.homing) {
+        if (rolling && dist < C.emissile.evadeR) {
+          // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
+          loseLock(m);
+          perfect();
+        } else if (dist < 20 && hurt(m.dmg)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
+      }
+    }
+  }
+
+  function nearestEnemy(x, y, range) {
+    let best = null, bd = range * range;
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
+      if (d2 < bd) { bd = d2; best = e; }
+    }
+    return best;
+  }
+
+  // ---------------------------------------------------------------- 경험치와 레벨업
+  function updateGems(dt) {
+    const p = G.player, mr = C.player.magnet * p.mods.magnet;
+    for (const g of G.gems) {
+      g.life -= dt;
+      if (g.life <= 0) { g.dead = true; continue; }
+      const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
+      if (d < 18) {
+        g.dead = true;
+        p.xp += g.v;
+        G.sfx('pick');
+        while (p.xp >= p.xpNeed) { p.xp -= p.xpNeed; p.level++; p.xpNeed = xpNeed(p.level); G.pending++; }
+        continue;
+      }
+      if (d < mr || g.pull) {
+        g.pull = true;
+        g.x += (dx / d) * 560 * dt; g.y += (dy / d) * 560 * dt;
+      } else {
+        g.x += g.vx * dt; g.y += g.vy * dt;
+        g.vx *= 1 - 3 * dt; g.vy *= 1 - 3 * dt;
+      }
+    }
+  }
+
+  function openLevelUp() {
+    G.state = 'levelup';
+    G.sfx('levelup');
+    G.choices = Cards.draw(G.player, 3);
+    G.choiceVer++;
+  }
+
+  G.choose = function (i) {
+    if (G.state !== 'levelup') return;
+    const card = G.choices[i];
+    if (!card) return;
+    Cards.take(G.player, card);
+    G.pending--;
+    if (G.pending > 0) { G.choices = Cards.draw(G.player, 3); G.choiceVer++; }
+    else G.state = 'playing';
+  };
+
+  // ---------------------------------------------------------------- 메인 업데이트
+  function sweep() {
+    const alive = (o) => !o.dead;
+    G.enemies = G.enemies.filter(alive);
+    G.pbullets = G.pbullets.filter(alive);
+    G.bombs = G.bombs.filter(alive);
+    G.missiles = G.missiles.filter(alive);
+    G.ebullets = G.ebullets.filter(alive);
+    G.emissiles = G.emissiles.filter(alive);
+    G.gems = G.gems.filter(alive);
+    G.fx = G.fx.filter((f) => f.t < f.T);
+  }
+
+  G.update = function (realDt) {
+    if (G.state !== 'playing') return;
+    let scale = 1;
+    if (G.slowT > 0) { G.slowT -= realDt; scale = C.player.slowmoScale; }
+    const dt = realDt * scale;
+    G.t += dt;
+
+    const timers = G.timers; G.timers = [];
+    for (const tm of timers) { tm.t -= dt; if (tm.t <= 0) tm.fn(); else G.timers.push(tm); }
+
+    updatePlayer(dt);
+    if (G.updateSkills) G.updateSkills(dt);
+    updateParts(dt);
+    updateSpawner(dt);
+    updateEnemies(dt);
+    updateShots(dt);
+    updateGems(dt);
+    for (const f of G.fx) f.t += realDt;
+    sweep();
+
+    if (G.msg) { G.msg.t -= realDt; if (G.msg.t <= 0) G.msg = null; }
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - realDt * 30);
+    if (G.test) {
+      const hits = G.test.hits, cut = G.t - 5;
+      let i = 0; while (i < hits.length && hits[i].t < cut) i++;
+      if (i) hits.splice(0, i);
+    }
+    if (G.state === 'playing' && G.pending > 0) openLevelUp();
+  };
+
+  // ---------------------------------------------------------------- 테스트 모드
+  // 기술을 빨리 익히기 위한 샌드박스: 빈 맵, 카드 즉시 적용, 원하는 적 소환, 기술별 초당 피해량.
+  // cards 를 주면 그 카드 구성 그대로 시작 (게임 중 일시정지·결과 화면에서 들어올 때)
+  G.startTest = function (cards) {
+    G.test = { god: true, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, infBoost: false, hits: [], since: 0 };
+    G.reset();
+    G.enemies = []; G.creeps = []; G.hivesTotal = G.hivesLeft = 0;
+    G.state = 'playing';
+    const carried = cards && Object.keys(cards).some((k) => k !== 'heal' && cards[k] > 0);
+    if (carried) rebuild(cards);
+    G.say(carried ? '테스트 모드 — 지금 카드 그대로' : '테스트 모드', 2);
+  };
+
+  // 지금 게임의 카드 구성을 들고 테스트 모드로
+  G.testFromGame = function () { G.startTest(Object.assign({}, G.player.cards)); };
+
+  // 지금 카드 구성을 사람이 읽는 글로 (일시정지·결과 화면 표시용)
+  G.cardSummary = function () {
+    const p = G.player, parts = [];
+    for (const d of Cards.defs) if (p.cards[d.id]) parts.push(d.name + ' ' + p.cards[d.id]);
+    return parts.join(' · ');
+  };
+
+  G.exitTest = function () { G.test = null; G.reset(); G.state = 'title'; };
+
+  // 기수 앞에 적을 불러냄 (n 마리를 옆으로 나란히)
+  G.testSpawn = function (type, n) {
+    const p = G.player, d = C.enemy[type];
+    if (!G.test || !d) return;
+    n = n || 1;
+    for (let i = 0; i < n; i++) {
+      const side = (i - (n - 1) / 2) * (d.r * 3 + 24);
+      const dist = type === 'boss' ? 520 : d.ground ? 380 : 340;
+      const x = p.x + Math.cos(p.a) * dist + Math.cos(p.a + Math.PI / 2) * side;
+      const y = p.y + Math.sin(p.a) * dist + Math.sin(p.a + Math.PI / 2) * side;
+      if (type === 'boss') {
+        if (G.boss && !G.boss.dead) return;
+        G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
+      } else {
+        const e = mk(type, x, y, type === 'hive' ? { kids: 0 } : d.ground ? { sea: !W.isLand(x, y) } : null);
+        if (!e.ground) e.a = Math.atan2(p.y - y, p.x - x);
+      }
+    }
+  };
+
+  G.testClear = function () {
+    G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = [];
+    G.missiles = []; G.bombs = []; G.pbullets = []; G.gems = []; G.timers = [];
+  };
+
+  // 카드 레벨을 바로 정함. 보정치를 처음부터 다시 계산하므로 내리는 것도 정확함
+  function rebuild(counts) {
+    const p = G.player, P = C.player;
+    p.cards = {}; p.mods = baseMods(); p.maxHp = P.hp; p.maxShield = P.shield;
+    for (const d of Cards.defs) for (let i = 0; i < (counts[d.id] || 0); i++) Cards.take(p, d);
+    p.hp = p.maxHp; p.shield = p.maxShield; p.msl = C.missile.max + p.mods.mslMax; p.flares = C.flare.max + p.mods.flareMax;
+  }
+  G.testSetCard = function (id, lv) {
+    const def = Cards.defs.find((d) => d.id === id);
+    if (!G.test || !def) return;
+    const counts = Object.assign({}, G.player.cards);
+    counts[id] = U.clamp(lv, 0, def.max);
+    rebuild(counts);
+  };
+  G.testAllCards = function (full) {
+    if (!G.test) return;
+    const counts = {};
+    if (full) for (const d of Cards.defs) counts[d.id] = d.max;
+    rebuild(counts);
+  };
+
+  G.testLevelUp = function () { if (G.test && G.state === 'playing') G.pending++; };
+  G.testResetMeter = function () { if (G.test) { G.test.hits = []; G.test.since = G.t; } };
+
+  // 최근 5초(측정 시작이 더 최근이면 그 이후) 기술별 초당 피해량
+  G.testDps = function () {
+    const T = G.test;
+    if (!T) return [];
+    const span = U.clamp(G.t - T.since, 1, 5), sum = {};
+    for (const h of T.hits) if (h.t >= G.t - 5) sum[h.src] = (sum[h.src] || 0) + h.d;
+    return Object.keys(sum).map((k) => ({ src: k, dps: sum[k] / span })).sort((a, b) => b.dps - a.dps);
+  };
+
+  // 카메라는 기수 방향을 조금 앞서 봅니다.
+  G.updateCamera = function (realDt) {
+    const p = G.player;
+    if (!p) return;
+    // 기체에 고정 + 커서 쪽으로 조금 앞을 보여 줌. 이렇게 하면 기체에서 커서를 향하는 방향이
+    // '화면 가운데에서 커서를 향하는 방향'과 항상 같아서, 기체가 돌아도 목표 방향이 흔들리지 않음
+    const v = G.view, lead = G.mouse.has ? C.view.mouseLead : 0;
+    const mx = (G.mouse.sx - v.w / 2) / v.zoom, my = (G.mouse.sy - v.h / 2) / v.zoom;
+    G.cam.x = p.x + mx * lead; G.cam.y = p.y + my * lead;
+    G.mouse.x = G.cam.x + mx; G.mouse.y = G.cam.y + my;
+  };
+})();
+
+</script>
+<script>
+// 임시 효과음: 소리 파일 없이 브라우저(Web Audio)에서 바로 합성합니다.
+// 게임 코드는 G.sfx('이름', x, y) 만 부릅니다. 나중에 진짜 효과음으로 바꿀 때는 이 파일의 SOUNDS 만 갈아 끼우면 됩니다.
+// x, y 를 주면 기체에서 멀수록 작게 들립니다. M 키로 소리 켜기/끄기 (저장됨).
+(function () {
+  'use strict';
+  const G = window.G;
+  const AC = window.AudioContext || window.webkitAudioContext;
+
+  let ac = null, master = null, noiseBuf = null;
+  let on = true;
+  try { on = localStorage.getItem('ace.sound') !== '0'; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.soundOn = () => on;
+  const VOL = 0.55;   // 전체 음량
+
+  function init() {
+    if (ac || !AC) return;
+    try {
+      ac = new AC();
+      const comp = ac.createDynamicsCompressor();   // 여러 소리가 겹쳐도 찢어지지 않게
+      comp.threshold.value = -16; comp.ratio.value = 6;
+      master = ac.createGain(); master.gain.value = on ? VOL : 0;
+      master.connect(comp); comp.connect(ac.destination);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ac = null; }
+  }
+  // 브라우저는 사용자가 뭔가 누르기 전까지 소리를 막으므로, 첫 입력에서 켭니다
+  function wake() { init(); if (ac && ac.state === 'suspended') ac.resume(); }
+  ['keydown', 'mousedown', 'pointerdown', 'touchstart'].forEach((ev) => window.addEventListener(ev, wake, true));
+
+  // ---------------------------------------------------------------- 소리 재료
+  // 음: 파형, 시작·끝 주파수, 길이, 크기, 시작 지연
+  function tone(type, f0, f1, dur, vol, delay) {
+    const t = ac.currentTime + (delay || 0);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.01, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(out);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  // 잡음: 필터 종류, 필터 시작·끝 주파수, 길이, 크기, 시작 지연
+  function noise(ftype, f0, f1, dur, vol, delay, q) {
+    const t = ac.currentTime + (delay || 0);
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noiseBuf; s.loop = true;
+    f.type = ftype; f.Q.value = q || 0.8;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.015, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(out);
+    s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+  }
+  let out = null;   // 지금 만드는 소리가 나갈 곳 (거리에 따른 음량이 걸린 노드)
+
+  // ---------------------------------------------------------------- 소리 목록
+  // gap: 같은 소리를 이 시간(초) 안에 또 부르면 무시 (연사·연쇄 폭발이 귀를 찌르지 않게)
+  const SOUNDS = {
+    // 플레이어 무기
+    gun: { gap: 0.05, play() { tone('square', 1500, 600, 0.045, 0.05); noise('highpass', 4000, 2500, 0.035, 0.05); } },
+    turret: { gap: 0.08, play() { tone('square', 1100, 500, 0.04, 0.035); } },
+    missile: { gap: 0.04, play() { noise('bandpass', 500, 2600, 0.38, 0.3, 0, 1.2); tone('sawtooth', 200, 520, 0.28, 0.05); } },
+    pod: { gap: 0.06, play() { noise('bandpass', 800, 3000, 0.22, 0.14, 0, 1.2); } },
+    counter: { gap: 0.2, play() { tone('triangle', 660, 660, 0.09, 0.14); tone('triangle', 990, 990, 0.12, 0.14, 0.07); noise('bandpass', 500, 3000, 0.45, 0.3, 0, 1); } },
+    empty: { gap: 0.3, play() { tone('square', 240, 200, 0.05, 0.08); tone('square', 180, 150, 0.05, 0.08, 0.07); } },
+    bombDrop: { gap: 0.1, play() { tone('sine', 1100, 380, 0.5, 0.06); } },
+    explode: { gap: 0.04, play() { noise('lowpass', 1400, 120, 0.55, 0.55); tone('sine', 95, 38, 0.45, 0.5); } },
+    laser: { gap: 0.1, play() { tone('sawtooth', 1800, 900, 0.12, 0.05); tone('sine', 2400, 2200, 0.12, 0.04); } },
+    // 맞힘·격파
+    mslHit: { gap: 0.04, play() { noise('lowpass', 2600, 300, 0.25, 0.3); } },
+    boomAir: { gap: 0.03, play() { noise('lowpass', 3000, 250, 0.24, 0.35); tone('triangle', 320, 70, 0.16, 0.16); } },
+    boomGround: { gap: 0.04, play() { noise('lowpass', 1600, 120, 0.4, 0.45); tone('sine', 120, 45, 0.3, 0.35); } },
+    boomBig: { gap: 0.1, play() { noise('lowpass', 1000, 60, 1.2, 0.8); tone('sine', 70, 28, 1.0, 0.7); noise('lowpass', 600, 80, 0.9, 0.4, 0.12); } },
+    pop: { gap: 0.05, play() { noise('lowpass', 1800, 300, 0.15, 0.15); } },
+    shootDown: { gap: 0.05, play() { noise('lowpass', 3500, 300, 0.22, 0.35); tone('triangle', 1400, 1800, 0.1, 0.1, 0.03); } },
+    emp: { gap: 0.3, play() { noise('lowpass', 2500, 80, 0.9, 0.7); tone('sawtooth', 1800, 60, 0.7, 0.18); tone('sine', 90, 30, 0.8, 0.6); } },
+    beamCharge: { gap: 0.2, play() { tone('sine', 180, 900, 0.9, 0.07); tone('triangle', 360, 1800, 0.9, 0.03); } },
+    beamFire: { gap: 0.1, play() { tone('sawtooth', 900, 200, 0.35, 0.2); noise('bandpass', 3000, 600, 0.35, 0.3, 0, 1.5); } },
+    beamFull: { gap: 0.1, play() { tone('sawtooth', 1200, 120, 0.55, 0.25); tone('square', 600, 80, 0.5, 0.12); noise('bandpass', 4000, 500, 0.5, 0.45, 0, 1.2); } },
+    flare: { gap: 0.15, play() { noise('highpass', 2500, 800, 0.5, 0.25); [0, 0.06, 0.12].forEach((d) => tone('square', 700, 500, 0.04, 0.06, d)); } },
+    ready: { gap: 0.3, play() { tone('triangle', 1320, 1320, 0.08, 0.1); tone('triangle', 1760, 1760, 0.12, 0.1, 0.07); } },
+    // 기체
+    roll: { gap: 0.1, play() { noise('bandpass', 300, 2200, 0.32, 0.22, 0, 1.6); } },
+    perfect: { gap: 0.2, play() { tone('sine', 110, 40, 0.8, 0.35); [880, 1320, 1760, 2640].forEach((f, i) => tone('triangle', f, f, 0.35, 0.09, i * 0.05)); } },
+    hurt: { gap: 0.08, play() { tone('square', 180, 55, 0.22, 0.22); noise('lowpass', 1200, 200, 0.18, 0.3); } },
+    shield: { gap: 0.08, play() { tone('sawtooth', 1300, 380, 0.14, 0.12); noise('highpass', 3000, 1500, 0.1, 0.08); } },
+    death: { gap: 0.5, play() { noise('lowpass', 1200, 50, 1.6, 0.9); tone('sawtooth', 300, 30, 1.2, 0.25); tone('sine', 60, 25, 1.4, 0.7); } },
+    overheat: { gap: 0.4, play() { tone('square', 330, 330, 0.08, 0.1); tone('square', 330, 330, 0.08, 0.1, 0.12); } },
+    pick: { gap: 0.035, play() { tone('sine', 1300 + Math.random() * 300, 1900, 0.05, 0.04); } },
+    // 적
+    eshot: { gap: 0.07, play() { tone('sine', 520, 300, 0.07, 0.035); } },
+    elaunch: { gap: 0.15, play() { tone('sawtooth', 260, 900, 0.3, 0.08); noise('bandpass', 400, 1500, 0.3, 0.12, 0, 1.2); } },
+    lockWarn: { gap: 0.3, play() { tone('square', 1250, 1250, 0.06, 0.05); } },
+    boss: { gap: 1, play() { tone('sawtooth', 50, 70, 1.6, 0.22); tone('sawtooth', 53, 75, 1.6, 0.18); noise('lowpass', 300, 100, 1.4, 0.3); } },
+    // 진행·메뉴
+    levelup: { gap: 0.3, play() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.16, 0.16, i * 0.07)); } },
+    clear: { gap: 1, play() { [392, 523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.3, 0.18, i * 0.11)); } },
+    ui: { gap: 0.05, play() { tone('triangle', 900, 1100, 0.05, 0.08); } }
+  };
+
+  const last = {};
+  G.sfx = function (name, x, y) {
+    if (!on || !ac || ac.state !== 'running') return;
+    const s = SOUNDS[name];
+    if (!s) return;
+    const now = ac.currentTime;
+    if (s.gap && now - (last[name] || -9) < s.gap) return;
+    // 멀리서 난 소리는 작게, 너무 멀면 생략
+    let vol = 1;
+    const p = G.player;
+    if (x !== undefined && p) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d > 1400) return;
+      vol = Math.max(0.12, 1 - d / 1100);
+    }
+    last[name] = now;
+    out = ac.createGain(); out.gain.value = vol; out.connect(master);
+    try { s.play(); } catch (e) { /* 무시 */ }
+  };
+
+  G.toggleSound = function () {
+    wake();
+    on = !on;
+    try { localStorage.setItem('ace.sound', on ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
+    if (master) master.gain.setTargetAtTime(on ? VOL : 0, ac.currentTime, 0.02);
+    if (on) G.sfx('ui');
+    if (G.player && G.say) G.say(on ? '소리 켬' : '소리 끔', 1.2);
+  };
+
+  // 적 유도 미사일이 쫓아오는 동안 경고음
+  setInterval(() => {
+    if (G.state === 'playing' && G.emissiles && G.emissiles.some((m) => !m.dead && m.homing)) G.sfx('lockWarn');
+  }, 450);
+})();
+
+</script>
+<script>
+// 수동 스킬 5종과 4칸 장착 입력
+// 칸: 0 = LT·Q·좌클릭, 1 = RT·E·우클릭, 2 = LB·F, 3 = RB·C (G.loadout 에 스킬 id)
+// 유도 미사일·폭탄은 game.js 에 있고, 여기서는 EMP 충격파·차지 레이저·플레어와 칸 입력을 다룹니다.
+(function () {
+  'use strict';
+  const G = window.G, C = window.CFG, U = window.U;
+  const TAU = Math.PI * 2;
+  const L = () => G.lib;
+
+  // 장착 화면·HUD 에 쓰는 이름과 설명
+  const SKILLS = {
+    missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 탄창 4발, 4초마다 1발 충전' },
+    bomb: { name: '폭탄', short: '폭탄', color: '#ffb27a', desc: '기수 앞 조준점에 떨어지는 지상 전용 폭탄. 누르고 있으면 연속 투하' },
+    emp: { name: 'EMP 충격파', short: 'EMP', color: '#7dfcff', desc: '주변 적 탄과 미사일을 지우고 적을 잠깐 멈춤. 적 탄이 기체를 스쳐 갈수록 게이지가 빨리 참' },
+    beam: { name: '차지 레이저', short: '레이저', color: '#ff8ad8', desc: '누르고 있으면 충전, 떼면 기수 방향으로 관통 광선. 오래 모을수록 강함. 보스 공략용' },
+    flare: { name: '플레어', short: '플레어', color: '#ffcf6b', desc: '기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감. 2회 충전' }
+  };
+  G.SKILLS = SKILLS;
+  G.SLOT_KEYS = { kbm: ['Q / 좌클릭', 'E / 우클릭', 'F', 'C'], pad: ['LT', 'RT', 'LB', 'RB'] };
+
+  // ---------------------------------------------------------------- 칸 입력
+  const held = [false, false, false, false];
+  G.skillDown = function (slot) {
+    if (G.state !== 'playing' || held[slot]) return;
+    held[slot] = true;
+    const p = G.player, id = G.loadout[slot];
+    // 저스트 회피 반격: 미사일을 장착하지 않았으면 아무 스킬 버튼으로나 반격 미사일이 나감
+    if (p.counterT > 0 && id !== 'missile' && !G.equipped('missile')) { G.fireMissile(); return; }
+    if (id === 'missile') G.fireMissile();
+    else if (id === 'bomb') { G.input.bomb = true; G.input.bombTap = true; }
+    else if (id === 'emp') fireEmp();
+    else if (id === 'beam') startBeam();
+    else if (id === 'flare') deployFlare();
+  };
+  G.skillUp = function (slot) {
+    if (!held[slot]) return;
+    held[slot] = false;
+    const id = G.loadout[slot];
+    if (id === 'bomb') G.input.bomb = false;
+    else if (id === 'beam') releaseBeam();
+  };
+  G.skillReleaseAll = function () { for (let i = 0; i < 4; i++) G.skillUp(i); };
+
+  // ---------------------------------------------------------------- EMP 충격파
+  G.grazeGain = function (amount, x, y) {
+    if (!G.equipped('emp') || G.state !== 'playing') return;
+    const p = G.player, before = p.emp;
+    p.emp = Math.min(C.emp.cost, p.emp + amount * p.mods.empGain);
+    G.fx.push({ k: 'graze', x, y, t: 0, T: 0.25 });
+    if (before < C.emp.cost && p.emp >= C.emp.cost) { L().text(p.x, p.y - 34, 'EMP 준비', '#7dfcff'); G.sfx('ready'); }
+  };
+
+  function fireEmp() {
+    const p = G.player, E = C.emp, m = p.mods;
+    if (p.emp < E.cost) {
+      if (G.t - (p.empMsgT || -9) > 0.6) { L().text(p.x, p.y - 34, 'EMP 충전 중 ' + Math.floor(p.emp) + '%', '#9fb3d9'); p.empMsgT = G.t; }
+      G.sfx('empty');
+      return;
+    }
+    p.emp = 0;
+    const R = E.radius * m.empRadius, R2 = R * R;
+    let cleared = 0;
+    for (const b of G.ebullets) {
+      if (b.dead) continue;
+      const dx = b.x - p.x, dy = b.y - p.y;
+      if (dx * dx + dy * dy < R2) { b.dead = true; cleared++; if (cleared % 3 === 0) L().spark(b.x, b.y, '#7dfcff'); }
+    }
+    for (const mm of G.emissiles) {
+      if (mm.dead) continue;
+      if (U.dist(mm.x, mm.y, p.x, p.y) < R) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#7dfcff'); }
+    }
+    const stun = E.stun + 0.6 * m.empStun, dmg = E.dmg * Math.pow(2, m.empStun);
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      if (U.dist(e.x, e.y, p.x, p.y) < R + e.r) {
+        e.stun = Math.max(e.stun || 0, e.type === 'boss' ? E.bossStun : stun);
+        L().damage(e, dmg, false, 'EMP');
+      }
+    }
+    G.fx.push({ k: 'emp', x: p.x, y: p.y, r: R, t: 0, T: 0.45 });
+    G.shake = Math.min(14, G.shake + 6);
+    G.sfx('emp'); G.rumble(0.7, 0.7, 260);
+  }
+
+  // ---------------------------------------------------------------- 차지 레이저
+  const beamChargeTime = () => C.beam.charge * G.player.mods.beamCharge;
+  function startBeam() {
+    const p = G.player;
+    if (p.beamCd > 0) {
+      if (G.t - (p.beamMsgT || -9) > 0.6) { L().text(p.x, p.y - 34, '레이저 냉각 중', '#9fb3d9'); p.beamMsgT = G.t; }
+      G.sfx('empty');
+      return;
+    }
+    p.beamOn = true; p.beamC = 0; p.beamFull = false;
+    G.sfx('beamCharge');
+  }
+  function releaseBeam() {
+    const p = G.player, B = C.beam, m = p.mods;
+    if (!p.beamOn) return;
+    p.beamOn = false;
+    if (p.beamC < B.minCharge) { p.beamC = 0; return; }   // 너무 짧게 누름: 취소
+    const frac = Math.min(1, p.beamC / beamChargeTime());
+    p.beamC = 0;
+    const dmg = B.dmg * m.beamDmg * (0.35 + 0.65 * frac);
+    const w = B.width * (0.55 + 0.45 * frac) * (1 + 0.4 * m.beamGround);
+    const ca = Math.cos(p.a), sa = Math.sin(p.a);
+    const x1 = p.x + ca * 18, y1 = p.y + sa * 18, x2 = p.x + ca * B.len, y2 = p.y + sa * B.len;
+    for (const e of G.enemies) {
+      if (e.dead || (e.ground && m.beamGround <= 0)) continue;
+      const rr = w / 2 + e.r;
+      if (L().segDist2(x1, y1, x2, y2, e.x, e.y) < rr * rr) { L().damage(e, dmg, false, '차지 레이저'); L().spark(e.x, e.y, '#ffd6f2'); }
+    }
+    // 광선이 지나간 자리의 적 탄·미사일도 지움
+    for (const b of G.ebullets) if (!b.dead && L().segDist2(x1, y1, x2, y2, b.x, b.y) < (w / 2 + b.r) * (w / 2 + b.r)) b.dead = true;
+    for (const mm of G.emissiles) if (!mm.dead && L().segDist2(x1, y1, x2, y2, mm.x, mm.y) < (w / 2 + 6) * (w / 2 + 6)) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#ff8ad8'); }
+    G.fx.push({ k: 'chargebeam', x: x1, y: y1, x2, y2, w, t: 0, T: 0.32, frac });
+    p.beamCd = B.cd * m.beamCd;
+    G.shake = Math.min(12, G.shake + 3 + 5 * frac);
+    G.sfx(frac >= 1 ? 'beamFull' : 'beamFire'); G.rumble(0.4 + 0.5 * frac, 0.3, 200);
+  }
+
+  // ---------------------------------------------------------------- 플레어
+  function deployFlare() {
+    const p = G.player, F = C.flare, m = p.mods;
+    if (p.flares <= 0) {
+      if (G.t - (p.flareMsgT || -9) > 0.6) { L().text(p.x, p.y - 34, '플레어 재장전 중', '#9fb3d9'); p.flareMsgT = G.t; }
+      G.sfx('empty');
+      return;
+    }
+    p.flares--;
+    const n = F.count + 2 * m.flareCount, life = F.life * (1 + 0.3 * m.flareCount);
+    for (let i = 0; i < n; i++) {
+      const a = p.a + Math.PI + (i - (n - 1) / 2) * (1.6 / Math.max(1, n - 1)) + U.rand(-0.15, 0.15), s = U.rand(170, 260);
+      G.flares.push({ x: p.x, y: p.y, vx: Math.cos(a) * s + p.vx * 0.3, vy: Math.sin(a) * s + p.vy * 0.3, life, T: life, dead: false, smokeT: 0 });
+    }
+    L().text(p.x, p.y - 34, '플레어', '#ffcf6b');
+    G.sfx('flare');
+  }
+
+  // ---------------------------------------------------------------- 매 프레임
+  G.updateSkills = function (dt) {
+    const p = G.player, m = p.mods, inf = G.test && G.test.infMsl;
+    // EMP 게이지: 가만히 있어도 조금씩
+    if (G.equipped('emp') && p.emp < C.emp.cost) {
+      const before = p.emp;
+      p.emp = Math.min(C.emp.cost, p.emp + C.emp.passive * m.empGain * dt);
+      if (before < C.emp.cost && p.emp >= C.emp.cost) { L().text(p.x, p.y - 34, 'EMP 준비', '#7dfcff'); G.sfx('ready'); }
+    }
+    if (inf) p.emp = C.emp.cost;
+    // 레이저 충전·냉각
+    if (p.beamCd > 0) p.beamCd -= dt;
+    if (inf) p.beamCd = 0;
+    if (p.beamOn) {
+      p.beamC += dt;
+      if (!p.beamFull && p.beamC >= beamChargeTime()) { p.beamFull = true; G.sfx('ready'); }
+    }
+    // 플레어 충전
+    const fmax = C.flare.max + m.flareMax;
+    if (p.flares < fmax) {
+      p.flareT += dt;
+      if (p.flareT >= C.flare.cd * m.flareCd) { p.flares++; p.flareT = 0; }
+    } else p.flareT = 0;
+    if (inf) p.flares = fmax;
+    // 섬광탄: 감속하며 타고, 타는 동안 기체 근처 적 미사일을 끌어감
+    let any = null;
+    for (const f of G.flares) {
+      f.life -= dt;
+      if (f.life <= 0) { f.dead = true; continue; }
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      f.vx *= 1 - 2.2 * dt; f.vy *= 1 - 2.2 * dt;
+      f.smokeT -= dt;
+      if (f.smokeT <= 0) { f.smokeT = 0.06; G.fx.push({ k: 'smoke', x: f.x, y: f.y, r: 3, t: 0, T: 0.5 }); }
+      any = f;
+    }
+    if (G.flares.length) G.flares = G.flares.filter((f) => !f.dead);
+    if (any) {
+      const R2 = C.flare.lureR * C.flare.lureR;
+      for (const mm of G.emissiles) {
+        if (mm.dead || !mm.homing || mm.decoy) continue;
+        const dx = mm.x - p.x, dy = mm.y - p.y;
+        if (dx * dx + dy * dy > R2) continue;
+        let best = null, bd = Infinity;
+        for (const f of G.flares) { const d = U.dist(mm.x, mm.y, f.x, f.y); if (d < bd) { bd = d; best = f; } }
+        if (best) mm.decoy = best;
+      }
+    }
+  };
+
+  // ---------------------------------------------------------------- 그리기 (render.js 가 부름)
+  G.drawSkillsWorld = function (ctx) {
+    const p = G.player;
+    // 섬광탄
+    for (const f of G.flares) {
+      const k = f.life / f.T, r = 3 + 3 * k + Math.random() * 1.5;
+      ctx.fillStyle = 'rgba(255,190,90,' + (0.25 * k) + ')';
+      ctx.beginPath(); ctx.arc(f.x, f.y, r * 3.2, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff6d8';
+      ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill();
+    }
+    // EMP 에 멈춘 적
+    for (const e of G.enemies) {
+      if (e.dead || !(e.stun > 0)) continue;
+      ctx.strokeStyle = 'rgba(125,252,255,' + (0.4 + 0.4 * Math.sin(G.t * 30)) + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6, 0, TAU); ctx.stroke();
+    }
+    // 레이저 충전 중: 기수 앞 빛 덩어리 + 옅은 조준선
+    if (p.beamOn && G.state !== 'dead') {
+      const k = Math.min(1, p.beamC / beamChargeTime()), ca = Math.cos(p.a), sa = Math.sin(p.a);
+      const nx = p.x + ca * 24, ny = p.y + sa * 24;
+      ctx.strokeStyle = 'rgba(255,138,216,' + (0.12 + 0.25 * k) + ')'; ctx.lineWidth = 1 + 2 * k;
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(p.x + ca * C.beam.len, p.y + sa * C.beam.len); ctx.stroke();
+      ctx.setLineDash([]);
+      const r = 3 + 8 * k + (k >= 1 ? Math.sin(G.t * 40) * 1.5 : 0);
+      ctx.fillStyle = 'rgba(255,138,216,0.35)'; ctx.beginPath(); ctx.arc(nx, ny, r * 2, 0, TAU); ctx.fill();
+      ctx.fillStyle = k >= 1 ? '#ffffff' : '#ffd6f2'; ctx.beginPath(); ctx.arc(nx, ny, r, 0, TAU); ctx.fill();
+    }
+  };
+
+  // 효과 그리기 (render.js drawFx 에서 모르는 종류를 넘겨받음)
+  G.drawSkillFx = function (ctx, f) {
+    const k = f.t / f.T;
+    if (f.k === 'emp') {
+      const r = f.r * (0.2 + 0.8 * Math.sqrt(k));
+      ctx.strokeStyle = 'rgba(125,252,255,' + (1 - k) + ')'; ctx.lineWidth = 6 * (1 - k) + 1;
+      ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(125,252,255,' + 0.12 * (1 - k) + ')';
+      ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, TAU); ctx.fill();
+      return true;
+    }
+    if (f.k === 'chargebeam') {
+      const a = 1 - k, w = f.w * (1 - 0.5 * k);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255,90,200,' + 0.45 * a + ')'; ctx.lineWidth = w * 1.8;
+      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,214,242,' + a + ')'; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = w * 0.35;
+      ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      ctx.lineCap = 'butt';
+      return true;
+    }
+    if (f.k === 'graze') {
+      ctx.fillStyle = 'rgba(125,252,255,' + (1 - k) + ')';
+      ctx.beginPath(); ctx.arc(f.x, f.y, 2 + 4 * k, 0, TAU); ctx.fill();
+      return true;
+    }
+    return false;
+  };
+
+  // HUD 의 칸 상태 (0~1 막대, 칸 수 표시, 글자)
+  G.skillStatus = function (id) {
+    const p = G.player, m = p.mods;
+    if (id === 'missile') { const max = C.missile.max + m.mslMax; return { pips: p.msl, max }; }
+    if (id === 'bomb') return { bar: 1 - Math.max(0, p.bombT) / (C.bomb.cd * m.bombCd), note: (G.device === 'pad' ? '↓' : 'B') + (G.opt.bombAssist ? ' 자동 조준' : ' 조준 보조 끔') };
+    if (id === 'emp') return { bar: p.emp / C.emp.cost, note: p.emp >= C.emp.cost ? '준비' : '스침으로 충전', ready: p.emp >= C.emp.cost };
+    if (id === 'beam') {
+      if (p.beamOn) { const k = Math.min(1, p.beamC / beamChargeTime()); return { bar: k, note: k >= 1 ? '최대 충전' : '충전 중', charging: true, ready: k >= 1 }; }
+      return { bar: p.beamCd > 0 ? 1 - p.beamCd / (C.beam.cd * m.beamCd) : 1, note: p.beamCd > 0 ? '냉각' : '누르고 있다 떼기' };
+    }
+    if (id === 'flare') return { pips: p.flares, max: C.flare.max + m.flareMax };
+    return {};
+  };
+})();
+
+// ---------------------------------------------------------------- 화면 아래 가운데 스킬 바 (아이콘 + 쿨타임)
+(function () {
+  'use strict';
+  const G = window.G, C = window.CFG;
+  const TAU = Math.PI * 2;
+
+  // 칸 상태: ready 쓸 수 있음, frac 남은 쿨타임 비율(0~1), secs 남은 초, count/max 충전 수, next 다음 충전 진행(0~1), pct 게이지 글자
+  function cd(id) {
+    const p = G.player, m = p.mods;
+    if (id === 'missile') {
+      const max = C.missile.max + m.mslMax, next = p.msl < max ? p.mslT / C.missile.reload : 1;
+      return { ready: p.msl > 0, count: p.msl, max, next, frac: p.msl > 0 ? 0 : 1 - next, secs: C.missile.reload - p.mslT };
+    }
+    if (id === 'bomb') {
+      const tot = C.bomb.cd * m.bombCd, rem = Math.max(0, p.bombT);
+      return { ready: rem <= 0, frac: rem / tot, secs: rem };
+    }
+    if (id === 'emp') {
+      const k = p.emp / C.emp.cost;
+      return { ready: k >= 1, frac: 1 - k, pct: Math.floor(k * 100) + '%' };
+    }
+    if (id === 'beam') {
+      const tot = C.beam.cd * m.beamCd, rem = Math.max(0, p.beamCd);
+      const charge = p.beamOn ? Math.min(1, p.beamC / (C.beam.charge * m.beamCharge)) : 0;
+      return { ready: rem <= 0, frac: rem / tot, secs: rem, charging: p.beamOn, charge };
+    }
+    if (id === 'flare') {
+      const max = C.flare.max + m.flareMax, tot = C.flare.cd * m.flareCd, next = p.flares < max ? p.flareT / tot : 1;
+      return { ready: p.flares > 0, count: p.flares, max, next, frac: p.flares > 0 ? 0 : 1 - next, secs: tot - p.flareT };
+    }
+    return { ready: true, frac: 0 };
+  }
+  G.skillCd = cd;
+
+  // 아이콘 (가운데 0,0 기준, 크기 약 ±14)
+  const ICON = {
+    missile(ctx) {
+      ctx.rotate(-Math.PI / 4);
+      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(7, -3.5); ctx.lineTo(-9, -3.5); ctx.lineTo(-9, 3.5); ctx.lineTo(7, 3.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-5, -3.5); ctx.lineTo(-12, -8); ctx.lineTo(-12, -3.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-5, 3.5); ctx.lineTo(-12, 8); ctx.lineTo(-12, 3.5); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.moveTo(-12, -2); ctx.lineTo(-17, 0); ctx.lineTo(-12, 2); ctx.closePath(); ctx.fill();
+    },
+    bomb(ctx) {
+      ctx.beginPath(); ctx.arc(0, 3, 9, 0, TAU); ctx.fill();
+      ctx.fillRect(-3, -10, 6, 6);
+      ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(-8, -14); ctx.lineTo(-3, -6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(3, -10); ctx.lineTo(8, -14); ctx.lineTo(3, -6); ctx.closePath(); ctx.fill();
+    },
+    emp(ctx) {
+      ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, TAU); ctx.fill();
+      ctx.lineWidth = 2.4;
+      for (const r of [7.5, 12]) {
+        ctx.beginPath(); ctx.arc(0, 0, r, -0.9, 0.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
+      }
+    },
+    beam(ctx) {
+      ctx.rotate(-Math.PI / 4);
+      ctx.beginPath(); ctx.arc(-9, 0, 5, 0, TAU); ctx.fill();
+      ctx.fillRect(-6, -2.5, 21, 5);
+      ctx.globalAlpha *= 0.45; ctx.fillRect(-6, -5, 21, 10);
+    },
+    flare(ctx) {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? 3 : 11; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(9, 9, 2.2, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(-10, 8, 1.6, 0, TAU); ctx.fill();
+    }
+  };
+
+  const lastReady = [true, true, true, true], flashAt = [-9, -9, -9, -9];
+  function rrect(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  G.drawSkillBar = function (ctx, w, h, font) {
+    if (!G.player || G.state === 'title' || G.state === 'loadout') return;
+    const S = 58, gap = 12, n = 4, x0 = w / 2 - (n * S + (n - 1) * gap) / 2, y0 = h - S - 22;
+    const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
+    const now = performance.now() / 1000, p = G.player;
+    const counterOn = p.counterT > 0, mslSlot = G.loadout.indexOf('missile');
+    for (let i = 0; i < n; i++) {
+      const id = G.loadout[i], sk = G.SKILLS[id], st = cd(id), x = x0 + i * (S + gap), y = y0;
+      if (st.ready && !lastReady[i]) flashAt[i] = now;   // 막 준비됨: 테두리가 잠깐 번쩍
+      lastReady[i] = st.ready;
+      // 바탕
+      ctx.save();
+      rrect(ctx, x, y, S, S, 9);
+      ctx.fillStyle = 'rgba(10,18,36,0.94)'; ctx.fill();
+      ctx.clip();
+      // 아이콘
+      ctx.save();
+      ctx.translate(x + S / 2, y + S / 2 - 2);
+      ctx.fillStyle = ctx.strokeStyle = st.ready ? sk.color : 'rgba(200,210,230,0.45)';
+      ICON[id](ctx);
+      ctx.restore();
+      // 쿨타임: 남은 만큼 어둡게 덮고 시계 방향으로 걷힘
+      if (st.frac > 0.001) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.beginPath(); ctx.moveTo(x + S / 2, y + S / 2);
+        ctx.arc(x + S / 2, y + S / 2, S, -Math.PI / 2, -Math.PI / 2 + TAU * st.frac); ctx.closePath(); ctx.fill();
+      }
+      // 레이저 충전 중: 아래에서 위로 차오름
+      if (st.charging) {
+        ctx.fillStyle = st.charge >= 1 ? 'rgba(255,255,255,0.35)' : 'rgba(255,138,216,0.3)';
+        ctx.fillRect(x, y + S * (1 - st.charge), S, S * st.charge);
+      }
+      // 충전형(미사일·플레어): 아래쪽에 다음 한 발 진행 막대
+      if (st.max !== undefined && st.count < st.max) {
+        ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(x, y + S - 4, S, 4);
+        ctx.fillStyle = sk.color; ctx.fillRect(x, y + S - 4, S * st.next, 4);
+      }
+      ctx.restore();
+      // 테두리: 쓸 수 있으면 스킬 색, 막 준비됐으면 번쩍, 반격 대기 중이면 금색 깜빡임
+      const fl = Math.max(0, 1 - (now - flashAt[i]) / 0.5);
+      const counterHere = counterOn && (i === mslSlot || mslSlot < 0);
+      rrect(ctx, x, y, S, S, 9);
+      ctx.lineWidth = counterHere ? 3.5 : 2 + fl * 2;
+      ctx.strokeStyle = counterHere ? (Math.sin(now * 20) > 0 ? '#fff3b0' : '#ffb300')
+        : fl > 0 ? 'rgba(255,255,255,' + (0.5 + 0.5 * fl) + ')'
+        : st.ready ? sk.color : 'rgba(140,160,200,0.35)';
+      ctx.stroke();
+      if (fl > 0) { ctx.save(); ctx.globalAlpha = fl * 0.6; ctx.shadowColor = sk.color; ctx.shadowBlur = 18; ctx.stroke(); ctx.restore(); }
+      // 글자: 남은 초 / 게이지 %
+      ctx.textAlign = 'center';
+      const txt = !st.ready ? (st.pct || (st.secs > 0 ? (st.secs < 10 ? st.secs.toFixed(1) : Math.ceil(st.secs) + '') : '')) : '';
+      if (txt) {
+        ctx.font = '800 15px ' + font;
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(txt, x + S / 2, y + S / 2 + 6);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(txt, x + S / 2, y + S / 2 + 6);
+      }
+      // 남은 충전 수 (오른쪽 아래)
+      if (st.max !== undefined) {
+        ctx.font = '800 12px ' + font; ctx.textAlign = 'right';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(String(st.count), x + S - 5, y + S - 7);
+        ctx.fillStyle = st.count > 0 ? '#ffffff' : '#ff8a99'; ctx.fillText(String(st.count), x + S - 5, y + S - 7);
+      }
+      // 키 이름 (위)
+      ctx.font = '800 11px ' + font; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(keys[i], x + S / 2 + 1, y - 5);
+      ctx.fillStyle = st.ready ? sk.color : '#8a9cc0'; ctx.fillText(keys[i], x + S / 2, y - 6);
+      // 스킬 이름 (아래)
+      ctx.font = '700 10px ' + font;
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(sk.short, x + S / 2 + 1, y + S + 14);
+      ctx.fillStyle = '#c8dafc'; ctx.fillText(sk.short, x + S / 2, y + S + 13);
+    }
+  };
+})();
+
+</script>
+<script>
+// 픽셀 스프라이트 원본 (점 하나 = 글자 하나). 모두 기수가 위를 보게 그립니다.
+// mirror: true 면 왼쪽 절반 + 가운데 열만 적고 오른쪽은 거울로 채웁니다.
+// 글자 → 색은 아래 PXSTYLE.pal 에서 정합니다. 색만 바꾸려면 pal, 모양을 바꾸려면 rows 를 고치세요.
+window.PXSPRITES = {
+  hi: {
+    // 기체 1: 쐐기형 우주정
+    craft: { mirror: true, rows: [
+      '........555',
+      '.......5555',
+      '.......5522',
+      '......55221',
+      '.....552eee',
+      '.....5522dc',
+      '....5g22221',
+      '...55222221',
+      '...52222211',
+      '..552322211',
+      '..522322211',
+      '.5522322211',
+      '.5222322211',
+      '55223333311',
+      '52233222311',
+      '52232222311',
+      '52232222311',
+      'g2233222311',
+      'a2223333321',
+      '.a333333333',
+      '..344nn4444',
+      '....nffn...',
+      '....n..n...'
+    ] },
+    // 기체 2: 쌍발 전투기
+    jet: { mirror: true, rows: [
+      '............2',
+      '............1',
+      '...........31',
+      '...........31',
+      '..........431',
+      '..........4de',
+      '..........4dc',
+      '..........4dc',
+      '.........43dd',
+      '.........4321',
+      '........4g321',
+      '.......24g321',
+      '......234g321',
+      '.....2334g321',
+      '....233344321',
+      '...2333a34321',
+      '..2333ab34321',
+      '.2333ab334321',
+      'y233ab3334321',
+      'g333333334321',
+      'g444443334321',
+      'g.....4444321',
+      '.........4321',
+      '.......234321',
+      '......2334n21',
+      '.....23344nf2',
+      '.....4444.n.n'
+    ] },
+    // 돌진형
+    swarm: { mirror: true, rows: [
+      '.......P',
+      '......QP',
+      '..R...QP',
+      '.RQ..RQM',
+      '.RQ..RQY',
+      '.RQR.RQY',
+      '..RQRRQP',
+      '..RQQQQP',
+      '.RQQPQQP',
+      'RQQPPQQQ',
+      'RQPP.RQQ',
+      'RQP..RQQ',
+      'RQ....RQ',
+      'R.....RQ',
+      '.......R'
+    ] },
+    // 사격형
+    shooter: { mirror: true, rows: [
+      '....R......',
+      '...RQ......',
+      '...RQ.....R',
+      '..RQQ....RQ',
+      '..RQP...RQP',
+      '..RQP..RQQP',
+      '.RQQPRRQQPP',
+      '.RQPPQQQPOO',
+      'RQQPPQQPOYY',
+      'RQPPQQQPOYW',
+      'RQPPQQQPOYY',
+      'RQQPQQQQPOO',
+      '.RQQQRQQQPP',
+      '.RRQQRRQQQP',
+      '..RRQ.RRQQQ',
+      '...RR..RRQQ',
+      '........RRQ',
+      '.........RR'
+    ] },
+    // 아군 미사일
+    missile: { mirror: true, rows: [
+      '..a',
+      '.ab',
+      '.21',
+      '.21',
+      '.21',
+      '.21',
+      '.23',
+      '.23',
+      '423',
+      '443',
+      '4.n'
+    ] },
+    // 유도탄 포드의 작은 미사일
+    mini: { mirror: true, rows: [
+      '.a',
+      '21',
+      '21',
+      '21',
+      '23',
+      '43',
+      '4n'
+    ] },
+    // 적 유도탄
+    emissile: { mirror: true, rows: [
+      '..W',
+      '.XW',
+      '.XW',
+      'xXX',
+      'xXX',
+      'xXX',
+      '.xX',
+      '.xX',
+      'x.x'
+    ] },
+    // 경험치
+    gem: { rows: [
+      '..i..',
+      '.ijk.',
+      'ijjkl',
+      'ijkkl',
+      'jjkkl',
+      '.kkl.',
+      '..l..'
+    ] }
+  },
+  // 스킬·카드 아이콘 (14×14, 1 = 본색, 2 = 어두운 색, w = 밝은 점)
+  icons: {
+    missile: [
+      '......11......',
+      '.....1ww1.....',
+      '.....1w11.....',
+      '.....1w11.....',
+      '.....1w11.....',
+      '.....1w11.....',
+      '.....1111.....',
+      '....111111....',
+      '...11111111...',
+      '..111.11.111..',
+      '..11..22..11..',
+      '.....2222.....',
+      '......22......',
+      '..............'
+    ],
+    bomb: [
+      '.........ww...',
+      '........w.....',
+      '.......2......',
+      '.....1111.....',
+      '...11111111...',
+      '..111ww11111..',
+      '..11w1111111..',
+      '.11w111111111.',
+      '.111111111111.',
+      '.111111111112.',
+      '..1111111122..',
+      '..1111111122..',
+      '...11111122...',
+      '.....1122.....'
+    ],
+    emp: [
+      '....111111....',
+      '..11......11..',
+      '.1...1111...1.',
+      '1...1....1...1',
+      '1..1......1..1',
+      '1.1...22...1.1',
+      '1.1..2ww2..1.1',
+      '1.1..2ww2..1.1',
+      '1.1...22...1.1',
+      '1..1......1..1',
+      '1...1....1...1',
+      '.1...1111...1.',
+      '..11......11..',
+      '....111111....'
+    ],
+    beam: [
+      '.....1ww1.....',
+      '.....1ww1.....',
+      '.....1ww1.....',
+      '.....1ww1.....',
+      '.....1ww1.....',
+      '.....1ww1.....',
+      '.....1ww1.....',
+      '.....1ww1.....',
+      '..1111ww1111..',
+      '..1222222221..',
+      '...12222221...',
+      '....122221....',
+      '.....1111.....',
+      '..............'
+    ],
+    flare: [
+      '......1.......',
+      '......1.......',
+      '..1...1...1...',
+      '...1..1..1....',
+      '....1.w.1.....',
+      '.....www......',
+      '111.wwwww.111.',
+      '.....www......',
+      '....1.w.1.....',
+      '...1..1..1....',
+      '..1...1...1...',
+      '......1.......',
+      '......1.......',
+      '..............'
+    ],
+    gun: [
+      '..............',
+      '..1....1....1.',
+      '.111..111..111',
+      '.1w1..1w1..1w1',
+      '.1w1..1w1..1w1',
+      '.111..111..111',
+      '.111..111..111',
+      '.222..222..222',
+      '.222..222..222',
+      '.222..222..222',
+      '.222..222..222',
+      '..............',
+      '..............',
+      '..............'
+    ],
+    turret: [
+      '..............',
+      '...11....11...',
+      '...11....11...',
+      '...11....11...',
+      '...11....11...',
+      '..1111111111..',
+      '.111ww1111111.',
+      '.11w111111111.',
+      '.111111111112.',
+      '.111111111122.',
+      '..1111111122..',
+      '.222222222222.',
+      '.222222222222.',
+      '..............'
+    ],
+    drone: [
+      '....111111....',
+      '..11......11..',
+      '.1..........1.',
+      '1............1',
+      '1....1111....1',
+      '1...1ww111...1',
+      '1...1w1111...1',
+      '1...111112...1',
+      '1...111122...1',
+      '1....1222....1',
+      '.1..........1.',
+      '..11......11..',
+      '....111111....',
+      '..............'
+    ],
+    shield: [
+      '..............',
+      '.111111111111.',
+      '.1ww111111221.',
+      '.1w1111111221.',
+      '.1w1111111221.',
+      '.111111111221.',
+      '.111111111221.',
+      '..1111111221..',
+      '..1111111221..',
+      '...11111221...',
+      '....111221....',
+      '.....1221.....',
+      '......11......',
+      '..............'
+    ],
+    hull: [
+      '..............',
+      '..............',
+      '.111111111111.',
+      '.122222222221.',
+      '.12222ww22221.',
+      '.12222ww22221.',
+      '.122wwwwww221.',
+      '.122wwwwww221.',
+      '.12222ww22221.',
+      '.12222ww22221.',
+      '.122222222221.',
+      '.111111111111.',
+      '..............',
+      '..............'
+    ],
+    wing: [
+      '..............',
+      '..............',
+      '......11......',
+      '.....1111.....',
+      '....11ww11....',
+      '...11w..w11...',
+      '..11......11..',
+      '......11......',
+      '.....1111.....',
+      '....11ww11....',
+      '...11w..w11...',
+      '..11......11..',
+      '..............',
+      '..............'
+    ],
+    magnet: [
+      '..............',
+      '.1111....1111.',
+      '.1ww1....1ww1.',
+      '.2222....2222.',
+      '.1111....1111.',
+      '.1111....1111.',
+      '.1111....1111.',
+      '.1111....1111.',
+      '.11111..11111.',
+      '..1111111111..',
+      '...11111111...',
+      '....111111....',
+      '..............',
+      '..............'
+    ]
+  },
+  chevron: ['...1...', '..111..', '.11.11.', '11...11', '1.....1']
+};
+
+// 화풍: SF 메탈릭 (외곽선 없이 명암으로 형태를 잡음, 메마른 갈색 대지와 청회색 바다)
+// S = 도트 하나가 차지하는 월드 픽셀. ships = [ ] 키로 바꾸는 기체 (그림만 다르고 성능은 같음)
+window.PXSTYLE = {
+  S: 2, outline: null, dith: 0.9, font: '12px Galmuri11', fontS: '10px Galmuri9',
+  ships: [
+    { id: 'craft', name: '쐐기형 우주정', nozzles: [-4.5, 4.5], outline: null, flame: ['#ffffff', '#c9f4ff', '#62d4ff'], boost: ['#ffffff', '#ffffff', '#9be9ff'] },
+    { id: 'jet', name: '쌍발 전투기', nozzles: [-1.5, 1.5], outline: '#141624', flame: ['#ffffff', '#ffe27a', '#ff9a3d'], boost: ['#ffffff', '#c9f4ff', '#62d4ff'],
+      pal: {1: '#ffffff', 2: '#dfe6ee', 3: '#aab6c6', 4: '#6e7b92', a: '#ff8a3d', b: '#d2491f', c: '#d6f6ff', d: '#49bfe6', e: '#1c6f9e', g: '#2c3346', y: '#ffe27a', n: '#23262f', f: '#ffb347'} }
+  ],
+  // 1~5 기체 금속, a·b 표시색, c·d·e 조종석, g·y·n·f 포·엔진, P~S 외계 생물, M·N·Y·O 발광, X·x 적 유도탄, i~l 경험치
+  pal: {1: '#ffffff', 2: '#d9e2ea', 3: '#a4b0bf', 4: '#6b7689', 5: '#20242e', a: '#ff9d2e', b: '#c9661a', c: '#9be9ff', d: '#2a8fb5', e: '#123a52', g: '#3a3f4c', y: '#ffe27a', n: '#1b1e26', f: '#8fe9ff', P: '#e9a2ff', Q: '#b45be0', R: '#7436ab', S: '#40206b', M: '#e9ffd0', N: '#8fe35a', Y: '#d8ff8a', O: '#5fd13a', W: '#ffffff', K: '#1c1030', X: '#ff3b5f', x: '#a3163a', i: '#ffffff', j: '#a8f8ff', k: '#4fdcf0', l: '#1c8fa8'},
+  rage: ['#5a1030', '#a01f4f', '#d6336c', '#ff8fb0'],   // 보스 분노 상태 색
+  // 지형: bands = 깊은 바다 → 얕은 바다(4) → 모래 → 풀(3) → 바위
+  terr: {bands: ['#2a4a55', '#325965', '#3d6a74', '#5a8a8f', '#c7b391', '#a88e6c', '#93795c', '#7c654e', '#9b958a'], dither: 0.018, foam: '#dfeee9', wave: '#467883', tree: ['#6a5540', '#c9ad86', '#57442f'], treeDensity: [0.06, 0.14, 0.22], oob: ['#182c33', '#1e373f'], border: '#ff5d5d'},
+  creep: ['#55217a', '#381258', '#6fbf3a'],       // 외계 군락 지대
+  ebullet: ['#3a0626', '#ff4fa3', '#ffffff'],   // 적 탄: 테두리, 몸, 심
+  hud: {ink: '#ffffff', dim: '#b8c4cf', acc: '#9be9ff', hp: '#ff4d5e', sh: '#62d4ff', xp: '#b6ff6a', frame: '#12141c', panel: '#1b1f2a'},
+  shieldCol: '#7de1ff', smoke: ['#f1f4f8', '#c5ccd6', '#8e97a6']
+};
+
+</script>
+<script>
+// 그리기 전용 (픽셀 화면). 게임 상태(G)를 저해상도 캔버스에 점으로만 그리고, 브라우저가 정수배로 키워 보여 줍니다.
+// 곡선·사선도 전부 정수 좌표의 사각 점으로 찍고(안티에일리어싱 없음), 회전은 방향을 끊어 미리 만든 그림을 씁니다.
+// 그림 원본과 색은 sprites.js (PXSPRITES, PXSTYLE) 에 있습니다. 읽기 규칙: 공중 객체에는 그림자가 있고 지상 객체에는 없습니다.
+(function () {
+  'use strict';
+  const G = window.G, C = window.CFG, W = window.W, DATA = window.PXSPRITES, ST = window.PXSTYLE;
+  const TAU = Math.PI * 2;
+  const R = window.R = {};
+  const OPT = C.pixel || {};
+  const PX = { shadows: OPT.shadows !== false };
+  const ROT = OPT.rot || 32;   // 회전을 끊는 방향 수
+  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((r) => r.map((v) => (v + 0.5) / 16));
+
+  // ---------------------------------------------------------------- 색
+  const rgbCache = {};
+  function rgb(hex) {
+    let c = rgbCache[hex];
+    if (!c) {
+      let s = hex.slice(1);
+      if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+      const n = parseInt(s, 16);
+      c = rgbCache[hex] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+    return c;
+  }
+  const u32 = (hex) => { const c = rgb(hex); return ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0; };
+  function mix(a, b, t) {
+    const A = rgb(a), B = rgb(b);
+    return '#' + [0, 1, 2].map((i) => Math.round(A[i] + (B[i] - A[i]) * t).toString(16).padStart(2, '0')).join('');
+  }
+  function hash2(x, y, s) {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  // ---------------------------------------------------------------- 점 격자 → 캔버스
+  function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  const grid = (w, h) => ({ w, h, p: new Array(w * h).fill(null) });
+  const gset = (g, x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.p[y * g.w + x] = c; };
+  const gget = (g, x, y) => (x >= 0 && y >= 0 && x < g.w && y < g.h ? g.p[y * g.w + x] : null);
+
+  function fromRows(def, pal) {
+    const src = def.rows || def;
+    const rows = src.map((r) => (def.mirror ? r + r.slice(0, -1).split('').reverse().join('') : r));
+    const w = Math.max.apply(null, rows.map((r) => r.length)), g = grid(w, rows.length);
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const c = pal[r[x]]; if (c) g.p[y * w + x] = c; } });
+    return g;
+  }
+  // 사방 1칸 여백을 두고, col 이 있으면 바깥 테두리를 한 줄 두름
+  function outlined(g, col) {
+    const o = grid(g.w + 2, g.h + 2);
+    for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
+      const c = gget(g, x - 1, y - 1);
+      if (c) o.p[y * o.w + x] = c;
+      else if (col && (gget(g, x - 2, y - 1) || gget(g, x, y - 1) || gget(g, x - 1, y - 2) || gget(g, x - 1, y))) o.p[y * o.w + x] = col;
+    }
+    return o;
+  }
+  function toCanvas(g) {
+    const cv = mkCanvas(g.w, g.h), c = cv.getContext('2d'), img = c.createImageData(g.w, g.h), d = new Uint32Array(img.data.buffer);
+    for (let i = 0; i < g.p.length; i++) if (g.p[i]) d[i] = u32(g.p[i]);
+    c.putImageData(img, 0, 0);
+    return cv;
+  }
+  // 명암 구슬: 왼쪽 위에서 빛을 받는 공. ramp 는 어두운 색 → 밝은 색
+  function orb(g, cx, cy, r, ramp, dith) {
+    const R = r + 0.5, hx = cx - r * 0.35, hy = cy - r * 0.4;
+    for (let y = Math.floor(cy - R); y <= Math.ceil(cy + R); y++) for (let x = Math.floor(cx - R); x <= Math.ceil(cx + R); x++) {
+      if (Math.hypot(x - cx, y - cy) > R) continue;
+      let v = 1 - Math.hypot(x - hx, y - hy) / (r * 1.55 + 0.01);
+      if (dith) v += (BAYER[y & 3][x & 3] - 0.5) * dith * 0.25;
+      gset(g, x, y, ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length)))]);
+    }
+  }
+  function hiveGrid(st, r, pulse) {
+    const P = st.pal, sz = Math.ceil(r * 1.25) * 2 + 3, c = (sz - 1) / 2, g = grid(sz, sz);
+    orb(g, c, c, r * 1.12, [P.K], 0);
+    for (let i = 0; i < 7; i++) {
+      const a = (i * TAU) / 7 + 0.3;
+      orb(g, c + Math.cos(a) * r * 0.6, c + Math.sin(a) * r * 0.6, r * 0.4 * pulse, st.hiveRamp || [P.S, P.R, P.Q, P.P], st.dith);
+    }
+    orb(g, c, c, r * 0.44 * pulse, [P.R, P.N, P.N, P.M], st.dith);
+    orb(g, c, c, r * 0.16, [P.M, P.W], 0);
+    return g;
+  }
+  function bossGrid(st, r, pulse, rage) {
+    const P = st.pal, sz = Math.ceil(r * 1.3) * 2 + 3, c = (sz - 1) / 2, g = grid(sz, sz);
+    const body = rage ? st.rage : [P.S, P.R, P.Q, P.P], lobe = rage ? [st.rage[0], st.rage[0], st.rage[1], st.rage[2]] : [P.K, P.S, P.R, P.Q];
+    for (let i = 0; i < 6; i++) {
+      const a = (i * TAU) / 6 + TAU / 12;
+      orb(g, c + Math.cos(a) * r * 0.74, c + Math.sin(a) * r * 0.74, r * 0.44 * pulse, lobe, st.dith);
+      orb(g, c + Math.cos(a) * r * 0.86, c + Math.sin(a) * r * 0.86, r * 0.1, [P.N, P.M], 0);   // 돌기 끝의 발광점
+    }
+    orb(g, c, c, r * 0.74, body, st.dith);
+    orb(g, c, c, r * 0.36, [P.K], 0);
+    orb(g, c, c, r * 0.3, [P.O, P.Y, P.Y, P.W], st.dith);
+    return g;
+  }
+  function baseGrid(st, r, ramp) {
+    const sz = r * 2 + 3, c = r + 1, g = grid(sz, sz);
+    orb(g, c, c, r, [st.pal.K], 0);
+    orb(g, c, c, r - 1.5, ramp, st.dith);
+    return g;
+  }
+  function samGrid(st, r, armed) {
+    const P = st.pal, g = baseGrid(st, r, [P.S, P.S, P.R, P.Q]), c = r + 1;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * TAU) / 3 - Math.PI / 2;
+      orb(g, c + Math.cos(a) * r * 0.5, c + Math.sin(a) * r * 0.5, Math.max(1, r * 0.3), armed ? [P.W] : [P.x, P.X, P.X, P.M], 0);
+    }
+    return g;
+  }
+  function droneGrid(st) {
+    const P = st.pal, r = st.S === 2 ? 3 : 2, g = grid(r * 2 + 1, r * 2 + 1);
+    orb(g, r, r, r, [P.l, P.k, P.j, P.i], 0);
+    return g;
+  }
+
+  // ---------------------------------------------------------------- 회전 (Scale2x 3번 → 회전 → 가운데 점만 추출)
+  function scale2x(src, w, h) {
+    const dst = new Uint32Array(w * h * 4), W2 = w * 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const E = src[y * w + x];
+      const B = y > 0 ? src[(y - 1) * w + x] : E, H = y < h - 1 ? src[(y + 1) * w + x] : E;
+      const D = x > 0 ? src[y * w + x - 1] : E, F = x < w - 1 ? src[y * w + x + 1] : E;
+      const i = y * 2 * W2 + x * 2;
+      dst[i] = D === B && B !== F && D !== H ? D : E;
+      dst[i + 1] = B === F && B !== D && F !== H ? F : E;
+      dst[i + W2] = D === H && D !== B && H !== F ? D : E;
+      dst[i + W2 + 1] = H === F && D !== H && B !== F ? F : E;
+    }
+    return dst;
+  }
+  const bigCache = new WeakMap();
+  function big8(cv) {
+    let b = bigCache.get(cv);
+    if (b) return b;
+    let w = cv.width, h = cv.height;
+    let d = new Uint32Array(cv.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
+    for (let i = 0; i < d.length; i++) if ((d[i] >>> 24) < 128) d[i] = 0;
+    for (let k = 0; k < 3; k++) { d = scale2x(d, w, h); w *= 2; h *= 2; }
+    b = mkCanvas(w, h);
+    const c = b.getContext('2d'), img = c.createImageData(w, h);
+    new Uint32Array(img.data.buffer).set(d);
+    c.putImageData(img, 0, 0);
+    bigCache.set(cv, b);
+    return b;
+  }
+  function makeRot(cv, ang) {
+    const w = cv.width, h = cv.height;
+    let D = Math.ceil(Math.hypot(w, h)) + 2;
+    if ((D - w) % 2) D++;
+    const out = mkCanvas(D, D), o = out.getContext('2d');
+    const q = Math.round(ang / (Math.PI / 2));
+    if (Math.abs(ang - (q * Math.PI) / 2) < 1e-6 && (w - h) % 2 === 0) {
+      o.imageSmoothingEnabled = false;
+      o.translate(D / 2, D / 2); o.rotate((q * Math.PI) / 2); o.drawImage(cv, -w / 2, -h / 2);
+      return out;
+    }
+    const T = mkCanvas(D * 8, D * 8), t = T.getContext('2d');
+    t.imageSmoothingEnabled = false;
+    t.translate(D * 4, D * 4); t.rotate(ang); t.drawImage(big8(cv), -w * 4, -h * 4);
+    const src = new Uint32Array(t.getImageData(0, 0, D * 8, D * 8).data.buffer), img = o.createImageData(D, D), dst = new Uint32Array(img.data.buffer);
+    for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+      const v = src[(y * 8 + 4) * D * 8 + x * 8 + 4];
+      dst[y * D + x] = (v >>> 24) >= 128 ? (v | 0xff000000) >>> 0 : 0;
+    }
+    o.putImageData(img, 0, 0);
+    return out;
+  }
+  const rotCache = new WeakMap();
+  function rot(cv, a, steps) {
+    let m = rotCache.get(cv);
+    if (!m) { m = new Map(); rotCache.set(cv, m); }
+    const i = ((Math.round((a / TAU) * steps) % steps) + steps) % steps, key = steps * 1000 + i;
+    let r = m.get(key);
+    if (!r) { r = makeRot(cv, (i / steps) * TAU); m.set(key, r); }
+    return r;
+  }
+  const tintCache = new WeakMap();
+  function tint(cv, col) {
+    let m = tintCache.get(cv);
+    if (!m) { m = new Map(); tintCache.set(cv, m); }
+    let t = m.get(col);
+    if (!t) {
+      t = mkCanvas(cv.width, cv.height);
+      const c = t.getContext('2d');
+      c.drawImage(cv, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, t.width, t.height);
+      m.set(col, t);
+    }
+    return t;
+  }
+  const squashCache = new WeakMap();
+  function squash(cv, f) {   // 롤: 좌우로 눌린 그림
+    let m = squashCache.get(cv);
+    if (!m) { m = new Map(); squashCache.set(cv, m); }
+    let t = m.get(f);
+    if (!t) {
+      t = mkCanvas(cv.width, cv.height);
+      const c = t.getContext('2d'), w = Math.max(1, Math.round(cv.width * f));
+      c.imageSmoothingEnabled = false;
+      c.drawImage(cv, 0, 0, cv.width, cv.height, Math.round((cv.width - w) / 2), 0, w, cv.height);
+      m.set(f, t);
+    }
+    return t;
+  }
+
+  // ---------------------------------------------------------------- 스타일별 준비물
+  function buildSprites(st) {
+    const P = st.pal, set = DATA.hi, S = st.S, sp = {};
+    const mk = (name, pal) => toCanvas(outlined(fromRows(set[name], pal || P), st.outline));
+    const proc = (g) => toCanvas(outlined(g, st.outline));
+    sp.ships = st.ships.map((sh) => toCanvas(outlined(fromRows(set[sh.id], Object.assign({}, P, sh.pal || {})), sh.outline || null)));
+    sp.swarm = mk('swarm'); sp.shooter = mk('shooter');
+    sp.missile = mk('missile'); sp.mini = mk('mini');
+    sp.emissile = mk('emissile');
+    sp.emissileBlink = mk('emissile', Object.assign({}, P, { X: '#fff3b0', x: '#ffd27a' }));
+    sp.emissileDead = mk('emissile', Object.assign({}, P, { X: '#9a9aa6', x: '#5c5c68', W: '#c8c8d0' }));
+    sp.gem = toCanvas(outlined(fromRows(set.gem, P), st.outline || '#0b3b4a'));
+    const rH = Math.round(C.enemy.hive.r / S), rB = Math.round(C.enemy.boss.r / S), rT = Math.round(C.enemy.turret.r / S);
+    sp.rB = rB;
+    sp.hive = [0, 1, 2].map((i) => proc(hiveGrid(st, rH, 0.93 + i * 0.07)));
+    sp.boss = [0, 1, 2].map((i) => proc(bossGrid(st, rB, 0.95 + i * 0.05, false)));
+    sp.bossRage = [0, 1, 2].map((i) => proc(bossGrid(st, rB, 0.95 + i * 0.05, true)));
+    sp.turret = proc(baseGrid(st, rT, [P.S, P.R, P.Q, P.P]));
+    sp.sam = [false, true].map((armed) => proc(samGrid(st, rT, armed)));
+    sp.drone = proc(droneGrid(st));
+    sp.ebullet = {}; sp.icons = {}; sp.chev = {}; sp.creep = {};
+    return sp;
+  }
+  function ebulletCv(rt, r, frame) {
+    const key = r * 2 + frame, sp = rt.sp;
+    if (!sp.ebullet[key]) {
+      const E = rt.st.ebullet, g = grid(r * 2 + 3, r * 2 + 3), c = r + 1;
+      orb(g, c, c, r, [E[0]], 0); orb(g, c, c, r - 1, [E[1]], 0);
+      orb(g, c, c, Math.max(0, r - 2 - (frame ? 0.6 : 0)), [E[2]], 0);
+      sp.ebullet[key] = toCanvas(g);
+    }
+    return sp.ebullet[key];
+  }
+  function iconCv(rt, id, col) {
+    const key = id + col, sp = rt.sp;
+    if (!sp.icons[key]) sp.icons[key] = toCanvas(fromRows(DATA.icons[id], { 1: col, 2: mix(col, '#000000', 0.45), w: mix(col, '#ffffff', 0.75) }));
+    return sp.icons[key];
+  }
+  function chevCv(rt, col) {
+    const sp = rt.sp;
+    if (!sp.chev[col]) sp.chev[col] = toCanvas(outlined(fromRows(DATA.chevron, { 1: col }), rt.st.hud.frame));
+    return sp.chev[col];
+  }
+  function creepCv(rt, r) {
+    const sp = rt.sp;
+    if (!sp.creep[r]) {
+      const c3 = rt.st.creep.map(u32), sz = r * 2 + 1, cv = mkCanvas(sz, sz), c = cv.getContext('2d'), img = c.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
+      for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+        const dd = Math.hypot(x - r, y - r) / r, b = BAYER[y & 3][x & 3] - 0.5;
+        if (dd >= 1 || (1 - dd) * 2.4 + b < 0.5) continue;
+        d[y * sz + x] = hash2(x >> 1, y >> 1, 11) < 0.035 ? c3[2] : dd < 0.5 + b * 0.25 ? c3[1] : c3[0];
+      }
+      c.putImageData(img, 0, 0);
+      sp.creep[r] = cv;
+    }
+    return sp.creep[r];
+  }
+
+  // ---------------------------------------------------------------- 지형 (64×64 점 조각을 필요할 때 만들어 둠)
+  const TH = [0.44, 0.49, 0.52, 0.535, 0.555, 0.62, 0.69, 0.75];
+  function band(h) { let k = 0; while (k < 8 && h >= TH[k]) k++; return k; }
+  const N = 64;
+  function chunk(rt, cx, cy) {
+    const key = cx + ',' + cy;
+    let cv = rt.chunks.get(key);
+    if (cv) return cv;
+    if (rt.chunks.size > 500) rt.chunks.clear();
+    const st = rt.st, S = st.S, T = st.terr, size = C.world.size;
+    cv = mkCanvas(N, N);
+    const c = cv.getContext('2d'), img = c.createImageData(N, N), d = new Uint32Array(img.data.buffer);
+    const B = T.bands.map(u32), foam = u32(T.foam), wave = u32(T.wave), tr = T.tree.map(u32), oob = T.oob.map(u32), bord = u32(T.border);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const gx = cx * N + i, gy = cy * N + j, wx = (gx + 0.5) * S, wy = (gy + 0.5) * S;
+      let col;
+      if (wx < 0 || wy < 0 || wx > size || wy > size) {
+        const e = Math.max(-wx, -wy, wx - size, wy - size);
+        col = e < S * 1.01 && (((gx + gy) >> 2) & 1) ? bord : oob[((gx + gy) & 3) === 0 ? 1 : 0];
+      } else {
+        const h = W.height(wx, wy), k = band(h + (BAYER[gy & 3][gx & 3] - 0.5) * T.dither);
+        col = B[k];
+        if (k < 4) {
+          if (h > W.LAND - 0.008 && (h > W.LAND - 0.004 || ((gx + gy) & 1))) col = foam;   // 해안 거품
+          else {
+            const qx = Math.floor(gx / 9), qy = Math.floor(gy / 5), hq = hash2(qx, qy, 7);
+            if (hq < 0.16) { const lx = gx - qx * 9, ly = gy - qy * 5, sx = 1 + Math.floor(hq * 30); if (ly === 2 && lx >= sx && lx < sx + 3) col = wave; }   // 잔물결
+          }
+        } else if (k >= 5 && k <= 7) {
+          const qx = Math.floor(gx / 5), qy = Math.floor(gy / 5);
+          if (hash2(qx, qy, 3) < T.treeDensity[k - 5]) {   // 나무(덤불) 3×3
+            const tx = gx - qx * 5 - (hash2(qx, qy, 5) < 0.5 ? 0 : 1), ty = gy - qy * 5 - 1;
+            if (tx >= 0 && tx < 3 && ty >= 0 && ty < 3 && !(tx === 2 && ty === 0) && !(tx === 0 && ty === 2)) col = tx + ty <= 1 ? tr[1] : tx + ty >= 3 ? tr[2] : tr[0];
+          }
+        }
+      }
+      d[j * N + i] = col;
+    }
+    c.putImageData(img, 0, 0);
+    rt.chunks.set(key, cv);
+    return cv;
+  }
+  function minimapCv(rt, mm) {
+    if (rt.mm && rt.mm.width === mm) return rt.mm;
+    const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = rt.st.terr.bands.map(u32), size = C.world.size;
+    for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) d[j * mm + i] = B[band(W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size))];
+    c.putImageData(img, 0, 0);
+    return (rt.mm = cv);
+  }
+
+  const RT = { st: ST, sp: buildSprites(ST), chunks: new Map(), mm: null, seed: null };
+
+  // ---------------------------------------------------------------- 글자: 한 글자씩 찍어 투명도를 0/1 로 잘라 점으로 만듦
+  let glyphs = new Map(), pixelFont = false;
+  const gcv = mkCanvas(48, 40), gctx = gcv.getContext('2d', { willReadFrequently: true });
+  PX.fontsChanged = function () {
+    pixelFont = false;
+    try { document.fonts.forEach((f) => { if (/Galmuri(9|11)/.test(f.family) && f.status === 'loaded') pixelFont = true; }); } catch (e) { /* 글꼴 API 없는 환경 */ }
+    glyphs = new Map();
+  };
+  PX.pixelFont = () => pixelFont;
+  function glyph(font, ch, color) {
+    const key = font + '|' + color + '|' + ch;
+    let gl = glyphs.get(key);
+    if (gl) return gl;
+    const size = pixelFont ? parseInt(font, 10) : Math.max(12, parseInt(font, 10));
+    gctx.font = (pixelFont ? font : '500 ' + size + 'px Galmuri11') + ', "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif';
+    const adv = Math.max(1, Math.round(gctx.measureText(ch).width)), w = Math.min(46, adv + 2), h = size + 4;
+    gctx.clearRect(0, 0, 48, 40);
+    gctx.textBaseline = 'alphabetic'; gctx.fillStyle = '#fff'; gctx.fillText(ch, 1, size);
+    const src = gctx.getImageData(0, 0, w, h).data, cv = mkCanvas(w, h), c = cv.getContext('2d'), img = c.createImageData(w, h), d = new Uint32Array(img.data.buffer), col = u32(color);
+    for (let i = 0; i < w * h; i++) if (src[i * 4 + 3] >= (pixelFont ? 100 : 112)) d[i] = col;
+    c.putImageData(img, 0, 0);
+    gl = { cv, adv };
+    glyphs.set(key, gl);
+    return gl;
+  }
+  function textW(str, font) { let w = 0; for (const ch of str) w += glyph(font, ch, '#ffffff').adv; return w; }
+
+  // ---------------------------------------------------------------- 그리기 도구 (전부 정수 좌표의 사각 점)
+  let ctx, rt, st, sp, S, ox, oy, bw, bh, now = 0;
+  const X = (x) => Math.round(x / S) - ox, Y = (y) => Math.round(y / S) - oy;
+  const vis = (x, y, m) => { const ax = X(x), ay = Y(y), k = m / S; return ax > -k && ax < bw + k && ay > -k && ay < bh + k; };
+  function rect(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
+  function disc(cx, cy, r, col) {
+    ctx.fillStyle = col;
+    const ri = Math.round(r);
+    if (ri < 1) { if (r >= 0) ctx.fillRect(cx, cy, 1, 1); return; }
+    const R2 = (ri + 0.5) * (ri + 0.5);
+    for (let dy = -ri; dy <= ri; dy++) { const hw = Math.floor(Math.sqrt(R2 - dy * dy)); ctx.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); }
+  }
+  // 속이 빈 원판 (col 은 색 또는 무늬)
+  function annulus(cx, cy, ro, ri, fill) {
+    ctx.fillStyle = fill;
+    ro = Math.round(ro); ri = Math.round(ri);
+    const Ro2 = (ro + 0.5) * (ro + 0.5), Ri2 = (ri + 0.5) * (ri + 0.5);
+    for (let dy = -ro; dy <= ro; dy++) {
+      const hw = Math.floor(Math.sqrt(Ro2 - dy * dy));
+      if (ri < 1 || Math.abs(dy) > ri) { ctx.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); continue; }
+      const hi = Math.floor(Math.sqrt(Ri2 - dy * dy)), w = hw - hi;
+      if (w > 0) { ctx.fillRect(cx - hw, cy + dy, w, 1); ctx.fillRect(cx + hi + 1, cy + dy, w, 1); }
+    }
+  }
+  function ring(cx, cy, r, col, dash) {
+    ctx.fillStyle = col;
+    r = Math.max(1, Math.round(r));
+    const n = Math.max(8, Math.ceil(r * 6.4));
+    for (let i = 0; i < n; i++) {
+      if (dash && i % (dash * 2) >= dash) continue;
+      const a = (i / n) * TAU;
+      ctx.fillRect(cx + Math.round(Math.cos(a) * r), cy + Math.round(Math.sin(a) * r), 1, 1);
+    }
+  }
+  function line(x0, y0, x1, y1, col, w) {
+    ctx.fillStyle = col;
+    w = w || 1;
+    const o = w >> 1, dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy, guard = 0;
+    for (;;) {
+      ctx.fillRect(x0 - o, y0 - o, w, w);
+      if ((x0 === x1 && y0 === y1) || guard++ > 2000) break;
+      const e2 = err * 2;
+      if (e2 > -dy) { err -= dy; x0 += sx; }
+      if (e2 < dx) { err += dx; y0 += sy; }
+    }
+  }
+  const patterns = new Map();
+  function checker(col) {   // 한 칸 건너 한 칸 찍는 무늬 (반투명 대신)
+    let p = patterns.get(col);
+    if (!p) {
+      const c = mkCanvas(2, 2), cc = c.getContext('2d');
+      cc.fillStyle = col; cc.fillRect(0, 0, 1, 1); cc.fillRect(1, 1, 1, 1);
+      p = ctx.createPattern(c, 'repeat');
+      patterns.set(col, p);
+    }
+    return p;
+  }
+  function blit(cv, x, y) { ctx.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2)); }
+  function brackets(x, y, r, col) {
+    const l = Math.max(2, Math.round(r * 0.45));
+    ctx.fillStyle = col;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+      const cx = x + sx * r, cy = y + sy * r;
+      ctx.fillRect(sx < 0 ? cx : cx - l + 1, cy, l, 1);
+      ctx.fillRect(cx, sy < 0 ? cy : cy - l + 1, 1, l);
+    }
+  }
+  // o: font, color, align, outline(테두리 색), scale
+  function text(str, x, y, o) {
+    const font = o.font || st.font, sc = o.scale || 1, w = textW(str, font) * sc;
+    const px = o.align === 'center' ? Math.round(x - w / 2) : o.align === 'right' ? x - w : x;
+    const passes = [];
+    if (o.outline) for (const d of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) passes.push([o.outline, d[0], d[1]]);
+    passes.push([o.color || st.hud.ink, 0, 0]);
+    for (const ps of passes) {
+      let cx = px;
+      for (const ch of str) {
+        const gl = glyph(font, ch, ps[0]);
+        if (ch !== ' ') ctx.drawImage(gl.cv, 0, 0, gl.cv.width, gl.cv.height, cx - sc + ps[1] * sc, y + ps[2] * sc, gl.cv.width * sc, gl.cv.height * sc);
+        cx += gl.adv * sc;
+      }
+    }
+    return w;
+  }
+  const lineH = (font) => parseInt(font, 10) + 2;
+
+  // ---------------------------------------------------------------- 월드
+  function terrain() {
+    for (let cy = Math.floor(oy / N); cy <= Math.floor((oy + bh - 1) / N); cy++)
+      for (let cx = Math.floor(ox / N); cx <= Math.floor((ox + bw - 1) / N); cx++) ctx.drawImage(chunk(rt, cx, cy), cx * N - ox, cy * N - oy);
+    // 물 반짝임
+    const tk = Math.floor(now * 2.5), g = 12, size = C.world.size;
+    ctx.fillStyle = st.terr.foam;
+    for (let gy = Math.floor(oy / g); gy <= Math.floor((oy + bh) / g); gy++) for (let gx = Math.floor(ox / g); gx <= Math.floor((ox + bw) / g); gx++) {
+      if (hash2(gx, gy, tk) > 0.045) continue;
+      const px = gx * g + Math.floor(hash2(gx, gy, 1) * g), py = gy * g + Math.floor(hash2(gx, gy, 2) * g), wx = px * S, wy = py * S;
+      if (wx < 0 || wy < 0 || wx > size || wy > size || W.height(wx, wy) > W.LAND - 0.012) continue;
+      ctx.fillRect(px - ox, py - oy, 2, 1);
+    }
+    for (const c of G.creeps) {
+      if (c.k <= 0 || !vis(c.x, c.y, c.r)) continue;
+      ctx.globalAlpha = Math.min(1, c.k);
+      blit(creepCv(rt, Math.round(c.r / S)), X(c.x), Y(c.y));
+      ctx.globalAlpha = 1;
+    }
+  }
+  function hpBar(e, x, y, w) {
+    if (e.hp >= e.maxHp) return;
+    const by = y - Math.round(e.r / S) - 5, x0 = x - (w >> 1);
+    rect(x0 - 1, by - 1, w + 2, 4, st.hud.frame);
+    rect(x0, by, Math.max(0, Math.round((w * e.hp) / e.maxHp)), 2, st.pal.X);
+  }
+  function hitBlit(cv, e, x, y) { blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
+
+  function ground() {
+    const P = st.pal;
+    for (const e of G.enemies) {
+      if (!e.ground || e.dead || !vis(e.x, e.y, 120)) continue;
+      const x = X(e.x), y = Y(e.y);
+      if (e.type === 'hive') {
+        hitBlit(sp.hive[Math.min(2, Math.floor((Math.sin(e.ph * 2) * 0.5 + 0.5) * 3))], e, x, y);
+        hpBar(e, x, y, Math.round(80 / S));
+        continue;
+      }
+      if (e.sea) ring(x, y, (e.r + 8) / S, st.terr.foam, 2);
+      if (e.type === 'turret') {
+        hitBlit(sp.turret, e, x, y);
+        const L = (e.r + 7) / S, bx = Math.round(x + Math.cos(e.a) * L), by = Math.round(y + Math.sin(e.a) * L), wv = S === 2 ? 2 : 1;
+        line(x, y, bx, by, P.K, wv + 2);
+        line(x, y, bx, by, e.flash > 0 ? '#ffffff' : P.M, wv);
+        disc(x, y, wv + 1, P.K); disc(x, y, wv, P.N);
+      } else {
+        hitBlit(sp.sam[e.t < 1 && Math.sin(G.t * 25) > 0 ? 1 : 0], e, x, y);
+      }
+      hpBar(e, x, y, Math.round(34 / S));
+    }
+  }
+  function sights() {
+    const p = G.player;
+    if (G.equipped('bomb')) {
+      const bt = G.bombTarget(), x = X(bt.x), y = Y(bt.y), col = st.friend || '#ffaa5a', l = S === 2 ? 3 : 2, g = S === 2 ? 3 : 2;
+      ctx.globalAlpha = p.bombT <= 0 ? 1 : 0.4;
+      rect(x - g - l, y, l, 1, col); rect(x + g + 1, y, l, 1, col); rect(x, y - g - l, 1, l, col); rect(x, y + g + 1, 1, l, col);
+      rect(x, y, 1, 1, col);
+      if (bt.lock) brackets(x, y, Math.round((bt.lock.r + 10) / S), col);
+      ctx.globalAlpha = 1;
+    }
+    for (const g of G.gems) if (vis(g.x, g.y, 12)) blit(sp.gem, X(g.x), Y(g.y));
+  }
+  function airCv(e) {
+    if (e.type === 'boss') return (e.hp < e.maxHp * 0.5 ? sp.bossRage : sp.boss)[Math.min(2, Math.floor((Math.sin(now * 3) * 0.5 + 0.5) * 3))];
+    return rot(e.type === 'swarm' ? sp.swarm : sp.shooter, e.a + Math.PI / 2, ROT);
+  }
+  function shadow(cv, x, y, k) {
+    if (!PX.shadows) return;
+    ctx.globalAlpha = st.mono ? 0.55 : 0.3;
+    blit(tint(cv, st.mono ? st.outline : '#000000'), x + Math.round((16 * k) / S), y + Math.round((22 * k) / S));
+    ctx.globalAlpha = 1;
+  }
+  function air() {
+    const P = st.pal, p = G.player;
+    const list = [];
+    for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) list.push([e, airCv(e), X(e.x), Y(e.y)]);
+    for (const [e, cv, x, y] of list) shadow(cv, x, y, e.type === 'boss' ? 1.6 : 1);
+    for (const [e, cv, x, y] of list) {
+      hitBlit(cv, e, x, y);
+      if (e.type === 'boss') {
+        const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB;
+        const ex = x + Math.round(Math.cos(a) * r * 0.13), ey = y + Math.round(Math.sin(a) * r * 0.13);
+        disc(ex, ey, Math.max(1, Math.round(r * 0.11)), P.K);
+        rect(ex - 1, ey - 1, 1, 1, P.W);
+      } else if (e.type === 'shooter') hpBar(e, x, y, Math.round(26 / S));
+      if (e.stun > 0 && Math.sin(G.t * 30) > 0) ring(x, y, (e.r + 6) / S, '#7dfcff', 2);
+    }
+    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0 && Math.sin(G.t * 30) > 0 && vis(e.x, e.y, 80)) ring(X(e.x), Y(e.y), (e.r + 6) / S, '#7dfcff', 2);
+  }
+  function markers() {
+    const p = G.player, ml = p.mslLock, at = p.assist;
+    const pc = G.padCursor && G.padCursor();   // 패드 '커서 이동' 조준 방식의 커서
+    if (pc && G.state === 'playing') { const x = X(pc.x), y = Y(pc.y), c = '#c8ebff'; rect(x - 4, y, 3, 1, c); rect(x + 2, y, 3, 1, c); rect(x, y - 4, 1, 3, c); rect(x, y + 2, 1, 3, c); }
+    if (ml && !ml.dead) brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
+    if (at && !at.dead) {
+      const x = X(at.x), y = Y(at.y), r = Math.round((at.r + 8) / S), col = st.friend || '#fff3b0';
+      rect(x - r, y, 2, 1, col); rect(x + r - 1, y, 2, 1, col); rect(x, y - r, 1, 2, col); rect(x, y + r - 1, 1, 2, col);
+    }
+    for (const f of G.flares) {
+      const k = f.life / f.T, x = X(f.x), y = Y(f.y);
+      ctx.globalAlpha = 0.35; disc(x, y, 2 + Math.round(2 * k), st.mono ? st.friend : '#ffbe5a'); ctx.globalAlpha = 1;
+      disc(x, y, Math.round(1.4 * k), '#fff6d8');
+    }
+    if (p.beamOn && G.state !== 'dead') {
+      const k = Math.min(1, p.beamC / (C.beam.charge * p.mods.beamCharge)), ca = Math.cos(p.a), sa = Math.sin(p.a), col = st.friend || '#ff8ad8';
+      ctx.fillStyle = col; ctx.globalAlpha = 0.25 + 0.4 * k;
+      for (let d = 30; d < C.beam.len; d += 4 * S) ctx.fillRect(X(p.x + ca * d), Y(p.y + sa * d), 1, 1);
+      ctx.globalAlpha = 1;
+      const nx = X(p.x + ca * 26), ny = Y(p.y + sa * 26);
+      disc(nx, ny, 1 + Math.round(3 * k), col); disc(nx, ny, Math.round(2 * k), '#ffffff');
+    }
+  }
+  function player() {
+    const p = G.player, P = C.player, x = X(p.x), y = Y(p.y), ca = Math.cos(p.a), sa = Math.sin(p.a);
+    const roll = p.rollT > 0 ? Math.abs(Math.cos((1 - p.rollT / P.rollTime) * TAU)) : 1;
+    const f = roll > 0.85 ? 1 : roll > 0.6 ? 0.7 : roll > 0.3 ? 0.42 : 0.16;
+    const ship = st.ships[skinIx], base = sp.ships[skinIx];
+    const cv = rot(f === 1 ? base : squash(base, f), p.a + Math.PI / 2, ROT);
+    shadow(cv, x, y, 1);
+    // 엔진 불꽃: 앞으로 밀수록 길게, 부스터면 더 길고 색이 바뀜
+    const fwd = p.moving ? Math.max(0, p.moveX * ca + p.moveY * sa) : 0.25;
+    const pow = p.boosting ? 0.8 + 0.6 * fwd : fwd, cols = p.boosting ? ship.boost : ship.flame, tail = base.height / 2 - 2;
+    if (pow > 0.05) {
+      const n = Math.max(1, Math.round(pow * (S === 2 ? 5 : 3) + Math.random() * 0.9)), step = S === 2 ? 2 : 1.5;
+      for (const off of ship.nozzles) for (let i = n; i >= 1; i--) {
+        const d = tail + i * step, k = i / n;
+        disc(Math.round(x - ca * d - sa * off), Math.round(y - sa * d + ca * off), k < 0.45 ? (S === 2 ? 1.6 : 1) : k < 0.8 ? 1 : 0, cols[k < 0.45 ? 0 : k < 0.8 ? 1 : 2]);
+      }
+    }
+    // 옆·뒤로 움직일 때 자세제어 가스
+    if (p.moving && fwd < 0.7) {
+      ctx.fillStyle = st.smoke[0];
+      for (let i = 0; i < 3; i++) {
+        const d = tail * 0.8 + i * 2 + Math.random() * 2;
+        ctx.fillRect(Math.round(x - p.moveX * d + (Math.random() - 0.5) * 2), Math.round(y - p.moveY * d + (Math.random() - 0.5) * 2), 1, 1);
+      }
+    }
+    blit(p.flash > 0 ? tint(cv, '#ffffff') : cv, x, y);
+    if (p.rollT > 0) { ctx.globalAlpha = 0.5; ring(x, y, tail + 3, st.shieldCol, 3); ctx.globalAlpha = 1; }
+    if (p.shield > 0.5) {
+      const r = Math.round(31 / S);
+      if (p.shieldFlash > 0) { ring(x, y, r, '#ffffff'); ring(x, y, r + 1, st.shieldCol); }
+      else { ctx.globalAlpha = 0.35 + 0.5 * (p.shield / p.maxShield); ring(x, y, r, st.shieldCol, 1); ctx.globalAlpha = 1; }
+    }
+    if (p.counterT > 0 && Math.sin(G.t * 30) > 0) ring(x, y, Math.round(38 / S), st.hud.acc);
+    // [ ] 로 기체를 바꾼 직후 잠깐 이름 표시
+    const since = performance.now() - skinMsgAt;
+    if (since < 1600 && (since < 1200 || (Math.floor(now * 20) & 1))) text('[ ' + ship.name + ' ' + (skinIx + 1) + '/' + st.ships.length + ' ]', x, y - 34, { font: st.fontS, color: st.hud.acc, align: 'center', outline: st.hud.frame });
+    const m = p.mods;
+    for (let i = 0; i < m.drone; i++) {
+      const a = p.droneA + (i * TAU) / m.drone, r = C.parts.drone.radius, dx = X(p.x + Math.cos(a) * r), dy = Y(p.y + Math.sin(a) * r);
+      shadow(sp.drone, dx, dy, 0.5);
+      blit(sp.drone, dx, dy);
+    }
+  }
+  function shots() {
+    const p = G.player, M = C.emissile;
+    for (const b of G.bombs) {
+      if (b.t < 0 || !vis(b.tx, b.ty, 150)) continue;
+      const k = b.t / b.T, tx = X(b.tx), ty = Y(b.ty), col = st.friend || '#ffa050';
+      ctx.globalAlpha = 0.35 + 0.6 * k; ring(tx, ty, (b.r * (1.25 - 0.25 * k)) / S, col, 2); ctx.globalAlpha = 1;
+      const x = X(b.x + (b.tx - b.x) * k), y = Y(b.y + (b.ty - b.y) * k), r = Math.round((6 - 3.5 * k) / S + 0.3);
+      disc(x, y, r, '#1d1d24'); rect(x - (r > 1 ? 1 : 0), y - (r > 1 ? 1 : 0), 1, 1, '#8a8fa3');
+    }
+    for (const b of G.pbullets) {
+      if (!vis(b.x, b.y, 40)) continue;
+      const x1 = X(b.x), y1 = Y(b.y), x0 = X(b.x - b.vx * 0.016), y0 = Y(b.y - b.vy * 0.016), t = b.tier;
+      const col = st.friend || (b.auto ? '#8ef6ff' : t ? t.color : '#fff3b0'), w = b.auto ? 1 : Math.max(S === 2 ? 2 : 1, Math.round((t ? t.width : 3) / S + 0.4));
+      if (t && t.glow && !st.mono) { ctx.globalAlpha = 0.5; line(x0, y0, x1, y1, t.glow, w + 2); ctx.globalAlpha = 1; }
+      line(x0, y0, x1, y1, col, w);
+      rect(x1, y1, 1, 1, '#ffffff');
+    }
+    for (const m of G.missiles) {
+      if (!vis(m.x, m.y, 40)) continue;
+      const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);
+      shadow(cv, x, y, 0.7);
+      if (m.speed > C.missile.launchSpeed + 60) {
+        const d = (m.mini ? 8 : 13) / S + 1, fx = Math.round(x - Math.cos(m.a) * d), fy = Math.round(y - Math.sin(m.a) * d);
+        disc(fx, fy, Math.random() < 0.5 ? 1 : 0, '#ff9a3d'); rect(fx, fy, 1, 1, '#ffffff');
+      }
+      blit(cv, x, y);
+    }
+    for (const m of G.emissiles) {
+      if (!vis(m.x, m.y, 40)) continue;
+      const x = X(m.x), y = Y(m.y);
+      let base = sp.emissile;
+      if (!m.homing) base = sp.emissileDead;
+      else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) base = sp.emissileBlink;
+      const cv = rot(base, m.a + Math.PI / 2, ROT);
+      shadow(cv, x, y, 0.7);
+      if (m.homing) for (let i = 1; i <= 3; i++) {
+        const d = 10 / S + i * (S === 2 ? 2 : 1.4) + Math.random();
+        rect(Math.round(x - Math.cos(m.a) * d), Math.round(y - Math.sin(m.a) * d), 1, 1, i === 1 ? '#ffffff' : st.ebullet[1]);
+      }
+      blit(cv, x, y);
+    }
+    const fr = Math.floor(now * 8) & 1;
+    for (const b of G.ebullets) {
+      if (!vis(b.x, b.y, 20)) continue;
+      if (b.life < 0.3 && ((b.life * 20) & 1)) continue;   // 사라지기 직전에 깜빡임
+      blit(ebulletCv(rt, Math.max(2, Math.round(b.r / S + (S === 2 ? 0.5 : 0.3))), fr), X(b.x), Y(b.y));
+    }
+    // 유도 미사일 경고 고리: 바깥 고리가 안쪽 고리에 닿는 순간 롤
+    let near = Infinity;
+    for (const m of G.emissiles) if (m.homing) near = Math.min(near, Math.hypot(m.x - p.x, m.y - p.y));
+    if (near < 700) {
+      const x = X(p.x), y = Y(p.y);
+      ring(x, y, 20 / S, st.pal.X);
+      ring(x, y, (20 + near * 0.2) / S, st.hud.acc, 2);
+    }
+  }
+  function boomRamp(col) { return st.boomRamp || ['#ffffff', mix(col, '#ffffff', 0.55), col, mix(col, '#7a1a10', 0.55), '#4a4450']; }
+  function fx() {
+    for (const f of G.fx) {
+      const k = f.t / f.T;
+      if (f.k === 'text') {
+        if (k > 0.8 && (Math.floor(now * 20) & 1)) continue;
+        text(f.s, X(f.x), Y(f.y - 26 * k) - 6, { font: st.fontS, color: st.mono ? st.hud.ink : f.col, align: 'center', outline: st.hud.frame });
+        continue;
+      }
+      const m = f.k === 'emp' ? f.r : f.k === 'chargebeam' || f.k === 'beam' ? 1200 : (f.r || 10) * 2;
+      if (!vis(f.x, f.y, m)) continue;
+      const x = X(f.x), y = Y(f.y);
+      if (f.k === 'boom') {
+        const E = boomRamp(f.col), R0 = f.r / S, R = Math.max(1, R0 * (0.4 + 0.6 * k));
+        if (k < 0.16) disc(x, y, R, E[0]);
+        else if (k < 0.42) { disc(x, y, R, E[2]); disc(x, y, R * 0.68, E[1]); disc(x, y, R * 0.34, E[0]); }
+        else if (k < 0.7) { annulus(x, y, R, R * (k - 0.42) * 1.6, E[3]); annulus(x, y, R * 0.74, R * (k - 0.42) * 1.6, E[2]); if (k < 0.55) disc(x, y, R * 0.3, E[1]); }
+        else annulus(x, y, R, R * (0.45 + (k - 0.7) * 1.6), checker(k < 0.85 ? E[3] : E[4]));
+        if (R0 > 8) {   // 파편
+          ctx.fillStyle = k < 0.5 ? E[1] : E[3];
+          const n = R0 > 30 ? 9 : 6;
+          for (let i = 0; i < n; i++) {
+            const a = hash2(Math.round(f.x), i, 5) * TAU, d = R0 * (0.5 + 1.0 * k) * (0.7 + 0.6 * hash2(i, Math.round(f.y), 9)), sz = R0 > 20 && i % 2 ? 2 : 1;
+            ctx.fillRect(x + Math.round(Math.cos(a) * d), y + Math.round(Math.sin(a) * d), sz, sz);
+          }
+        }
+      } else if (f.k === 'smoke') {
+        const r = (f.r * (1 + 1.6 * k)) / S;
+        if (k < 0.35) disc(x, y, r, st.smoke[0]);
+        else annulus(x, y, r, 0, checker(st.smoke[k < 0.7 ? 1 : 2]));
+      } else if (f.k === 'spark') {
+        const col = st.mono ? st.friend : f.col;
+        if (k < 0.5) { rect(x - 1, y, 3, 1, '#ffffff'); rect(x, y - 1, 1, 3, '#ffffff'); }
+        else { const d = 2 + Math.round(2 * k); rect(x - d, y, 1, 1, col); rect(x + d, y, 1, 1, col); rect(x, y - d, 1, 1, col); rect(x, y + d, 1, 1, col); }
+      } else if (f.k === 'beam') {
+        const col = st.friend || '#9dff8a';
+        line(x, y, X(f.x2), Y(f.y2), col, k < 0.5 ? 3 : 1);
+        if (k < 0.5) line(x, y, X(f.x2), Y(f.y2), '#ffffff', 1);
+        if (k < 0.7) disc(X(f.x2), Y(f.y2), 2, '#ffffff');
+      } else if (f.k === 'emp') {
+        const r = (f.r * (0.2 + 0.8 * Math.sqrt(k))) / S, col = st.friend || '#7dfcff';
+        annulus(x, y, r, r - (k < 0.5 ? 3 : 1), col);
+        annulus(x, y, r - 4, Math.max(0, r - 6), checker(col));
+        if (k < 0.25) annulus(x, y, r - 1, 0, checker('#ffffff'));
+      } else if (f.k === 'chargebeam') {
+        const w = Math.max(1, Math.round((f.w * (1 - 0.6 * k)) / S)), x2 = X(f.x2), y2 = Y(f.y2), col = st.friend || '#ff5ac8';
+        if (k < 0.75) line(x, y, x2, y2, st.mono ? st.pal[3] : col, w + 2);
+        line(x, y, x2, y2, st.mono ? st.friend : '#ffd6f2', w);
+        if (k < 0.5) line(x, y, x2, y2, '#ffffff', Math.max(1, w - 2));
+      } else if (f.k === 'graze') {
+        rect(x, y, 1, 1, '#ffffff');
+        const d = 1 + Math.round(2 * k), col = st.friend || '#7dfcff';
+        rect(x - d, y, 1, 1, col); rect(x + d, y, 1, 1, col); rect(x, y - d, 1, 1, col); rect(x, y + d, 1, 1, col);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- HUD (모두 점 좌표)
+  const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  function box(x, y, w, h, fill, edge) { rect(x - 1, y - 1, w + 2, h + 2, edge); rect(x, y, w, h, fill); }
+  function meter(x, y, w, h, k, col) {
+    const H = st.hud;
+    box(x, y, w, h, H.panel, H.frame);
+    rect(x, y, Math.round(w * Math.max(0, Math.min(1, k))), h, col);
+    rect(x, y + h - 1, Math.round(w * Math.max(0, Math.min(1, k))), 1, mix(col, '#000000', 0.3));
+  }
+  function hud() {
+    const p = G.player, H = st.hud, F = st.font, Fs = st.fontS, big = S === 2, cx = bw >> 1;
+    const T = (s, x, y, o) => text(s, x, y, Object.assign({ font: F, color: H.ink, outline: H.frame }, o));
+    // 슬로모션·피격 테두리
+    if (G.slowT > 0) { ctx.fillStyle = checker(st.shieldCol); const t = big ? 6 : 4; ctx.fillRect(0, 0, bw, t); ctx.fillRect(0, bh - t, bw, t); ctx.fillRect(0, t, t, bh - t * 2); ctx.fillRect(bw - t, t, t, bh - t * 2); }
+    if (p.flash > 0) { ctx.fillStyle = checker(st.pal.X); const t = big ? 8 : 5; ctx.fillRect(0, 0, bw, t); ctx.fillRect(0, bh - t, bw, t); ctx.fillRect(0, t, t, bh - t * 2); ctx.fillRect(bw - t, t, t, bh - t * 2); }
+
+    rect(0, 0, bw, 2, H.frame); rect(0, 0, Math.round((bw * p.xp) / p.xpNeed), 2, H.xp);
+
+    // 쉴드 / HP / 레벨
+    const bx = big ? 6 : 4, barW = big ? 96 : 62, y0 = big ? 8 : 6;
+    meter(bx, y0, barW, 3, p.shield / p.maxShield, H.sh);
+    meter(bx, y0 + 6, barW, big ? 6 : 5, p.hp / p.maxHp, H.hp);
+    T('HP ' + Math.ceil(p.hp), bx + barW + 4, y0 + (big ? 2 : 1), { font: Fs });
+    const ly = y0 + (big ? 16 : 14);
+    const lw = T('LV ' + p.level, bx, ly, { color: H.acc });
+    T('격추 ' + p.kills, bx + lw + 6, ly + (big ? 2 : 0), { font: Fs, color: H.dim });
+
+    // 목표 / 보스
+    if (G.boss) {
+      const w = Math.round(bw * 0.42);
+      T('모체', cx, big ? 6 : 5, { align: 'center', color: H.acc });
+      meter(cx - (w >> 1), (big ? 6 : 5) + lineH(F) + 2, w, big ? 5 : 4, G.boss.hp / G.boss.maxHp, G.boss.hp < G.boss.maxHp * 0.5 ? st.pal.X : st.pal.N);
+    } else if (G.test) {
+      T('테스트 모드', cx, big ? 6 : 5, { align: 'center', color: H.acc });
+    } else {
+      const done = G.hivesTotal - G.hivesLeft;
+      T(G.hivesLeft > 0 ? '둥지 파괴 ' + done + ' / ' + G.hivesTotal : '모체 접근 중', cx, big ? 6 : 5, { align: 'center', color: H.acc });
+      T(mmss(G.t), cx, (big ? 6 : 5) + lineH(F) + 1, { align: 'center', font: Fs, color: H.dim });
+    }
+
+    // 롤 / 속도 / 부스터, 그 위에 켜 둔 보조 기능
+    const P = C.player, lh = lineH(Fs), my = bh - lh * 3 - 5, mxb = bx + 36;
+    T('롤', bx, my, { font: Fs, color: H.dim });
+    meter(mxb, my + 4, 40, 3, 1 - Math.max(0, p.rollCd) / (P.rollCd * p.mods.rollCd), H.sh);
+    T('속도', bx, my + lh, { font: Fs, color: H.dim });
+    meter(mxb, my + lh + 4, 40, 3, p.spd / (P.speed * P.boostMul), p.boosting ? '#ffffff' : H.sh);
+    T('부스터', bx, my + lh * 2, { font: Fs, color: p.boostOut ? st.pal.X : H.dim });
+    meter(mxb, my + lh * 2 + 4, 40, 3, p.boost / P.boostMax, p.boostOut ? (Math.sin(G.t * 14) > 0 ? st.pal.X : st.pal.x) : H.acc);
+    let ny = my - lh - 3;
+    const note = (str, col) => { T(str, bx, ny, { font: Fs, color: col }); ny -= lh; };
+    if (G.opt.bombAssist && G.equipped('bomb')) note('폭탄 자동 조준 켬', '#ffb27a');
+    if (G.opt.gunAssist) note('기관포 자동 조준 켬', '#fff3b0');
+    if (G.device === 'pad' && G.padAimName) note('조준 방식 Y: ' + G.padAimName(), H.dim);
+
+    // 스킬 4칸
+    const Z = big ? 24 : 18, gap = big ? 5 : 3, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - (big ? 8 : 6), keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : ['Q', 'E', 'F', 'C'];
+    const ms = G.loadout.indexOf('missile');
+    for (let i = 0; i < n; i++) {
+      const id = G.loadout[i], cd = G.skillCd(id), col = st.mono ? H.hp : G.SKILLS[id].color, x = x0 + i * (Z + gap);
+      const hot = p.counterT > 0 && (i === ms || ms < 0) && Math.sin(now * 20) > 0;
+      box(x, sy, Z, Z, H.panel, hot ? '#ffffff' : cd.ready ? col : H.frame);
+      if (cd.ready && !hot) { rect(x - 1, sy - 1, 1, 1, H.frame); rect(x + Z, sy - 1, 1, 1, H.frame); rect(x - 1, sy + Z, 1, 1, H.frame); rect(x + Z, sy + Z, 1, 1, H.frame); }   // 모서리 한 점씩 깎기
+      ctx.drawImage(iconCv(rt, id, cd.ready ? col : H.dim), x + ((Z - 14) >> 1), sy + ((Z - 14) >> 1));
+      if (cd.frac > 0.001) { ctx.fillStyle = checker(H.frame); const hgt = Math.round(Z * Math.min(1, cd.frac)); ctx.fillRect(x, sy, Z, hgt); ctx.globalAlpha = 0.45; rect(x, sy, Z, hgt, H.frame); ctx.globalAlpha = 1; }
+      if (cd.charging) { const hgt = Math.round(Z * cd.charge); ctx.fillStyle = checker(cd.charge >= 1 ? '#ffffff' : col); ctx.fillRect(x, sy + Z - hgt, Z, hgt); }
+      if (cd.max !== undefined && cd.count < cd.max) rect(x, sy + Z - 1, Math.round(Z * cd.next), 1, col);
+      if (cd.max !== undefined) T(String(cd.count), x + Z - 1, sy + Z - lineH(Fs) + 1, { font: Fs, align: 'right', color: cd.count > 0 ? H.ink : st.pal.X });
+      else if (!cd.ready && cd.pct) T(cd.pct, x + (Z >> 1), sy + ((Z - lineH(Fs)) >> 1), { font: Fs, align: 'center' });
+      T(keys[i], x + (Z >> 1), sy - lineH(Fs), { font: Fs, align: 'center', color: cd.ready ? col : H.dim });
+    }
+
+    // 미니맵
+    const mm = big ? 56 : 40, mx = bw - mm - (big ? 6 : 4), mmy = bh - mm - (big ? 6 : 4), kk = mm / C.world.size;
+    box(mx, mmy, mm, mm, H.panel, H.frame);
+    ctx.drawImage(minimapCv(rt, mm), mx, mmy);
+    for (const e of G.enemies) {
+      if (e.dead) continue;
+      if (e.type === 'hive') { rect(mx + Math.round(e.x * kk) - 1, mmy + Math.round(e.y * kk) - 1, 3, 3, H.frame); rect(mx + Math.round(e.x * kk), mmy + Math.round(e.y * kk), 2, 2, st.pal.N); }
+      else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) rect(mx + Math.round(Math.max(0, Math.min(C.world.size, e.x)) * kk) - 1, mmy + Math.round(Math.max(0, Math.min(C.world.size, e.y)) * kk) - 1, 3, 3, st.pal.X);
+    }
+    const ppx = mx + Math.round(Math.max(0, Math.min(C.world.size, p.x)) * kk), ppy = mmy + Math.round(Math.max(0, Math.min(C.world.size, p.y)) * kk);
+    rect(ppx - 1, ppy - 1, 3, 3, H.frame); rect(ppx, ppy, 1, 1, '#ffffff');
+    rect(ppx + Math.round(Math.cos(p.a) * 2), ppy + Math.round(Math.sin(p.a) * 2), 1, 1, '#ffffff');
+
+    // 화면 밖 목표
+    const mg = big ? 14 : 10, cy = bh >> 1;
+    let nearHive = null, nh = 1e9;
+    for (const e of G.enemies) if (!e.dead && e.type === 'hive') { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < nh) { nh = d; nearHive = e; } }
+    for (const e of G.enemies) {
+      if (e.dead || (e.type !== 'hive' && e.type !== 'boss')) continue;
+      const sx = X(e.x), sy2 = Y(e.y);
+      if (sx > mg && sx < bw - mg && sy2 > mg && sy2 < bh - mg) continue;
+      const top = mg + (G.boss ? (big ? 40 : 32) : (big ? 34 : 28)), bot = mg + (big ? 40 : 30);   // 위·아래 HUD 를 피함
+      const dx = sx - cx, dy = sy2 - cy, k = Math.min((cx - mg) / Math.abs(dx || 1e-6), (dy < 0 ? cy - top : cy - bot) / Math.abs(dy || 1e-6));
+      const x = Math.round(cx + dx * k), y = Math.round(cy + dy * k), a = Math.atan2(dy, dx);
+      blit(rot(chevCv(rt, e.type === 'boss' ? st.pal.X : st.pal.N), a + Math.PI / 2, 16), x, y);
+      if (e === nearHive || e.type === 'boss') T(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10), Math.round(x - Math.cos(a) * (big ? 15 : 12)), Math.round(y - Math.sin(a) * (big ? 13 : 10)) - (lineH(Fs) >> 1), { font: Fs, align: 'center' });
+    }
+
+    if (p.counterT > 0) T((ms >= 0 ? keys[ms] : '스킬 버튼') + ' — 반격 3연발', cx, cy + (big ? 34 : 24), { align: 'center', color: Math.sin(now * 16) > 0 ? '#ffffff' : H.acc });
+    if (G.outside) T('작전 구역 이탈 — 자동 복귀 중', cx, cy - (big ? 44 : 32), { align: 'center', color: st.pal.X });
+    if (G.msg) {
+      const sc = textW(G.msg.s, F) * 2 < bw - 12 ? 2 : 1;
+      if (G.msg.t > 0.25 || (Math.floor(now * 20) & 1)) T(G.msg.s, cx, Math.round(bh * 0.2), { align: 'center', scale: sc });
+    }
+  }
+
+  // ---------------------------------------------------------------- 한 프레임
+  R.draw = function (c) {
+    ctx = c; rt = RT; st = ST; sp = RT.sp; S = ST.S; bw = c.canvas.width; bh = c.canvas.height; now = performance.now() / 1000;
+    if (RT.seed !== W.seed) { RT.chunks.clear(); RT.mm = null; RT.seed = W.seed; }   // 지형이 바뀌면 다시 그림
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+    if (!G.player) return;
+    const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
+    ox = Math.round(G.cam.x / S) - (bw >> 1) + Math.round((Math.random() - 0.5) * sh);
+    oy = Math.round(G.cam.y / S) - (bh >> 1) + Math.round((Math.random() - 0.5) * sh);
+    terrain(); ground(); sights(); air(); markers();
+    if (G.state !== 'dead') player();
+    shots(); fx();
+    if (G.state !== 'title' && G.state !== 'loadout') hud();
+  };
+
+  // ---------------------------------------------------------------- 화면 크기
+  // 캔버스 자체가 저해상도 점 화면입니다. 화면에는 정수배로만 키워 점 크기가 고르게 보입니다.
+  R.resize = function (cv) {
+    const dpr = window.devicePixelRatio || 1, panel = document.body.classList.contains('testing') ? 280 : 0;
+    const cssW = Math.max(240, window.innerWidth - panel), cssH = Math.max(160, window.innerHeight);
+    const zoom = Math.min((cssH * dpr) / C.view.height, (cssW * dpr) / 1040);   // 도형 화면 때와 같은 기준 확대율
+    const kd = Math.max(1, Math.round(zoom * ST.S));                           // 점 하나 = 화면 픽셀 kd 개
+    const w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd);
+    cv.width = w; cv.height = h;
+    cv.style.width = (w * kd) / dpr + 'px'; cv.style.height = (h * kd) / dpr + 'px';
+    G.view = { w: (w * kd) / dpr, h: (h * kd) / dpr, dpr: 1, zoom: kd / dpr / ST.S };
+  };
+
+  // ---------------------------------------------------------------- 기체 선택 ([ ] 키)
+  let skinIx = 0, skinMsgAt = -1e9;
+  try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  R.skinCount = ST.ships.length;
+  R.skinIndex = () => skinIx;
+  R.skinName = () => ST.ships[skinIx].name;
+  R.cycleSkin = function (d) {
+    skinIx = (skinIx + d + ST.ships.length) % ST.ships.length;
+    skinMsgAt = performance.now();
+    try { localStorage.setItem('ace.ship', String(skinIx)); } catch (e) { /* 저장 안 되는 환경 */ }
+  };
+
+  // ---------------------------------------------------------------- 메뉴 화면용 아이콘 (스킬·카드)
+  const urls = {};
+  function iconImg(id, col) {
+    const key = id + col;
+    if (!urls[key]) urls[key] = iconCv(RT, id, col).toDataURL();
+    return '<img class="pxi" alt="" src="' + urls[key] + '">';
+  }
+  const CARD_ICON = {
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
+    empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
+    turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
+  };
+  const TAG_COL = { '수동': '#ffd43b', '자동': '#5ef2ff', '기체': '#8cf5a0' };
+  G.iconImg = iconImg;
+  G.cardIcon = (card) => iconImg(CARD_ICON[card.id] || 'hull', TAG_COL[card.tag] || '#ffffff');
+
+  // 픽셀 글꼴(갈무리)이 도착하면 글자를 다시 찍음. 못 받으면 일반 글꼴을 점으로 바꿔 씀
+  try {
+    document.fonts.addEventListener('loadingdone', PX.fontsChanged);
+    Promise.all([document.fonts.load('12px Galmuri11', '가A1'), document.fonts.load('10px Galmuri9', '가A1')]).then(PX.fontsChanged, PX.fontsChanged);
+  } catch (e) { /* 글꼴 API 없는 환경 */ }
+})();
+
+</script>
+<script>
+// 입력, 화면 크기, 메인 루프, 오버레이(시작/레벨업/결과) 화면
+(function () {
+  'use strict';
+  const G = window.G, R = window.R, C = window.CFG;
+  const cv = document.getElementById('game'), ctx = cv.getContext('2d'), ov = document.getElementById('overlay');
+  const I = G.input;
+
+  function resize() { R.resize(cv); }   // 저해상도 점 화면 크기는 render.js 가 정함 (테스트 모드에서는 오른쪽 패널만큼 좁아짐)
+  window.addEventListener('resize', resize);
+
+  // ---------------------------------------------------------------- 입력
+  // 마우스 커서가 방향을 맡습니다 (기수가 커서 쪽으로 돎). 커서가 캔버스를 벗어나면 선회 없음
+  cv.addEventListener('mousemove', (e) => {
+    const r = cv.getBoundingClientRect();
+    G.mouse.sx = (e.clientX - r.left) * G.view.dpr; G.mouse.sy = (e.clientY - r.top) * G.view.dpr; G.mouse.has = true;
+  });
+  cv.addEventListener('mouseleave', () => { G.mouse.has = false; });
+  // 게임이 다른 페이지 안(iframe)에 들어 있으면 클릭해야 키보드 입력이 게임으로 옵니다.
+  // 클릭의 기본 동작(포커스 이동)을 막지 않고, 캔버스에 직접 포커스를 줍니다.
+  function focusGame() {
+    try { window.focus(); cv.focus({ preventScroll: true }); } catch (err) { /* 무시 */ }
+  }
+  G.focusGame = focusGame;
+  cv.addEventListener('mousedown', (e) => {
+    focusGame();
+    // 좌클릭 = 1번 칸(Q), 우클릭 = 2번 칸(E). 기관포가 자동이 아니면 좌클릭은 기관포
+    if (e.button === 0) { if (C.gun.auto) G.skillDown(0); else I.gun = true; }
+    if (e.button === 2) G.skillDown(1);
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) { I.gun = false; G.skillUp(0); }
+    if (e.button === 2) G.skillUp(1);
+  });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.up = I.down = I.left = I.right = false; G.skillReleaseAll(); });
+
+  function setKey(code, down) {
+    switch (code) {
+      case 'KeyW': case 'ArrowUp': I.up = down; return true;
+      case 'KeyA': case 'ArrowLeft': I.left = down; return true;
+      case 'KeyS': case 'ArrowDown': I.down = down; return true;
+      case 'KeyD': case 'ArrowRight': I.right = down; return true;
+      case 'ShiftLeft': case 'ShiftRight': I.boost = down; return true;
+      case 'KeyJ': I.gun = down; return true;
+    }
+    return false;
+  }
+  // 수동 스킬 4칸: Q(L) / E(K) / F / C
+  const SLOT_OF = { KeyQ: 0, KeyL: 0, KeyE: 1, KeyK: 1, KeyF: 2, KeyC: 3 };
+
+  window.addEventListener('keydown', (e) => {
+    if (setKey(e.code, true)) { e.preventDefault(); return; }
+    if (e.repeat) return;
+    if (G.state === 'loadout') { loadoutKey(e.code); return; }
+    if (SLOT_OF[e.code] !== undefined) { G.skillDown(SLOT_OF[e.code]); return; }
+    switch (e.code) {
+      case 'Space': e.preventDefault(); G.roll(); break;
+      case 'KeyG': G.toggleOpt('gunAssist'); break;
+      case 'KeyB': G.toggleOpt('bombAssist'); break;
+      case 'KeyM': G.toggleSound(); break;
+      case 'BracketLeft': R.cycleSkin(-1); break;
+      case 'BracketRight': R.cycleSkin(1); break;
+      case 'Digit1': case 'Numpad1': G.choose(0); break;
+      case 'Digit2': case 'Numpad2': G.choose(1); break;
+      case 'Digit3': case 'Numpad3': G.choose(2); break;
+      case 'Enter': if (G.state === 'title') G.openLoadout(); break;
+      case 'KeyT':
+        if (G.state === 'title') G.startTest();
+        else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
+        break;
+      case 'KeyR':
+        if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.openLoadout(); }
+        break;
+      case 'KeyP': case 'Escape':
+        if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
+        else if (G.state === 'paused') G.state = 'playing';
+        break;
+    }
+  });
+  window.addEventListener('keyup', (e) => { setKey(e.code, false); if (SLOT_OF[e.code] !== undefined) G.skillUp(SLOT_OF[e.code]); });
+
+  // 출격 전 장착 화면 키: 1~4 로 칸 바꾸기, Enter 출격, Esc 뒤로
+  function loadoutKey(code) {
+    const n = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3 }[code];
+    if (n !== undefined) G.selectSlot(n);
+    else if (code === 'Enter') G.start();
+    else if (code === 'Escape') G.state = 'title';
+  }
+  G.openLoadout = function () { G.test = null; G.loadoutSel = 0; G.state = 'loadout'; G.choiceVer++; };
+
+  // ---------------------------------------------------------------- 오버레이
+  const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+
+  function stats() {
+    const p = G.player;
+    return '<div class="stats">' +
+      '<span>시간 <b>' + mmss(G.t) + '</b></span>' +
+      '<span>레벨 <b>' + p.level + '</b></span>' +
+      '<span>격추 <b>' + p.kills + '</b></span>' +
+      '<span>저스트 회피 <b>' + p.perfects + '</b></span>' +
+      '<span>둥지 <b>' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal + '</b></span></div>';
+  }
+
+  // 패드 인식 상태 안내
+  function padNote() {
+    if (G.padSeen) return '<br><b class="good">패드 연결됨</b>';
+    if (G.padBlocked) return '<br><b class="bad">이 화면에서는 브라우저가 패드 입력을 막고 있습니다. 게임 파일(AceSurvivors_v2.html)을 내려받아 직접 열어 주세요.</b>';
+    return '<br><span class="hint">패드가 안 잡히면 이 화면을 한 번 클릭한 뒤 패드 버튼을 아무거나 눌러 주세요.</span>';
+  }
+
+  const screens = {
+    title: () =>
+      '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 스테이지 1 · 픽셀 화면</p>' +
+      '<p class="goal">둥지 5개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
+      '<table class="keys">' +
+      '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
+      '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
+      '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
+      '<tr><th>수동 스킬 4칸</th><td>Q·좌클릭 / E·우클릭 / F / C (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움</td></tr>' +
+      '<tr><th>폭탄 조준</th><td>B 키로 폭탄 자동 조준(조준점 근처 적 위로 낙하) 켜기/끄기</td></tr>' +
+      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 미사일 버튼으로 무료 3연발 반격</td></tr>' +
+      '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
+      '<tr><th>기체 모양</th><td>[ 또는 ] — 쐐기형 우주정 / 쌍발 전투기 (성능은 같음)</td></tr>' +
+      '<tr><th>일시정지 · 소리</th><td>P 일시정지 · M 소리 켜기/끄기 (임시 합성음)</td></tr>' +
+      '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐) · Y 조준 방식 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
+      padNote() + '</td></tr></table>' +
+      '<div class="btns"><button class="btn" data-act="loadout">출격 (Enter · A)</button>' +
+      '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
+      '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
+    loadout: () => {
+      const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'], sel = G.loadoutSel;
+      return '<div class="panel wide"><h2>스킬 장착</h2><p class="goal"><b>1.</b> 위에서 칸을 고르고 &nbsp;<b>2.</b> 아래에서 넣을 스킬을 고르세요.' +
+        ' 다른 칸에 있던 스킬을 넣으면 두 칸이 서로 바뀝니다.<br>레벨업 카드에는 장착한 스킬의 강화만 나옵니다.</p>' +
+        '<div class="slots">' + G.loadout.map((id, i) => {
+          const S = G.SKILLS[id];
+          return '<button class="slot' + (i === sel ? ' sel' : '') + '" data-slot="' + i + '" style="--c:' + S.color + '">' +
+            '<span class="key">' + keys[i] + '</span>' + G.iconImg(id, S.color) + '<strong>' + S.name + '</strong>' +
+            (i === sel ? '<span class="here">▼ 여기에 넣을 스킬을 고르세요</span>' : '<span class="next">이 칸 고르기</span>') + '</button>';
+        }).join('') + '</div>' +
+        '<div class="skills">' + G.SKILL_IDS.map((id) => {
+          const S = G.SKILLS[id], at = G.loadout.indexOf(id);
+          return '<button class="skill' + (at === sel ? ' cur' : '') + '" data-skill="' + id + '" style="--c:' + S.color + '">' +
+            G.iconImg(id, S.color) + '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
+            '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
+        }).join('') + '</div>' +
+        '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
+        '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
+    },
+    levelup: () => {
+      const p = G.player;
+      return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
+        G.choices.map((c, i) => {
+          const lv = p.cards[c.id] || 0;
+          return '<button class="card tag-' + c.tag + '" data-card="' + i + '">' +
+            '<span class="num">' + (i + 1) + '</span><span class="tag">' + c.tag + '</span>' +
+            G.cardIcon(c) + '<strong>' + c.name + '</strong><em>' + c.desc + '</em>' +
+            '<span class="lv">' + (lv === 0 ? '신규' : 'Lv ' + lv + ' → ' + (lv + 1)) + '</span></button>';
+        }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3 · 패드는 ← → 로 고르고 A</p></div>';
+    },
+    paused: () => {
+      const cards = G.cardSummary();
+      return '<div class="panel"><h2>일시정지' + (G.test ? ' · 테스트 모드' : '') + '</h2>' +
+        (G.pauseWhy === 'focus' ? '<p class="goal">키보드 입력이 게임 밖으로 나갔습니다.<br>빈 곳을 클릭하거나 계속하기를 누르면 이어집니다.</p>' : '') +
+        (!G.test ? '<p class="cardsum">' + (cards ? '지금 카드: ' + cards : '아직 고른 카드가 없습니다') + '</p>' : '') +
+        '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button>' +
+        (!G.test ? '<button class="btn alt" data-act="test-carry">테스트 모드로 — 지금 카드 그대로 (T)</button>' : '') +
+        '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
+    },
+    dead: () => G.test
+      ? '<div class="panel"><h2 class="bad">격추됨</h2><p class="goal">테스트 모드에서 무적을 꺼 둔 상태였습니다.</p>' +
+        '<button class="btn" data-act="test">테스트 다시 시작 (R)</button></div>'
+      : '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + resultButtons('다시 출격'),
+    clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + resultButtons('다시 하기')
+  };
+
+  // 결과 화면 버튼: 다시 하기 + 이 카드로 테스트 + 시작 화면
+  function resultButtons(again) {
+    const cards = G.cardSummary();
+    return (cards ? '<p class="cardsum">카드: ' + cards + '</p>' : '') +
+      '<div class="btns col"><button class="btn" data-act="loadout">' + again + ' (R)</button>' +
+      (cards ? '<button class="btn alt" data-act="test-carry">이 카드 구성으로 테스트 (T)</button>' : '') +
+      '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
+  }
+
+  ov.addEventListener('click', (e) => {
+    focusGame();
+    if (e.target.closest('button')) G.sfx('ui');
+    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill]');
+    const act = t && t.dataset.act;
+    if (act === 'start') G.start();
+    else if (act === 'loadout') G.openLoadout();
+    else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
+    else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
+    else if (act === 'test') G.startTest();
+    else if (act === 'test-carry') G.testFromGame();
+    else if (act === 'title') G.exitTest();
+    else if (act === 'resume') { if (G.state === 'paused') G.state = 'playing'; }
+    else if (t && t.dataset.card !== undefined) G.choose(Number(t.dataset.card));
+    else if (G.state === 'paused') G.state = 'playing';   // 일시정지 화면은 빈 곳을 눌러도 계속
+  });
+
+  let shown = '';
+  function syncOverlay() {
+    const key = G.state + ':' + G.choiceVer + ':' + (G.state === 'paused' ? G.pauseWhy : '');
+    if (key === shown) return;
+    shown = key;
+    const make = screens[G.state];
+    ov.innerHTML = make ? make() : '';
+    ov.className = make ? 'on' : '';
+    if (make) I.gun = I.bomb = false;
+  }
+
+  // ---------------------------------------------------------------- 루프
+  // 테스트용: 실시간을 기다리지 않고 n프레임 진행
+  G.step = (n, dt) => { for (let i = 0; i < n; i++) { G.updateCamera(dt); G.update(dt); } };
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    // 키보드 포커스를 잃으면(채팅창 등) 조작 불능 상태로 맞지 않도록 자동 일시정지
+    // (패드로 할 때는 키보드 포커스와 상관없으므로 멈추지 않음)
+    if (G.state === 'playing' && G.device !== 'pad' && !document.hasFocus()) { G.state = 'paused'; G.pauseWhy = 'focus'; }
+    if (G.pollPad) G.pollPad(dt);
+    G.updateCamera(dt);
+    G.update(dt);
+    R.draw(ctx);
+    syncOverlay();
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  G.reset();
+  requestAnimationFrame(frame);
+})();
+
+</script>
+<script>
+// 테스트 모드 오른쪽 패널: 설정 토글, 적 소환, 카드 레벨 조절, 기술별 초당 피해량
+(function () {
+  'use strict';
+  const G = window.G, Cards = window.Cards;
+  const panel = document.getElementById('testpanel');
+
+  const TOGGLES = [
+    ['god', '무적', '맞아도 피해 없음'],
+    ['freeze', '적 정지', '적이 움직이지도 쏘지도 않음'],
+    ['immortal', '적 불사', '허수아비: 맞아도 죽지 않고 피해만 기록'],
+    ['spawner', '적 자동 생성', '일반 게임처럼 공중 적이 계속 몰려옴'],
+    ['xp', '경험치 획득', '켜면 적을 잡을 때 레벨업 카드가 뜸'],
+    ['infMsl', '스킬 무한', '미사일·EMP 게이지·플레어가 줄지 않고 레이저 냉각 없음'],
+    ['infBoost', '부스터 무한', '부스터 연료가 줄지 않음']
+  ];
+  const SPAWNS = [
+    ['swarm', 1, '돌진형'], ['swarm', 5, '돌진형 ×5'],
+    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'],
+    ['turret', 1, '포대'], ['turret', 3, '포대 ×3'],
+    ['sam', 1, '지대공'], ['hive', 1, '둥지'],
+    ['boss', 1, '보스 (모체)']
+  ];
+  const TAGS = ['수동', '자동', '기체'];
+
+  function build() {
+    let h = '<div class="tp-head"><b>테스트 모드</b><button data-tp="exit">나가기</button></div>';
+
+    h += '<section><h4>설정</h4><div class="tp-grid">';
+    for (const [k, name, tip] of TOGGLES) h += '<button class="tog" data-tog="' + k + '" title="' + tip + '">' + name + '</button>';
+    h += '<button class="tog" data-opt="gunAssist" title="기수 좌우 10도 안의 공중 적을 기관포가 자동으로 겨냥 (G 키)">기관포 자동 조준</button>';
+    h += '<button class="tog" data-opt="bombAssist" title="조준점 반경 130 안의 지상 적 위로 폭탄이 자동으로 떨어짐 (B 키)">폭탄 자동 조준</button>';
+    h += '</div></section>';
+
+    h += '<section><h4>장착 스킬 <small>누를 때마다 바뀜</small></h4><div class="tp-grid">';
+    for (let i = 0; i < 4; i++) h += '<button data-slot="' + i + '"></button>';
+    h += '</div></section>';
+
+    h += '<section><h4>적 소환 <small>기수 앞에 나타남</small></h4><div class="tp-grid">';
+    for (const [type, n, name] of SPAWNS) h += '<button data-spawn="' + type + '" data-n="' + n + '">' + name + '</button>';
+    h += '</div><div class="tp-row"><button data-tp="clear">적·탄 모두 삭제</button><button data-tp="levelup">레벨업 카드 3택</button></div></section>';
+
+    h += '<section><h4>초당 피해량 <small>최근 5초, 기술별</small></h4><div id="tp-dps"></div>' +
+      '<div class="tp-row"><button data-tp="meter">측정 다시 시작</button></div></section>';
+
+    h += '<section><h4>카드 <small>누르면 바로 적용</small></h4>' +
+      '<div class="tp-row"><button data-tp="maxall">전부 최대</button><button data-tp="resetall">전부 0</button></div>';
+    for (const tag of TAGS) {
+      h += '<div class="tp-tag tag-' + tag + '">' + tag + '</div>';
+      for (const d of Cards.defs.filter((x) => x.tag === tag)) {
+        h += '<div class="tp-card" data-row="' + d.id + '"><span class="nm">' + d.name + '<small>' + d.desc + '</small></span>' +
+          '<button data-dec="' + d.id + '" title="레벨 -1">−</button><span class="lv" data-lv="' + d.id + '"></span>' +
+          '<button data-inc="' + d.id + '" title="레벨 +1">+</button></div>';
+      }
+    }
+    h += '</section>';
+    panel.innerHTML = h;
+  }
+
+  panel.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !G.test) return;
+    const ds = b.dataset, cards = G.player.cards;
+    if (ds.tog) G.test[ds.tog] = !G.test[ds.tog];
+    else if (ds.opt) G.toggleOpt(ds.opt);
+    else if (ds.slot !== undefined) { G.skillReleaseAll(); G.cycleSlot(Number(ds.slot), 1); }
+    else if (ds.spawn) G.testSpawn(ds.spawn, Number(ds.n));
+    else if (ds.inc) G.testSetCard(ds.inc, (cards[ds.inc] || 0) + 1);
+    else if (ds.dec) G.testSetCard(ds.dec, (cards[ds.dec] || 0) - 1);
+    else if (ds.tp === 'clear') G.testClear();
+    else if (ds.tp === 'levelup') G.testLevelUp();
+    else if (ds.tp === 'meter') G.testResetMeter();
+    else if (ds.tp === 'maxall') G.testAllCards(true);
+    else if (ds.tp === 'resetall') G.testAllCards(false);
+    else if (ds.tp === 'exit') { G.exitTest(); sync(); return; }
+    sync();
+    // 버튼에 포커스가 남으면 Space(롤)가 버튼을 다시 누르므로, 키보드를 게임으로 돌려줌
+    if (G.focusGame) G.focusGame();
+  });
+
+  function syncDps() {
+    const el = document.getElementById('tp-dps'), rows = G.testDps();
+    if (!rows.length) { el.innerHTML = '<p class="muted">적을 불러내고 공격하면 여기에 기술별 피해량이 나옵니다. 오래 재려면 "적 불사"와 "적 정지"를 켜세요.</p>'; return; }
+    const top = rows[0].dps || 1;
+    let total = 0, h = '';
+    for (const r of rows) {
+      total += r.dps;
+      h += '<div class="tp-dps"><span>' + r.src + '</span><i style="width:' + Math.max(2, (r.dps / top) * 100) + '%"></i><b>' + r.dps.toFixed(1) + '</b></div>';
+    }
+    el.innerHTML = '<div class="tp-total">합계 <b>' + total.toFixed(1) + '</b> / 초</div>' + h;
+  }
+
+  function sync() {
+    const on = !!G.test && G.state !== 'title';
+    if (on !== document.body.classList.contains('testing')) {
+      document.body.classList.toggle('testing', on);
+      window.dispatchEvent(new Event('resize'));
+    }
+    if (!on) return;
+    for (const b of panel.querySelectorAll('[data-tog]')) b.classList.toggle('on', !!G.test[b.dataset.tog]);
+    for (const b of panel.querySelectorAll('[data-opt]')) b.classList.toggle('on', !!G.opt[b.dataset.opt]);
+    const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
+    for (const b of panel.querySelectorAll('[data-slot]')) {
+      const i = Number(b.dataset.slot), txt = keys[i] + ' · ' + G.SKILLS[G.loadout[i]].short;
+      if (b.textContent !== txt) b.textContent = txt;
+    }
+    for (const s of panel.querySelectorAll('[data-lv]')) {
+      const d = Cards.defs.find((x) => x.id === s.dataset.lv), n = G.player.cards[d.id] || 0;
+      s.textContent = n + '/' + d.max;
+      s.parentElement.classList.toggle('has', n > 0);
+    }
+    syncDps();
+  }
+
+  build();
+  setInterval(sync, 250);
+  G.syncTestPanel = sync;
+})();
+
+</script>
+<script>
+// 엑스박스 게임패드 (브라우저 Gamepad API, 표준 배치)
+// 전투: 왼쪽 스틱 이동 · 오른쪽 스틱 기수 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐)
+// 메뉴: ≡ 일시정지 · ⧉ 테스트 모드 · 방향 패드/왼쪽 스틱으로 버튼 고르기 · A 확인 · B 뒤로
+// 전투 중 방향 패드: ← → 기체 디자인 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준
+// 키보드·마우스와 패드 중 마지막에 만진 쪽이 G.device ('kbm' | 'pad') 가 됩니다.
+(function () {
+  'use strict';
+  const G = window.G, R = window.R, C = window.CFG;
+  const I = G.input;
+  const cv = document.getElementById('game'), ov = document.getElementById('overlay');
+
+  // 표준 배치 버튼 번호
+  const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+  const SLOT_BTN = [6, 7, 4, 5];   // 스킬 칸 0~3 = LT, RT, LB, RB
+  const DEAD_MOVE = 0.2, DEAD_AIM = 0.2, TRIG = 0.5, NAV = 0.6;
+
+  G.device = 'kbm';
+  // 오른쪽 스틱 조준 방식 (Y 버튼으로 바꿈, 저장됨)
+  //  cursor:   스틱이 보이지 않는 커서를 움직이고 기수가 그 커서를 따라감. 살짝 밀면 조금만 돎 (마우스와 같은 느낌)
+  //  turn:     스틱을 좌우로 민 만큼의 속도로 기수가 돎. 놓으면 그 자리에서 멈춤
+  //  absolute: 스틱이 가리키는 방향으로 기수가 끝까지 돎 (일반적인 트윈스틱)
+  const AIM_MODES = ['cursor', 'turn', 'absolute'];
+  const AIM_NAMES = { cursor: '커서 이동', turn: '좌우 회전', absolute: '스틱 방향' };
+  G.padAimMode = 'cursor';
+  try { const v = localStorage.getItem('ace.padAim'); if (AIM_MODES.includes(v)) G.padAimMode = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.padAimName = () => AIM_NAMES[G.padAimMode];
+  const CUR_SPEED = 1200, CUR_MAX = 420, CUR_MIN = 60;   // 커서 이동: 최고 속도(초당), 기체에서 최대·최소 거리
+  let cur = null;   // 커서 방식에서 기체 기준 커서 위치
+  let l3Boost = false;   // L3 로 켠 부스터: 이동을 멈추거나, 연료가 바닥나거나, L3 를 다시 누르면 꺼짐
+  // 브라우저가 이 페이지(다른 페이지 안에 든 iframe 등)에 패드 입력을 막았는지
+  G.padBlocked = (function () {
+    try {
+      const pol = document.permissionsPolicy || document.featurePolicy;
+      if (pol && pol.allowsFeature && !pol.allowsFeature('gamepad')) return true;
+      if (navigator.getGamepads) navigator.getGamepads();
+      return !navigator.getGamepads;
+    } catch (e) { return true; }
+  })();
+  G.padSeen = false;   // 이 페이지에서 패드를 한 번이라도 인식했는지
+  let prev = [], aimDir = null, navT = 0, navIx = 0, navFirst = null, navState = null, navCount = 0, pulseT = 0;
+
+  // 스틱 값에서 중앙 데드존을 빼고 0~1 로 다시 펼침
+  function stick(x, y, dead) {
+    const l = Math.hypot(x, y);
+    if (l < dead) return null;
+    const k = Math.min(1, (l - dead) / (1 - dead)) / l;
+    return { x: x * k, y: y * k, l: Math.min(1, (l - dead) / (1 - dead)) };
+  }
+
+  function getPad() {
+    let pads;
+    try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return null; }   // 다른 페이지 안(iframe)에서 막혀 있을 수 있음
+    for (const p of pads || []) if (p && p.connected) return p;
+    return null;
+  }
+
+  function setDevice(d) {
+    if (G.device === d) return;
+    G.device = d;
+    cv.style.cursor = d === 'pad' ? 'none' : '';
+    if (d === 'kbm') {
+      I.move = null; I.aim = null; I.boost = false; I.bomb = false;
+    } else {
+      aimDir = G.player ? { x: Math.cos(G.player.a), y: Math.sin(G.player.a) } : { x: 1, y: 0 };
+      cur = null;
+    }
+  }
+  // 키보드·마우스를 만지면 그쪽으로 돌아감
+  window.addEventListener('keydown', () => setDevice('kbm'), true);
+  cv.addEventListener('mousemove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) setDevice('kbm'); });
+  cv.addEventListener('mousedown', () => setDevice('kbm'));
+
+  // 진동 (지원하는 브라우저·패드에서만)
+  G.rumble = function (strong, weak, ms) {
+    if (G.device !== 'pad') return;
+    const p = getPad(), act = p && p.vibrationActuator;
+    if (!act || !act.playEffect) return;
+    try { act.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { /* 무시 */ }
+  };
+
+  // ---------------------------------------------------------------- 메뉴 (오버레이 버튼 고르기)
+  function navButtons() { return Array.from(ov.querySelectorAll('button')); }
+  function markNav() {
+    const bs = navButtons();
+    if (!bs.length) return bs;
+    // 다른 화면으로 바뀌면 첫 버튼부터. 같은 화면이 다시 그려진 것(장착 화면에서 스킬을 넣은 뒤 등)이면 자리 유지
+    if (bs[0] !== navFirst) { if (G.state !== navState || bs.length !== navCount) navIx = 0; navFirst = bs[0]; navState = G.state; navCount = bs.length; }
+    navIx = Math.max(0, Math.min(bs.length - 1, navIx));
+    bs.forEach((b, i) => b.classList.toggle('padsel', G.device === 'pad' && i === navIx));
+    return bs;
+  }
+  // 방향 고르기: 누른 방향에 있는 버튼 중 가장 가까운 것으로 (화면 배치 기준)
+  function navMove(dx, dy) {
+    const bs = markNav();
+    if (!bs.length) return;
+    const r0 = bs[navIx].getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+    let best = -1, bd = Infinity;
+    bs.forEach((b, i) => {
+      if (i === navIx) return;
+      const r = b.getBoundingClientRect(), x = r.left + r.width / 2 - cx, y = r.top + r.height / 2 - cy;
+      const along = x * dx + y * dy, side = Math.abs(x * dy - y * dx);
+      if (along <= 4) return;
+      const score = along + side * 2.5;
+      if (score < bd) { bd = score; best = i; }
+    });
+    if (best < 0) return;   // 그쪽에 버튼이 없으면 그대로
+    navIx = best; markNav(); G.sfx('ui');
+  }
+
+  function back() {
+    if (G.state === 'paused') G.state = 'playing';
+    else if (G.state === 'loadout') G.state = 'title';
+    else if (G.state === 'dead' || G.state === 'clear') G.exitTest();
+  }
+  function menu() {
+    if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
+    else if (G.state === 'paused') G.state = 'playing';
+    else if (G.state === 'title') G.openLoadout();
+    else if (G.state === 'loadout') G.start();
+  }
+  function view() {
+    if (G.state === 'title') G.startTest();
+    else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
+  }
+
+  // 오른쪽 스틱으로 기수 돌리기 (방식별)
+  function aimWith(rs, p, dt) {
+    const mode = G.padAimMode;
+    if (mode === 'cursor') {
+      if (!cur) cur = { x: Math.cos(p.a) * 250, y: Math.sin(p.a) * 250 };
+      if (rs) {
+        const v = CUR_SPEED * (0.3 * rs.l + 0.7 * rs.l * rs.l);   // 살짝 밀면 천천히, 끝까지 밀면 빠르게
+        cur.x += (rs.x / rs.l) * v * dt; cur.y += (rs.y / rs.l) * v * dt;
+        const d = Math.hypot(cur.x, cur.y);
+        if (d > CUR_MAX) { cur.x *= CUR_MAX / d; cur.y *= CUR_MAX / d; }
+        if (d < CUR_MIN && d > 0) { cur.x *= CUR_MIN / d; cur.y *= CUR_MIN / d; }   // 기체 위로 지나가며 휙 뒤집히지 않게
+      }
+      I.aim = { x: p.x + cur.x, y: p.y + cur.y };
+    } else if (mode === 'turn') {
+      // 좌우로 민 만큼 기수 앞쪽 옆에 목표를 둠: 많이 밀수록 빨리 돎, 놓으면 정면이라 멈춤
+      const k = rs ? rs.x : 0, a = p.a + k * (C.player.aimFullDeg * Math.PI / 180);
+      I.aim = k ? { x: p.x + Math.cos(a) * 300, y: p.y + Math.sin(a) * 300 } : null;
+    } else {
+      if (rs) aimDir = { x: rs.x / rs.l, y: rs.y / rs.l };
+      if (aimDir) I.aim = { x: p.x + aimDir.x * 300, y: p.y + aimDir.y * 300 };
+    }
+  }
+  G.padCursor = () => (G.device === 'pad' && G.padAimMode === 'cursor' && cur && G.player ? { x: G.player.x + cur.x, y: G.player.y + cur.y } : null);
+
+  // ---------------------------------------------------------------- 매 프레임 (main.js 루프 맨 앞에서 부름)
+  G.pollPad = function (dt) {
+    const pad = getPad();
+    if (!pad) { prev = []; return; }
+    if (!G.padSeen) { G.padSeen = true; G.choiceVer++; }   // 시작 화면 안내 문구 갱신
+    const val = (i) => (pad.buttons[i] ? pad.buttons[i].value : 0);
+    const down = (i) => i === BTN.LT || i === BTN.RT ? val(i) > TRIG : !!(pad.buttons[i] && pad.buttons[i].pressed);
+    const now = pad.buttons.map((_, i) => down(i)), was = prev;
+    prev = now;
+    const hit = (i) => now[i] && !was[i];
+    const ax = pad.axes;
+    const ls = stick(ax[0] || 0, ax[1] || 0, DEAD_MOVE), rs = stick(ax[2] || 0, ax[3] || 0, DEAD_AIM);
+
+    // 패드를 만지면 패드 모드로
+    if (ls || rs || now.some((b, i) => b && !was[i])) setDevice('pad');
+    if (G.device !== 'pad') return;
+
+    const p = G.player, playing = G.state === 'playing';
+
+    if (playing) {
+      // 이동: 기울인 만큼 (아날로그)
+      I.move = ls ? { x: ls.x, y: ls.y } : null;
+      if (p) aimWith(rs, p, dt);
+      if (hit(BTN.Y)) {
+        G.padAimMode = AIM_MODES[(AIM_MODES.indexOf(G.padAimMode) + 1) % AIM_MODES.length];
+        try { localStorage.setItem('ace.padAim', G.padAimMode); } catch (e) { /* 저장 안 되는 환경 */ }
+        cur = null; aimDir = { x: Math.cos(p.a), y: Math.sin(p.a) };
+        G.say('조준 방식: ' + G.padAimName(), 1.5); G.sfx('ui');
+      }
+      if (hit(BTN.L3)) l3Boost = !l3Boost;
+      if (!ls || (p && p.boostOut)) l3Boost = false;
+      I.boost = l3Boost;
+      // 수동 스킬 4칸: 누를 때와 뗄 때 (차지 레이저는 떼는 순간 발사)
+      SLOT_BTN.forEach((b, i) => { if (hit(b)) G.skillDown(i); else if (was[b] && !now[b]) G.skillUp(i); });
+      if (hit(BTN.R3)) G.roll();
+      if (hit(BTN.LEFT)) R.cycleSkin(-1);
+      if (hit(BTN.RIGHT)) R.cycleSkin(1);
+      if (hit(BTN.UP)) G.toggleOpt('gunAssist');
+      if (hit(BTN.DOWN)) G.toggleOpt('bombAssist');
+
+      // 적 유도 미사일이 쫓아오는 동안 약하게 두근두근
+      pulseT -= dt;
+      if (pulseT <= 0 && G.emissiles.some((m) => !m.dead && m.homing)) { G.rumble(0, 0.35, 70); pulseT = 0.55; }
+    } else {
+      I.move = null; I.boost = false; l3Boost = false;
+      if (was.length) SLOT_BTN.forEach((b, i) => { if (was[b] && !now[b]) G.skillUp(i); });
+      // 메뉴 고르기: 방향 패드 또는 왼쪽 스틱 (누르고 있으면 천천히 반복)
+      let ndx = 0, ndy = 0;
+      if (hit(BTN.UP)) ndy = -1; else if (hit(BTN.DOWN)) ndy = 1; else if (hit(BTN.LEFT)) ndx = -1; else if (hit(BTN.RIGHT)) ndx = 1;
+      const sx = ax[0] || 0, sy = ax[1] || 0;
+      if (Math.max(Math.abs(sx), Math.abs(sy)) > NAV) {
+        navT -= dt;
+        if (navT <= 0) { if (Math.abs(sx) > Math.abs(sy)) ndx = sx > 0 ? 1 : -1; else ndy = sy > 0 ? 1 : -1; navT = 0.28; }
+      } else navT = 0;
+      if (ndx || ndy) navMove(ndx, ndy);
+      const bs = markNav();
+      if (hit(BTN.A) && bs[navIx]) bs[navIx].click();
+      else if (hit(BTN.B)) back();
+    }
+
+    if (hit(BTN.MENU)) menu();
+    if (hit(BTN.VIEW)) view();
+  };
+
+  // 메뉴 화면이 다시 그려져도 선택 표시가 남도록
+  new MutationObserver(() => { if (G.device === 'pad') markNav(); }).observe(ov, { childList: true });
+  window.addEventListener('gamepadconnected', () => { /* 버튼을 누르는 순간 패드 모드로 바뀜 */ });
+})();
+
+</script>
 </body>
 </html>
