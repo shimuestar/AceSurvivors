@@ -2880,6 +2880,7 @@ window.PXSTYLE = {
         if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, vein < vw ? 0.85 : 0.4);
         const e2 = (edge - dd) / 0.1;   // 0 = 가장자리
         if (e2 < 1) { const lit = -(dx + dy) / (Math.hypot(dx, dy) + 0.01); cc = e2 < 0.3 ? lerpC(cc, CRS, 0.55) : lit > 0.3 ? lerpC(cc, CRH, 0.5) : lit < -0.3 ? lerpC(cc, CRS, 0.35) : cc; }
+        cc = gradeC(cc);   // 지형과 같은 대기 색 보정
         d[y * sz + x] = ((255 << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
       }
       // 고름주머니 (3×3, 빛은 왼쪽 위)
@@ -2971,6 +2972,13 @@ window.PXSTYLE = {
   const TREE = ['#0c2c1c', '#17502c', '#277a36', '#47a842', '#a8e468'].map(C3), TRUNK = ['#4a2e1e', '#7a4f30'].map(C3), TREE_FLOOR = C3('#245a2c');
   const GRASS = ['#9ae04e', '#62c236', '#3f9c2c'].map(C3), GRASS_DK = C3('#2f8a34'), GRASS_LT = C3('#c2e85a');
   const FOREST = ['#163f1e', '#235f24', '#3b8a2e', '#7fcf48'].map(C3);
+  const BAY16 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+  const GRADE = { sat: 0.8, val: 0.84, haze: C3('#2e4a66'), hz: 0.08 };
+  function gradeC(c) {
+    let [r, g, b] = c; const lu = r * 0.3 + g * 0.55 + b * 0.15;
+    r = (lu + (r - lu) * GRADE.sat) * GRADE.val; g = (lu + (g - lu) * GRADE.sat) * GRADE.val; b = (lu + (b - lu) * GRADE.sat) * GRADE.val;
+    return [r + (GRADE.haze[0] - r) * GRADE.hz, g + (GRADE.haze[1] - g) * GRADE.hz, b + (GRADE.haze[2] - b) * GRADE.hz].map((v) => Math.max(0, Math.min(255, v)));
+  }   // 지형 색 보정 (채도, 밝기, 대기색, 대기 섞는 정도)
   const N = 64, PAD = 3, PADN = 22;   // 절벽 면은 북쪽으로 멀리 살펴봐야 해서 위쪽만 넉넉히
   function chunk(rt, cx, cy) {
     const key = cx + ',' + cy;
@@ -3022,12 +3030,12 @@ window.PXSTYLE = {
       let r, g, b;
       if (h < W.LAND) {
         // 바다: 깊이에 따라 부드럽게 이어지는 색 + 큰 물결 얼룩 + 반짝임 + 해안 거품
-        const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = Math.round(t * t * (3 - 2 * t) * 6) / 6;   // 깊이 7단계
+        const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = Math.min(1, Math.floor(t * t * (3 - 2 * t) * 7 + BAY16[(gy & 3) * 4 + (gx & 3)]) / 7);   // 깊이 8단계, 경계는 점을 섞어 부드럽게
         const c = tt < 0.6 ? lerpC(SEA[0], SEA[1], tt / 0.6) : lerpC(SEA[1], SEA[2], (tt - 0.6) / 0.4);
         const nn = vnoise(gx / 26, gy / 26, 71), lit = nn > 0.62 ? 0.93 : 1;
         r = c[0] * lit; g = c[1] * lit; b = c[2] * lit;
         const shore = Math.max(0, (h - (W.LAND - 0.03)) / 0.03);   // 0 → 1 해안에 가까움
-        if (shore > 0) { const q = Math.round(shore * shore * 3) / 3 * 0.55; r += (SHOAL[0] - r) * q; g += (SHOAL[1] - g) * q; b += (SHOAL[2] - b) * q; }
+        if (shore > 0) { const q = Math.min(1, Math.floor(shore * shore * 4 + BAY16[(gy & 3) * 4 + (gx & 3)]) / 4) * 0.55; r += (SHOAL[0] - r) * q; g += (SHOAL[1] - g) * q; b += (SHOAL[2] - b) * q; }
         const qx = Math.floor(gx / 7), qy = Math.floor(gy / 4), hq = hash2(qx, qy, 7);
         if (hq < 0.008) { const lx = gx - qx * 7, ly = gy - qy * 4, s0 = 1 + Math.floor(hq * 120); if (ly === 1 && lx >= s0 && lx < s0 + 2) { const q = lx === s0 ? 0.4 : 0.22; r += (255 - r) * q; g += (255 - g) * q; b += (255 - b) * q; } }
         const near = (h - (W.LAND - 0.018)) / 0.018;
@@ -3046,7 +3054,7 @@ window.PXSTYLE = {
           c = lerpC(ROCK[0], ROCK[1], Math.round(n * 3) / 3); hs = 120;
           if (fine < 0.06) c = c.map((q) => q * 0.88);
         } else {   // 풀: 높이에 따라 밝은 연두 → 짙은 초록, 큰 얼룩으로 색조가 살짝 달라짐
-          const t = Math.round(Math.max(0, Math.min(1, (h - 0.555) / 0.2)) * 4) / 4;   // 높이 5단계
+          const t = Math.min(1, Math.floor(Math.max(0, Math.min(1, (h - 0.555) / 0.2)) * 4 + BAY16[(gy & 3) * 4 + (gx & 3)] * 0.9) / 4);   // 높이 5단계, 경계는 점 섞기
           c = t < 0.5 ? lerpC(GRASS[0], GRASS[1], t * 2) : lerpC(GRASS[1], GRASS[2], (t - 0.5) * 2);
           c = n1 > 0.64 ? lerpC(c, GRASS_DK, 0.3) : n1 < 0.3 ? lerpC(c, GRASS_LT, 0.3) : c;
           if (fine < 0.06) c = c.map((q) => q * 0.9); else if (fine > 0.96) c = c.map((q) => Math.min(255, q * 1.1));
@@ -3147,6 +3155,9 @@ window.PXSTYLE = {
         }
         r = c[0] * shade; g = c[1] * shade; b = c[2] * shade;
       }
+      // 하늘에서 내려다본 거리감: 채도·밝기를 낮추고 옅은 푸른 대기를 섞음
+      { const lu = r * 0.3 + g * 0.55 + b * 0.15; r = (lu + (r - lu) * GRADE.sat) * GRADE.val; g = (lu + (g - lu) * GRADE.sat) * GRADE.val; b = (lu + (b - lu) * GRADE.sat) * GRADE.val;
+        r += (GRADE.haze[0] - r) * GRADE.hz; g += (GRADE.haze[1] - g) * GRADE.hz; b += (GRADE.haze[2] - b) * GRADE.hz; r |= 0; g |= 0; b |= 0; }
       col = ((255 << 24) | (Math.min(255, Math.max(0, b)) << 16) | (Math.min(255, Math.max(0, g)) << 8) | Math.min(255, Math.max(0, r))) >>> 0;
       d[j * N + i] = col;
     }
