@@ -2811,75 +2811,70 @@ window.PXSTYLE = {
     ell(g, c, c, r * 0.3, r * 0.3, sphere(rage ? ['#a01f4f', '#ff8fb0', '#ffe0ea', '#ffffff'] : [GW[1], GW[3], GW[4], '#ffffff'], c, c, r * 0.3));
     return g;
   }
-  // 모체(보스): 위에서 내려다본 거대한 살덩이 생물. 젖은 주름 피부, 숨 쉬듯 부풀고 줄어드는 몸,
-  // 물결치는 촉수 8개, 맥박치는 핏줄, 몸 곳곳의 작은 눈. 큰 눈은 그릴 때 따로 (플레이어를 따라봄)
+  // 모체(보스): 위에서 내려다본 거대한 살덩이. 크기가 제각각인 혹 여러 개가 엉겨 붙은 비대칭 덩어리로,
+  // 혹마다 따로 숨 쉬듯 부풀고, 혹 사이 골은 깊게 그늘지며, 얇은 가장자리는 살빛이 비침.
+  // 가운데 젖은 구멍(괄약근)이 열렸다 닫히고, 그 옆에 반들거리는 검은 눈 세 개가 박혀 있음
   const BOSS_FR = 12;
+  const BOSS_LOBES = (() => { const L = []; let sd = 7;
+    const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    L.push([0, 0, 0.74, 0]);                                                     // 몸통
+    for (let k = 0; k < 9; k++) { const a = rr() * TAU, d = 0.3 + rr() * 0.5; L.push([Math.cos(a) * d, Math.sin(a) * d, 0.26 + rr() * 0.26, rr() * TAU]); }
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU + rr() * 0.6; L.push([Math.cos(a) * 0.95, Math.sin(a) * 0.95, 0.16 + rr() * 0.07, rr() * TAU, a]); }   // 짧은 위족 (밀려 나왔다 들어감)
+    return L; })();
   function bossFrame(r, rage, fi) {
     sp.bossF = sp.bossF || {};
     const key = (rage ? 'r' : 'n') + fi;
     if (sp.bossF[key]) return sp.bossF[key];
-    const T = (fi / BOSS_FR) * TAU, R0 = Math.ceil(r * 1.75), sz = R0 * 2 + 1, c = R0;
+    const T = (fi / BOSS_FR) * TAU, R0 = Math.ceil(r * 1.4), sz = R0 * 2 + 1, c = R0;
     const cv = mkCanvas(sz, sz), cx2 = cv.getContext('2d'), img = cx2.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
-    const SKIN = rage ? ['#1a0608', '#3e0c14', '#6e1a24', '#9a3036', '#c45a50', '#e89a84'].map(C3) : ['#0e0a12', '#24162a', '#3e2840', '#5e3e56', '#84606e', '#b4949a'].map(C3);
-    const VEIN = rage ? C3('#ff3a2a') : C3('#7fd94e'), VEIN_D = rage ? C3('#2a0408') : C3('#140818'), FLESH = rage ? C3('#d84a3a') : C3('#a8546a');
-    const Lx = -0.5, Ly = -0.6, Lz = 0.62;
-    const breath = 1 + 0.035 * Math.sin(T);
-    const H = new Float32Array(sz * sz), M = new Uint8Array(sz * sz);   // 높이와 부위 (1 몸, 2 촉수)
-    // 촉수: 몸 가장자리에서 뻗어 나가 사인 물결로 굽이침. 굵기는 끝으로 갈수록 가늘어짐
-    for (let k = 0; k < 8; k++) {
-      const a0 = (k / 8) * TAU + 0.2 + Math.sin(k * 2.1) * 0.15, len = r * (0.75 + 0.15 * Math.sin(k * 1.7));
-      for (let s2 = 0; s2 <= 1; s2 += 0.02) {
-        const wav = Math.sin(T * (k % 2 ? 1 : -1) + s2 * 5 + k) * 0.35 * s2, a = a0 + wav;
-        const dd = r * 0.62 * breath + s2 * len, px = c + Math.cos(a) * dd, py = c + Math.sin(a) * dd, w = r * 0.13 * (1 - s2 * 0.88);
-        const wi = Math.ceil(w);
-        for (let yy = -wi; yy <= wi; yy++) for (let xx = -wi; xx <= wi; xx++) {
-          const q = (xx * xx + yy * yy) / (w * w); if (q > 1) continue;
-          const ix = Math.round(px + xx), iy = Math.round(py + yy); if (ix < 0 || iy < 0 || ix >= sz || iy >= sz) continue;
-          const hh = Math.sqrt(1 - q) * w * 0.9 + (1 - s2) * 1.2;
-          if (hh > H[iy * sz + ix]) { H[iy * sz + ix] = hh; M[iy * sz + ix] = 2 + (((s2 * 50) | 0) % 5 === 0 && q < 0.25 ? 1 : 0); }   // 3 = 빨판
-        }
-      }
-    }
-    // 몸: 울퉁불퉁한 덩어리 (가장자리가 숨 쉬며 출렁임) + 주름진 피부
+    const SK = (rage ? ['#140608', '#2e0c10', '#521a1c', '#7a2c28', '#a24a3a', '#c8765e', '#e2a88a'] : ['#0c0610', '#1e0e22', '#361a3a', '#52284e', '#723c62', '#965878', '#bc8296']).map(C3);
+    const SSS = rage ? C3('#e8482e') : C3('#c8506a'), GLW = rage ? C3('#ff6a2a') : C3('#a8d84a'), PUS = rage ? C3('#ffb070') : C3('#d8d27a');
+    // 혹들: 위치는 고정, 크기만 혹마다 다른 박자로 숨 쉼. 위족은 바깥으로 밀려 나왔다 들어감
+    const lobes = BOSS_LOBES.map(([x, y, rad, ph, out]) => {
+      if (out != null) { const e = 0.06 * Math.sin(T + ph); return [c + (x + Math.cos(out) * e) * r, c + (y + Math.sin(out) * e) * r, rad * r * (1 + 0.1 * Math.sin(T + ph))]; }
+      return [c + x * r, c + y * r, rad * r * (1 + 0.045 * Math.sin(T + ph))];
+    });
+    const F = new Float32Array(sz * sz), Hd = new Float32Array(sz * sz);   // F: 덩어리 윤곽, Hd: 높이 (혹마다 둥근 돔, 겹치는 곳은 골)
     for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
-      const dx = x - c, dy = y - c, a = Math.atan2(dy, dx), dist = Math.hypot(dx, dy);
-      const edge = r * breath * (0.78 + 0.09 * (vnoise(Math.cos(a) * 2 + 5, Math.sin(a) * 2 + 5, 301) - 0.5) * 2 + 0.03 * Math.sin(a * 3 + T * 2));
-      if (dist > edge) continue;
-      const q = dist / edge, wr = vnoise(x / 4 + Math.sin(T) * 0.3, y / 4, 303) * 0.5 + vnoise(x / 9, y / 9, 305) * 0.5;
-      const hh = Math.sqrt(1 - q * q) * r * 0.55 + (wr - 0.5) * 3.2 + 3;
-      if (hh > H[y * sz + x]) { H[y * sz + x] = hh; M[y * sz + x] = 1; }
+      let f = 0, hm = 0;
+      for (const [lx, ly, lr] of lobes) { const q = ((x - lx) ** 2 + (y - ly) ** 2) / (lr * lr); if (q < 2.2) f += (1 - q / 2.2) ** 2; if (q < 1.3) hm = Math.max(hm, Math.sqrt(Math.max(0, 1.3 - q)) * lr); }
+      const nz = vnoise(x / 5, y / 5, 321) - 0.5;
+      F[y * sz + x] = f + nz * 0.12;   // 울퉁불퉁한 살결
+      Hd[y * sz + x] = hm + nz * 0.9;   // 살결은 매끈하게 (돌처럼 거칠지 않게)
     }
-    const ink = u32('#000000');
+    // 고름 혹: 둥근 작은 돔 (반투명한 누런 머리, 반사광)
+    const PUSL = []; { let sd = 11 + (rage ? 5 : 0); const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+      for (let k = 0; k < 5; k++) { const a = rr() * TAU, dd = rr() * 0.75 * r; PUSL.push([c + Math.cos(a) * dd, c + Math.sin(a) * dd, 1.6 + rr() * 1.8 * (1 + 0.15 * Math.sin(T + k))]); } }
+    const TH = 0.42, ink = u32('#000000'), Lx = -0.55, Ly = -0.62;
+    const ox = c + r * 0.06, oy = c + r * 0.04, open = 0.35 + 0.65 * Math.max(0, Math.sin(T));   // 가운데 구멍
     for (let y = 1; y < sz - 1; y++) for (let x = 1; x < sz - 1; x++) {
-      const i = y * sz + x, m = M[i];
-      if (!m) { if (M[i - 1] || M[i + 1] || M[i - sz] || M[i + sz]) d[i] = ink; continue; }
-      const nx = (H[i - 1] - H[i + 1]) * 0.5, ny = (H[i - sz] - H[i + sz]) * 0.5, nl = Math.hypot(nx, ny, 1.4);
-      const dot = (nx * Lx + ny * Ly) / nl, lit = dot;   // 왼쪽 위에서 오는 빛 (옆으로 기운 정도)
-      const dx = x - c, dy = y - c, q = Math.hypot(dx, dy) / r;
-      const ht = Math.min(1, H[i] / (r * 0.55 + 3));                                   // 높은 곳(몸 가운데)은 밝고 낮은 곳(가장자리·틈)은 어두움
-      const mot = vnoise(x / 5, y / 5, 313), ridge = Math.abs(vnoise(x / 3, y / 3 + T * 0.15, 315) - 0.5);   // 얼룩과 주름 골
-      let lv = Math.max(0, Math.min(1, 0.08 + ht * 0.42 + dot * 0.75 - (mot > 0.66 ? 0.12 : 0) - (ridge < 0.05 ? 0.14 : 0)));
-      let col = SKIN[Math.max(0, Math.min(5, Math.floor(lv * 5.5)))];
-      if (m === 1) {
-        // 핏줄: 가운데서 뻗어 나가는 굵은 혈관. 맥박이 가운데서 바깥으로 퍼지며 빛남
-        const vn = Math.abs(vnoise(x / 7, y / 7, 307) - 0.5) + Math.abs(vnoise(x / 3.5, y / 3.5, 309) - 0.5) * 0.35;
-        const pulse = Math.max(0, Math.sin(T * 2 - q * 7));
-        if (vn < 0.035 && q > 0.25) col = lerpC(VEIN_D, VEIN, Math.pow(pulse, 2) * 0.85);
-        else if (vn < 0.06 && q > 0.25) col = lerpC(col, VEIN_D, 0.5);
-        // 얇은 피부 아래 비치는 살빛 (가장자리)
-        if (q > 0.62 && q < 0.8) col = lerpC(col, FLESH, 0.18);
-        // 몸의 작은 눈들 (깜빡임): 노란 홍채 + 검은 동공
-        for (let e = 0; e < 5; e++) {
-          const ea = (e / 5) * TAU + 0.6, ed = r * 0.5, ex = c + Math.cos(ea) * ed, ey = c + Math.sin(ea) * ed, er = r * 0.07;
-          const open = Math.sin(T + e * 1.9) > -0.8 ? 1 : 0.2, ddx = x - ex, ddy = (y - ey) / open, dd2 = Math.hypot(ddx, ddy);
-          if (dd2 < er + 1) col = dd2 < er * 0.4 ? C3('#040203') : dd2 < er * 0.85 ? (rage ? C3('#c84a1a') : C3('#a8a032')) : SKIN[0];
-        }
-      } else {
-        // 촉수: 마디 결 + 빨판
-        if (m === 3) col = lerpC(SKIN[1], FLESH, 0.4 + lv * 0.3);
+      const i = y * sz + x, f = F[i];
+      if (f < TH) { if (F[i - 1] >= TH || F[i + 1] >= TH || F[i - sz] >= TH || F[i + sz] >= TH) d[i] = ink; continue; }
+      const nx = (Hd[i - 1] - Hd[i + 1]) * 0.5, ny = (Hd[i - sz] - Hd[i + sz]) * 0.5, nl = Math.hypot(nx, ny, 1);
+      const dot = (nx * Lx + ny * Ly) / nl, flat = 1 / nl;                 // 옆으로 기운 정도 / 평평한 정도
+      const lap = (Hd[i - 1] + Hd[i + 1] + Hd[i - sz] + Hd[i + sz] - 4 * Hd[i]) * 0.08;   // 오목하면 +: 혹 사이 골
+      const thin = Math.min(1, (f - TH) / 0.35);                           // 가장자리일수록 얇음
+      let lv = 0.3 + dot * 0.42 + flat * 0.12 + thin * 0.18 - Math.max(0, lap) * 4.5;
+      const mot = vnoise(x / 6, y / 6, 323);
+      lv -= mot > 0.64 ? 0.08 : 0;
+      lv = Math.max(0, Math.min(1, lv));
+      let col = SK[Math.min(6, Math.floor(lv * 6.99))];
+      if (thin < 0.35) col = lerpC(col, SSS, (0.35 - thin) * 0.9 * Math.max(0.3, lv));   // 얇은 가장자리로 비치는 살빛
+      // 혈관: 가지 친 검붉은 줄, 맥박이 퍼질 때 희미하게 빛남
+      const vn = Math.abs(vnoise(x / 8, y / 8, 325) - 0.5) + Math.abs(vnoise(x / 3.5, y / 3.5, 327) - 0.5) * 0.3;
+      const dq = Math.hypot(x - c, y - c) / r, pulse = Math.max(0, Math.sin(T * 2 - dq * 6)) ** 3;
+      if (vn < 0.035) col = lerpC(lerpC(col, SSS, 0.45 * Math.max(0.4, lv)), GLW, pulse * 0.55); else if (vn < 0.055) col = lerpC(col, SK[1], 0.25);
+      // 고름 혹: 반투명한 누런 머리
+      for (const [px, py, pr] of PUSL) { const pd = Math.hypot(x - px, y - py) / pr; if (pd < 1) { col = pd > 0.75 ? lerpC(col, SK[1], 0.5) : lerpC(col, PUS, 0.25 + (1 - pd) * 0.3); if (Math.abs(x - px + pr * 0.35) < 0.6 && Math.abs(y - py + pr * 0.35) < 0.6) col = lerpC(col, C3('#fffbe0'), 0.6); } }
+      // 가운데 구멍: 주름이 모여드는 젖은 괄약근, 열리면 안쪽 발광
+      const odx = x - ox, ody = y - oy, od = Math.hypot(odx * 0.8, ody * 1.25) / (r * 0.22);
+      if (od < 1.8) {
+        const fold = Math.abs(Math.sin(Math.atan2(ody, odx) * 7)), hole = open * 0.75;
+        if (od < hole) col = od < hole * 0.55 ? lerpC(C3('#050203'), GLW, 0.8 * open) : C3('#0a0406');
+        else if (od < 1.8) col = lerpC(col, fold < 0.25 ? SK[0] : SK[4], (1.8 - od) / 1.8 * 0.55);
       }
-      // 젖은 피부의 반짝임
-      if (dot > 0.42 && ht > 0.35 && hash2(x, y + fi * 7, 311) > 0.6) col = lerpC(col, C3('#e8e4f0'), 0.45);
+      // 젖은 살갗의 반짝임
+      if (dot > 0.5 && lap < 0.01) col = lerpC(col, C3('#f4e8f0'), Math.min(0.55, (dot - 0.5) * 2.2));   // 둥근 혹마다 젖은 반사광
       d[i] = ((255 << 24) | (Math.round(col[2]) << 16) | (Math.round(col[1]) << 8) | Math.round(col[0])) >>> 0;
     }
     cx2.putImageData(img, 0, 0);
@@ -3936,21 +3931,9 @@ window.PXSTYLE = {
     for (const [e, cv, x, y] of list) {
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
-        // 큰 눈: 핏발 선 흰자, 플레이어를 따라 도는 홍채, 세로로 찢어진 동공, 젖은 반짝임. 가끔 눈꺼풀이 감김
-        const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB, rage = e.hp < e.maxHp * 0.5;
-        const blink = (now % 4.3) < 0.14, er = Math.max(3, Math.round(r * 0.24)), eh = blink ? 1 : Math.round(er * 0.72);
-        ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.ellipse(x + 0.5, y + 0.5, er + 1, eh + 1, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = rage ? '#e8b0a0' : '#d8d0b0'; ctx.beginPath(); ctx.ellipse(x + 0.5, y + 0.5, er, eh, 0, 0, TAU); ctx.fill();
-        if (!blink) {
-          ctx.save(); ctx.beginPath(); ctx.ellipse(x + 0.5, y + 0.5, er, eh, 0, 0, TAU); ctx.clip();
-          for (let i = 0; i < 6; i++) { const va = i * 1.05 + 0.3; line(Math.round(x + Math.cos(va) * er), Math.round(y + Math.sin(va) * eh), Math.round(x + Math.cos(va) * er * 0.55), Math.round(y + Math.sin(va) * eh * 0.55), '#a8343a', 1); }   // 핏발
-          const ir = Math.max(2, Math.round(er * 0.55)), ix = x + Math.round(Math.cos(a) * er * 0.38), iy = y + Math.round(Math.sin(a) * eh * 0.38);
-          disc(ix, iy, ir, rage ? '#8a1414' : '#3a6a16'); disc(ix, iy, Math.max(1, ir - 1), rage ? '#d83a1a' : '#7ab82a');
-          rect(ix, iy - ir + 1, 1, ir * 2 - 1, '#050203');   // 세로 동공
-          ctx.restore();
-          rect(x - Math.round(er * 0.4), y - Math.round(eh * 0.5), 2, 1, '#ffffff');   // 젖은 반짝임
-        }
-        glow(x + 0.5, y + 0.5, r * 0.45, rage ? '#ff3d3d' : '#b6ff4a', 0.18 + 0.08 * Math.sin(now * 4));
+        // 가운데 구멍에서 새어 나오는 희미한 빛 (열릴 때 밝아짐)
+        const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB, rage = e.hp < e.maxHp * 0.5, op = Math.max(0, Math.sin(((Math.floor(now * 7) % BOSS_FR) / BOSS_FR) * TAU));
+        glow(x + 0.5 + r * 0.06, y + 0.5 + r * 0.04, r * 0.35, rage ? '#ff5a2a' : '#a8d84a', 0.12 + 0.25 * op);
         if (e.flash > 0 && G.state === 'playing' && Math.random() < 0.35) {   // 맞은 쪽 살갗에서 녹색 피가 튐
           const ba = a + rnd(-0.9, 0.9), br = e.r * 0.7;
           bloodSpurt(e.x + Math.cos(ba) * br, e.y + Math.sin(ba) * br, ba, 4, 110, 0.7);
