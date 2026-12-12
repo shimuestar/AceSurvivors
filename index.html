@@ -138,30 +138,28 @@
   #testpanel h4 small, #testpanel .muted, .tp-card .nm small, .tp-tag { font: 10px/1.4 Galmuri9, Galmuri11, sans-serif; }
   .tp-dps i { border-radius: 0; }
 
-  /* ───── 열차 디펜스식 각진 패널: 진한 테두리 + 안쪽 윗변·왼변 밝은 줄 + 아랫변·오른변 어두운 줄 + 오른쪽 아래 그림자 (게임 화면 HUD 와 같은 색) ───── */
-  .panel { background: #262c3a; border: 0; box-shadow: 0 -3px #0b0d14, 0 3px #0b0d14, -3px 0 #0b0d14, 3px 0 #0b0d14, inset 3px 3px #56637d, inset -3px -3px #161a24; filter: drop-shadow(8px 8px 0 rgba(0, 0, 0, 0.5)); }
-  .card, .slot, .skill { border: 0; box-shadow: 0 -2px #0b0d14, 0 2px #0b0d14, -2px 0 #0b0d14, 2px 0 #0b0d14, inset 2px 2px #4c5870, inset -2px -2px #161a24; filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.45)); }
-  .card { background: #2a3142; }
-  .card:hover { background: #333b50; box-shadow: 0 -3px #f5c542, 0 3px #f5c542, -3px 0 #f5c542, 3px 0 #f5c542, inset 2px 2px #6a5a2c, inset -2px -2px #161a24; }
-  .skill { background: #2a3142; box-shadow: 0 -2px var(--c), 0 2px var(--c), -2px 0 var(--c), 2px 0 var(--c), inset 2px 2px #4c5870, inset -2px -2px #161a24; }
-  .skill:hover, .slot:hover { background: #333b50; }
-  .slot { background: #2a3142; }
-  .slot.sel, .skill.cur { background: #3a3424; box-shadow: 0 -3px #f5c542, 0 3px #f5c542, -3px 0 #f5c542, 3px 0 #f5c542, inset 2px 2px #6a5a2c, inset -2px -2px #161a24; }
-  .card .tag, .slot .key, .card .num { box-shadow: inset -2px -2px rgba(0, 0, 0, 0.28), inset 2px 2px rgba(255, 255, 255, 0.35); border: 0; }
-  .card .num { background: #f5c542; color: #1e1608; }
-  .btn { border: 0; background: #f5c542; color: #1e1608; box-shadow: 0 -2px #0b0d14, 0 2px #0b0d14, -2px 0 #0b0d14, 2px 0 #0b0d14, inset 2px 2px #ffe89a, inset -2px -2px #b8861e; filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.5)); }
-  .btn:hover { background: #ffd65c; }
-  .btn:active { transform: translate(2px, 2px); filter: none; box-shadow: 0 -2px #0b0d14, 0 2px #0b0d14, -2px 0 #0b0d14, 2px 0 #0b0d14, inset 2px 2px #b8861e, inset -2px -2px #ffe89a; }
-  .btn.alt { background: #7fd8f0; box-shadow: 0 -2px #0b0d14, 0 2px #0b0d14, -2px 0 #0b0d14, 2px 0 #0b0d14, inset 2px 2px #c9f4ff, inset -2px -2px #3a8fb0; }
-  .btn.ghost { background: #2a3142; color: #d9e2ea; border: 0; box-shadow: 0 -2px #0b0d14, 0 2px #0b0d14, -2px 0 #0b0d14, 2px 0 #0b0d14, inset 2px 2px #56637d, inset -2px -2px #161a24; }
-  .btn.ghost:hover { background: #333b50; }
-  .keys tr + tr { border-top: 2px solid #1b202b; }
-  h1 { text-shadow: 3px 3px 0 #b8481c, 6px 6px 0 #0b0d14; }
-  .sub { color: #f5c542; }
-  #testpanel { background: #1e232f; }
-  #testpanel button { background: #2a3142; border: 0; box-shadow: 0 0 0 2px #0b0d14, inset 2px 2px #4c5870, inset -2px -2px #161a24; }
-  #testpanel button:hover { box-shadow: 0 0 0 2px #f5c542, inset 2px 2px #4c5870, inset -2px -2px #161a24; }
-  #testpanel button.tog.on { background: #2a86b8; box-shadow: 0 0 0 2px #0b0d14, inset 2px 2px #6cd0f5, inset -2px -2px #17496b; }
+  /* ───── 세련된 반투명 패널: 남색 유리 + 가는 테두리, 평평한 버튼 (게임 화면 HUD 와 같은 색) ───── */
+  .panel { background: rgba(11, 22, 38, 0.82); border: 1px solid rgba(127, 227, 255, 0.22); border-radius: 6px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(6px); }
+  .card, .slot, .skill { background: rgba(20, 34, 54, 0.88); border: 1px solid #2c3d56; border-radius: 4px; box-shadow: none; filter: none; }
+  .card:hover { background: rgba(28, 46, 72, 0.95); border-color: #7fe3ff; }
+  .skill { border-color: color-mix(in srgb, var(--c) 55%, #2c3d56); }
+  .skill:hover, .slot:hover { background: rgba(28, 46, 72, 0.95); }
+  .slot.sel, .skill.cur { background: rgba(40, 52, 40, 0.95); border-color: #ffd43b; box-shadow: 0 0 0 1px #ffd43b; }
+  .card .tag, .slot .key, .card .num { border: 0; border-radius: 3px; box-shadow: none; }
+  .card .num { background: #7fe3ff; color: #0b1626; }
+  .btn { border: 0; border-radius: 4px; background: #ff7a3a; color: #160a04; box-shadow: none; filter: none; }
+  .btn:hover { background: #ff9256; }
+  .btn:active { transform: translateY(1px); }
+  .btn.alt { background: #7fe3ff; color: #0b1626; }
+  .btn.ghost { background: transparent; color: #d9e2ea; border: 1px solid #3a4a62; }
+  .btn.ghost:hover { background: rgba(127, 227, 255, 0.08); border-color: #7fe3ff; }
+  .keys tr + tr { border-top: 1px solid rgba(127, 227, 255, 0.10); }
+  h1 { text-shadow: 0 2px 0 #b8341a, 0 4px 18px rgba(0, 0, 0, 0.55); }
+  .sub { color: #7fe3ff; }
+  #testpanel { background: rgba(11, 22, 38, 0.92); }
+  #testpanel button { background: rgba(20, 34, 54, 0.9); border: 1px solid #2c3d56; border-radius: 3px; box-shadow: none; }
+  #testpanel button:hover { border-color: #7fe3ff; }
+  #testpanel button.tog.on { background: #1f6f9a; border-color: #7fe3ff; }
 </style>
 </head>
 <body>
@@ -2224,12 +2222,12 @@ window.PXSTYLE = {
   light: 0.30, dark: 0.32,                  // 회전한 뒤 왼쪽 위 가장자리를 밝히고 오른쪽 아래 가장자리를 어둡게 하는 양
   shadow: { col: '#08101c', alpha: 0.34 },  // 그림자
   ships: [
-    { id: 'craft', name: '쐐기형 우주정', nozzles: [-5, 5], flame: ['#ffffff', '#c9f4ff', '#62d4ff'], boost: ['#ffffff', '#ffffff', '#9be9ff'],
-      hull: ['#262c3a', '#3e4759', '#5d6880', '#8995ad', '#b8c2d4', '#e6edf6'], acc: ['#6e2410', '#b8481c', '#f07a32', '#ffb066'] },
+    { id: 'craft', name: '쐐기형 우주정', nozzles: [-5, 5], flame: ['#fff6c8', '#ffb43a', '#ff5a1f'], boost: ['#ffffff', '#fff1a0', '#ff8a2a'],
+      hull: ['#15171d', '#20242c', '#2e333d', '#424956', '#5e6878', '#8590a2'], acc: ['#6a1a0c', '#b8341a', '#ee5a2a', '#ff9a5a'] },
     { id: 'jet', name: '쌍발 전투기', nozzles: [-1.5, 1.5], flame: ['#ffffff', '#ffe27a', '#ff9a3d'], boost: ['#ffffff', '#c9f4ff', '#62d4ff'],
       hull: ['#2a2e33', '#454b52', '#666e76', '#8f979d', '#bcc3c6', '#eceff0'], acc: ['#5c1414', '#a8282a', '#e8483a', '#ff9a7a'] }
   ],
-  glass: ['#0d2236', '#17496b', '#2a86b8', '#6cd0f5', '#d8f6ff'],
+  glass: ['#0a2a33', '#11505e', '#1f8a96', '#5fd6dc', '#d8fbff'],
   metalDark: ['#14161e', '#1f2330', '#2c3243', '#3d4559'],
   alien: ['#1e0e33', '#36195a', '#542a85', '#7c45b5', '#a874dc', '#d4b0f5'],   // 외계 생물 껍질
   bone: ['#4a3d5c', '#76668c', '#a596b8', '#d4cae2'],                          // 외계 뿔·포신
@@ -2241,16 +2239,19 @@ window.PXSTYLE = {
   pal: {W: '#ffffff', K: '#140a24', X: '#ff3b5f', x: '#a3163a', N: '#8fe35a', M: '#e9ffd0', i: '#ffffff', j: '#a8f8ff', k: '#4fdcf0', l: '#1c8fa8'},
   bossBody: ['#1e0e33', '#36195a', '#542a85', '#7c45b5', '#a874dc'], bossLobe: ['#140a24', '#2a1347', '#45226e', '#663a9c', '#8c5cc4'],
   rage: ['#3a0a1e', '#6a1430', '#a01f4f', '#d6336c', '#ff8fb0'],   // 보스 분노 상태 색
-  // 지형: bands = 깊은 바다 → 얕은 바다(4) → 모래 → 흙(3) → 바위
-  terr: {bands: ['#1d3a4c', '#244c63', '#2d6079', '#4a8a9a', '#d7c08f', '#b89b6b', '#9c8058', '#836a49', '#8c867a'], dither: 0.006,
-    foam: '#eaf6f1', wave: '#3d7889', wet: '#a89670', caustic: '#5fa0ad',
-    rock: ['#3f3a35', '#625b51', '#8c8374', '#b8ae9c'], bush: ['#2f3a1c', '#4c5a2a', '#6f7d3a', '#99a456'], alienBush: ['#2a1442', '#4a2470', '#7040a0', '#a070d0'], treeDensity: [0.12, 0.22, 0.32],
-    oob: ['#14262f', '#1a313b'], border: '#ff5d5d'},
+  // 지형: bands = 깊은 바다 → 얕은 바다(4) → 모래 → 풀(3) → 바위. 밝고 선명한 색, 땅에는 가는 등고선
+  terr: {bands: ['#1d5aa6', '#2470c2', '#2f86d6', '#45a6e4', '#ead49a', '#86d43e', '#6cc232', '#58ab2a', '#9a958d'], dither: 0.006,
+    deep: '#184c92', foam: '#ffffff', foam2: '#d8f0ff', glint: '#e6f6ff', wet: '#cdb57a',
+    contour: 0.0105,                        // 등고선 간격 (높이 단위)
+    grassLo: '#4e9a24', grassHi: '#9be04e', forest: ['#1f5a1c', '#2e7424', '#3f8f2c', '#5aa83a'],
+    rock: ['#5e5a55', '#7d7871', '#a19c94', '#c4bfb6'],
+    oob: ['#123a6e', '#164278'], border: '#ff5d5d'},
+  // 구름: 왼쪽 위가 밝고 오른쪽 아래가 푸른 그늘. 땅에 그림자를 드리움
+  cloud: { cols: ['#9fb6d2', '#c9d8ea', '#eaf2fb', '#ffffff'], shadow: '#0a2a1a', shadowAlpha: 0.16, alpha: 0.92, cell: 640, chance: 0.55, wind: 14, parallax: 1.12 },
   creep: ['#4a1d6b', '#2e1048', '#7fd94e', '#6a2c90'],       // 외계 군락 지대: 바탕, 진한 곳, 발광점, 핏줄
   ebullet: ['#3a0626', '#ff4fa3', '#ffffff'],   // 적 탄: 테두리, 몸, 심
   // HUD: 열차 디펜스식 각진 패널 (테두리 · 바탕 · 윗변 밝은 줄 · 아랫변 어두운 줄) + 노란 명판
-  hud: {ink: '#f2f5f8', dim: '#a9b4c2', acc: '#9be9ff', hp: '#ff4d5e', sh: '#62d4ff', xp: '#b6ff6a', frame: '#0b0d14', panel: '#262c3a', hi: '#56637d', lo: '#161a24', well: '#10131b',
-    plate: '#f5c542', plateHi: '#ffe89a', plateLo: '#b8861e', plateInk: '#1e1608'},
+  hud: {ink: '#eef3f8', dim: '#93a3b8', acc: '#7fe3ff', hp: '#ff5a5f', sh: '#62d4ff', xp: '#b6ff6a', frame: '#0b0d14', pill: '#0b1626', pillA: 0.62, line: '#3a4a62', well: '#000000'},
   shieldCol: '#7de1ff', smoke: ['#f1f4f8', '#c5ccd6', '#8e97a6']
 };
 </script>
@@ -2399,43 +2400,54 @@ window.PXSTYLE = {
 
   // ---------------------------------------------------------------- 파츠 조립: 기체 (기수가 위)
   // parts: { turret, pod, laser } 장착한 자동 파츠를 기체에 붙여 그림
+  const SHIP_K = 39 / 27;
   function shipGrid(sh, parts) {
-    const H = sh.hull, A = sh.acc, GL = ST.glass, MD = ST.metalDark;
+    const H = sh.hull, A = sh.acc, GL = ST.glass, MD = ST.metalDark, k = SHIP_K;
+    let g;
+    // 설계는 가로 27칸 기준 좌표로 하고 k 배로 키워 칠함 (점이 많아져 더 자세함)
+    const P = (pts) => pts.map((q) => [q[0] * k, q[1] * k]);
+    const pM = (pts, col) => polyM(g, P(pts), col), pp = (pts, col) => poly(g, P(pts), col);
+    const el = (x, y, rx, ry, col) => ell(g, x * k, y * k, rx * k, ry * k, col);
+    const sg = (x0, y0, x1, y1, col) => seg(g, x0 * k, y0 * k, x1 * k, y1 * k, col), sgM = (x0, y0, x1, y1, col) => segM(g, x0 * k, y0 * k, x1 * k, y1 * k, col);
+    const pt = (x, y, col) => paint(g, x * k, y * k, col);
+    const cy_ = (r, x, hw, top) => cyl(r, x * k, hw * k, top), vg = (r, y0, y1, a2, b2) => vgrad(r, y0 * k, y1 * k, a2, b2), sp_ = (r, x, y, rr) => sphere(r, x * k, y * k, rr * k);
     if (sh.id === 'jet') {
-      const g = grid(27, 33), cx = 13.5;
-      polyM(g, [[11, 25], [5.5, 29.5], [5.5, 31.5], [11, 30]], vgrad(H, 25, 31, 0.62, 0.32));       // 수평 꼬리날개
-      polyM(g, [[11.2, 13], [1, 22.5], [1, 25], [4, 25], [11.2, 23.5]], vgrad(H, 13, 25, 0.78, 0.38)); // 주익
-      polyM(g, [[1, 22.5], [1, 25], [2.6, 25], [2.6, 21]], A[2]);                                        // 날개 끝 표시
-      polyM(g, [[11.4, 9.5], [7.5, 12.5], [7.5, 13.6], [11.4, 12.8]], vgrad(H, 9, 14, 0.7, 0.45));      // 카나드
-      if (parts.pod) for (const px of [5, 22]) { ell(g, px, 19, 1.4, 3.6, cyl(MD, px, 1.5, 0.9)); paint(g, px - 0.5, 15.6, A[3]); }
-      poly(g, [[13.5, 0.4], [15.4, 5.5], [16.2, 12], [16.6, 26], [15.8, 30.6], [11.2, 30.6], [10.4, 26], [10.8, 12], [11.6, 5.5]], cyl(H, cx, 3.2));
-      polyM(g, [[10.6, 27], [10.6, 31.6], [12.6, 31.6], [12.6, 27]], cyl(MD, 11.6, 1.2, 0.85));       // 쌍발 노즐
-      for (const nx of [11, 15]) paint(g, nx, 31, '#ffb347');
-      seg(g, cx - 0.5, 13, cx - 0.5, 24, onto(g, H[2]));                                                 // 등뼈 이음매
-      seg(g, 10.5, 4, 16.5, 4, onto(g, A[2]));                                                           // 기수 띠
-      ell(g, cx, 7.6, 1.6, 3, vgrad(GL, 4.6, 10.6, 1, 0.15));                                            // 조종석
-      paint(g, 12.8, 5.6, GL[4]);
-      segM(g, 8.6, 16, 8.6, 19, MD[1]);                                                                  // 날개 기관포
-      if (parts.laser) { ell(g, cx, 20, 1.2, 1.2, ST.glow[3]); paint(g, cx - 0.5, 19.6, ST.glow[4]); }
-      if (parts.turret) ell(g, cx, 16, 2.2, 2.2, sphere(MD, cx, 16, 2.2));
+      g = grid(39, 48); const cx = 13.5;
+      pM([[11, 25], [5.5, 29.5], [5.5, 31.5], [11, 30]], vg(H, 25, 31, 0.62, 0.32));       // 수평 꼬리날개
+      pM([[11.2, 13], [1, 22.5], [1, 25], [4, 25], [11.2, 23.5]], vg(H, 13, 25, 0.78, 0.38)); // 주익
+      pM([[1, 22.5], [1, 25], [2.6, 25], [2.6, 21]], A[2]);                                        // 날개 끝 표시
+      pM([[11.4, 9.5], [7.5, 12.5], [7.5, 13.6], [11.4, 12.8]], vg(H, 9, 14, 0.7, 0.45));      // 카나드
+      if (parts.pod) for (const px of [5, 22]) { el(px, 19, 1.4, 3.6, cy_(MD, px, 1.5, 0.9)); pt(px - 0.5, 15.6, A[3]); }
+      pp([[13.5, 0.4], [15.4, 5.5], [16.2, 12], [16.6, 26], [15.8, 30.6], [11.2, 30.6], [10.4, 26], [10.8, 12], [11.6, 5.5]], cy_(H, cx, 3.2));
+      pM([[10.6, 27], [10.6, 31.6], [12.6, 31.6], [12.6, 27]], cy_(MD, 11.6, 1.2, 0.85));       // 쌍발 노즐
+      for (const nx of [11, 15]) pt(nx, 31, '#ffb347');
+      sg(cx - 0.5, 13, cx - 0.5, 24, onto(g, H[2]));                                                 // 등뼈 이음매
+      sg(10.5, 4, 16.5, 4, onto(g, A[2]));                                                           // 기수 띠
+      el(cx, 7.6, 1.6, 3, vg(GL, 4.6, 10.6, 1, 0.15));                                            // 조종석
+      pt(12.8, 5.6, GL[4]);
+      sgM(8.6, 16, 8.6, 19, MD[1]);                                                                  // 날개 기관포
+      if (parts.laser) { el(cx, 20, 1.2, 1.2, ST.glow[3]); pt(cx - 0.5, 19.6, ST.glow[4]); }
+      if (parts.turret) el(cx, 16, 2.2, 2.2, sp_(MD, cx, 16, 2.2));
       return g;
     }
-    const g = grid(27, 31), cx = 13.5;
-    polyM(g, [[7, 19], [10, 19], [10, 28.5], [7, 28.5]], cyl(MD, 8.5, 1.7, 0.95));                       // 엔진 포드
-    polyM(g, [[11.2, 10.5], [2, 21.5], [1, 25], [4, 26.2], [11.2, 24]], vgrad(H, 10.5, 26, 0.8, 0.34)); // 날개
-    polyM(g, [[2, 21.5], [1, 25], [2.4, 25.5], [4.4, 21.6], [3.2, 20.6]], A[2]);                         // 날개 끝 표시
-    segM(g, 4.6, 21.2, 9.6, 15.6, onto(g, A[1]));                                                        // 앞전 줄
-    if (parts.pod) for (const px of [5.5, 21.5]) { ell(g, px, 23.5, 1.5, 3.4, cyl(MD, px, 1.6, 0.9)); paint(g, px - 0.5, 20.4, A[3]); }
-    poly(g, [[13.5, 0.4], [16.6, 7], [17.6, 14], [17.2, 25], [15.6, 28.6], [11.4, 28.6], [9.8, 25], [9.4, 14], [10.4, 7]], cyl(H, cx, 4.2));
-    for (const ex of [8.5, 18.5]) { seg(g, ex - 1, 28, ex + 1, 28, MD[0]); paint(g, ex - 0.5, 28.5, '#62d4ff'); }
-    seg(g, cx - 0.5, 15, cx - 0.5, 26, onto(g, H[2]));                                                   // 등뼈 이음매
-    seg(g, 10.5, 19.5, 16.5, 19.5, onto(g, A[2])); seg(g, 10.5, 20.5, 16.5, 20.5, onto(g, A[1]));       // 몸통 띠
-    segM(g, 11.4, 16, 11.4, 17.2, MD[1]);                                                                // 흡입구
-    ell(g, cx, 10, 2.3, 3.8, vgrad(GL, 6.2, 13.8, 1, 0.12));                                             // 조종석
-    paint(g, 12.6, 7.6, GL[4]); paint(g, 12.6, 8.6, GL[3]);
-    segM(g, 6.5, 17.6, 6.5, 20.6, MD[2]);                                                                // 날개 기관포
-    if (parts.laser) { ell(g, cx, 23.5, 1.3, 1.3, ST.glow[3]); paint(g, cx - 0.5, 23, ST.glow[4]); }
-    if (parts.turret) ell(g, cx, 16.5, 2.4, 2.4, sphere(MD, cx, 16.5, 2.4));
+    g = grid(39, 45); const cx = 13.5;
+    pM([[7, 19], [10, 19], [10, 28.5], [7, 28.5]], cy_(MD, 8.5, 1.7, 0.95));                       // 엔진 포드
+    pM([[11.2, 10.5], [2, 21.5], [1, 25], [4, 26.2], [11.2, 24]], vg(H, 10.5, 26, 0.8, 0.34)); // 날개
+    pM([[2, 21.5], [1, 25], [2.4, 25.5], [4.4, 21.6], [3.2, 20.6]], A[2]);                         // 날개 끝 표시
+    sgM(4.6, 21.2, 9.6, 15.6, onto(g, A[1]));                                                        // 앞전 줄
+    pM([[5.4, 22.4], [9.8, 18], [9.8, 21.4], [6.6, 24.6]], onto(g, A[2]));                              // 날개 주황 판
+    sgM(6, 25, 10.6, 22.6, onto(g, H[1]));                                                            // 날개 판 이음매
+    if (parts.pod) for (const px of [5.5, 21.5]) { el(px, 23.5, 1.5, 3.4, cy_(MD, px, 1.6, 0.9)); pt(px - 0.5, 20.4, A[3]); }
+    pp([[13.5, 0.4], [16.6, 7], [17.6, 14], [17.2, 25], [15.6, 28.6], [11.4, 28.6], [9.8, 25], [9.4, 14], [10.4, 7]], cy_(H, cx, 4.2));
+    for (const ex of [8.5, 18.5]) { sg(ex - 1, 28, ex + 1, 28, MD[0]); pt(ex - 0.5, 28.5, '#62d4ff'); }
+    sg(cx - 0.5, 15, cx - 0.5, 26, onto(g, H[2]));                                                   // 등뼈 이음매
+    sg(10.5, 19.5, 16.5, 19.5, onto(g, A[2])); sg(10.5, 20.5, 16.5, 20.5, onto(g, A[1]));       // 몸통 띠
+    sgM(11.4, 16, 11.4, 17.2, MD[1]);                                                                // 흡입구
+    el(cx, 10, 2.3, 3.8, vg(GL, 6.2, 13.8, 1, 0.12));                                             // 조종석
+    pt(12.6, 7.6, GL[4]); pt(12.6, 8.6, GL[3]);
+    sgM(6.5, 17.6, 6.5, 20.6, MD[2]);                                                                // 날개 기관포
+    if (parts.laser) { el(cx, 23.5, 1.3, 1.3, ST.glow[3]); pt(cx - 0.5, 23, ST.glow[4]); }
+    if (parts.turret) el(cx, 16.5, 2.4, 2.4, sp_(MD, cx, 16.5, 2.4));
     return g;
   }
   // 등에 얹는 자동 포탑 (따로 돎)
@@ -2758,11 +2770,68 @@ window.PXSTYLE = {
   }
 
 
+  // ---------------------------------------------------------------- 구름: 뭉게구름 그림 8가지를 미리 만들고, 월드 칸마다 하나씩 띄워 바람에 흘려 보냄
+  function cloudCv(rt, v) {
+    const sp = rt.sp;
+    sp.clouds = sp.clouds || [];
+    if (sp.clouds[v]) return sp.clouds[v];
+    const CL = rt.st.cloud.cols, nb = 4 + Math.floor(hash2(v, 1, 103) * 4), ang = hash2(v, 2, 103) * Math.PI, Lx = 22 + hash2(v, 3, 103) * 30;
+    const blobs = [];
+    for (let i = 0; i < nb; i++) {
+      const t = nb === 1 ? 0.5 : i / (nb - 1), along = (t - 0.5) * Lx, side = (hash2(v, 10 + i, 105) - 0.5) * 9;
+      blobs.push([Math.cos(ang) * along - Math.sin(ang) * side, Math.sin(ang) * along + Math.cos(ang) * side, 8 + (1 - Math.abs(t - 0.5) * 1.6) * 9 + hash2(v, 20 + i, 107) * 4]);
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const b of blobs) { x0 = Math.min(x0, b[0] - b[2]); y0 = Math.min(y0, b[1] - b[2]); x1 = Math.max(x1, b[0] + b[2]); y1 = Math.max(y1, b[1] + b[2]); }
+    const w = Math.ceil(x1 - x0) + 6, h = Math.ceil(y1 - y0) + 6, ox2 = -x0 + 3, oy2 = -y0 + 3;
+    const f = (x, y) => { let m = -1; for (const b of blobs) m = Math.max(m, 1 - Math.hypot(x - ox2 - b[0], y - oy2 - b[1]) / b[2]); return m; };
+    const cv = mkCanvas(w, h), c = cv.getContext('2d'), img = c.createImageData(w, h), d = new Uint32Array(img.data.buffer), C4 = CL.map(u32);
+    // 덩어리마다 따로 명암: 그 덩어리 중심에서 오른쪽 아래로 갈수록 푸른 그늘(가로줄 무늬), 왼쪽 위는 흰색
+    blobs.sort((p, q) => p[1] - q[1]);   // 아래 덩어리가 위에 겹침
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const fx = f(x + 0.5, y + 0.5), edge = (hash2(x, y, 109 + v) - 0.5) * 0.1;
+      if (fx <= edge) continue;
+      let top = null;
+      for (const b of blobs) if (Math.hypot(x + 0.5 - ox2 - b[0], y + 0.5 - oy2 - b[1]) < b[2] * 0.98) top = b;
+      let col = C4[3];
+      if (top) {
+        const u = (x + 0.5 - ox2 - top[0]) / top[2], vv = (y + 0.5 - oy2 - top[1]) / top[2], sd = u * 0.55 + vv * 0.85;
+        col = sd > 0.62 ? ((y & 1) ? C4[0] : C4[1]) : sd > 0.38 ? C4[1] : sd > 0.05 ? C4[2] : C4[3];
+      } else col = C4[1];
+      d[y * w + x] = col;
+    }
+    c.putImageData(img, 0, 0);
+    return (sp.clouds[v] = cv);
+  }
+  // 보이는 구름 목록: [그림, 구름 화면 x, y, 그림자 화면 x, y]
+  function cloudList() {
+    const K = st.cloud, cell = K.cell, drift = G.t * K.wind, par = K.parallax, out = [];
+    const halfW = (bw * S) / 2 / par + 260, halfH = (bh * S) / 2 / par + 260;
+    for (let iy = Math.floor((G.cam.y - halfH) / cell); iy <= Math.floor((G.cam.y + halfH) / cell); iy++)
+      for (let ix = Math.floor((G.cam.x - drift - halfW) / cell); ix <= Math.floor((G.cam.x - drift + halfW) / cell); ix++) {
+        if (hash2(ix, iy, 101) > K.chance) continue;
+        const cv = cloudCv(rt, Math.floor(hash2(ix, iy, 102) * 8));
+        const wx = (ix + 0.15 + hash2(ix, iy, 104) * 0.7) * cell + drift, wy = (iy + 0.15 + hash2(ix, iy, 106) * 0.7) * cell;
+        out.push([cv, (bw >> 1) + Math.round(((wx - G.cam.x) * par) / S), (bh >> 1) + Math.round(((wy - G.cam.y) * par) / S), X(wx + 70), Y(wy + 110)]);
+      }
+    return out;
+  }
+  function cloudShadows(list) {
+    ctx.globalAlpha = st.cloud.shadowAlpha;
+    for (const c of list) blit(tint(c[0], st.cloud.shadow), c[3], c[4]);
+    ctx.globalAlpha = 1;
+  }
+  function clouds(list) {
+    ctx.globalAlpha = st.cloud.alpha;
+    for (const c of list) blit(c[0], c[1], c[2]);
+    ctx.globalAlpha = 1;
+  }
+
   // ---------------------------------------------------------------- 지형 (64×64 점 조각을 필요할 때 만들어 둠)
-  // 입체감: 높은 단(段) 바로 아래(남쪽)에 1~2점짜리 절벽 면을 어둡게, 단의 윗가장자리는 밝게. 바위·덤불은 왼쪽 위가 밝고 오른쪽 아래로 그림자
+  // 밝고 선명한 색. 땅은 큰 얼룩(밝은 풀/어두운 풀) + 가는 등고선 + 숲, 바위 지대는 회색 결. 해안은 흰 파도 거품이 점으로 흩어짐
   const TH = [0.44, 0.49, 0.52, 0.535, 0.555, 0.62, 0.69, 0.75];
   function band(h) { let k = 0; while (k < 8 && h >= TH[k]) k++; return k; }
-  const N = 64, PAD = 3;
+  const N = 64, PAD = 2;
   function chunk(rt, cx, cy) {
     const key = cx + ',' + cy;
     let cv = rt.chunks.get(key);
@@ -2771,71 +2840,71 @@ window.PXSTYLE = {
     const st = rt.st, S = st.S, T = st.terr, size = C.world.size;
     cv = mkCanvas(N, N);
     const c = cv.getContext('2d'), img = c.createImageData(N, N), d = new Uint32Array(img.data.buffer);
-    // 여백까지 높이·단을 한 번에 구해 둠
-    const M = N + PAD * 2, Hh = new Float32Array(M * M), K = new Int8Array(M * M);
+    const M = N + PAD * 2, Hh = new Float32Array(M * M);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const gx = cx * N + i - PAD, gy = cy * N + j - PAD, wx = (gx + 0.5) * S, wy = (gy + 0.5) * S;
-      const h = wx < 0 || wy < 0 || wx > size || wy > size ? 0 : W.height(wx, wy);
-      Hh[j * M + i] = h; const kr = band(h); K[j * M + i] = kr >= 4 ? kr : Math.min(3, band(h + (BAYER[gy & 3][gx & 3] - 0.5) * T.dither));   // 물만 섞어 칠하고 땅은 또렷하게
+      const wx = (cx * N + i - PAD + 0.5) * S, wy = (cy * N + j - PAD + 0.5) * S;
+      Hh[j * M + i] = wx < 0 || wy < 0 || wx > size || wy > size ? 0 : W.height(wx, wy);
     }
-    const kAt = (i, j) => K[(j + PAD) * M + i + PAD], hAt = (i, j) => Hh[(j + PAD) * M + i + PAD];
-    const B = T.bands, BC = B.map(u32), shadeCache = new Map();
-    const sh = (hex, t) => { const k2 = hex + t; let v = shadeCache.get(k2); if (v === undefined) { v = u32(t > 0 ? mix(hex, '#fff8e8', t) : mix(hex, '#0a0818', -t)); shadeCache.set(k2, v); } return v; };
-    const foam = u32(T.foam), wave = u32(T.wave), wet = u32(T.wet), caus = u32(T.caustic), oob = T.oob.map(u32), bord = u32(T.border);
-    const RK = T.rock.map(u32), BU = T.bush.map(u32), AB = T.alienBush.map(u32);
+    const hAt = (i, j) => Hh[(j + PAD) * M + i + PAD];
+    const lvl = (h) => Math.floor((h - W.LAND) / T.contour);
+    const sc = new Map(), sh = (hex, t) => { const k2 = hex + t; let v = sc.get(k2); if (v === undefined) { v = u32(t > 0 ? mix(hex, '#ffffff', t) : mix(hex, '#06140a', -t)); sc.set(k2, v); } return v; };
+    const BC = T.bands.map(u32), oob = T.oob.map(u32), bord = u32(T.border), foam = u32(T.foam), foam2 = u32(T.foam2), glint = u32(T.glint), deep = u32(T.deep), wet = u32(T.wet);
+    const RK = T.rock.map(u32), FR = T.forest.map(u32);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const gx = cx * N + i, gy = cy * N + j, wx = (gx + 0.5) * S, wy = (gy + 0.5) * S;
       let col;
       if (wx < 0 || wy < 0 || wx > size || wy > size) {
         const e = Math.max(-wx, -wy, wx - size, wy - size);
-        col = e < S * 1.01 && (((gx + gy) >> 2) & 1) ? bord : oob[((gx + gy) & 3) === 0 ? 1 : 0];
-        d[j * N + i] = col; continue;
+        d[j * N + i] = e < S * 1.01 && (((gx + gy) >> 2) & 1) ? bord : oob[((gx + gy) & 3) === 0 ? 1 : 0];
+        continue;
       }
-      const h = hAt(i, j), k = kAt(i, j);
-      col = BC[k];
-      if (k < 4) {
-        if (h > W.LAND - 0.008 && (h > W.LAND - 0.004 || ((gx + gy) & 1))) col = foam;   // 해안 거품
-        else {
-          const qx = Math.floor(gx / 9), qy = Math.floor(gy / 5), hq = hash2(qx, qy, 7);
-          if (hq < 0.16) { const lx = gx - qx * 9, ly = gy - qy * 5, sx = 1 + Math.floor(hq * 30); if (ly === 2 && lx >= sx && lx < sx + 3) col = wave; else if (ly === 3 && lx >= sx + 1 && lx < sx + 4) col = sh(B[k], -0.18); }   // 잔물결과 그 그늘
-          if (k === 3 && hash2(gx >> 1, gy >> 1, 31) < 0.07) col = caus;                                    // 얕은 물 바닥 반짝임
-          if (kAt(i, j - 1) >= 4 || kAt(i, j - 2) >= 4) col = sh(B[k], -0.28);                               // 섬이 물에 드리운 그늘
+      const h = hAt(i, j);
+      if (h < W.LAND) {
+        // 바다: 깊이 단계 + 큰 얼룩 + 물결 반짝임 + 해안 거품 (해안에 가까울수록 점이 촘촘)
+        const k = band(h + (BAYER[gy & 3][gx & 3] - 0.5) * T.dither);
+        col = BC[Math.min(3, k)];
+        if (k <= 1 && vnoise(gx / 22, gy / 22, 71) > 0.68) col = deep;
+        else if (k === 3 && vnoise(gx / 7, gy / 7, 73) > 0.72) col = sh(T.bands[3], 0.12);
+        const qx = Math.floor(gx / 7), qy = Math.floor(gy / 4), hq = hash2(qx, qy, 7);
+        if (hq < 0.055) { const lx = gx - qx * 7, ly = gy - qy * 4, sx = 1 + Math.floor(hq * 70); if (ly === 1 && lx >= sx && lx < sx + 2 + (hq < 0.02 ? 1 : 0)) col = glint; }
+        const near = (h - (W.LAND - 0.02)) / 0.02;   // 0 → 1 해안에 가까움
+        if (near > 0) {
+          const r = hash2(gx, gy, 77);
+          if (near > 0.82) col = r < 0.85 ? foam : foam2;
+          else if (r < near * near * 0.75) col = r < near * 0.4 ? foam : foam2;
         }
       } else {
-        const kN = kAt(i, j - 1), kN2 = kAt(i, j - 2), kS = kAt(i, j + 1), kW = kAt(i - 1, j), kE = kAt(i + 1, j);
-        if (k === 4 && h < W.LAND + 0.006) col = wet;                                                          // 젖은 모래
-        const r = hash2(gx, gy, 17);
-        if (r < 0.06) col = sh(B[k], -0.14); else if (r > 0.955) col = sh(B[k], 0.12);                        // 흙 알갱이
-        if (k === 8) { const n = vnoise(gx / 5, gy / 5, 61); if (n > 0.66) col = sh(B[k], 0.1); else if (n < 0.3) col = sh(B[k], -0.12); if (Math.abs(vnoise(gx / 9, gy / 9, 63) - 0.5) < 0.025) col = sh(B[k], -0.3); }   // 바위 지대 결과 금
-        if (kN > k) col = sh(B[kN], -0.42);                                                                   // 절벽 면 (위 단 바로 아래)
-        else if (kN2 > k && k >= 5) col = sh(B[kN2], -0.3);
-        else if (kS < k) col = sh(B[k], 0.16);                                                                // 단의 윗가장자리
-        else if (kW < k) col = sh(B[k], 0.08);
-        else if (kE < k) col = sh(B[k], -0.1);
-        // 바위 (14점 칸마다 하나쯤)
-        const qx = Math.floor(gx / 14), qy = Math.floor(gy / 14), hr = hash2(qx, qy, 21);
-        if (hr < 0.11 && k >= 4) {
-          const bx = qx * 14 + 4 + Math.floor(hash2(qx, qy, 22) * 6), by = qy * 14 + 4 + Math.floor(hash2(qx, qy, 23) * 6);
-          const rx = 1.6 + hash2(qx, qy, 24) * 1.8, ry = rx * 0.75;
-          const inR = (x, y) => { const u = (x - bx) / rx, v = (y - by) / ry; return u * u + v * v <= 1; };
-          if (inR(gx, gy)) {
-            const lt = (gx - bx) / rx + (gy - by) / ry;
-            col = !inR(gx + 1, gy) || !inR(gx, gy + 1) ? RK[0] : lt < -0.7 ? RK[3] : lt < 0.2 ? RK[2] : RK[1];
-          } else if (inR(gx - 1, gy - 1) || inR(gx - 2, gy - 1)) col = sh(B[k], -0.34);                       // 바위 그림자
-        }
-        // 덤불 (흙 단에만, 외계 덤불이 섞임)
-        else if (k >= 5 && k <= 7) {
-          const ux = Math.floor(gx / 8), uy = Math.floor(gy / 8);
-          if (hash2(ux, uy, 3) < T.treeDensity[k - 5]) {
-            const pal = hash2(ux, uy, 9) < 0.25 ? AB : BU, bx = ux * 8 + 3 + Math.floor(hash2(ux, uy, 5) * 2), by = uy * 8 + 3;
-            const big = hash2(ux, uy, 6) < 0.5 ? 2.5 : 1.9;
-            const inB = (x, y) => (x * x + y * y) <= big * big, tx = gx - bx, ty = gy - by;
-            if (inB(tx, ty)) {
-              const v = (tx + ty) / big;
-              col = !inB(tx + 1, ty) || !inB(tx, ty + 1) ? pal[0] : v < -0.9 ? pal[3] : v < 0.1 ? pal[2] : pal[1];
-              if (tx === -1 && ty === -1) col = pal[3];
-            } else if (inB(tx - 1, ty - 1) || inB(tx - 2, ty - 1)) col = sh(B[k], -0.32);
+        const k = band(h), L = lvl(h), n1 = vnoise(gx / 20, gy / 20, 81), fine = hash2(gx, gy, 83);
+        if (k === 4) {   // 모래 해변
+          col = h < W.LAND + 0.005 ? wet : BC[4];
+          if (fine < 0.08) col = sh(T.bands[4], -0.08);
+        } else if (k === 8) {   // 바위 지대
+          const n = vnoise(gx / 11, gy / 11, 61), dl = n - vnoise((gx + 2) / 11, (gy + 2) / 11, 61);
+          col = dl < -0.05 ? RK[3] : dl > 0.06 ? RK[1] : RK[2];
+          if (fine < 0.05) col = RK[1];
+        } else {   // 풀: 큰 얼룩으로 밝은 곳/어두운 곳
+          const base = T.bands[k];
+          col = n1 > 0.64 ? u32(mix(base, T.grassLo, 0.55)) : n1 < 0.3 ? u32(mix(base, T.grassHi, 0.45)) : BC[k];
+          if (fine < 0.05) col = sh(base, -0.12); else if (fine > 0.965) col = sh(base, 0.14);
+          // 숲: 얼룩이 짙은 곳에 나무 덩어리 (3×3 남짓, 왼쪽 위가 밝음)
+          const fz = vnoise(gx / 30, gy / 30, 87);
+          if (k >= 6 && fz > 0.62) {
+            // 나무 갓: 4점 칸마다 하나씩 (조금씩 어긋나게), 가장 가까운 갓의 왼쪽 위가 밝고 오른쪽 아래가 어두움. 갓 사이는 그늘
+            let best = 9, bdx = 0, bdy = 0;
+            const ux = Math.floor(gx / 4), uy = Math.floor(gy / 4);
+            for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
+              const tx = vx * 4 + 2 + (hash2(vx, vy, 89) - 0.5) * 2.4 - gx - 0.5, ty = vy * 4 + 2 + (hash2(vx, vy, 91) - 0.5) * 2.4 - gy - 0.5, r2 = 2.1 + hash2(vx, vy, 97) * 0.9;
+              const dd = Math.hypot(tx, ty) / r2;
+              if (dd < best) { best = dd; bdx = -tx / r2; bdy = -ty / r2; }
+            }
+            col = best > 1 ? FR[0] : bdx + bdy < -0.55 ? FR[3] : bdx + bdy < 0.25 ? FR[2] : FR[1];
+            if (fz < 0.64 && best > 0.8) col = BC[k];
           }
+        }
+        // 등고선: 위쪽(북)·왼쪽 점과 등고 단계가 다르면 가는 어두운 줄
+        if (k >= 5) {
+          const Ln = lvl(hAt(i, j - 1)), Lw = lvl(hAt(i - 1, j));
+          if ((Ln !== L || Lw !== L) && !(k === 8 && (L & 1))) col = k === 8 ? RK[0] : sh(T.bands[k], -0.42);
         }
       }
       d[j * N + i] = col;
@@ -3095,14 +3164,27 @@ window.PXSTYLE = {
     const ship = st.ships[skinIx], m = p.mods, base = shipCv(rt, skinIx, { turret: m.turret > 0, pod: m.pod > 0, laser: m.laser > 0 });
     const cv = rot(f === 1 ? base : squash(base, f), p.a + Math.PI / 2, ROT);
     shadow(cv, x, y, 1);
+    // 비행운: 날개 끝 두 곳의 지나온 자리를 가는 흰 줄로 (빨리 날 때만 진하게)
+    if (G.state === 'playing') { trail.push([p.x, p.y, p.a]); if (trail.length > 28) trail.shift(); }
+    const tk = Math.min(1, Math.max(0, (p.spd - 90) / 200)) * (p.boosting ? 1 : 0.75);
+    if (tk > 0.05 && trail.length > 2) {
+      const span = 12.6 * SHIP_K * S, back = 3 * SHIP_K * S;
+      for (const sd of [-1, 1]) for (let i = 1; i < trail.length; i++) {
+        const q0 = trail[i - 1], q1 = trail[i], tip = (q) => [q[0] - Math.cos(q[2]) * back - Math.sin(q[2]) * span * sd, q[1] - Math.sin(q[2]) * back + Math.cos(q[2]) * span * sd];
+        const a0 = tip(q0), a1 = tip(q1);
+        ctx.globalAlpha = tk * 0.7 * (i / trail.length);
+        line(X(a0[0]), Y(a0[1]), X(a1[0]), Y(a1[1]), '#ffffff', 1);
+      }
+      ctx.globalAlpha = 1;
+    }
     // 엔진 불꽃: 앞으로 밀수록 길게, 부스터면 더 길고 색이 바뀜
     const fwd = p.moving ? Math.max(0, p.moveX * ca + p.moveY * sa) : 0.25;
     const pow = p.boosting ? 0.8 + 0.6 * fwd : fwd, cols = p.boosting ? ship.boost : ship.flame, tail = base.height / 2 - 2;
     if (pow > 0.05) {
-      const n = Math.max(1, Math.round(pow * (S === 2 ? 5 : 3) + Math.random() * 0.9)), step = S === 2 ? 2 : 1.5;
+      const n = Math.max(1, Math.round(pow * 7 + Math.random() * 0.9)), step = 2.2;
       for (const off of ship.nozzles) for (let i = n; i >= 1; i--) {
         const d = tail + i * step, k = i / n;
-        disc(Math.round(x - ca * d - sa * off), Math.round(y - sa * d + ca * off), k < 0.45 ? (S === 2 ? 1.6 : 1) : k < 0.8 ? 1 : 0, cols[k < 0.45 ? 0 : k < 0.8 ? 1 : 2]);
+        disc(Math.round(x - ca * d - sa * off * SHIP_K), Math.round(y - sa * d + ca * off * SHIP_K), k < 0.45 ? 2.2 : k < 0.8 ? 1.4 : 0.6, cols[k < 0.45 ? 0 : k < 0.8 ? 1 : 2]);
       }
     }
     // 옆·뒤로 움직일 때 자세제어 가스
@@ -3122,7 +3204,7 @@ window.PXSTYLE = {
         const d2 = (e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y);
         if (d2 < best) { best = d2; ta = Math.atan2(e.y - p.y, e.x - p.x); }
       }
-      const off = ship.id === 'jet' ? 0.5 : 1;   // 포탑 자리 (기체 가운데에서 꼬리 쪽으로 점 몇 개)
+      const off = (ship.id === 'jet' ? -0.5 : 1) * SHIP_K;   // 포탑 자리 (기체 가운데에서 꼬리 쪽으로 점 몇 개)
       blit(rot(sp.miniTurret, ta + Math.PI / 2, ROT), Math.round(x - ca * off), Math.round(y - sa * off));
     }
     if (p.rollT > 0) { ctx.globalAlpha = 0.5; ring(x, y, tail + 3, st.shieldCol, 3); ctx.globalAlpha = 1; }
@@ -3255,114 +3337,102 @@ window.PXSTYLE = {
   }
 
   // ---------------------------------------------------------------- HUD (모두 점 좌표)
-  // 열차 디펜스식: 각진 패널(테두리 · 바탕 · 윗변·왼변 밝은 줄 · 아랫변·오른변 어두운 줄 · 오른쪽 아래 그림자), 노란 명판, 칸이 나뉜 막대
+  // 최소한의 HUD: 모서리마다 작은 반투명 남색 알약 패널, 작은 글자, 가는 막대
   const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
-  function box(x, y, w, h, fill, edge) { rect(x - 1, y - 1, w + 2, h + 2, edge); rect(x, y, w, h, fill); }
-  function frame(x, y, w, h, o) {
+  // 알약 패널: 반투명 바탕, 모서리 한 점씩 깎음, 원하면 가는 테두리
+  function pill(x, y, w, h, o) {
     const H = st.hud; o = o || {};
-    ctx.globalAlpha = 0.45; rect(x + 2, y + 2, w, h, '#000000'); ctx.globalAlpha = 1;
-    rect(x, y, w, h, o.edge || H.frame);
-    rect(x + 1, y + 1, w - 2, h - 2, o.fill || H.panel);
-    rect(x + 1, y + 1, w - 2, 1, o.hi || H.hi); rect(x + 1, y + 1, 1, h - 2, o.hi || H.hi);
-    rect(x + 1, y + h - 2, w - 2, 1, o.lo || H.lo); rect(x + w - 2, y + 2, 1, h - 3, o.lo || H.lo);
+    ctx.globalAlpha = o.alpha || H.pillA;
+    ctx.fillStyle = o.fill || H.pill;
+    ctx.fillRect(x + 1, y, w - 2, h); ctx.fillRect(x, y + 1, 1, h - 2); ctx.fillRect(x + w - 1, y + 1, 1, h - 2);
+    ctx.globalAlpha = 1;
+    if (o.edge) { rect(x + 1, y - 1, w - 2, 1, o.edge); rect(x + 1, y + h, w - 2, 1, o.edge); rect(x - 1, y + 1, 1, h - 2, o.edge); rect(x + w, y + 1, 1, h - 2, o.edge); }
   }
-  // 명판: 노란 바탕에 진한 글자. 너비를 돌려줌
-  function plate(str, x, y, o) {
-    const H = st.hud; o = o || {};
-    const font = o.font || st.fontS, w = textW(str, font) + 6, h = lineH(font) + 1, col = o.col || H.plate;
-    rect(x, y, w, h, H.frame);
-    rect(x + 1, y + 1, w - 2, h - 2, col);
-    rect(x + 1, y + 1, w - 2, 1, o.hiC || H.plateHi); rect(x + 1, y + h - 2, w - 2, 1, o.loC || H.plateLo);
-    text(str, x + 3, y + 1, { font, color: o.ink || H.plateInk });
-    return w;
-  }
-  // 막대: 홈 + 채움 + 윗줄 반짝 + 아랫줄 그늘 + seg 점마다 칸 나눔
-  function meter(x, y, w, h, k, col, seg) {
+  // 가는 막대: 어두운 홈 + 채움 (seg 를 주면 칸으로 나눈 눈금)
+  function bar(x, y, w, h, k, col, seg) {
     const H = st.hud, f = Math.round(w * Math.max(0, Math.min(1, k)));
-    rect(x - 1, y - 1, w + 2, h + 2, H.frame);
-    rect(x, y, w, h, H.well);
-    if (f > 0) {
-      rect(x, y, f, h, col);
-      if (h > 2) rect(x, y, f, 1, mix(col, '#ffffff', 0.45));
-      rect(x, y + h - 1, f, 1, mix(col, '#000000', 0.32));
-    }
-    if (seg) for (let i = seg; i < w; i += seg) rect(x + i, y, 1, h, H.frame);
+    ctx.globalAlpha = 0.55; rect(x, y, w, h, H.well); ctx.globalAlpha = 1;
+    if (f > 0) rect(x, y, f, h, col);
+    if (seg) for (let i = seg; i < w; i += seg) { ctx.globalAlpha = 0.85; rect(x + i - 1, y, 1, h, H.pill); ctx.globalAlpha = 1; }
   }
   function hud() {
     const p = G.player, H = st.hud, F = st.font, Fs = st.fontS, cx = bw >> 1, lh = lineH(Fs);
-    const T = (s, x, y, o) => text(s, x, y, Object.assign({ font: F, color: H.ink, outline: H.frame }, o));
-    // 슬로모션·피격 테두리
-    if (G.slowT > 0) { ctx.fillStyle = checker(st.shieldCol); const t = 6; ctx.fillRect(0, 0, bw, t); ctx.fillRect(0, bh - t, bw, t); ctx.fillRect(0, t, t, bh - t * 2); ctx.fillRect(bw - t, t, t, bh - t * 2); }
-    if (p.flash > 0) { ctx.fillStyle = checker(st.pal.X); const t = 8; ctx.fillRect(0, 0, bw, t); ctx.fillRect(0, bh - t, bw, t); ctx.fillRect(0, t, t, bh - t * 2); ctx.fillRect(bw - t, t, t, bh - t * 2); }
+    const T = (s, x, y, o) => text(s, x, y, Object.assign({ font: Fs, color: H.ink }, o));
+    const TO = (s, x, y, o) => text(s, x, y, Object.assign({ font: F, color: H.ink, outline: H.frame }, o));   // 패널 밖 글자는 테두리
+    // 슬로모션·피격: 화면 가장자리에 옅은 색 띠
+    const edgeTint = (col, a, t) => { ctx.globalAlpha = a; rect(0, 0, bw, t, col); rect(0, bh - t, bw, t, col); rect(0, t, t, bh - t * 2, col); rect(bw - t, t, t, bh - t * 2, col); ctx.globalAlpha = 1; };
+    if (G.slowT > 0) edgeTint(st.shieldCol, 0.22, 4);
+    if (p.flash > 0) edgeTint(st.pal.X, 0.35 * Math.min(1, p.flash * 4), 6);
 
-    // 경험치: 화면 맨 위 막대
-    meter(1, 1, bw - 2, 3, p.xp / p.xpNeed, H.xp, 0);
+    // 경험치: 화면 맨 위 가는 줄
+    bar(0, 0, bw, 2, p.xp / p.xpNeed, H.xp, 0);
 
-    // 왼쪽 위: 기체 상태 패널 (HP 명판 + 칸 막대, 쉴드 막대, 레벨·격추)
-    const px0 = 4, py0 = 8, pw = 132, ph = 38;
-    frame(px0, py0, pw, ph);
-    const hpW = plate('HP', px0 + 4, py0 + 4, { col: '#ff6a72', hiC: '#ffb0b4', loC: '#b02a3a' });
-    const bx = px0 + 4 + hpW + 4, bwid = pw - (bx - px0) - 6;
-    meter(bx, py0 + 5, bwid, 6, p.hp / p.maxHp, p.hp < p.maxHp * 0.3 && Math.sin(now * 10) > 0 ? '#ffffff' : H.hp, 6);
-    meter(bx, py0 + 14, bwid, 2, p.shield / p.maxShield, H.sh, 0);
-    const lvW = plate('LV ' + p.level, px0 + 4, py0 + 21);
-    text('격추 ' + p.kills, px0 + 4 + lvW + 6, py0 + 22, { font: Fs, color: H.dim });
-    text(String(Math.ceil(p.hp)), px0 + pw - 6, py0 + 22, { font: Fs, color: H.ink, align: 'right' });
+    // 왼쪽 위: HULL 눈금 · SHLD 줄 · 레벨 / 격추
+    const px0 = 5, py0 = 6, pw = 118, ph = lh * 2 + 7;
+    pill(px0, py0, pw, ph);
+    const lx = px0 + 5, bx = px0 + 38, bwid = pw - 43;
+    T('HULL', lx, py0 + 3, { color: H.dim });
+    const low = p.hp < p.maxHp * 0.3 && Math.sin(now * 10) > 0;
+    bar(bx, py0 + 5, bwid, 4, p.hp / p.maxHp, low ? '#ffffff' : H.hp, 5);
+    bar(bx, py0 + 10, bwid, 1, p.shield / p.maxShield, H.sh, 0);
+    T('LV ' + p.level, lx, py0 + 3 + lh, { color: H.acc });
+    T('KILLS ' + String(p.kills).padStart(2, '0'), px0 + pw - 5, py0 + 3 + lh, { align: 'right', color: H.ink });
 
-    // 가운데 위: 목표 / 보스
+    // 가운데 위: 목표 · 시간 / 보스 체력
     if (G.boss) {
-      const w = Math.round(bw * 0.42), x = cx - (w >> 1) - 6;
-      frame(x, py0, w + 12, 26);
-      const pw2 = plate('모체', x + 5, py0 + 4, { col: '#ff6a72', hiC: '#ffb0b4', loC: '#b02a3a' });
-      meter(x + 5 + pw2 + 4, py0 + 6, w - pw2 - 3, 6, G.boss.hp / G.boss.maxHp, G.boss.hp < G.boss.maxHp * 0.5 ? st.pal.X : st.pal.N, 8);
-      text(Math.ceil((G.boss.hp / G.boss.maxHp) * 100) + '%', x + w + 6, py0 + 14, { font: Fs, color: H.dim, align: 'right' });
+      const w = Math.round(bw * 0.4), x = cx - (w >> 1), k = G.boss.hp / G.boss.maxHp;
+      pill(x, py0, w, lh + 8);
+      T('모체', x + 5, py0 + 3, { color: '#ff8a92' });
+      const b0 = x + 5 + textW('모체', Fs) + 5, pct = Math.ceil(k * 100) + '%';
+      bar(b0, py0 + 6, w - (b0 - x) - textW('100%', Fs) - 10, 3, k, k < 0.5 ? st.pal.X : st.pal.N, 0);
+      T(pct, x + w - 5, py0 + 3, { align: 'right', color: H.dim });
     } else {
       const goal = G.test ? '테스트 모드' : G.hivesLeft > 0 ? '둥지 ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal : '모체 접근 중';
-      const tag = G.test ? 'TEST' : '목표', w = Math.max(textW(goal, F), textW(tag, Fs) + 50) + 14, x = cx - (w >> 1);
-      frame(x, py0, w, 35);
-      plate(tag, x + 4, py0 + 4);
-      text(mmss(G.t), x + w - 6, py0 + 5, { font: Fs, color: H.dim, align: 'right' });
-      text(goal, cx, py0 + 19, { font: F, color: '#ffe27a', align: 'center', outline: H.frame });
+      const tm = mmss(G.t), w = textW(goal, Fs) + textW(tm, Fs) + 22, x = cx - (w >> 1);
+      pill(x, py0, w, lh + 6);
+      T(goal, x + 6, py0 + 3, { color: '#ffe27a' });
+      rect(x + w - textW(tm, Fs) - 10, py0 + 3, 1, lh, H.line);
+      T(tm, x + w - 6, py0 + 3, { align: 'right', color: H.dim });
     }
 
-    // 왼쪽 아래: 롤 / 속도 / 부스터 패널, 그 위에 켜 둔 보조 기능
-    const P = C.player, sw = 104, shh = lh * 3 + 8, sx0 = 4, sy0 = bh - shh - 6, mxb = sx0 + 44, mw = sw - 50;
-    frame(sx0, sy0, sw, shh);
-    const row = (i, label, k, col, lc) => { text(label, sx0 + 5, sy0 + 3 + lh * i, { font: Fs, color: lc || H.dim }); meter(mxb, sy0 + 7 + lh * i, mw, 3, k, col, 0); };
-    row(0, '롤', 1 - Math.max(0, p.rollCd) / (P.rollCd * p.mods.rollCd), H.sh);
-    row(1, '속도', p.spd / (P.speed * P.boostMul), p.boosting ? '#ffffff' : H.sh);
-    row(2, '부스터', p.boost / P.boostMax, p.boostOut ? (Math.sin(G.t * 14) > 0 ? st.pal.X : st.pal.x) : '#ffe27a', p.boostOut ? st.pal.X : H.dim);
-    let ny = sy0 - lh - 3;
-    const note = (str, col) => { T(str, sx0, ny, { font: Fs, color: col }); ny -= lh; };
-    if (G.opt.bombAssist && G.equipped('bomb')) note('폭탄 자동 조준 켬', '#ffb27a');
-    if (G.opt.gunAssist) note('기관포 자동 조준 켬', '#fff3b0');
-    if (G.device === 'pad' && G.padAimName) note('조준 방식 Y: ' + G.padAimName(), H.dim);
+    // 왼쪽 아래: 롤 / 속도 / 부스터, 그 위에 켜 둔 보조 기능
+    const P = C.player, sw = 100, shh = lh * 3 + 6, sx0 = 5, sy0 = bh - shh - 6, mxb = sx0 + 46, mw = sw - 52;
+    pill(sx0, sy0, sw, shh);
+    const row = (i, label, k, col, lc) => { T(label, sx0 + 5, sy0 + 3 + lh * i, { color: lc || H.dim }); bar(mxb, sy0 + 7 + lh * i, mw, 2, k, col, 0); };
+    row(0, 'ROLL', 1 - Math.max(0, p.rollCd) / (P.rollCd * p.mods.rollCd), H.sh);
+    row(1, 'SPD', p.spd / (P.speed * P.boostMul), p.boosting ? '#ffffff' : H.sh);
+    row(2, 'BOOST', p.boost / P.boostMax, p.boostOut ? (Math.sin(G.t * 14) > 0 ? st.pal.X : st.pal.x) : '#ffb43a', p.boostOut ? st.pal.X : H.dim);
+    let ny = sy0 - lh - 4;
+    const note = (str, col) => { const w = textW(str, Fs) + 10; pill(sx0, ny - 2, w, lh + 3); T(str, sx0 + 5, ny, { color: col }); ny -= lh + 5; };
+    if (G.opt.bombAssist && G.equipped('bomb')) note('폭탄 자동 조준', '#ffb27a');
+    if (G.opt.gunAssist) note('기관포 자동 조준', '#fff3b0');
+    if (G.device === 'pad' && G.padAimName) note('조준 Y: ' + G.padAimName(), H.dim);
 
-    // 가운데 아래: 스킬 4칸 (각진 버튼 + 왼쪽 위 키 명판)
-    const Z = 28, gap = 6, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 8, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : ['Q', 'E', 'F', 'C'];
+    // 가운데 아래: 스킬 4칸 (반투명 칸, 준비되면 스킬 색 가는 테두리, 왼쪽 위에 작은 키 글자)
+    const Z = 26, gap = 5, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 7, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : ['Q', 'E', 'F', 'C'];
     const ms = G.loadout.indexOf('missile');
     for (let i = 0; i < n; i++) {
       const id = G.loadout[i], cd = G.skillCd(id), col = G.SKILLS[id].color, x = x0 + i * (Z + gap);
       const hot = p.counterT > 0 && (i === ms || ms < 0) && Math.sin(now * 20) > 0;
-      frame(x, sy, Z, Z, { edge: hot ? '#ffffff' : cd.ready ? mix(col, '#000000', 0.35) : H.frame, fill: cd.ready ? '#2e3546' : '#1c212c' });
-      if (cd.ready && !hot) { rect(x - 1, sy - 1, Z + 2, 1, col); rect(x - 1, sy + Z, Z + 2, 1, col); rect(x - 1, sy, 1, Z, col); rect(x + Z, sy, 1, Z, col); }   // 준비되면 색 테두리
+      pill(x, sy, Z, Z, { edge: hot ? '#ffffff' : cd.ready ? col : H.line });
+      ctx.globalAlpha = cd.ready ? 1 : 0.55;
       ctx.drawImage(iconCv(rt, id, cd.ready ? col : H.dim), x + ((Z - 14) >> 1), sy + ((Z - 14) >> 1) + 1);
-      if (cd.frac > 0.001) { ctx.fillStyle = checker(H.frame); const hgt = Math.round((Z - 2) * Math.min(1, cd.frac)); ctx.fillRect(x + 1, sy + 1, Z - 2, hgt); ctx.globalAlpha = 0.45; rect(x + 1, sy + 1, Z - 2, hgt, H.frame); ctx.globalAlpha = 1; }
-      if (cd.charging) { const hgt = Math.round((Z - 2) * cd.charge); ctx.fillStyle = checker(cd.charge >= 1 ? '#ffffff' : col); ctx.fillRect(x + 1, sy + Z - 1 - hgt, Z - 2, hgt); }
-      if (cd.max !== undefined && cd.count < cd.max) rect(x + 2, sy + Z - 3, Math.round((Z - 4) * cd.next), 1, col);
-      if (cd.max !== undefined) T(String(cd.count), x + Z - 2, sy + Z - lh, { font: Fs, align: 'right', color: cd.count > 0 ? H.ink : st.pal.X });
-      else if (!cd.ready && cd.pct) T(cd.pct, x + (Z >> 1), sy + ((Z - lh) >> 1) + 1, { font: Fs, align: 'center' });
-      plate(keys[i], x - 3, sy - 7, cd.ready ? {} : { col: '#8a93a3', hiC: '#b8c0cc', loC: '#5a6272' });
+      ctx.globalAlpha = 1;
+      if (cd.frac > 0.001) { const hgt = Math.round(Z * Math.min(1, cd.frac)); ctx.globalAlpha = 0.55; rect(x, sy, Z, hgt, H.frame); ctx.globalAlpha = 1; }
+      if (cd.charging) { const hgt = Math.round(Z * cd.charge); ctx.globalAlpha = 0.5; rect(x, sy + Z - hgt, Z, hgt, cd.charge >= 1 ? '#ffffff' : col); ctx.globalAlpha = 1; }
+      if (cd.max !== undefined && cd.count < cd.max) rect(x + 2, sy + Z - 2, Math.round((Z - 4) * cd.next), 1, col);
+      if (cd.max !== undefined) TO(String(cd.count), x + Z - 2, sy + Z - lh - 1, { font: Fs, align: 'right', color: cd.count > 0 ? H.ink : st.pal.X });
+      else if (!cd.ready && cd.pct) TO(cd.pct, x + (Z >> 1), sy + ((Z - lh) >> 1) + 1, { font: Fs, align: 'center' });
+      T(keys[i], x + 2, sy + 1, { color: cd.ready ? H.ink : H.dim });
     }
 
-    // 오른쪽 아래: 미니맵 (패널 안)
-    const mm = 56, mx = bw - mm - 9, mmy = bh - mm - 9, kk = mm / C.world.size;
-    frame(mx - 4, mmy - 4, mm + 8, mm + 8);
-    rect(mx - 1, mmy - 1, mm + 2, mm + 2, H.frame);
-    ctx.drawImage(minimapCv(rt, mm), mx, mmy);
+    // 오른쪽 아래: 미니맵 (가는 테두리)
+    const mm = 52, mx = bw - mm - 7, mmy = bh - mm - 7, kk = mm / C.world.size;
+    pill(mx - 3, mmy - 3, mm + 6, mm + 6);
+    ctx.globalAlpha = 0.9; ctx.drawImage(minimapCv(rt, mm), mx, mmy); ctx.globalAlpha = 1;
     for (const e of G.enemies) {
       if (e.dead) continue;
-      if (e.type === 'hive') { rect(mx + Math.round(e.x * kk) - 1, mmy + Math.round(e.y * kk) - 1, 3, 3, H.frame); rect(mx + Math.round(e.x * kk), mmy + Math.round(e.y * kk), 2, 2, st.pal.N); }
+      if (e.type === 'hive') rect(mx + Math.round(e.x * kk) - 1, mmy + Math.round(e.y * kk) - 1, 2, 2, st.pal.N);
       else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) rect(mx + Math.round(Math.max(0, Math.min(C.world.size, e.x)) * kk) - 1, mmy + Math.round(Math.max(0, Math.min(C.world.size, e.y)) * kk) - 1, 3, 3, st.pal.X);
     }
     const ppx = mx + Math.round(Math.max(0, Math.min(C.world.size, p.x)) * kk), ppy = mmy + Math.round(Math.max(0, Math.min(C.world.size, p.y)) * kk);
@@ -3377,20 +3447,17 @@ window.PXSTYLE = {
       if (e.dead || (e.type !== 'hive' && e.type !== 'boss')) continue;
       const sx = X(e.x), sy2 = Y(e.y);
       if (sx > mg && sx < bw - mg && sy2 > mg && sy2 < bh - mg) continue;
-      const top = mg + 44, bot = mg + 44;   // 위·아래 HUD 를 피함
+      const top = mg + 24, bot = mg + 34;   // 위·아래 HUD 를 피함
       const dx = sx - cx, dy = sy2 - cy, k = Math.min((cx - mg) / Math.abs(dx || 1e-6), (dy < 0 ? cy - top : cy - bot) / Math.abs(dy || 1e-6));
       const x = Math.round(cx + dx * k), y = Math.round(cy + dy * k), a = Math.atan2(dy, dx);
       blit(rot(chevCv(rt, e.type === 'boss' ? st.pal.X : st.pal.N), a + Math.PI / 2, 16, true), x, y);
-      if (e === nearHive || e.type === 'boss') T(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10) + 'm', Math.round(x - Math.cos(a) * 16), Math.round(y - Math.sin(a) * 13) - (lh >> 1), { font: Fs, align: 'center', color: '#ffe27a' });
+      if (e === nearHive || e.type === 'boss') TO(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10) + 'm', Math.round(x - Math.cos(a) * 16), Math.round(y - Math.sin(a) * 13) - (lh >> 1), { font: Fs, align: 'center', color: '#ffe27a' });
     }
 
-    if (p.counterT > 0) T((ms >= 0 ? keys[ms] : '스킬 버튼') + ' — 반격 3연발', cx, cy + 34, { align: 'center', color: Math.sin(now * 16) > 0 ? '#ffffff' : H.acc });
-    if (G.outside) T('작전 구역 이탈 — 자동 복귀 중', cx, cy - 44, { align: 'center', color: st.pal.X });
-    if (G.msg && (G.msg.t > 0.25 || (Math.floor(now * 20) & 1))) {   // 알림은 띠 패널 안에
-      const w = textW(G.msg.s, F) + 20, y = Math.round(bh * 0.22);
-      frame(cx - (w >> 1), y - 5, w, lineH(F) + 9, { fill: '#2a2214', hi: '#7a6234', lo: '#17120a' });
-      T(G.msg.s, cx, y, { align: 'center', color: '#ffe27a' });
-    }
+    const banner = (s, y, col) => { const w = textW(s, F) + 16; pill(cx - (w >> 1), y - 3, w, lineH(F) + 5); text(s, cx, y, { font: F, align: 'center', color: col }); };
+    if (p.counterT > 0) banner((ms >= 0 ? keys[ms] : '스킬 버튼') + ' — 반격 3연발', cy + 34, Math.sin(now * 16) > 0 ? '#ffffff' : H.acc);
+    if (G.outside) banner('작전 구역 이탈 — 자동 복귀 중', cy - 44, st.pal.X);
+    if (G.msg && (G.msg.t > 0.25 || (Math.floor(now * 20) & 1))) banner(G.msg.s, Math.round(bh * 0.22), '#ffe27a');
   }
 
   // ---------------------------------------------------------------- 한 프레임
@@ -3402,7 +3469,8 @@ window.PXSTYLE = {
     const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
     ox = Math.round(G.cam.x / S) - (bw >> 1) + Math.round((Math.random() - 0.5) * sh);
     oy = Math.round(G.cam.y / S) - (bh >> 1) + Math.round((Math.random() - 0.5) * sh);
-    terrain(); ground(); sights(); air(); markers();
+    const cl = cloudList();
+    terrain(); cloudShadows(cl); ground(); clouds(cl); sights(); air(); markers();
     if (G.state !== 'dead') player();
     shots(); fx();
     if (G.state !== 'title' && G.state !== 'loadout') hud();
@@ -3423,6 +3491,7 @@ window.PXSTYLE = {
 
   // ---------------------------------------------------------------- 기체 선택 ([ ] 키)
   let skinIx = 0, skinMsgAt = -1e9;
+  const trail = [];   // 비행운용 지난 위치
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
   R.skinIndex = () => skinIx;
