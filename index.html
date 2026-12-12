@@ -2280,6 +2280,9 @@ window.PXSTYLE = {
     rock: ['#5e5a55', '#7d7871', '#a19c94', '#c4bfb6'],
     oob: ['#123a6e', '#164278'], border: '#ff5d5d'},
   // 구름: 왼쪽 위가 밝고 오른쪽 아래가 푸른 그늘. 땅에 그림자를 드리움
+  // 흐르는 안개 (구름 대신): 옅은 곳 색, 짙은 곳 색, 노이즈를 안개로 보는 범위, 겹마다 흐르는 속도(점/초)와 투명도
+  fog: { thin: '#5d7088', thick: '#a9b8c9', lo: 0.5, hi: 0.8,
+    layers: [{ seed: 301, vx: 9, vy: 3, alpha: 0.5 }, { seed: 307, vx: 5, vy: -4, alpha: 0.32 }] },
   cloud: { cols: ['#9fb6d2', '#c9d8ea', '#eaf2fb', '#ffffff'], shadow: '#0a2a1a', shadowAlpha: 0.16, alpha: 0.92, cell: 640, chance: 0.55, wind: 14, parallax: 1.12 },
   creep: ['#4a1d6b', '#2e1048', '#7fd94e', '#6a2c90'],       // 외계 군락 지대: 바탕, 진한 곳, 발광점, 핏줄
   ebullet: ['#3a0626', '#ff4fa3', '#ffffff'],   // 적 탄: 테두리, 몸, 심
@@ -2982,6 +2985,41 @@ window.PXSTYLE = {
       }
     return out;
   }
+  // 흐르는 안개: 맵 한 바퀴(2560점)를 나누어떨어지는 256점 무늬 조각. 짙은 곳은 희고 옅은 곳은 푸른 회색,
+  // 투명도는 4단계 + 점 섞기라 도트 느낌. 두 겹이 서로 다른 방향·속도로 흘러 사이사이로 땅이 보임
+  const FOG_T = 256;
+  function fogTile(rt, seed) {
+    const sp = rt.sp; sp.fog = sp.fog || {};
+    if (sp.fog[seed]) return sp.fog[seed];
+    const T = FOG_T, cv = mkCanvas(T, T), c = cv.getContext('2d'), img = c.createImageData(T, T), d = new Uint32Array(img.data.buffer);
+    const pn = (x, y, P, sd) => {   // 주기 P 격자 값 노이즈
+      const fx0 = (x * P) / T, fy0 = (y * P) / T, x0 = Math.floor(fx0), y0 = Math.floor(fy0), fx = fx0 - x0, fy = fy0 - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const m = (v) => ((v % P) + P) % P, a = hash2(m(x0), m(y0), sd), b = hash2(m(x0 + 1), m(y0), sd), cc = hash2(m(x0), m(y0 + 1), sd), dd = hash2(m(x0 + 1), m(y0 + 1), sd);
+      return a + (b - a) * sx + (cc - a) * sy + (a - b - cc + dd) * sx * sy;
+    };
+    const F = st.fog, cA = C3(F.thin), cB = C3(F.thick);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const n = pn(x, y, 4, seed) * 0.55 + pn(x, y, 8, seed + 1) * 0.28 + pn(x, y, 16, seed + 2) * 0.12 + pn(x, y, 32, seed + 3) * 0.05;
+      const t = Math.max(0, Math.min(1, (n - F.lo) / (F.hi - F.lo)));
+      const q = Math.min(4, Math.floor(t * 4 + BAY16[(y & 3) * 4 + (x & 3)] * 0.999));   // 0..4 단계, 경계는 점 섞기
+      if (!q) continue;
+      const k = q / 4, col = lerpC(cA, cB, k), al = Math.round(k * 255);
+      d[y * T + x] = ((al << 24) | (Math.round(col[2]) << 16) | (Math.round(col[1]) << 8) | Math.round(col[0])) >>> 0;
+    }
+    c.putImageData(img, 0, 0);
+    return (sp.fog[seed] = cv);
+  }
+  function fog() {
+    const F = st.fog, T = FOG_T;
+    for (const L of F.layers) {
+      const tile = fogTile(rt, L.seed);
+      const dx = Math.round(G.t * L.vx), dy = Math.round(G.t * L.vy);
+      const offx = (((ox - dx) % T) + T) % T, offy = (((oy - dy) % T) + T) % T;
+      ctx.globalAlpha = L.alpha;
+      for (let y = -offy; y < bh; y += T) for (let x = -offx; x < bw; x += T) ctx.drawImage(tile, x, y);
+    }
+    ctx.globalAlpha = 1;
+  }
   function cloudShadows(list) {
     ctx.globalAlpha = st.cloud.shadowAlpha;
     for (const c of list) blit(tint(c[0], st.cloud.shadow), c[3], c[4]);
@@ -3007,7 +3045,7 @@ window.PXSTYLE = {
   const GRASS = ['#9ae04e', '#62c236', '#3f9c2c'].map(C3), GRASS_DK = C3('#2f8a34'), GRASS_LT = C3('#c2e85a');
   const FOREST = ['#163f1e', '#235f24', '#3b8a2e', '#7fcf48'].map(C3);
   const BAY16 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-  const GRADE = { sat: 0.8, val: 0.84, haze: C3('#2e4a66'), hz: 0.08 };
+  const GRADE = { sat: 0.66, val: 0.7, haze: C3('#22384e'), hz: 0.12 };
   function gradeC(c) {
     let [r, g, b] = c; const lu = r * 0.3 + g * 0.55 + b * 0.15;
     r = (lu + (r - lu) * GRADE.sat) * GRADE.val; g = (lu + (g - lu) * GRADE.sat) * GRADE.val; b = (lu + (b - lu) * GRADE.sat) * GRADE.val;
@@ -3924,8 +3962,7 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    const cl = cloudList();
-    terrain(); cloudShadows(cl); ground(); clouds(cl); sights(); air(); markers();
+    terrain(); ground(); fog(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     shots(); fx();
     if (G.state !== 'title' && G.state !== 'loadout') hud();
