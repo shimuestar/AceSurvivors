@@ -687,7 +687,7 @@ window.CFG = {
       boom(e.x, e.y, 180, '#c77dff'); G.fx[G.fx.length - 1].deb = 'hive';
       { const hx = e.x, hy = e.y, rr = e.r || 40, T = [0.16, 0.34, 0.5, 0.7, 0.95, 1.25];
         T.forEach((t, i) => G.after(t, () => { const a = U.rand(TAU), d = U.rand(0.3, 1.1) * rr, last = i === T.length - 1;
-          boom(hx + Math.cos(a) * d, hy + Math.sin(a) * d, last ? 150 : U.rand(60, 105), i % 2 ? '#ff9f5a' : '#c77dff'); G.fx[G.fx.length - 1].deb = last ? 'hive' : 'swarm';
+          boom(hx + Math.cos(a) * d, hy + Math.sin(a) * d, last ? 150 : U.rand(60, 105), i % 2 ? '#ff9f5a' : '#c77dff'); G.fx[G.fx.length - 1].deb = last ? 'hive' : 'hivebit';
           G.sfx(last ? 'boomBig' : 'boomGround', hx, hy); G.shake = Math.max(G.shake, last ? 10 : 5); })); }
       if (G.hivesLeft > 0) {
         G.say('둥지 파괴  ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal, 2.5);
@@ -3582,7 +3582,83 @@ window.PXSTYLE = {
   }
   function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
 
+  function scorch() {   // 그을음 자국: 검게 탄 자리 + 잠깐 남는 불씨, 12초에 걸쳐 옅어짐
+    for (let i = SCORCH.length - 1; i >= 0; i--) {
+      const c = SCORCH[i], age = now - c.t0;
+      if (age > 12) { SCORCH.splice(i, 1); continue; }
+      if (!vis(c.x, c.y, c.r + 10)) continue;
+      const x = X(c.x), y = Y(c.y), ri = Math.round(c.r / S), A = age < 9 ? 1 : (12 - age) / 3;
+      if (!c.cv) {   // 자국 그림과 불씨 자리를 한 번만 만듦
+        c.cv = mkCanvas(ri * 2 + 1, ri * 2 + 1); c.emb = [];
+        const g2 = c.cv.getContext('2d');
+        for (let yy = -ri; yy <= ri; yy++) for (let xx = -ri; xx <= ri; xx++) {
+          const dd = (xx * xx + yy * yy) / (ri * ri), h = hash2(xx + (c.seed | 0), yy, 97);
+          if (dd > 1 || h < (dd - 0.4) * 1.6) continue;
+          g2.fillStyle = dd < 0.35 ? 'rgba(18,12,10,0.62)' : 'rgba(42,32,24,0.4)'; g2.fillRect(xx + ri, yy + ri, 1, 1);
+          if (dd < 0.5 && h > 0.93 && c.emb.length < 40) c.emb.push([xx, yy, h]);
+        }
+      }
+      ctx.globalAlpha = A; ctx.drawImage(c.cv, x - ri, y - ri);
+      if (age < 3.5) for (const [xx, yy, h] of c.emb) { ctx.globalAlpha = A * (1 - age / 3.5) * (0.6 + 0.4 * Math.sin(now * 9 + h * 40)); rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }
+      ctx.globalAlpha = 1;
+      if (age < 2.5 && G.state === 'playing' && PT.length < 1300 && Math.random() < 0.12) PT.push({ k: 'smoke', x: c.x + rnd(-c.r, c.r) * 0.4, y: c.y + rnd(-c.r, c.r) * 0.4, vx: 8 + rnd(-4, 4), vy: 2, t: 0, T: rnd(0.8, 1.4), r: rnd(3, 6), drag: 1.5, dl: 0 });
+    }
+  }
+  // 둥지 손상 단계: 체력이 줄수록 금이 가고, 그을리고, 조각이 떨어져 나가고, 불이 붙음
+  const hiveDmg = new Map();
+  function hiveDamage(e, cv, x, y) {
+    const hpK = Math.max(0, e.hp / e.maxHp), dmg = 1 - hpK;
+    if (dmg < 0.08) return;
+    let D = hiveDmg.get(e);
+    if (!D) {   // 둥지마다 금·그을음·불 자리를 한 번 정해 둠
+      const rr = e.r / S, cr = [], sp2 = [];
+      for (let i = 0; i < 7; i++) {
+        const a0 = rnd(0, TAU), pts = [[Math.cos(a0) * rr * 0.15, Math.sin(a0) * rr * 0.15]];
+        let a = a0, px = pts[0][0], py = pts[0][1];
+        for (let j = 0; j < 5; j++) { a += rnd(-0.7, 0.7); const L = rr * rnd(0.12, 0.2); px += Math.cos(a) * L; py += Math.sin(a) * L; if (Math.hypot(px, py) > rr * 0.88) break; pts.push([px, py]); }
+        cr.push(pts);
+      }
+      for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), d = rnd(0.2, 0.7) * rr; sp2.push([Math.cos(a) * d, Math.sin(a) * d, rnd(0.18, 0.3) * rr, rnd(0, 1)]); }
+      D = { cr, sp: sp2, st: 0 };
+      hiveDmg.set(e, D);
+      if (hiveDmg.size > 30) hiveDmg.delete(hiveDmg.keys().next().value);
+    }
+    // 그을림: 손상만큼 어둡게 덮음
+    ctx.globalAlpha = dmg * 0.45; blit(tint(cv, '#160a10'), x, y); ctx.globalAlpha = 1;
+    // 금: 손상이 클수록 더 많이, 더 길게 (안쪽은 상처처럼 붉게 빛남)
+    const nC = Math.min(D.cr.length, Math.ceil(dmg * 8));
+    for (let i = 0; i < nC; i++) {
+      const pts = D.cr[i], n = Math.max(2, Math.ceil(pts.length * Math.min(1, dmg * 1.6)));
+      for (let j = 1; j < Math.min(n, pts.length); j++) {
+        line(Math.round(x + pts[j - 1][0]), Math.round(y + pts[j - 1][1]), Math.round(x + pts[j][0]), Math.round(y + pts[j][1]), '#0a0408', 1);
+        if (dmg > 0.45) { ctx.globalAlpha = 0.7; rect(Math.round(x + pts[j][0]), Math.round(y + pts[j][1]), 1, 1, '#ff5a2a'); ctx.globalAlpha = 1; }
+      }
+    }
+    // 떨어져 나간 자리 (반 넘게 깎이면): 검게 파인 구멍과 드러난 살
+    if (dmg > 0.5) for (let i = 0; i < Math.min(D.sp.length, Math.ceil((dmg - 0.5) * 10)); i++) {
+      const [ox, oy, r] = D.sp[i];
+      disc(Math.round(x + ox), Math.round(y + oy), r, '#0c0608');
+      disc(Math.round(x + ox - r * 0.2), Math.round(y + oy - r * 0.2), Math.max(1, r * 0.55), '#4a1222');
+    }
+    // 불: 체력 30% 아래로 떨어지면 상처에서 불길이 일렁이고 연기가 오름
+    if (dmg > 0.7) for (let i = 0; i < 3; i++) {
+      const [ox, oy, r, ph] = D.sp[i], fl = 0.6 + 0.4 * Math.sin(now * 14 + ph * 30);
+      disc(Math.round(x + ox), Math.round(y + oy) - 1, Math.max(1, r * 0.5 * fl), '#ff8a34');
+      rect(Math.round(x + ox), Math.round(y + oy) - 1, 1, 1, '#fff0c8');
+      glow(x + ox + 0.5, y + oy, r * 1.6, '#ff7a2a', 0.5 * fl);
+    }
+    // 연기: 손상이 클수록 자주
+    if (G.state === 'playing' && PT.length < 1300 && Math.random() < dmg * dmg * 0.35) {
+      const [ox, oy] = D.sp[Math.floor(Math.random() * D.sp.length)];
+      PT.push({ k: 'smoke', x: e.x + ox * S, y: e.y + oy * S, vx: 8 + rnd(-5, 5), vy: 2 + rnd(-5, 5), t: 0, T: rnd(0.9, 1.6), r: rnd(4, 8) * (0.5 + dmg), drag: 1.5, dl: 0 });
+    }
+    if (dmg > 0.45 && G.state === 'playing' && PT.length < 1300 && Math.random() < 0.04) {   // 가끔 튀는 불똥
+      const a = rnd(0, TAU), v = rnd(60, 160);
+      PT.push({ k: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.3), drag: 3, dl: 0 });
+    }
+  }
   function ground() {
+    scorch();
     for (const e of G.enemies) {
       if (!e.ground || e.dead || !vis(e.x, e.y, 120)) continue;
       const x = X(e.x), y = Y(e.y);
@@ -3590,7 +3666,9 @@ window.PXSTYLE = {
         const cv = sp.hive[Math.min(2, Math.floor((Math.sin(e.ph * 2) * 0.5 + 0.5) * 3))];
         shadow(cv, x, y, 0.22);
         hitBlit(cv, e, x, y);
-        glow(x + 0.5, y + 0.5, e.r / S * 1.1, '#9dff4a', 0.28 + 0.14 * Math.sin(e.ph * 2));
+        hiveDamage(e, cv, x, y);
+        const hk = Math.max(0.15, e.hp / e.maxHp);   // 다칠수록 생명의 빛이 약해지고 불규칙하게 깜빡임
+        glow(x + 0.5, y + 0.5, e.r / S * 1.1, '#9dff4a', (0.28 + 0.14 * Math.sin(e.ph * 2)) * hk * (hk < 0.4 && Math.sin(now * 23) > 0.6 ? 0.3 : 1));
         if (e.flash > 0) glow(x + 0.5, y + 0.5, e.r / S, '#ffffff', 0.4);
         hpBar(e, x, y, Math.round(80 / S));
         continue;
@@ -3626,14 +3704,17 @@ window.PXSTYLE = {
   // 자원 결정: 위에서 내려다본 육각 결정 (가운데 꼭짓점에서 6면이 비탈져 내려감). 면마다 빛(왼쪽 위) 받는 정도가 달라
   // 돌면 반짝이며 빛이 돌아감. 12장을 미리 만들어 둠
   const GEM_FR = 12;
-  function gemFrames() {
-    if (sp.gemFr) return sp.gemFr;
-    const R = 4.2, sz = 11, c0 = 5, PAL = st.gemPal || ['#04140f', '#13705c', '#2fc79c', '#7dffd6', '#ffffff'];
+  const GEM_R = [3.1, 3.6, 4.1, 4.6];   // 낮게 내려갈수록 작게 (하늘에서 위아래로 오가는 원근감)
+  function gemFrames(si) {
+    si = si == null ? 2 : si;
+    sp.gemFrS = sp.gemFrS || [];
+    if (sp.gemFrS[si]) return sp.gemFrS[si];
+    const R = GEM_R[si], c0 = Math.ceil(R) + 1, sz = c0 * 2 + 1, PAL = st.gemPal || ['#04140f', '#13705c', '#2fc79c', '#7dffd6', '#ffffff'];
     const L = [-0.45, -0.6, 0.66], ln = Math.hypot(L[0], L[1], L[2]), Lx = L[0] / ln, Ly = L[1] / ln, Lz = L[2] / ln;
     const fr = [];
     for (let f = 0; f < GEM_FR; f++) {
       const rotA = (f / GEM_FR) * (Math.PI / 3), cv = mkCanvas(sz, sz), c = cv.getContext('2d'), img = c.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
-      const inside = (x, y) => { const dx = x + 0.5 - c0 - 0.5, dy = y + 0.5 - c0 - 0.5; const a = Math.atan2(dy, dx) - rotA, seg = Math.PI / 3; const am = ((a % seg) + seg) % seg - seg / 2; return Math.hypot(dx, dy) * Math.cos(am) <= R * Math.cos(Math.PI / 6); };
+      const inside = (x, y) => { const dx = x - c0, dy = y - c0; const a = Math.atan2(dy, dx) - rotA, seg = Math.PI / 3; const am = ((a % seg) + seg) % seg - seg / 2; return Math.hypot(dx, dy) * Math.cos(am) <= R * Math.cos(Math.PI / 6); };
       for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
         if (!inside(x, y)) { if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) d[y * sz + x] = u32(PAL[0]); continue; }
         const dx = x - c0, dy = y - c0, rr = Math.hypot(dx, dy);
@@ -3649,11 +3730,11 @@ window.PXSTYLE = {
       }
       c.putImageData(img, 0, 0); fr.push(cv);
     }
-    return (sp.gemFr = fr);
+    return (sp.gemFrS[si] = fr);
   }
   // 자원: 하늘에 둥둥 떠 위아래로 천천히 흔들리며 돎. 땅에는 작고 옅은 그림자
   function gems() {
-    const fr = gemFrames(), p = G.player;
+    const p = G.player;
     for (const g of G.gems) {
       if (!vis(g.x, g.y, 30)) continue;
       // 위아래로 크게 출렁임: 느린 큰 물결 + 빠른 작은 흔들림, 결정마다 박자가 다름
@@ -3670,8 +3751,9 @@ window.PXSTYLE = {
         ctx.globalAlpha = 0.85; line(X(g.x - ux * L * 0.5), Y(g.y - uy * L * 0.5) - 3, x, y, '#c9fff0', 1);
         ctx.globalAlpha = 1;
       }
-      blit(fr[Math.floor(now * 9 + ph * 3) % GEM_FR], x, y);
-      glow(fX(g.x), fY(g.y) - 3 + lift, 6, '#5ef2c8', 0.45 + 0.2 * Math.sin(now * 5 + ph));
+      const hgt = g.pull ? 0.7 : 0.5 - lift / 9, si = Math.max(0, Math.min(3, Math.round(hgt * 3)));   // 높이 0(낮음)~1(높음)
+      blit(gemFrames(si)[Math.floor(now * 9 + ph * 3) % GEM_FR], x, y);
+      glow(fX(g.x), fY(g.y) - 3 + lift, 4 + 3 * hgt, '#5ef2c8', (0.3 + 0.25 * hgt) + 0.15 * Math.sin(now * 5 + ph));
     }
   }
   function airCv(e) {
@@ -3942,7 +4024,7 @@ window.PXSTYLE = {
     const fr = Math.floor(now * 8) & 1;
     for (const b of G.ebullets) {
       if (!vis(b.x, b.y, 20)) continue;
-      const fade = b.life < 0.3 ? b.life / 0.3 : 1;   // 사라질 때 서서히 흐려짐
+      const fade = b.life < 0.7 ? (Math.floor(b.life * 16) & 1 ? 0.15 : 1) : 1;   // 사라지기 0.7초 전부터 깜빡임 (곧 사라질 탄을 알아볼 수 있게)
       const r = Math.max(2, Math.round(b.r / S + (S === 2 ? 0.5 : 0.3)));
       ctx.globalAlpha = 0.6 * fade; disc(X(b.x), Y(b.y), r + 1, '#12030b'); ctx.globalAlpha = 1;   // 어두운 테 (밝은 안개 위에서도 보이게)
       glow(fX(b.x), fY(b.y), r * 2.8, '#ff3d9a', 0.65 * fade);
@@ -3965,12 +4047,56 @@ window.PXSTYLE = {
   const DEB = {   // 파편 색 (어두운 면, 밝은 면) 과 양
     swarm: { c: ['#2a1640', '#7a4cb8'], n: 9 }, shooter: { c: ['#3a1238', '#a04a9a'], n: 12 },
     turret: { c: ['#26262c', '#7c7884'], n: 12 }, sam: { c: ['#203018', '#6a8a3a'], n: 10 },
-    hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
+    hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, hivebit: { c: ['#2a0e3a', '#8a46c8'], n: 7 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
     def: { c: ['#2a2830', '#8a8490'], n: 0 }
   };
   const rnd = (a, b) => a + Math.random() * (b - a);
+  const ragCache = new Map();
+  function ragFire(ri, col, rim, vr) {   // 들쭉날쭉한 불 혀 그림 (크기·색·모양 4가지를 한 번 그려 두고 다시 씀)
+    const key = ri + col + (rim ? 1 : 0) + vr;
+    let cv = ragCache.get(key);
+    if (cv) return cv;
+    if (ragCache.size > 800) ragCache.clear();
+    cv = mkCanvas(ri * 2 + 1, ri * 2 + 1); const c = cv.getContext('2d'), dk = mix(col, '#3a0c06', 0.5);
+    for (let yy = -ri; yy <= ri; yy++) for (let xx = -ri; xx <= ri; xx++) {
+      const dd = (xx * xx + yy * yy) / (ri * ri + 0.01), h = hash2(xx + vr * 17, yy, 211);
+      if (dd > 1 || h < dd * 0.9) continue;   // 가장자리로 갈수록 점이 듬성듬성
+      c.fillStyle = dd > 0.55 && rim ? dk : col; c.fillRect(xx + ri, yy + ri, 1, 1);
+    }
+    ragCache.set(key, cv); return cv;
+  }
+  const GROUND_DEB = { turret: 1, sam: 1, hive: 1, hivebit: 1 };
+  const SCORCH = [];   // 지상 폭발이 남긴 그을음 자국 (잠시 불씨가 타다 서서히 사라짐)
+  function groundParts(f) {   // 지상 폭발: 섬광 원 대신 잘게 부서진 불길, 흙먼지, 흙덩이, 그을음 자국
+    const R = f.r, D = DEB[f.deb] || DEB.def;
+    for (let i = 0; i < Math.min(60, 14 + Math.floor(R / 2)); i++) {   // 불길: 작은 혀 여러 개가 들쭉날쭉 퍼짐
+      const a = rnd(0, TAU), v = rnd(0.3, 1.4) * R * 1.3, o = rnd(0, R * 0.3);
+      PT.push({ k: 'fire', x: f.x + Math.cos(a) * o, y: f.y + Math.sin(a) * o, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.3, 0.85), r: R * rnd(0.06, 0.12), drag: 5, dl: rnd(0, 0.12), rag: 1 });
+    }
+    for (let i = 0; i < Math.min(26, 6 + Math.floor(R / 6)); i++) {   // 흙먼지: 낮게 바깥으로 번지는 누런 먼지
+      const a = rnd(0, TAU), v = rnd(0.5, 1.2) * R * 1.1;
+      PT.push({ k: 'dust', x: f.x + Math.cos(a) * R * 0.15, y: f.y + Math.sin(a) * R * 0.15, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.9, 1.8), r: R * rnd(0.1, 0.18), drag: 3, dl: rnd(0, 0.06) });
+    }
+    for (let i = 0; i < Math.min(14, 3 + Math.floor(R / 10)); i++) {   // 짙은 연기 기둥
+      const a = rnd(0, TAU), v = rnd(0.1, 0.5) * R * 0.6;
+      PT.push({ k: 'smoke', x: f.x + Math.cos(a) * R * 0.15, y: f.y + Math.sin(a) * R * 0.15, vx: Math.cos(a) * v + 8, vy: Math.sin(a) * v + 2, t: 0, T: rnd(1.4, 2.8), r: R * rnd(0.14, 0.24), drag: 2, dl: rnd(0.1, 0.35) });
+    }
+    for (let i = 0; i < Math.min(24, 8 + Math.floor(R / 6)); i++) {   // 불똥
+      const a = rnd(0, TAU), v = rnd(3, 8) * Math.max(14, R);
+      PT.push({ k: 'spark', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.4), drag: 3.5, dl: 0 });
+    }
+    const nD = (D.n || 4) + Math.floor(Math.random() * 4);
+    for (let i = 0; i < nD; i++) {   // 부서진 파편 + 흙덩이
+      const a = rnd(0, TAU), v = rnd(80, 300) * (R > 100 ? 1.3 : 1), dirt = i % 3 === 2;
+      PT.push({ k: 'shard', x: f.x + rnd(-R, R) * 0.2, y: f.y + rnd(-R, R) * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.4), drag: 2, dl: 0,
+        ang: rnd(0, TAU), spin: rnd(-14, 14), sz: Math.random() < 0.4 ? 3 : 2, hot: !dirt && Math.random() < 0.4, c: dirt ? ['#2a2014', '#6a5434'] : D.c, st: 0 });
+    }
+    if (SCORCH.length > 40) SCORCH.shift();
+    SCORCH.push({ x: f.x, y: f.y, r: Math.max(10, R * 0.55), t0: now, seed: Math.random() * 1000 });
+  }
   function boomParts(f) {
     if (PT.length > 1400) return;
+    if (GROUND_DEB[f.deb]) return groundParts(f);
     const R = f.r, D = DEB[f.deb] || DEB.def, bvx = (f.dvx || 0) * 0.4, bvy = (f.dvy || 0) * 0.4;
     const nF = Math.min(40, 8 + Math.floor(R / 3));
     for (let i = 0; i < nF; i++) {   // 불덩이: 바깥으로 퍼지며 식음 (흰 노랑 → 주황 → 검붉음 → 연기)
@@ -4021,11 +4147,25 @@ window.PXSTYLE = {
           ctx.globalAlpha = a; discFast(X(q.x) - Math.round(r * 0.15), Y(q.y) - Math.round(r * 0.15), r * 0.72, col);
           ctx.globalAlpha = a * 0.5; discFast(X(q.x) - Math.round(r * 0.35), Y(q.y) - Math.round(r * 0.4), r * 0.35, '#7a7c84');
           ctx.globalAlpha = 1;
+        } else if (q.k === 'dust') {   // 흙먼지: 불길 아래 낮게 번짐
+          const r = (q.r * (1 + 1.8 * ease(k))) / S, a = 0.42 * Math.min(1, q.t / 0.12) * Math.pow(1 - k, 1.5);
+          ctx.globalAlpha = a; discFast(X(q.x), Y(q.y), r, k < 0.3 ? '#6a5a44' : '#7a6e5c');
+          ctx.globalAlpha = a * 0.6; discFast(X(q.x) - Math.round(r * 0.3), Y(q.y) - Math.round(r * 0.3), r * 0.5, '#9a8c74'); ctx.globalAlpha = 1;
         } else if (q.k === 'trail') {
           ctx.globalAlpha = 0.45 * (1 - k); discFast(X(q.x), Y(q.y), (q.r * (1 + k)) / S + 0.3, k < 0.3 ? '#4a3a34' : '#55565c'); ctx.globalAlpha = 1;
         }
         continue;
       }
+      if (q.k === 'fire' && q.rag) {   // 지상 불길: 둥근 원 대신 점이 흩어진 들쭉날쭉한 불 혀
+        const r = (q.r * (0.8 + 1.2 * ease(k))) / S, x = X(q.x), y = Y(q.y);
+        const col = k < 0.15 ? '#fff0c8' : k < 0.35 ? '#ffc060' : k < 0.55 ? '#ff8a34' : k < 0.75 ? '#b8401a' : '#3e2c28';
+        const a = k < 0.6 ? 1 : Math.max(0, (1 - k) / 0.4), ri = Math.max(1, Math.min(24, Math.round(r))), vr = ((q.vx * 7.3 + q.vy * 3.1) | 0) & 3;
+        ctx.globalAlpha = a; const fc = ragFire(ri, col, k < 0.75, vr); ctx.drawImage(fc, x - ri, y - ri);
+        ctx.globalAlpha = 1;
+        if (k < 0.5) glow(fX(q.x), fY(q.y), r * 1.6, '#ff8a3a', (0.5 - k) * 0.6);
+        continue;
+      }
+      if (q.k === 'dust') continue;
       if (q.k === 'fire') {   // 온도에 따라 색이 식음, 가장자리는 어두운 붉은 테
         const r = (q.r * (0.7 + 1.1 * ease(k))) / S, x = X(q.x), y = Y(q.y);
         const col = k < 0.12 ? '#fff4d8' : k < 0.3 ? '#ffd27a' : k < 0.5 ? '#ff9640' : k < 0.72 ? '#c8461e' : '#4a3430';
@@ -4073,6 +4213,7 @@ window.PXSTYLE = {
         // 사실적인 폭발: 터지는 순간 짧은 섬광만 여기서, 불·연기·불똥·파편은 입자로 (boomParts)
         if (!f._sp) { f._sp = 1; boomParts(f); }
         const R0 = f.r / S;
+        if (GROUND_DEB[f.deb]) { glow(xf, yf, R0 * 1.3, '#ffb070', Math.max(0, 1 - k * 4) * 0.6); glow(xf, yf, R0, '#ff6a20', (1 - k) * (1 - k) * 0.35); continue; }
         if (k < 0.18) { ctx.globalAlpha = 1 - k / 0.18; disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6'); ctx.globalAlpha = 1; }
         glow(xf, yf, R0 * 2.4, '#ffd9a0', Math.max(0, 1 - k * 5) * 0.9);
         glow(xf, yf, R0 * 1.6, '#ff7a2a', (1 - k) * (1 - k) * 0.5);
@@ -4283,7 +4424,7 @@ window.PXSTYLE = {
   let skinIx = 0, skinMsgAt = -1e9;
   const trail = [];   // 비행운용 지난 위치
   // 맵 끝을 넘어 반대편으로 옮겨질 때 화면에 남은 위치도 함께 옮김
-  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } };
+  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } for (const c of SCORCH) { c.x += sx; c.y += sy; } };
   let thF = 0, thL = 0, bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
