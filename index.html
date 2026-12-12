@@ -2287,6 +2287,8 @@ window.PXSTYLE = {
     const A = rgb(a), B = rgb(b);
     return '#' + [0, 1, 2].map((i) => Math.round(A[i] + (B[i] - A[i]) * t).toString(16).padStart(2, '0')).join('');
   }
+  const C3 = (hex) => { const v = parseInt(hex.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+  const lerpC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   function hash2(x, y, s) {
     let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
     h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -2548,10 +2550,9 @@ window.PXSTYLE = {
       const kind = side === -1 && M.kind[hit] === 1 ? 0 : M.kind[hit], c = side === -1 ? M.brgb[hit] : M.rgb[hit];
       let r = c[0], gg = c[1], b = c[2];
       if (kind !== 2) {
-        let lf = 0.34 + 1.08 * Math.max(0, nl);
-        lf = Math.round(lf * 5) / 5;   // 명암 단계를 끊어 픽셀 그림 느낌으로
-        let sp = Math.pow(nh, kind === 1 ? 26 : 16) * (kind === 1 ? 1.1 : 0.55);
-        sp = sp > 0.5 ? 0.85 : sp > 0.18 ? 0.35 : 0;
+        // 부드러운 명암 + 하늘빛 반사(위를 향한 면) + 반사광
+        const lf = 0.3 + 1.05 * Math.max(0, nl) + 0.12 * Math.max(0, rz);
+        const sp = Math.min(0.9, Math.pow(nh, kind === 1 ? 24 : 14) * (kind === 1 ? 1.2 : 0.6));
         const cool = nl < 0 ? Math.min(1, -nl) * 0.25 : 0;   // 그늘은 푸른 기운
         r = r * lf * (1 - cool) + 18 * cool; gg = gg * lf * (1 - cool) + 26 * cool; b = b * lf * (1 - cool) + 60 * cool;
         r += (255 - r) * sp; gg += (255 - gg) * sp; b += (250 - b) * sp;
@@ -2862,6 +2863,7 @@ window.PXSTYLE = {
     return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
   }
   // 외계 군락: 울퉁불퉁한 가장자리, 가운데서 뻗는 핏줄, 군데군데 빛나는 고름주머니
+  const CRA = C3('#3d1466'), CRB = C3('#5a1e8c'), CRV = C3('#c04cff'), CRH = C3('#8a46c8'), CRS = C3('#1e0838'), CRP = ['#2f7a1e', '#7fe04a', '#e8ffb0'].map(C3);
   function creepCv(rt, r) {
     const sp = rt.sp;
     if (!sp.creep[r]) {
@@ -2871,18 +2873,25 @@ window.PXSTYLE = {
         const dx = x - r, dy = y - r, dd = Math.hypot(dx, dy) / r, n = vnoise(x / 10, y / 10, 41), edge = 0.78 + n * 0.22;
         if (dd >= edge) continue;
         const a = Math.atan2(dy, dx), vein = Math.abs(Math.sin(a * 6 + vnoise(x / 14, y / 14, 43) * 4 + dd * 3));
-        let col = vnoise(x / 6, y / 6, 47) > 0.62 ? c3[1] : c3[0];
-        if (vein < 0.07 + 0.05 * (1 - dd) && dd > 0.12) col = c3[3];
-        if (dd > edge - 0.035) col = rim; else if (dd > edge - 0.07) col = hiC;
-        d[y * sz + x] = col;
+        // 부드럽게 이어지는 살덩이 색 + 빛나는 핏줄 + 가장자리는 두툼하게 솟은 느낌
+        const nn = vnoise(x / 6, y / 6, 47), base = lerpC(CRA, CRB, Math.max(0, Math.min(1, (nn - 0.35) * 2.2)));
+        let cc = base;
+        const vw = 0.07 + 0.05 * (1 - dd);
+        if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, Math.max(0, 1 - vein / (vw * 1.8)) * 0.85);
+        const e2 = (edge - dd) / 0.1;   // 0 = 가장자리
+        if (e2 < 1) { const lit = -(dx + dy) / (Math.hypot(dx, dy) + 0.01) * 0.5; cc = lerpC(cc, lit > 0 ? CRH : CRS, (1 - e2) * Math.abs(lit) + (e2 < 0.3 ? 0.4 * (1 - e2 / 0.3) : 0)); }
+        d[y * sz + x] = ((255 << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
       }
       // 고름주머니 (3×3, 빛은 왼쪽 위)
       for (let qy = 0; qy < sz; qy += 11) for (let qx = 0; qx < sz; qx += 11) {
         if (hash2(qx, qy, 49) > 0.16) continue;
         const px = qx + 3 + Math.floor(hash2(qx, qy, 50) * 5), py = qy + 3 + Math.floor(hash2(qx, qy, 51) * 5);
         if (Math.hypot(px - r, py - r) / r > 0.72) continue;
-        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (px + i >= 0 && py + j >= 0 && px + i < sz && py + j < sz) d[(py + j) * sz + px + i] = i + j < 0 ? puH : i + j > 0 ? puD : c3[2];
-        if (py + 2 < sz) d[(py + 2) * sz + px] = rim;
+        for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+          const q = Math.hypot(i + 0.6, j + 0.6) / 2.2; if (q > 1 || px + i < 0 || py + j < 0 || px + i >= sz || py + j >= sz) continue;
+          const cc = q < 0.35 ? CRP[2] : lerpC(CRP[1], CRP[0], (q - 0.35) / 0.65);
+          d[(py + j) * sz + px + i] = ((255 << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
+        }
       }
       c.putImageData(img, 0, 0);
       sp.creep[r] = cv;
@@ -2892,6 +2901,7 @@ window.PXSTYLE = {
 
 
   // ---------------------------------------------------------------- 구름: 뭉게구름 그림 8가지를 미리 만들고, 월드 칸마다 하나씩 띄워 바람에 흘려 보냄
+  const CLW = C3('#ffffff'), CLM = C3('#e6eef9'), CLD = C3('#9db4d6');
   function cloudCv(rt, v) {
     const sp = rt.sp;
     sp.clouds = sp.clouds || [];
@@ -2910,16 +2920,16 @@ window.PXSTYLE = {
     // 덩어리마다 따로 명암: 그 덩어리 중심에서 오른쪽 아래로 갈수록 푸른 그늘(가로줄 무늬), 왼쪽 위는 흰색
     blobs.sort((p, q) => p[1] - q[1]);   // 아래 덩어리가 위에 겹침
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const fx = f(x + 0.5, y + 0.5), edge = (hash2(x, y, 109 + v) - 0.5) * 0.1;
-      if (fx <= edge) continue;
+      const fx = f(x + 0.5, y + 0.5);
+      if (fx <= 0) continue;
       let top = null;
       for (const b of blobs) if (Math.hypot(x + 0.5 - ox2 - b[0], y + 0.5 - oy2 - b[1]) < b[2] * 0.98) top = b;
-      let col = C4[3];
-      if (top) {
-        const u = (x + 0.5 - ox2 - top[0]) / top[2], vv = (y + 0.5 - oy2 - top[1]) / top[2], sd = u * 0.55 + vv * 0.85;
-        col = sd > 0.62 ? ((y & 1) ? C4[0] : C4[1]) : sd > 0.38 ? C4[1] : sd > 0.05 ? C4[2] : C4[3];
-      } else col = C4[1];
-      d[y * w + x] = col;
+      // 덩어리마다 부드러운 명암: 왼쪽 위 흰색 → 오른쪽 아래 푸른 그늘, 가장자리는 서서히 투명
+      let sd = 0.5;
+      if (top) { const u = (x + 0.5 - ox2 - top[0]) / top[2], vv = (y + 0.5 - oy2 - top[1]) / top[2]; sd = u * 0.55 + vv * 0.85; }
+      const t = Math.max(0, Math.min(1, (sd + 0.2) / 1.1)), cc = t < 0.5 ? lerpC(CLW, CLM, t * 2) : lerpC(CLM, CLD, (t - 0.5) * 2);
+      const al = Math.min(1, fx / 0.18);
+      d[y * w + x] = ((Math.round(al * 255) << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
     }
     c.putImageData(img, 0, 0);
     return (sp.clouds[v] = cv);
@@ -2952,6 +2962,11 @@ window.PXSTYLE = {
   // 밝고 선명한 색. 땅은 큰 얼룩(밝은 풀/어두운 풀) + 가는 등고선 + 숲, 바위 지대는 회색 결. 해안은 흰 파도 거품이 점으로 흩어짐
   const TH = [0.44, 0.49, 0.52, 0.535, 0.555, 0.62, 0.69, 0.75];
   function band(h) { let k = 0; while (k < 8 && h >= TH[k]) k++; return k; }
+  // 지형 색 (제한 없는 연속 색). 각각 [r, g, b]
+  const SEA = ['#0a3a86', '#1866cc', '#2cb0e8'].map(C3), SHOAL = C3('#6fe6e2');
+  const SAND = C3('#f3dda6'), WET = C3('#c9a86e'), ROCK = ['#8a8580', '#b4aea4'].map(C3);
+  const GRASS = ['#9ae04e', '#62c236', '#3f9c2c'].map(C3), GRASS_DK = C3('#2f8a34'), GRASS_LT = C3('#c2e85a');
+  const FOREST = ['#163f1e', '#235f24', '#3b8a2e', '#7fcf48'].map(C3);
   const N = 64, PAD = 2;
   function chunk(rt, cx, cy) {
     const key = cx + ',' + cy;
@@ -2980,37 +2995,39 @@ window.PXSTYLE = {
         continue;
       }
       const h = hAt(i, j);
+      // 언덕 음영: 이웃 높이 차로 빛(왼쪽 위)을 받는 정도를 연속으로
+      const sx = hAt(i + 1, j) - hAt(i - 1, j), sy = hAt(i, j + 1) - hAt(i, j - 1);
+      let r, g, b;
       if (h < W.LAND) {
-        // 바다: 깊이 단계 + 큰 얼룩 + 물결 반짝임 + 해안 거품 (해안에 가까울수록 점이 촘촘)
-        const k = band(h + (BAYER[gy & 3][gx & 3] - 0.5) * T.dither);
-        col = BC[Math.min(3, k)];
-        if (k <= 1 && vnoise(gx / 22, gy / 22, 71) > 0.68) col = deep;
-        else if (k === 3 && vnoise(gx / 7, gy / 7, 73) > 0.72) col = sh(T.bands[3], 0.12);
+        // 바다: 깊이에 따라 부드럽게 이어지는 색 + 큰 물결 얼룩 + 반짝임 + 해안 거품
+        const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = t * t * (3 - 2 * t);
+        const c = tt < 0.6 ? lerpC(SEA[0], SEA[1], tt / 0.6) : lerpC(SEA[1], SEA[2], (tt - 0.6) / 0.4);
+        const nn = vnoise(gx / 26, gy / 26, 71), lit = 1 + (nn - 0.5) * 0.14;
+        r = c[0] * lit; g = c[1] * lit; b = c[2] * lit;
+        const shore = Math.max(0, (h - (W.LAND - 0.03)) / 0.03);   // 0 → 1 해안에 가까움
+        if (shore > 0) { const q = shore * shore * 0.55; r += (SHOAL[0] - r) * q; g += (SHOAL[1] - g) * q; b += (SHOAL[2] - b) * q; }
         const qx = Math.floor(gx / 7), qy = Math.floor(gy / 4), hq = hash2(qx, qy, 7);
-        if (hq < 0.055) { const lx = gx - qx * 7, ly = gy - qy * 4, sx = 1 + Math.floor(hq * 70); if (ly === 1 && lx >= sx && lx < sx + 2 + (hq < 0.02 ? 1 : 0)) col = glint; }
-        const near = (h - (W.LAND - 0.02)) / 0.02;   // 0 → 1 해안에 가까움
-        if (near > 0) {
-          const r = hash2(gx, gy, 77);
-          if (near > 0.82) col = r < 0.85 ? foam : foam2;
-          else if (r < near * near * 0.75) col = r < near * 0.4 ? foam : foam2;
-        }
+        if (hq < 0.008) { const lx = gx - qx * 7, ly = gy - qy * 4, s0 = 1 + Math.floor(hq * 120); if (ly === 1 && lx >= s0 && lx < s0 + 2) { const q = lx === s0 ? 0.4 : 0.22; r += (255 - r) * q; g += (255 - g) * q; b += (255 - b) * q; } }
+        const near = (h - (W.LAND - 0.018)) / 0.018;
+        if (near > 0) { const rr = hash2(gx, gy, 77), f = near > 0.85 ? 0.92 : rr < near * near * 0.7 ? 0.5 + near * 0.4 : 0; if (f) { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; } }
       } else {
         const k = band(h), L = lvl(h), n1 = vnoise(gx / 20, gy / 20, 81), fine = hash2(gx, gy, 83);
-        if (k === 4) {   // 모래 해변
-          col = h < W.LAND + 0.005 ? wet : BC[4];
-          if (fine < 0.08) col = sh(T.bands[4], -0.08);
-        } else if (k === 8) {   // 바위 지대
-          const n = vnoise(gx / 11, gy / 11, 61), dl = n - vnoise((gx + 2) / 11, (gy + 2) / 11, 61);
-          col = dl < -0.05 ? RK[3] : dl > 0.06 ? RK[1] : RK[2];
-          if (fine < 0.05) col = RK[1];
-        } else {   // 풀: 큰 얼룩으로 밝은 곳/어두운 곳
-          const base = T.bands[k];
-          col = n1 > 0.64 ? u32(mix(base, T.grassLo, 0.55)) : n1 < 0.3 ? u32(mix(base, T.grassHi, 0.45)) : BC[k];
-          if (fine < 0.05) col = sh(base, -0.12); else if (fine > 0.965) col = sh(base, 0.14);
-          // 숲: 얼룩이 짙은 곳에 나무 덩어리 (3×3 남짓, 왼쪽 위가 밝음)
+        let c, hs = 70;
+        if (k === 4) {   // 모래: 물가는 젖은 색으로 부드럽게
+          const t = Math.min(1, (h - W.LAND) / 0.012);
+          c = lerpC(WET, SAND, t * t);
+          if (fine < 0.1) c = c.map((q) => q * 0.94);
+        } else if (k === 8) {   // 바위: 음영을 강하게
+          const n = vnoise(gx / 11, gy / 11, 61);
+          c = lerpC(ROCK[0], ROCK[1], n); hs = 120;
+          if (fine < 0.06) c = c.map((q) => q * 0.88);
+        } else {   // 풀: 높이에 따라 밝은 연두 → 짙은 초록, 큰 얼룩으로 색조가 살짝 달라짐
+          const t = Math.max(0, Math.min(1, (h - 0.555) / 0.2));
+          c = t < 0.5 ? lerpC(GRASS[0], GRASS[1], t * 2) : lerpC(GRASS[1], GRASS[2], (t - 0.5) * 2);
+          c = n1 > 0.5 ? lerpC(c, GRASS_DK, (n1 - 0.5) * 0.9) : lerpC(c, GRASS_LT, (0.5 - n1) * 0.8);
+          if (fine < 0.06) c = c.map((q) => q * 0.9); else if (fine > 0.96) c = c.map((q) => Math.min(255, q * 1.1));
           const fz = vnoise(gx / 30, gy / 30, 87);
-          if (k >= 6 && fz > 0.62) {
-            // 나무 갓: 4점 칸마다 하나씩 (조금씩 어긋나게), 가장 가까운 갓의 왼쪽 위가 밝고 오른쪽 아래가 어두움. 갓 사이는 그늘
+          if (k >= 6 && fz > 0.62) {   // 숲: 둥근 나무 갓, 빛을 받는 쪽은 밝은 연두로 부드럽게
             let best = 9, bdx = 0, bdy = 0;
             const ux = Math.floor(gx / 4), uy = Math.floor(gy / 4);
             for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
@@ -3018,16 +3035,20 @@ window.PXSTYLE = {
               const dd = Math.hypot(tx, ty) / r2;
               if (dd < best) { best = dd; bdx = -tx / r2; bdy = -ty / r2; }
             }
-            col = best > 1 ? FR[0] : bdx + bdy < -0.55 ? FR[3] : bdx + bdy < 0.25 ? FR[2] : FR[1];
-            if (fz < 0.64 && best > 0.8) col = BC[k];
+            if (best > 1) c = FOREST[0];
+            else { const lf = Math.max(0, Math.min(1, 0.5 - (bdx + bdy) * 0.45 + (1 - best) * 0.15)); c = lf < 0.5 ? lerpC(FOREST[1], FOREST[2], lf * 2) : lerpC(FOREST[2], FOREST[3], (lf - 0.5) * 2); }
+            if (fz < 0.64 && best > 0.8) c = lerpC(c, GRASS[1], 0.6);
           }
         }
-        // 등고선: 위쪽(북)·왼쪽 점과 등고 단계가 다르면 가는 어두운 줄
+        const shade = Math.max(0.72, Math.min(1.3, 1 + (sx + sy) * hs));
+        r = c[0] * shade; g = c[1] * shade; b = c[2] * shade;
+        // 등고선: 옅게만
         if (k >= 5) {
           const Ln = lvl(hAt(i, j - 1)), Lw = lvl(hAt(i - 1, j));
-          if ((Ln !== L || Lw !== L) && !(k === 8 && (L & 1))) col = k === 8 ? RK[0] : sh(T.bands[k], -0.42);
+          if ((Ln !== L || Lw !== L) && !(k === 8 && (L & 1))) { r *= 0.86; g *= 0.88; b *= 0.86; }
         }
       }
+      col = ((255 << 24) | (Math.min(255, Math.max(0, b)) << 16) | (Math.min(255, Math.max(0, g)) << 8) | Math.min(255, Math.max(0, r))) >>> 0;
       d[j * N + i] = col;
     }
     c.putImageData(img, 0, 0);
@@ -3130,6 +3151,70 @@ window.PXSTYLE = {
     return p;
   }
   function blit(cv, x, y) { ctx.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2)); }
+  // ---------------------------------------------------------------- 빛 레이어 (부드러운 발광)
+  // 픽셀 화면 위에 해상도가 더 높은 캔버스를 겹치고 '스크린' 혼합으로 빛을 더함. 좌표는 점 단위(소수 가능)
+  const GS = 3;                       // 점 하나 = 빛 레이어 3픽셀
+  let lightCv = null, lg = null;
+  const gsprites = new Map(), ssprites = new Map();
+  const rgba = (hex, a) => { const v = parseInt(hex.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + a + ')'; };
+  function glowSprite(col) {         // 가운데 흰빛 → 색 → 투명
+    let s = gsprites.get(col);
+    if (!s) {
+      s = mkCanvas(64, 64); const c = s.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, rgba(col, 0.95)); g.addColorStop(0.4, rgba(col, 0.38)); g.addColorStop(0.7, rgba(col, 0.1)); g.addColorStop(1, rgba(col, 0));
+      c.fillStyle = g; c.fillRect(0, 0, 64, 64); gsprites.set(col, s);
+    }
+    return s;
+  }
+  function softSprite(col) {         // 픽셀 화면용 부드러운 원 (연기)
+    let s = ssprites.get(col);
+    if (!s) {
+      s = mkCanvas(32, 32); const c = s.getContext('2d'), g = c.createRadialGradient(13, 12, 0, 16, 16, 16);
+      g.addColorStop(0, rgba(col, 1)); g.addColorStop(0.55, rgba(col, 0.7)); g.addColorStop(1, rgba(col, 0));
+      c.fillStyle = g; c.fillRect(0, 0, 32, 32); ssprites.set(col, s);
+    }
+    return s;
+  }
+  const fX = (x) => x / S - ox, fY = (y) => y / S - oy;   // 월드 → 점 (반올림 없음)
+  function glow(x, y, r, col, a) {
+    if (!lg || a <= 0.01 || r <= 0) return;
+    lg.globalAlpha = Math.min(1, a);
+    const R = r * GS;
+    lg.drawImage(glowSprite(col), x * GS - R, y * GS - R, R * 2, R * 2);
+  }
+  function glowLine(x0, y0, x1, y1, w, col, a) {
+    if (!lg || a <= 0.01) return;
+    lg.strokeStyle = col; lg.lineCap = 'round';
+    for (const [m, al] of [[3.2, 0.14], [1.8, 0.3], [0.9, 0.7]]) {
+      lg.globalAlpha = Math.min(1, a * al); lg.lineWidth = Math.max(1, w * m * GS);
+      lg.beginPath(); lg.moveTo(x0 * GS, y0 * GS); lg.lineTo(x1 * GS, y1 * GS); lg.stroke();
+    }
+  }
+  function glowRing(x, y, r, w, col, a) {
+    if (!lg || a <= 0.01 || r <= 0) return;
+    lg.strokeStyle = col;
+    for (const [m, al] of [[3, 0.14], [1.7, 0.3], [0.8, 0.75]]) {
+      lg.globalAlpha = Math.min(1, a * al); lg.lineWidth = Math.max(1, w * m * GS);
+      lg.beginPath(); lg.arc(x * GS, y * GS, r * GS, 0, TAU); lg.stroke();
+    }
+  }
+  // 가장자리가 또렷한 불덩이·연기 덩어리: 그늘 → 바탕 → 왼쪽 위 밝은 부분 세 겹
+  function blob(x, y, r, col, a) {
+    if (a <= 0.01 || r < 0.6) return;
+    ctx.globalAlpha = Math.min(1, a);
+    disc(Math.round(x), Math.round(y), r, mix(col, '#2a1020', 0.35));
+    disc(Math.round(x - r * 0.15), Math.round(y - r * 0.15), r * 0.82, col);
+    if (r > 1.5) disc(Math.round(x - r * 0.36), Math.round(y - r * 0.4), r * 0.32, mix(col, '#ffffff', 0.32));
+    ctx.globalAlpha = 1;
+  }
+  // 픽셀 화면에 부드러운 연기 덩어리
+  function puff(x, y, r, col, a) {
+    if (a <= 0.01 || r < 0.5) return;
+    ctx.globalAlpha = Math.min(1, a);
+    const R = Math.max(1, Math.round(r));
+    ctx.drawImage(softSprite(col), Math.round(x - R), Math.round(y - R), R * 2, R * 2);
+    ctx.globalAlpha = 1;
+  }
   function brackets(x, y, r, col) {
     const l = Math.max(2, Math.round(r * 0.45));
     ctx.fillStyle = col;
@@ -3162,14 +3247,16 @@ window.PXSTYLE = {
   function terrain() {
     for (let cy = Math.floor(oy / N); cy <= Math.floor((oy + bh - 1) / N); cy++)
       for (let cx = Math.floor(ox / N); cx <= Math.floor((ox + bw - 1) / N); cx++) ctx.drawImage(chunk(rt, cx, cy), cx * N - ox, cy * N - oy);
-    // 물 반짝임
-    const tk = Math.floor(now * 2.5), g = 12, size = C.world.size;
-    ctx.fillStyle = st.terr.foam;
-    for (let gy = Math.floor(oy / g); gy <= Math.floor((oy + bh) / g); gy++) for (let gx = Math.floor(ox / g); gx <= Math.floor((ox + bw) / g); gx++) {
-      if (hash2(gx, gy, tk) > 0.045) continue;
-      const px = gx * g + Math.floor(hash2(gx, gy, 1) * g), py = gy * g + Math.floor(hash2(gx, gy, 2) * g), wx = px * S, wy = py * S;
+    // 물 반짝임: 칸마다 제 박자로 서서히 빛났다 사라짐 (깜빡이지 않게)
+    const g = 14, size = C.world.size;
+    for (let gy = Math.floor(oy / g); gy <= Math.floor((oy + bh) / g); gy++) for (let lg = Math.floor(ox / g); lg <= Math.floor((ox + bw) / g); lg++) {
+      if (hash2(lg, gy, 3) > 0.09) continue;
+      const ph = (now * (0.35 + hash2(lg, gy, 4) * 0.3) + hash2(lg, gy, 5)) % 1, a = Math.sin(ph * Math.PI);
+      if (a < 0.15) continue;
+      const px = lg * g + Math.floor(hash2(lg, gy, 1) * g), py = gy * g + Math.floor(hash2(lg, gy, 2) * g), wx = px * S, wy = py * S;
       if (wx < 0 || wy < 0 || wx > size || wy > size || W.height(wx, wy) > W.LAND - 0.012) continue;
-      ctx.fillRect(px - ox, py - oy, 2, 1);
+      ctx.globalAlpha = a * 0.55; rect(px - ox, py - oy, 2, 1, '#eaf8ff'); ctx.globalAlpha = 1;
+      glow(px - ox + 1, py - oy + 0.5, 2.5, '#9fe6ff', a * 0.3);
     }
     for (const c of G.creeps) {
       if (c.k <= 0 || !vis(c.x, c.y, c.r)) continue;
@@ -3196,21 +3283,24 @@ window.PXSTYLE = {
         const cv = sp.hive[Math.min(2, Math.floor((Math.sin(e.ph * 2) * 0.5 + 0.5) * 3))];
         shadow(cv, x, y, 0.22);
         hitBlit(cv, e, x, y);
+        glow(x + 0.5, y + 0.5, e.r / S * 1.1, '#9dff4a', 0.28 + 0.14 * Math.sin(e.ph * 2));
+        if (e.flash > 0) glow(x + 0.5, y + 0.5, e.r / S, '#ffffff', 0.4);
         hpBar(e, x, y, Math.round(80 / S));
         continue;
       }
-      if (e.sea) { ring(x, y + 1, (e.r + 9) / S, st.terr.foam, 2); ring(x, y + 2, (e.r + 5) / S, st.terr.wave); }
+      if (e.sea) { const wv = (now * 0.8 + e.x * 0.01) % 1; glowRing(x + 0.5, y + 1.5, (e.r + 5) / S + wv * 6, 0.5, '#ffffff', 0.35 * (1 - wv)); glowRing(x + 0.5, y + 1.5, (e.r + 4) / S, 0.6, '#cfefff', 0.25); }
       if (e.type === 'turret') {
         shadow(sp.turret, x, y, 0.2);
         hitBlit(sp.turret, e, x, y);
         const head = rot(sp.turretHead, e.a + Math.PI / 2, ROT);   // 포탑은 받침과 따로 돎
         shadow(head, x, y, 0.28);
         hitBlit(head, e, x, y);
-        if (e.flash > 0) { const L = (e.r + 6) / S; disc(Math.round(x + Math.cos(e.a) * L), Math.round(y + Math.sin(e.a) * L), 1, '#ffffff'); }
+        if (e.flash > 0) { const L = (e.r + 6) / S; glow(x + 0.5 + Math.cos(e.a) * L, y + 0.5 + Math.sin(e.a) * L, 4, '#ffd27a', 0.8); }
       } else {
-        const cv = sp.sam[e.t < 1 && Math.sin(G.t * 25) > 0 ? 1 : 0];
+        const armed = e.t < 1, cv = sp.sam[armed && Math.sin(G.t * 25) > 0 ? 1 : 0];
         shadow(cv, x, y, 0.2);
         hitBlit(cv, e, x, y);
+        if (armed) glow(x + 0.5, y + 0.5, e.r / S * 1.4, '#ff4a3a', 0.3 + 0.3 * Math.sin(G.t * 25));
       }
       hpBar(e, x, y, Math.round(34 / S));
     }
@@ -3225,7 +3315,7 @@ window.PXSTYLE = {
       if (bt.lock) brackets(x, y, Math.round((bt.lock.r + 10) / S), col);
       ctx.globalAlpha = 1;
     }
-    for (const g of G.gems) if (vis(g.x, g.y, 12)) blit(sp.gem, X(g.x), Y(g.y));
+    for (const g of G.gems) if (vis(g.x, g.y, 12)) { blit(sp.gem, X(g.x), Y(g.y)); glow(fX(g.x), fY(g.y), 4.5, '#5ef2c8', 0.35 + 0.2 * Math.sin(now * 5 + g.x)); }
   }
   function airCv(e) {
     if (e.type === 'boss') return (e.hp < e.maxHp * 0.5 ? sp.bossRage : sp.boss)[Math.min(2, Math.floor((Math.sin(now * 3) * 0.5 + 0.5) * 3))];
@@ -3250,10 +3340,13 @@ window.PXSTYLE = {
         const ex = x + Math.round(Math.cos(a) * r * 0.13), ey = y + Math.round(Math.sin(a) * r * 0.13);
         disc(ex, ey, Math.max(1, Math.round(r * 0.11)), P.K);
         rect(ex - 1, ey - 1, 1, 1, P.W);
-      } else if (e.type === 'shooter') hpBar(e, x, y, Math.round(26 / S));
-      if (e.stun > 0 && Math.sin(G.t * 30) > 0) ring(x, y, (e.r + 6) / S, '#7dfcff', 2);
+        glow(ex + 0.5, ey + 0.5, r * 0.5, e.hp < e.maxHp * 0.5 ? '#ff3d3d' : '#b6ff4a', 0.4 + 0.2 * Math.sin(now * 4));
+      } else if (e.type === 'shooter') { hpBar(e, x, y, Math.round(26 / S)); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
+      else glow(x + 0.5, y + 0.5, 3, '#b6ff4a', 0.18);
+      if (e.flash > 0) glow(x + 0.5, y + 0.5, (e.r + 8) / S, '#ffffff', 0.5);
+      if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
     }
-    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0 && Math.sin(G.t * 30) > 0 && vis(e.x, e.y, 80)) ring(X(e.x), Y(e.y), (e.r + 6) / S, '#7dfcff', 2);
+    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0 && vis(e.x, e.y, 80)) glowRing(fX(e.x), fY(e.y), (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
   }
   function markers() {
     const p = G.player, ml = p.mslLock, at = p.assist;
@@ -3266,16 +3359,15 @@ window.PXSTYLE = {
     }
     for (const f of G.flares) {
       const k = f.life / f.T, x = X(f.x), y = Y(f.y);
-      ctx.globalAlpha = 0.35; disc(x, y, 2 + Math.round(2 * k), st.mono ? st.friend : '#ffbe5a'); ctx.globalAlpha = 1;
       disc(x, y, Math.round(1.4 * k), '#fff6d8');
+      glow(x + 0.5, y + 0.5, 4 + 6 * k, st.mono ? st.friend : '#ffa53a', 0.5 + 0.5 * k * (0.8 + 0.2 * Math.random()));
     }
     if (p.beamOn && G.state !== 'dead') {
       const k = Math.min(1, p.beamC / (C.beam.charge * p.mods.beamCharge)), ca = Math.cos(p.a), sa = Math.sin(p.a), col = st.friend || '#ff8ad8';
-      ctx.fillStyle = col; ctx.globalAlpha = 0.25 + 0.4 * k;
-      for (let d = 30; d < C.beam.len; d += 4 * S) ctx.fillRect(X(p.x + ca * d), Y(p.y + sa * d), 1, 1);
-      ctx.globalAlpha = 1;
+      glowLine(fX(p.x + ca * 30), fY(p.y + sa * 30), fX(p.x + ca * C.beam.len), fY(p.y + sa * C.beam.len), 0.25 + 0.5 * k, col, 0.15 + 0.35 * k);
       const nx = X(p.x + ca * 26), ny = Y(p.y + sa * 26);
-      disc(nx, ny, 1 + Math.round(3 * k), col); disc(nx, ny, Math.round(2 * k), '#ffffff');
+      disc(nx, ny, Math.round(1.5 * k), '#ffffff');
+      glow(nx + 0.5, ny + 0.5, 3 + 7 * k, col, 0.5 + 0.5 * k * (0.85 + 0.15 * Math.sin(now * 40)));
     }
   }
   function player() {
@@ -3327,6 +3419,9 @@ window.PXSTYLE = {
         const k = i / n, d = i * 2.1;
         disc(Math.round(q[0] + dx * d), Math.round(q[1] + dy * d), k < 0.45 ? w : k < 0.8 ? w * 0.64 : w * 0.3, cols[k < 0.45 ? 0 : k < 0.8 ? 1 : 2]);
       }
+      // 빛: 분사구의 밝은 점 + 불꽃을 따라 번지는 빛
+      glow(q[0] + 0.5, q[1] + 0.5, w * 2.4 + len * 0.12, cols[1], 0.75);
+      glowLine(q[0] + 0.5, q[1] + 0.5, q[0] + 0.5 + dx * len, q[1] + 0.5 + dy * len, w * 0.8, cols[2], 0.55);
       if (gas) {   // 끝에서 흩어지는 가스 알갱이
         ctx.fillStyle = st.smoke[Math.random() < 0.5 ? 0 : 1];
         for (let j = 0; j < 4; j++) {
@@ -3372,12 +3467,12 @@ window.PXSTYLE = {
       const off = (ship.id === 'jet' ? -0.5 : 1) * SHIP_K;   // 포탑 자리 (기체 가운데에서 꼬리 쪽으로 점 몇 개)
       blit(rot(sp.miniTurret, ta + Math.PI / 2, ROT), Math.round(x - ca * off), Math.round(y - sa * off));
     }
-    if (p.shield > 0.5) {
-      const r = Math.round(31 / S);
-      if (p.shieldFlash > 0) { ring(x, y, r, '#ffffff'); ring(x, y, r + 1, st.shieldCol); }
-      else { ctx.globalAlpha = 0.35 + 0.5 * (p.shield / p.maxShield); ring(x, y, r, st.shieldCol, 1); ctx.globalAlpha = 1; }
+    if (p.shield > 0.5) {   // 쉴드: 옅게 숨 쉬는 빛 막
+      const r = 31 / S, k2 = p.shield / p.maxShield;
+      if (p.shieldFlash > 0) { glowRing(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9); glow(x + 0.5, y + 0.5, r * 1.2, st.shieldCol, 0.35); }
+      else glowRing(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3)));
     }
-    if (p.counterT > 0 && Math.sin(G.t * 30) > 0) ring(x, y, Math.round(38 / S), st.hud.acc);
+    if (p.counterT > 0) glowRing(x + 0.5, y + 0.5, 38 / S, 0.7, st.hud.acc, 0.5 + 0.4 * Math.sin(G.t * 30));
     // [ ] 로 기체를 바꾼 직후 잠깐 이름 표시
     const since = performance.now() - skinMsgAt;
     if (since < 1600 && (since < 1200 || (Math.floor(now * 20) & 1))) text('[ ' + ship.name + ' ' + (skinIx + 1) + '/' + st.ships.length + ' ]', x, y - 34, { font: st.fontS, color: st.hud.acc, align: 'center', outline: st.hud.frame });
@@ -3392,110 +3487,142 @@ window.PXSTYLE = {
     for (const b of G.bombs) {
       if (b.t < 0 || !vis(b.tx, b.ty, 150)) continue;
       const k = b.t / b.T, tx = X(b.tx), ty = Y(b.ty), col = st.friend || '#ffa050';
-      ctx.globalAlpha = 0.35 + 0.6 * k; ring(tx, ty, (b.r * (1.25 - 0.25 * k)) / S, col, 2); ctx.globalAlpha = 1;
+      // 낙하 지점: 좁혀 드는 부드러운 고리
+      glowRing(tx + 0.5, ty + 0.5, (b.r * (1.25 - 0.25 * k)) / S, 0.6, col, 0.25 + 0.5 * k);
       const x = X(b.x + (b.tx - b.x) * k), y = Y(b.y + (b.ty - b.y) * k), r = Math.round((6 - 3.5 * k) / S + 0.3);
       disc(x, y, r, '#1d1d24'); rect(x - (r > 1 ? 1 : 0), y - (r > 1 ? 1 : 0), 1, 1, '#8a8fa3');
+      glow(x + 0.5, y + 0.5, 2 + 2 * k, '#ff7a3a', 0.35 + 0.3 * Math.sin(now * 30));
     }
     for (const b of G.pbullets) {
       if (!vis(b.x, b.y, 40)) continue;
       const x1 = X(b.x), y1 = Y(b.y), x0 = X(b.x - b.vx * 0.016), y0 = Y(b.y - b.vy * 0.016), t = b.tier;
       const col = st.friend || (b.auto ? '#8ef6ff' : t ? t.color : '#fff3b0'), w = b.auto ? 1 : Math.max(S === 2 ? 2 : 1, Math.round((t ? t.width : 3) / S + 0.4));
-      if (t && t.glow && !st.mono) { ctx.globalAlpha = 0.5; line(x0, y0, x1, y1, t.glow, w + 2); ctx.globalAlpha = 1; }
       line(x0, y0, x1, y1, col, w);
       rect(x1, y1, 1, 1, '#ffffff');
+      // 빛 꼬리: 진행 방향 뒤로 길게
+      const gc = (t && t.glow) || (b.auto ? '#5ee8ff' : '#ffc23a');
+      glowLine(fX(b.x - b.vx * 0.035), fY(b.y - b.vy * 0.035), fX(b.x), fY(b.y), w * 0.9, gc, 0.9);
     }
     for (const m of G.missiles) {
       if (!vis(m.x, m.y, 40)) continue;
       const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);
       shadow(cv, x, y, 0.7);
       if (m.speed > C.missile.launchSpeed + 60) {
-        const d = (m.mini ? 8 : 13) / S + 1, fx = Math.round(x - Math.cos(m.a) * d), fy = Math.round(y - Math.sin(m.a) * d);
-        disc(fx, fy, Math.random() < 0.5 ? 1 : 0, '#ff9a3d'); rect(fx, fy, 1, 1, '#ffffff');
+        const d = (m.mini ? 8 : 13) / S + 1, fx2 = x - Math.cos(m.a) * d, fy2 = y - Math.sin(m.a) * d;
+        disc(Math.round(fx2), Math.round(fy2), Math.random() < 0.5 ? 1 : 0, '#ff9a3d'); rect(Math.round(fx2), Math.round(fy2), 1, 1, '#ffffff');
+        glow(fx2 + 0.5, fy2 + 0.5, m.mini ? 3 : 5, '#ff8a2a', 0.8);
+        glowLine(fx2 + 0.5, fy2 + 0.5, fx2 + 0.5 - Math.cos(m.a) * 6, fy2 + 0.5 - Math.sin(m.a) * 6, 0.8, '#ffb347', 0.5);
       }
       blit(cv, x, y);
     }
     for (const m of G.emissiles) {
       if (!vis(m.x, m.y, 40)) continue;
       const x = X(m.x), y = Y(m.y);
-      let base = sp.emissile;
+      let base = sp.emissile, blink = false;
       if (!m.homing) base = sp.emissileDead;
-      else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) base = sp.emissileBlink;
+      else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) { base = sp.emissileBlink; blink = true; }
       const cv = rot(base, m.a + Math.PI / 2, ROT);
       shadow(cv, x, y, 0.7);
-      if (m.homing) for (let i = 1; i <= 3; i++) {
-        const d = 10 / S + i * (S === 2 ? 2 : 1.4) + Math.random();
-        rect(Math.round(x - Math.cos(m.a) * d), Math.round(y - Math.sin(m.a) * d), 1, 1, i === 1 ? '#ffffff' : st.ebullet[1]);
+      if (m.homing) {
+        const d = 10 / S + 1, tx = x + 0.5 - Math.cos(m.a) * d, ty = y + 0.5 - Math.sin(m.a) * d;
+        glowLine(tx, ty, tx - Math.cos(m.a) * 7, ty - Math.sin(m.a) * 7, 1, '#ff3d7a', 0.7);
+        glow(tx, ty, 3.5, '#ff4d8a', 0.8);
       }
       blit(cv, x, y);
+      if (blink) glow(x + 0.5, y + 0.5, 6, '#ff2a4a', 0.6);
     }
     const fr = Math.floor(now * 8) & 1;
     for (const b of G.ebullets) {
       if (!vis(b.x, b.y, 20)) continue;
-      if (b.life < 0.3 && ((b.life * 20) & 1)) continue;   // 사라지기 직전에 깜빡임
-      blit(ebulletCv(rt, Math.max(2, Math.round(b.r / S + (S === 2 ? 0.5 : 0.3))), fr), X(b.x), Y(b.y));
+      const fade = b.life < 0.3 ? b.life / 0.3 : 1;   // 사라질 때 서서히 흐려짐
+      const r = Math.max(2, Math.round(b.r / S + (S === 2 ? 0.5 : 0.3)));
+      glow(fX(b.x), fY(b.y), r * 2.6, '#ff3d9a', 0.55 * fade);
+      ctx.globalAlpha = fade; blit(ebulletCv(rt, r, fr), X(b.x), Y(b.y)); ctx.globalAlpha = 1;
     }
     // 유도 미사일 경고 고리: 바깥 고리가 안쪽 고리에 닿는 순간 롤
     let near = Infinity;
     for (const m of G.emissiles) if (m.homing) near = Math.min(near, Math.hypot(m.x - p.x, m.y - p.y));
     if (near < 700) {
-      const x = X(p.x), y = Y(p.y);
-      ring(x, y, 20 / S, st.pal.X);
-      ring(x, y, (20 + near * 0.2) / S, st.hud.acc, 2);
+      const x = fX(p.x), y = fY(p.y), urg = 1 - near / 700;
+      glowRing(x, y, 20 / S, 0.5, '#ff3d5a', 0.5 + 0.4 * urg);
+      glowRing(x, y, (20 + near * 0.2) / S, 0.4, '#7fe3ff', 0.35 + 0.4 * urg);
     }
   }
   function boomRamp(col) { return st.boomRamp || ['#ffffff', mix(col, '#ffffff', 0.55), col, mix(col, '#7a1a10', 0.55), '#4a4450']; }
+  const ease = (k) => 1 - (1 - k) * (1 - k);
   function fx() {
     for (const f of G.fx) {
       const k = f.t / f.T;
-      if (f.k === 'text') {
-        if (k > 0.8 && (Math.floor(now * 20) & 1)) continue;
-        text(f.s, X(f.x), Y(f.y - 26 * k) - 6, { font: st.fontS, color: st.mono ? st.hud.ink : f.col, align: 'center', outline: st.hud.frame });
+      if (f.k === 'text') {   // 떠오르며 커졌다 작아지고 서서히 사라짐
+        const a = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+        ctx.globalAlpha = Math.max(0, a);
+        text(f.s, X(f.x), Y(f.y - 30 * ease(k)) - 6, { font: st.fontS, color: st.mono ? st.hud.ink : f.col, align: 'center', outline: st.hud.frame });
+        ctx.globalAlpha = 1;
         continue;
       }
-      const m = f.k === 'emp' ? f.r : f.k === 'chargebeam' || f.k === 'beam' ? 1200 : (f.r || 10) * 2;
+      const m = f.k === 'emp' ? f.r : f.k === 'chargebeam' || f.k === 'beam' ? 1200 : (f.r || 10) * 3;
       if (!vis(f.x, f.y, m)) continue;
-      const x = X(f.x), y = Y(f.y);
+      const x = X(f.x), y = Y(f.y), xf = fX(f.x), yf = fY(f.y);
       if (f.k === 'boom') {
-        const E = boomRamp(f.col), R0 = f.r / S, R = Math.max(1, R0 * (0.4 + 0.6 * k));
-        if (k < 0.16) disc(x, y, R, E[0]);
-        else if (k < 0.42) { disc(x, y, R, E[2]); disc(x, y, R * 0.68, E[1]); disc(x, y, R * 0.34, E[0]); }
-        else if (k < 0.7) { annulus(x, y, R, R * (k - 0.42) * 1.6, E[3]); annulus(x, y, R * 0.74, R * (k - 0.42) * 1.6, E[2]); if (k < 0.55) disc(x, y, R * 0.3, E[1]); }
-        else annulus(x, y, R, R * (0.45 + (k - 0.7) * 1.6), checker(k < 0.85 ? E[3] : E[4]));
-        if (R0 > 8) {   // 파편
-          ctx.fillStyle = k < 0.5 ? E[1] : E[3];
-          const n = R0 > 30 ? 9 : 6;
+        const E = boomRamp(f.col), R0 = f.r / S, R = Math.max(1, R0 * (0.45 + 0.75 * ease(k)));
+        // 불덩이: 하얀 심 → 색 → 어두운 연기로 식으며 서서히 투명해짐
+        // 불덩이 여러 개가 뭉쳐 부풀었다가 어두운 연기로 식음 (덩어리마다 위치·크기·박자가 다름)
+        const nb = R0 > 20 ? 6 : 4, seed = Math.round(f.x * 7 + f.y * 3);
+        for (let i = 0; i < nb; i++) {
+          const a = hash2(seed, i, 11) * TAU, dd = R0 * (0.15 + 0.4 * hash2(seed, i, 12)) * (0.6 + 0.6 * ease(k)), rr = R * (0.45 + 0.35 * hash2(seed, i, 13));
+          const kk = Math.min(1, k * (0.8 + 0.5 * hash2(seed, i, 14)));
+          const bx = x + Math.cos(a) * dd, by = y + Math.sin(a) * dd - R0 * 0.3 * kk;
+          const col = kk < 0.12 ? '#fffbe8' : kk < 0.28 ? E[1] : kk < 0.42 ? E[2] : E[3];
+          if (kk < 0.5) blob(bx, by, rr * (0.75 + 0.5 * kk) * (1 - Math.max(0, kk - 0.35) * 1.4), col, 1);
+          else puff(bx, by - R0 * 0.2 * kk, rr * (0.7 + 0.7 * kk), mix(E[4], '#1a1420', 0.2), 0.55 * (1 - kk) / 0.5);   // 식으면 옅은 연기로 흩어짐
+        }
+        if (k < 0.2) disc(x, y, R * 0.5 * (1 - k / 0.2), '#ffffff');
+        // 빛: 터지는 순간 큰 섬광, 이어 주황 잔광, 퍼지는 충격파 고리
+        glow(xf, yf, R0 * 3.2, f.col, Math.max(0, 1 - k * 4) * 1.0);
+        glow(xf, yf, R0 * 2, mix(f.col, '#ff6a1a', 0.4), (1 - k) * (1 - k) * 0.85);
+        if (R0 > 4) glowRing(xf, yf, R0 * (0.5 + 1.9 * ease(k)), Math.max(0.6, R0 * 0.12 * (1 - k)), mix(f.col, '#ffffff', 0.4), (1 - k) * 0.8);
+        // 파편: 꼬리 달린 불똥이 날아가며 식음
+        if (R0 > 3) {
+          const n = R0 > 30 ? 14 : R0 > 12 ? 9 : 6;
           for (let i = 0; i < n; i++) {
-            const a = hash2(Math.round(f.x), i, 5) * TAU, d = R0 * (0.5 + 1.0 * k) * (0.7 + 0.6 * hash2(i, Math.round(f.y), 9)), sz = R0 > 20 && i % 2 ? 2 : 1;
-            ctx.fillRect(x + Math.round(Math.cos(a) * d), y + Math.round(Math.sin(a) * d), sz, sz);
+            const a = hash2(Math.round(f.x), i, 5) * TAU, sp2 = 0.7 + 0.7 * hash2(i, Math.round(f.y), 9), d = R0 * (0.4 + 1.6 * ease(k)) * sp2, d0 = Math.max(0, d - R0 * 0.35 * (1 - k));
+            const c1 = k < 0.4 ? '#ffffff' : k < 0.7 ? E[1] : E[2];
+            const x2 = xf + Math.cos(a) * d, y2 = yf + Math.sin(a) * d;
+            ctx.globalAlpha = 1 - k; rect(Math.round(x2), Math.round(y2), 1, 1, c1); ctx.globalAlpha = 1;
+            glowLine(xf + Math.cos(a) * d0, yf + Math.sin(a) * d0, x2, y2, 0.5, E[2], (1 - k) * 0.9);
           }
         }
       } else if (f.k === 'smoke') {
-        const r = (f.r * (1 + 1.6 * k)) / S;
-        if (k < 0.35) disc(x, y, r, st.smoke[0]);
-        else annulus(x, y, r, 0, checker(st.smoke[k < 0.7 ? 1 : 2]));
+        const r = (f.r * (1 + 1.8 * ease(k))) / S;
+        puff(x, y - 2 * k, r, k < 0.3 ? st.smoke[0] : st.smoke[1], 0.6 * (1 - k));
       } else if (f.k === 'spark') {
         const col = st.mono ? st.friend : f.col;
-        if (k < 0.5) { rect(x - 1, y, 3, 1, '#ffffff'); rect(x, y - 1, 1, 3, '#ffffff'); }
-        else { const d = 2 + Math.round(2 * k); rect(x - d, y, 1, 1, col); rect(x + d, y, 1, 1, col); rect(x, y - d, 1, 1, col); rect(x, y + d, 1, 1, col); }
+        if (k < 0.35) rect(x, y, 1, 1, '#ffffff');
+        glow(xf + 0.5, yf + 0.5, 4 * (1 - k * 0.5), col, (1 - k) * 0.9);
+        const d = 1 + 4 * ease(k);
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.6; glowLine(xf + 0.5 + Math.cos(a) * d * 0.4, yf + 0.5 + Math.sin(a) * d * 0.4, xf + 0.5 + Math.cos(a) * d, yf + 0.5 + Math.sin(a) * d, 0.4, col, (1 - k) * 0.8); }
       } else if (f.k === 'beam') {
-        const col = st.friend || '#9dff8a';
-        line(x, y, X(f.x2), Y(f.y2), col, k < 0.5 ? 3 : 1);
+        const col = st.friend || '#9dff8a', x2 = fX(f.x2), y2 = fY(f.y2);
         if (k < 0.5) line(x, y, X(f.x2), Y(f.y2), '#ffffff', 1);
-        if (k < 0.7) disc(X(f.x2), Y(f.y2), 2, '#ffffff');
+        glowLine(xf, yf, x2, y2, 1.4 * (1 - k), col, (1 - k));
+        glow(x2, y2, 4, col, (1 - k) * 0.9);
       } else if (f.k === 'emp') {
-        const r = (f.r * (0.2 + 0.8 * Math.sqrt(k))) / S, col = st.friend || '#7dfcff';
-        annulus(x, y, r, r - (k < 0.5 ? 3 : 1), col);
-        annulus(x, y, r - 4, Math.max(0, r - 6), checker(col));
-        if (k < 0.25) annulus(x, y, r - 1, 0, checker('#ffffff'));
+        const r = (f.r * (0.15 + 0.85 * ease(Math.sqrt(k)))) / S, col = st.friend || '#7dfcff';
+        // 퍼지는 빛 고리 + 안쪽에 옅은 막
+        glowRing(xf, yf, r, 1.8 * (1 - k) + 0.4, col, (1 - k) * 1.1);
+        glowRing(xf, yf, r * 0.82, 0.7, '#ffffff', (1 - k) * 0.5);
+        if (k < 0.3) glow(xf, yf, r * 0.9, col, (0.3 - k) * 1.5);
+        ctx.globalAlpha = 0.08 * (1 - k); disc(x, y, r, col); ctx.globalAlpha = 1;
       } else if (f.k === 'chargebeam') {
-        const w = Math.max(1, Math.round((f.w * (1 - 0.6 * k)) / S)), x2 = X(f.x2), y2 = Y(f.y2), col = st.friend || '#ff5ac8';
-        if (k < 0.75) line(x, y, x2, y2, st.mono ? st.pal[3] : col, w + 2);
-        line(x, y, x2, y2, st.mono ? st.friend : '#ffd6f2', w);
-        if (k < 0.5) line(x, y, x2, y2, '#ffffff', Math.max(1, w - 2));
+        const w = Math.max(1, (f.w * (1 - 0.6 * k)) / S), x2 = fX(f.x2), y2 = fY(f.y2), col = st.friend || '#ff5ac8';
+        line(x, y, X(f.x2), Y(f.y2), st.mono ? st.friend : '#ffe6f6', Math.max(1, Math.round(w * 0.6)));
+        glowLine(xf, yf, x2, y2, w * 1.3, col, 1 - k * 0.8);
+        glowLine(xf, yf, x2, y2, w * 0.4, '#ffffff', (1 - k) * 0.9);
+        glow(xf, yf, w * 2.5, col, 1 - k);
       } else if (f.k === 'graze') {
-        rect(x, y, 1, 1, '#ffffff');
-        const d = 1 + Math.round(2 * k), col = st.friend || '#7dfcff';
-        rect(x - d, y, 1, 1, col); rect(x + d, y, 1, 1, col); rect(x, y - d, 1, 1, col); rect(x, y + d, 1, 1, col);
+        const col = st.friend || '#7dfcff';
+        glowRing(xf + 0.5, yf + 0.5, 1 + 4 * ease(k), 0.5, col, (1 - k));
+        glow(xf + 0.5, yf + 0.5, 3, '#ffffff', (1 - k) * 0.7);
       }
     }
   }
@@ -3629,6 +3756,7 @@ window.PXSTYLE = {
     ctx = c; rt = RT; st = ST; sp = RT.sp; S = ST.S; bw = c.canvas.width; bh = c.canvas.height; now = performance.now() / 1000;
     if (RT.seed !== W.seed) { RT.chunks.clear(); RT.mm = null; RT.seed = W.seed; }   // 지형이 바뀌면 다시 그림
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+    if (lg) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, lightCv.width, lightCv.height); lg.globalCompositeOperation = 'lighter'; }
     if (!G.player) return;
     const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
@@ -3638,6 +3766,10 @@ window.PXSTYLE = {
     terrain(); cloudShadows(cl); ground(); clouds(cl); sights(); air(); markers();
     if (G.state !== 'dead') player();
     shots(); fx();
+    // 비네트: 가장자리를 살짝 어둡게 (시선이 가운데로)
+    const vg = ctx.createRadialGradient(bw / 2, bh / 2, Math.min(bw, bh) * 0.32, bw / 2, bh / 2, Math.hypot(bw, bh) * 0.62);
+    vg.addColorStop(0, 'rgba(4,10,28,0)'); vg.addColorStop(1, 'rgba(4,10,28,0.42)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, bw, bh);
     if (G.state !== 'title' && G.state !== 'loadout') hud();
   };
 
@@ -3651,6 +3783,12 @@ window.PXSTYLE = {
     const w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd);
     cv.width = w; cv.height = h;
     cv.style.width = (w * kd) / dpr + 'px'; cv.style.height = (h * kd) / dpr + 'px';
+    if (!lightCv) {   // 빛 레이어: 게임 캔버스 바로 위, 메뉴 아래
+      lightCv = document.createElement('canvas'); lightCv.id = 'glow';
+      lightCv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;mix-blend-mode:screen';
+      cv.after(lightCv); lg = lightCv.getContext('2d');
+    }
+    lightCv.width = w * GS; lightCv.height = h * GS; lightCv.style.width = cv.style.width; lightCv.style.height = cv.style.height;
     G.view = { w: (w * kd) / dpr, h: (h * kd) / dpr, dpr: 1, zoom: kd / dpr / ST.S };
   };
 
