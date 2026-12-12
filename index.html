@@ -285,7 +285,7 @@ window.CFG = {
     shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
-    hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 270, xp: 18 },
+    hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
   },
 
@@ -2983,20 +2983,27 @@ window.PXSTYLE = {
   }
   // 외계 군락: 울퉁불퉁한 가장자리, 가운데서 뻗는 핏줄, 군데군데 빛나는 고름주머니
   const CRA = C3('#3d1466'), CRB = C3('#5a1e8c'), CRV = C3('#c04cff'), CRH = C3('#8a46c8'), CRS = C3('#1e0838'), CRP = ['#2f7a1e', '#7fe04a', '#e8ffb0'].map(C3);
-  function creepCv(rt, r) {
-    const sp = rt.sp;
-    if (!sp.creep[r]) {
+  // 살아 있는 군락: 8장을 미리 그려 돌려 보여 줌. 살이 물결치듯 밀리고, 가장자리가 부풀었다 오그라들고, 핏줄과 고름주머니가 맥박침
+  const CREEP_FR = 8;
+  function creepCv(rt, r, fi) {
+    const sp = rt.sp, key = r + ':' + (fi | 0);
+    if (!sp.creep[key]) {
+      const T = ((fi | 0) / CREEP_FR) * TAU;
       const CR = rt.st.creep, c3 = CR.map(u32), sz = r * 2 + 1, cv = mkCanvas(sz, sz), c = cv.getContext('2d'), img = c.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
       const rim = u32(mix(CR[1], '#000000', 0.25)), hiC = u32(mix(CR[0], '#ffffff', 0.08)), puH = u32(mix(CR[2], '#ffffff', 0.6)), puD = u32(mix(CR[2], '#000000', 0.45));
       for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
-        const dx = x - r, dy = y - r, dd = Math.hypot(dx, dy) / r, n = vnoise(x / 10, y / 10, 41), edge = 0.78 + n * 0.22;
+        // 꿈틀거림: 살 무늬를 읽는 자리를 시간에 따라 둥글게 밀어 연동 운동처럼 보이게 (한 바퀴에 원래 자리로 돌아옴)
+        const wx = x + Math.sin(T + y / 7 + vnoise(x / 20, y / 20, 61) * 6) * 2.6, wy = y + Math.cos(T + x / 8 + vnoise(x / 20, y / 20, 62) * 6) * 2.6;
+        const dx = x - r, dy = y - r, dd = Math.hypot(dx, dy) / r, a = Math.atan2(dy, dx);
+        const n = vnoise(x / 10, y / 10, 41), edge = 0.78 + n * 0.22 + 0.05 * Math.sin(T + a * 5 + n * 8);   // 가장자리가 부풀었다 오그라듦
         if (dd >= edge) continue;
-        const a = Math.atan2(dy, dx), vein = Math.abs(Math.sin(a * 6 + vnoise(x / 14, y / 14, 43) * 4 + dd * 3));
+        const vein = Math.abs(Math.sin(a * 6 + vnoise(wx / 14, wy / 14, 43) * 4 + dd * 3));
+        const pulse = 0.5 + 0.5 * Math.sin(T - dd * 9);   // 가운데서 바깥으로 퍼지는 맥박
         // 부드럽게 이어지는 살덩이 색 + 빛나는 핏줄 + 가장자리는 두툼하게 솟은 느낌
-        const nn = vnoise(x / 6, y / 6, 47), base = nn > 0.62 ? CRB : nn > 0.45 ? lerpC(CRA, CRB, 0.5) : CRA;
+        const nn = vnoise(wx / 6, wy / 6, 47), base = nn > 0.62 ? CRB : nn > 0.45 ? lerpC(CRA, CRB, 0.5) : CRA;
         let cc = base;
         const vw = 0.07 + 0.05 * (1 - dd);
-        if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, vein < vw ? 0.85 : 0.4);
+        if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, (vein < vw ? 0.65 : 0.25) + 0.3 * pulse);
         const e2 = (edge - dd) / 0.1;   // 0 = 가장자리
         if (e2 < 1) { const lit = -(dx + dy) / (Math.hypot(dx, dy) + 0.01); cc = e2 < 0.3 ? lerpC(cc, CRS, 0.55) : lit > 0.3 ? lerpC(cc, CRH, 0.5) : lit < -0.3 ? lerpC(cc, CRS, 0.35) : cc; }
         cc = gradeC(cc);   // 지형과 같은 대기 색 보정
@@ -3007,16 +3014,17 @@ window.PXSTYLE = {
         if (hash2(qx, qy, 49) > 0.16) continue;
         const px = qx + 3 + Math.floor(hash2(qx, qy, 50) * 5), py = qy + 3 + Math.floor(hash2(qx, qy, 51) * 5);
         if (Math.hypot(px - r, py - r) / r > 0.72) continue;
+        const pr = 2.2 * (0.8 + 0.3 * Math.sin(T * 2 + hash2(qx, qy, 52) * TAU));   // 고름주머니가 부풀었다 줄어듦
         for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
-          const q = Math.hypot(i + 0.6, j + 0.6) / 2.2; if (q > 1 || px + i < 0 || py + j < 0 || px + i >= sz || py + j >= sz) continue;
+          const q = Math.hypot(i + 0.6, j + 0.6) / pr; if (q > 1 || px + i < 0 || py + j < 0 || px + i >= sz || py + j >= sz) continue;
           const cc = q < 0.35 ? CRP[2] : q < 0.7 ? CRP[1] : CRP[0];
           d[(py + j) * sz + px + i] = ((255 << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
         }
       }
       c.putImageData(img, 0, 0);
-      sp.creep[r] = cv;
+      sp.creep[key] = cv;
     }
-    return sp.creep[r];
+    return sp.creep[key];
   }
 
 
@@ -3562,7 +3570,8 @@ window.PXSTYLE = {
     for (const c of G.creeps) {
       if (c.k <= 0 || !vis(c.x, c.y, c.r)) continue;
       ctx.globalAlpha = Math.min(1, c.k);
-      blit(creepCv(rt, Math.round(c.r / S)), X(c.x), Y(c.y));
+      const ph = (c.x * 0.0071 + c.y * 0.0043) % 1;   // 군락마다 박자가 다름
+      blit(creepCv(rt, Math.round(c.r / S), Math.floor((now * 5 + ph * CREEP_FR)) % CREEP_FR), X(c.x), Y(c.y));
       ctx.globalAlpha = 1;
     }
   }
@@ -3718,12 +3727,19 @@ window.PXSTYLE = {
   function sights() {
     const p = G.player;
     if (G.equipped('bomb')) {
-      const bt = G.bombTarget(), x = X(bt.x), y = Y(bt.y), col = st.friend || '#ffaa5a', l = S === 2 ? 3 : 2, g = S === 2 ? 3 : 2;
-      ctx.globalAlpha = p.bombT <= 0 ? 1 : 0.4;
-      rect(x - g - l, y, l, 1, col); rect(x + g + 1, y, l, 1, col); rect(x, y - g - l, 1, l, col); rect(x, y + g + 1, 1, l, col);
-      rect(x, y, 1, 1, col);
-      if (bt.lock) brackets(x, y, Math.round((bt.lock.r + 10) / S), col);
+      // 폭탄 조준: 검은 테를 두른 굵은 십자 + 폭발 반경 고리. 준비되면 밝게 맥박, 재충전 중엔 흐리게
+      const bt = G.bombTarget(), x = X(bt.x), y = Y(bt.y), ready = p.bombT <= 0, col = ready ? '#ffb34a' : '#9a8a70', l = 5, g = 3;
+      const rr = (C.bomb ? C.bomb.radius * (p.mods.bombRadius || 1) : 70) / S, pu = ready ? 0.75 + 0.25 * Math.sin(now * 8) : 0.5;
+      const bar = (x0, y0, w, h) => { rect(x0 - 1, y0 - 1, w + 2, h + 2, '#000000'); };
+      ctx.globalAlpha = 0.85 * pu;
+      bar(x - g - l, y, l, 2); bar(x + g + 1, y, l, 2); bar(x, y - g - l, 2, l); bar(x, y + g + 1, 2, l);
+      ctx.globalAlpha = pu;
+      rect(x - g - l, y, l, 2, col); rect(x + g + 1, y, l, 2, col); rect(x, y - g - l, 2, l, col); rect(x, y + g + 1, 2, l, col);
+      rect(x, y, 2, 2, '#ffffff');
+      glowRing(x + 1, y + 1, rr, 0.6, col, (ready ? 0.55 : 0.25) * pu);
       ctx.globalAlpha = 1;
+      if (ready) glow(x + 1, y + 1, 6, col, 0.35 * pu);
+      if (bt.lock) brackets(x, y, Math.round((bt.lock.r + 10) / S), col);
     }
   }
   // 자원 결정: 위에서 내려다본 육각 결정 (가운데 꼭짓점에서 6면이 비탈져 내려감). 면마다 빛(왼쪽 위) 받는 정도가 달라
@@ -4443,6 +4459,7 @@ window.PXSTYLE = {
     if (RT.seed !== W.seed) { RT.chunks.clear(); RT.mm = null; RT.seed = W.seed; }   // 지형이 바뀌면 다시 그림
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
     if (lg) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, lightCv.width, lightCv.height); lg.globalCompositeOperation = 'lighter'; }
+    if (c.canvas.id === 'game') { const cur = G.state === 'playing' && G.player ? 'none' : 'default'; if (c.canvas.style.cursor !== cur) c.canvas.style.cursor = cur; }   // 마우스 커서는 일시정지 때만
     if (!G.player) return;
     const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
