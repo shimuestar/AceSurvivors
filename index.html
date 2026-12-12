@@ -2251,10 +2251,10 @@ window.PXSPRITES = {
 // 램프(ramp)는 모두 어두운 색 → 밝은 색 순서
 window.PXSTYLE = {
   S: 2, dith: 0.9, font: '12px Galmuri11', fontS: '10px Galmuri9',
-  outline: '#0b0d14',                       // 모든 객체의 외곽선
+  outline: '#000000',                       // 모든 객체의 외곽선 (한 점 두께 검정)
   light: 0.30, dark: 0.32,                  // 회전한 뒤 왼쪽 위 가장자리를 밝히고 오른쪽 아래 가장자리를 어둡게 하는 양
   shadow: { col: '#050a12', alpha: 0.5 },  // 그림자
-  rim: { ally: '#000000', allyShot: '#000000', foe: '#000000', a: 0.9 },   // 가독성 외곽선: 아군 기체, 아군 미사일, 적 (기체·미사일), 진하기
+  rim: { ally: '#000000', allyShot: '#000000', foe: '#000000', a: 0 },     // 가독성 외곽선: 아군 기체, 아군 미사일, 적 (기체·미사일), 진하기
   ships: [
     { id: 'craft', name: '쐐기형 우주정', nozzles: [-5, 5], flame: ['#fff6c8', '#ffb43a', '#ff5a1f'], boost: ['#ffffff', '#fff1a0', '#ff8a2a'],
       hull: ['#15171d', '#20242c', '#2e333d', '#424956', '#5e6878', '#8590a2'], acc: ['#6a1a0c', '#b8341a', '#ee5a2a', '#ff9a5a'] },
@@ -3481,7 +3481,7 @@ window.PXSTYLE = {
     ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) - 1); ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) + 1);
     ctx.globalAlpha = 1;
   }
-  function hitBlit(cv, e, x, y) { if (!e.ground) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
+  function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
 
   function ground() {
     for (const e of G.enemies) {
@@ -3663,7 +3663,7 @@ window.PXSTYLE = {
       jet(at(sd * geo.tipR * K, geo.tipF * K), ox2, oy2, L, 1.9, RCS, true);
       jet(at(sd * (geo.noseR + 1.5) * K, geo.noseF * 0.6 * K), ox2, oy2, L * 0.8, 1.6, RCS, true);
     }
-    rim(cv, x, y, st.rim.ally, st.rim.a);
+    if (st.rim.a > 0) rim(cv, x, y, st.rim.ally, st.rim.a);
     blit(p.flash > 0 ? tint(cv, '#ffffff') : cv, x, y);
     // 등의 자동 포탑: 가까운 공중 적을 향해 따로 돎
     if (m.turret > 0 && f === 1) {
@@ -3723,7 +3723,7 @@ window.PXSTYLE = {
         glow(fx2 + 0.5, fy2 + 0.5, m.mini ? 3 : 5, '#ff8a2a', 0.8);
         glowLine(fx2 + 0.5, fy2 + 0.5, fx2 + 0.5 - Math.cos(m.a) * 6, fy2 + 0.5 - Math.sin(m.a) * 6, 0.8, '#ffb347', 0.5);
       }
-      rim(cv, x, y, st.rim.allyShot, st.rim.a);
+      if (st.rim.a > 0) rim(cv, x, y, st.rim.allyShot, st.rim.a);
       blit(cv, x, y);
     }
     for (const m of G.emissiles) {
@@ -3739,7 +3739,7 @@ window.PXSTYLE = {
         glowLine(tx, ty, tx - Math.cos(m.a) * 7, ty - Math.sin(m.a) * 7, 1, '#ff3d7a', 0.7);
         glow(tx, ty, 3.5, '#ff4d8a', 0.8);
       }
-      rim(cv, x, y, st.rim.foe, st.rim.a);
+      if (st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a);
       blit(cv, x, y);
       if (blink) glow(x + 0.5, y + 0.5, 6, '#ff2a4a', 0.6);
     }
