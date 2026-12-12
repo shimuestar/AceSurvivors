@@ -2242,7 +2242,7 @@ window.PXSTYLE = {
   // 지형: bands = 깊은 바다 → 얕은 바다(4) → 모래 → 풀(3) → 바위. 밝고 선명한 색, 땅에는 가는 등고선
   terr: {bands: ['#1d5aa6', '#2470c2', '#2f86d6', '#45a6e4', '#ead49a', '#86d43e', '#6cc232', '#58ab2a', '#9a958d'], dither: 0.006,
     deep: '#184c92', foam: '#ffffff', foam2: '#d8f0ff', glint: '#e6f6ff', wet: '#cdb57a',
-    contour: 0.021,                        // 등고선 간격 (높이 단위)
+    contour: 0.034,                        // 등고선 간격 (높이 단위)
     grassLo: '#4e9a24', grassHi: '#9be04e', forest: ['#1f5a1c', '#2e7424', '#3f8f2c', '#5aa83a'],
     rock: ['#5e5a55', '#7d7871', '#a19c94', '#c4bfb6'],
     oob: ['#123a6e', '#164278'], border: '#ff5d5d'},
@@ -2964,25 +2964,30 @@ window.PXSTYLE = {
   function band(h) { let k = 0; while (k < 8 && h >= TH[k]) k++; return k; }
   // 지형 색 (제한 없는 연속 색). 각각 [r, g, b]
   const SEA = ['#0a3a86', '#1866cc', '#2cb0e8'].map(C3), SHOAL = C3('#6fe6e2');
+  const FLOWER = ['#ffffff', '#ffe066', '#ff8ac4', '#9fd8ff'].map(C3);
   const SAND = C3('#f3dda6'), WET = C3('#c9a86e'), ROCK = ['#8a8580', '#b4aea4'].map(C3);
+  const CLIFF = ['#4a2f22', '#7e5236', '#b07c4c', '#dcae74'].map(C3), CLIFF_R = ['#4e4b4c', '#77716c', '#a39b90', '#cfc6b6'].map(C3), GRASS_EDGE = ['#2f7a26', '#5fb83a'].map(C3), FH_MAX = 20;
+  const BUSH = ['#1d4a22', '#2f7a2a', '#55a83a', '#9ad85a'].map(C3);
   const GRASS = ['#9ae04e', '#62c236', '#3f9c2c'].map(C3), GRASS_DK = C3('#2f8a34'), GRASS_LT = C3('#c2e85a');
   const FOREST = ['#163f1e', '#235f24', '#3b8a2e', '#7fcf48'].map(C3);
-  const N = 64, PAD = 3;
+  const N = 64, PAD = 3, PADN = 22;   // 절벽 면은 북쪽으로 멀리 살펴봐야 해서 위쪽만 넉넉히
   function chunk(rt, cx, cy) {
     const key = cx + ',' + cy;
     let cv = rt.chunks.get(key);
     if (cv) return cv;
-    if (rt.chunks.size > 500) rt.chunks.clear();
+    if (rt.chunks.size > 700) rt.chunks.clear();
     const st = rt.st, S = st.S, T = st.terr, size = C.world.size;
     cv = mkCanvas(N, N);
     const c = cv.getContext('2d'), img = c.createImageData(N, N), d = new Uint32Array(img.data.buffer);
-    const M = N + PAD * 2, Hh = new Float32Array(M * M);
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const wx = (cx * N + i - PAD + 0.5) * S, wy = (cy * N + j - PAD + 0.5) * S;
+    const M = N + PAD * 2, MR = N + PAD + PADN, Hh = new Float32Array(M * MR);
+    for (let j = 0; j < MR; j++) for (let i = 0; i < M; i++) {
+      const wx = (cx * N + i - PAD + 0.5) * S, wy = (cy * N + j - PADN + 0.5) * S;
       Hh[j * M + i] = wx < 0 || wy < 0 || wx > size || wy > size ? 0 : W.height(wx, wy);
     }
-    const hAt = (i, j) => Hh[(j + PAD) * M + i + PAD];
+    const hAt = (i, j) => Hh[(j + PADN) * M + i + PAD];
     const lvl = (h) => Math.floor((h - W.LAND) / T.contour);
+    const Lv = new Int16Array(M * MR); for (let q = 0; q < M * MR; q++) Lv[q] = Math.floor((Hh[q] - W.LAND) / T.contour);
+    const lvA = (i, j) => Lv[(j + PADN) * M + i + PAD];
     const sc = new Map(), sh = (hex, t) => { const k2 = hex + t; let v = sc.get(k2); if (v === undefined) { v = u32(t > 0 ? mix(hex, '#ffffff', t) : mix(hex, '#06140a', -t)); sc.set(k2, v); } return v; };
     const BC = T.bands.map(u32), oob = T.oob.map(u32), bord = u32(T.border), foam = u32(T.foam), foam2 = u32(T.foam2), glint = u32(T.glint), deep = u32(T.deep), wet = u32(T.wet);
     const RK = T.rock.map(u32), FR = T.forest.map(u32);
@@ -3017,6 +3022,8 @@ window.PXSTYLE = {
           const t = Math.min(1, (h - W.LAND) / 0.012);
           c = lerpC(WET, SAND, t < 0.5 ? 0 : 1);
           if (fine < 0.1) c = c.map((q) => q * 0.94);
+          // 바람 물결 무늬
+          if (t >= 0.5 && ((gy + Math.round(Math.sin(gx * 0.18 + vnoise(gx / 30, gy / 30, 161) * 4) * 2.2)) % 7 + 7) % 7 === 0) c = c.map((q) => q * 0.92);
         } else if (k === 8) {   // 바위: 음영을 강하게
           const n = vnoise(gx / 11, gy / 11, 61);
           c = lerpC(ROCK[0], ROCK[1], Math.round(n * 3) / 3); hs = 120;
@@ -3026,6 +3033,14 @@ window.PXSTYLE = {
           c = t < 0.5 ? lerpC(GRASS[0], GRASS[1], t * 2) : lerpC(GRASS[1], GRASS[2], (t - 0.5) * 2);
           c = n1 > 0.64 ? lerpC(c, GRASS_DK, 0.3) : n1 < 0.3 ? lerpC(c, GRASS_LT, 0.3) : c;
           if (fine < 0.06) c = c.map((q) => q * 0.9); else if (fine > 0.96) c = c.map((q) => Math.min(255, q * 1.1));
+          // 풀 포기 (ㅅ 모양 3점: 어두운 밑동, 밝은 끝), 꽃, 돌멩이
+          const tx = Math.floor(gx / 6), ty = Math.floor(gy / 5), th = hash2(tx, ty, 151);
+          if (th < 0.3) {
+            const ox = tx * 6 + 1 + Math.floor(hash2(tx, ty, 152) * 4), oy = ty * 5 + 1 + Math.floor(hash2(tx, ty, 153) * 3), lx = gx - ox, ly = gy - oy;
+            if (th < 0.22) { if ((ly === 0 && (lx === -1 || lx === 1)) ) c = c.map((q) => Math.min(255, q * 1.18)); else if (ly === 1 && lx === 0) c = c.map((q) => q * 0.72); else if (ly === 0 && lx === 0) c = c.map((q) => q * 0.85); }
+            else if (th < 0.26) { if (lx === 0 && ly === 0) c = FLOWER[Math.floor(hash2(tx, ty, 154) * FLOWER.length)]; else if (lx === 0 && ly === 1) c = c.map((q) => q * 0.75); }
+            else { if (ly === 0 && (lx === 0 || lx === 1)) c = lx === 0 ? C3('#c9c2b4') : C3('#8f877a'); else if (ly === 1 && (lx === 0 || lx === 1)) c = c.map((q) => q * 0.7); }
+          }
           const fz = vnoise(gx / 30, gy / 30, 87);
           if (k >= 6 && fz > 0.62) {   // 숲: 둥근 나무 갓, 빛을 받는 쪽은 밝은 연두로 부드럽게
             let best = 9, bdx = 0, bdy = 0;
@@ -3041,15 +3056,61 @@ window.PXSTYLE = {
           }
         }
         let shade = Math.round(Math.max(0.9, Math.min(1.1, 1 + (sx + sy) * hs * 0.5)) / 0.05) * 0.05;   // 단 안의 완만한 음영 (약하게)
-        // 계단식 단: 등고 단계마다 한 층. 빛은 왼쪽 위 → 단의 왼쪽 위 가장자리는 밝은 테, 높은 단 바로 오른쪽 아래는 어두운 절벽 면, 그 아래 한두 점은 그림자
-        if (k >= 5) {
-          const up = (di, dj) => lvl(hAt(i + di, j + dj)) > L, dn = (di, dj) => lvl(hAt(i + di, j + dj)) < L;
-          if (up(0, -1) || up(-1, 0)) shade = 0.6;                                // 절벽 면 (두 점 높이)
-          else if (up(0, -2) || up(-1, -1)) shade = 0.7;
-          else if (up(-1, -2) || up(-2, -1) || up(-2, -2) || up(0, -3) || up(-3, 0)) shade = 0.86;   // 절벽이 드리운 그림자
-          else if (dn(0, -1) || dn(-1, 0)) shade = 1.2;                           // 밝은 테
-          // 높은 단일수록 살짝 밝게 (층이 쌓인 느낌)
-          shade *= 1 + Math.max(0, Math.min(6, L)) * 0.012;
+        // 계단식 단 (비스듬히 내려다본 일본 RPG 배경처럼): 높은 단의 남쪽 가장자리 아래로 FH 점 높이의 절벽 면이 서고,
+        // 꼭대기는 풀이 늘어진 테, 면은 흙·바위 판, 바닥은 어두운 그늘, 그 아래 땅에 그림자
+        if (k >= 4) {
+          let fd = 0, fh = 0, fk = 0, Lu = 0;
+          for (let dd = 1; dd <= FH_MAX; dd++) {
+            Lu = lvA(i, j - dd);
+            if (Lu > L) { const hu = hAt(i, j - dd); if (band(hu) >= 5) { fd = dd; fk = band(hu); fh = Math.min(FH_MAX, 8 + (Lu - L) * 5 + Math.floor(hash2(gx >> 2, Lu, 143) * 3) - 1); } break; }
+          }
+          if (fd && fd <= fh) {
+            // 절벽 면: 폭이 제각각인 세로 바위 판. 판마다 왼쪽 면은 빛을 받고 오른쪽 면은 그늘, 가로 결과 금
+            const rockF = fk === 8, PAL = rockF ? CLIFF_R : CLIFF;
+            let st0 = gx; while (st0 > gx - 7 && hash2(st0, Lu, 201) > 0.27) st0--;
+            let en0 = gx + 1; while (en0 < gx + 7 && hash2(en0, Lu, 201) > 0.27) en0++;
+            const wd = en0 - st0, px = gx - st0, ph = hash2(st0, Lu, 203);
+            const top = Math.floor(hash2(st0, Lu, 205) * 2.2);            // 판 꼭대기가 들쭉날쭉 (풀 테 아래로)
+            let ti = ph < 0.3 ? 1 : ph < 0.8 ? 2 : 3;                          // 판 기본 밝기
+            if (px === 0 && wd > 2) ti = Math.min(3, ti + 1);                   // 빛 받는 왼쪽 모서리
+            else if (px === wd - 1) ti = Math.max(0, ti - 1);                   // 그늘진 오른쪽 면
+            if (wd > 3 && px === wd - 2 && ph < 0.5) ti = Math.max(1, ti - 1);
+            const strata = Math.floor(fh * (0.45 + hash2(st0, Lu, 207) * 0.25));
+            if (fd === strata && px > 0 && px < wd - 1) ti = Math.max(0, ti - 1);   // 가로 결
+            if (fd === strata + 1 && px > 0 && px < wd - 1 && ti < 3) ti++;
+            if (fd >= fh - 1) ti = 0;                                            // 바닥 그늘
+            else if (fd >= fh - 3) ti = Math.max(0, ti - 1);
+            let fc = PAL[ti];
+            if (hash2(gx, gy, 137) < 0.05) fc = fc.map((q) => q * 0.86);          // 잔돌
+            // 꼭대기: 풀이 늘어진 테 (판 사이로 덩굴처럼 흘러내림)
+            const hang = 1 + top + (hash2(gx, Lu, 141) < 0.22 ? 1 : 0) + (px === 0 && hash2(st0, Lu, 209) < 0.35 ? 2 : 0);
+            if (!rockF && fd <= hang) fc = fd === hang ? GRASS_EDGE[0] : GRASS_EDGE[1];
+            else if (rockF && fd <= 1 + top) fc = fd === 1 + top ? PAL[1] : PAL[3];
+            c = fc; shade = 1;
+          } else {
+            const up = (di, dj) => lvA(i + di, j + dj) > L, dn = (di, dj) => lvA(i + di, j + dj) < L;
+            if (fd && fd <= fh + 3) shade = fd <= fh + 1 ? 0.66 : 0.8;               // 절벽이 드리운 그림자 (남쪽)
+            else if (up(-1, 0) || up(-2, 0) || up(-1, -1)) shade = 0.78;              // 서쪽 높은 단 → 동쪽으로 그림자
+            else if (k >= 5 && dn(0, 1)) shade = 1.2;                                 // 단 앞쪽 가장자리: 밝은 테
+            else if (k >= 5 && dn(1, 0)) shade = 0.8;                                 // 동쪽 옆면
+            else if (k >= 5 && (dn(0, -1) || dn(-1, 0))) shade = 1.1;                 // 뒤쪽·서쪽 가장자리
+            if (k >= 5) shade *= 1 + Math.max(0, Math.min(6, L)) * 0.02;            // 높은 단일수록 살짝 밝게
+            // 덤불·바위 소품 (숲 밖 풀밭): 둥근 덤불은 빛을 받는 왼쪽 위가 밝고 오른쪽 아래로 그림자
+            if (k >= 5 && k < 8 && shade >= 0.95) {
+              const bx = Math.floor(gx / 11), by = Math.floor(gy / 9), bh = hash2(bx, by, 221);
+              if (bh < 0.16 && vnoise(gx / 30, gy / 30, 87) <= 0.6) {
+                const cx0 = bx * 11 + 3 + hash2(bx, by, 222) * 5, cy0 = by * 9 + 3 + hash2(bx, by, 223) * 3, rr = bh < 0.11 ? 2.6 : 1.9;
+                const dx = gx + 0.5 - cx0, dy = gy + 0.5 - cy0, d0 = Math.hypot(dx, dy) / rr, ds = Math.hypot(dx - 1.2, dy - 1.4) / rr;
+                if (bh < 0.11) {   // 덤불
+                  if (d0 <= 1) { const lf = Math.max(0, Math.min(1, 0.55 - (dx + dy) / rr * 0.4 + (hash2(gx, gy, 225) - 0.5) * 0.3)); c = BUSH[lf < 0.3 ? 1 : lf < 0.7 ? 2 : 3]; if (d0 > 0.82 && dx + dy > 0) c = BUSH[0]; shade = 1; }
+                  else if (ds <= 1) shade = 0.7;
+                } else {           // 바위
+                  if (d0 <= 1) { const lf = 0.55 - (dx + dy) / rr * 0.45; c = CLIFF_R[lf < 0.25 ? 1 : lf < 0.7 ? 2 : 3]; if (d0 > 0.8 && dx + dy > 0) c = CLIFF_R[0]; shade = 1; }
+                  else if (ds <= 1) shade = 0.7;
+                }
+              }
+            }
+          }
         }
         r = c[0] * shade; g = c[1] * shade; b = c[2] * shade;
       }
@@ -3256,6 +3317,11 @@ window.PXSTYLE = {
   function terrain() {
     for (let cy = Math.floor(oy / N); cy <= Math.floor((oy + bh - 1) / N); cy++)
       for (let cx = Math.floor(ox / N); cx <= Math.floor((ox + bw - 1) / N); cx++) ctx.drawImage(chunk(rt, cx, cy), cx * N - ox, cy * N - oy);
+    // 화면 바로 바깥 조각을 프레임마다 두 개씩 미리 만들어 둠 (날아갈 때 한 줄이 한꺼번에 만들어지며 끊기지 않게)
+    let pre = 0;
+    for (let cy = Math.floor(oy / N) - 2; cy <= Math.floor((oy + bh - 1) / N) + 2 && pre < 2; cy++)
+      for (let cx = Math.floor(ox / N) - 2; cx <= Math.floor((ox + bw - 1) / N) + 2 && pre < 2; cx++)
+        if (!rt.chunks.has(cx + ',' + cy)) { chunk(rt, cx, cy); pre++; }
     // 물 반짝임: 칸마다 제 박자로 서서히 빛났다 사라짐 (깜빡이지 않게)
     const g = 14, size = C.world.size;
     for (let gy = Math.floor(oy / g); gy <= Math.floor((oy + bh) / g); gy++) for (let lg = Math.floor(ox / g); lg <= Math.floor((ox + bw) / g); lg++) {
