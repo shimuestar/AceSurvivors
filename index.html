@@ -2253,7 +2253,7 @@ window.PXSTYLE = {
   S: 2, dith: 0.9, font: '12px Galmuri11', fontS: '10px Galmuri9',
   outline: '#000000',                       // 모든 객체의 외곽선 (한 점 두께 검정)
   light: 0.30, dark: 0.32,                  // 회전한 뒤 왼쪽 위 가장자리를 밝히고 오른쪽 아래 가장자리를 어둡게 하는 양
-  shadow: { col: '#050a12', alpha: 0.5 },  // 그림자
+  shadow: { col: '#050a12', alpha: 0.5, airScale: 0.62, airAlpha: 0.26, airDX: 46, airDY: 64 },  // 그림자 (지상 객체 진하기 / 공중: 크기 비율, 진하기, 떨어진 거리)
   rim: { ally: '#000000', allyShot: '#000000', foe: '#000000', a: 0 },     // 가독성 외곽선: 아군 기체, 아군 미사일, 적 (기체·미사일), 진하기
   ships: [
     { id: 'craft', name: '쐐기형 우주정', nozzles: [-5, 5], flame: ['#fff6c8', '#ffb43a', '#ff5a1f'], boost: ['#ffffff', '#fff1a0', '#ff8a2a'],
@@ -3532,8 +3532,15 @@ window.PXSTYLE = {
   // 그림자: 같은 모양을 오른쪽 아래로 밀어 어둡게. k 가 클수록 높이 떠 있음 (지상 객체는 작게)
   function shadow(cv, x, y, k) {
     if (!PX.shadows) return;
-    ctx.globalAlpha = st.shadow.alpha;
-    blit(tint(cv, st.shadow.col), x + Math.max(1, Math.round((16 * k) / S)), y + Math.max(1, Math.round((22 * k) / S)));
+    const t = tint(cv, st.shadow.col);
+    if (k < 0.5) {   // 지상 객체: 같은 크기로 짧게
+      ctx.globalAlpha = st.shadow.alpha;
+      blit(t, x + Math.max(1, Math.round((16 * k) / S)), y + Math.max(1, Math.round((22 * k) / S)));
+    } else {          // 높이 나는 것: 그림자를 작고 옅게, 멀리 떨어뜨려 높이감
+      const H = st.shadow, sc = H.airScale, w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc));
+      ctx.globalAlpha = H.airAlpha;
+      ctx.drawImage(t, Math.round(x + (H.airDX * k) / S - w / 2), Math.round(y + (H.airDY * k) / S - h / 2), w, h);
+    }
     ctx.globalAlpha = 1;
   }
   function air() {
