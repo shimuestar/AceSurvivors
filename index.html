@@ -1510,8 +1510,10 @@ window.CFG = {
       const rg = ac.createGain(); rg.gain.value = 0.55; reverb.connect(rg); rg.connect(master);
       // 살짝 찌그러뜨려 폭발에 힘을 줌
       shaper = ac.createWaveShaper(); const cu = new Float32Array(1024);
-      for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; cu[i] = Math.tanh(x * 3.5) / Math.tanh(3.5); }
-      shaper.curve = cu; shaper.connect(master);
+      for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; cu[i] = Math.tanh(x * 2.4) / Math.tanh(2.4); }
+      shaper.curve = cu;
+      const tame = ac.createBiquadFilter(); tame.type = 'highshelf'; tame.frequency.value = 3500; tame.gain.value = -9;   // 찌그러뜨려 생긴 날카로운 고음을 깎음
+      shaper.connect(tame); tame.connect(master);
     } catch (e) { ac = null; }
   }
   // 브라우저는 사용자가 뭔가 누르기 전까지 소리를 막으므로, 첫 입력에서 켭니다
@@ -1576,19 +1578,19 @@ window.CFG = {
   }
   // 파편이 튀며 따닥거리는 소리: 짧은 딸깍 여러 개를 흩뿌림
   function crackle(n, from, to, vol) {
-    for (let i = 0; i < n; i++) { const d = from + Math.random() * (to - from), f = 1500 + Math.random() * 4500; nz({ type: 'bandpass', f0: f, f1: f * 0.7, dur: 0.012 + Math.random() * 0.025, vol: vol * (0.4 + Math.random() * 0.6), delay: d, q: 3, rv: 0.25 }); }
+    for (let i = 0; i < n; i++) { const d = from + Math.random() * (to - from), f = 700 + Math.random() * 1800; nz({ type: 'bandpass', f0: f, f1: f * 0.7, dur: 0.012 + Math.random() * 0.025, vol: vol * (0.4 + Math.random() * 0.6), delay: d, q: 3, rv: 0.25 }); }
   }
   // 폭발 한 방: 크기 k (0.3 작은 공중 폭발 ~ 2 큰 폭발).
   // 음 높이가 미끄러지는 '음'(때리는 소리처럼 들림)은 쓰지 않고, 잡음만으로: 넓은 대역의 폭음이 낮게 가라앉으며
   // 찌그러지고, 불길이 '화르륵' 타고, 땅을 울리는 저음 잡음과 파편 소리가 이어짐
   function blast(k) {
     const K = Math.min(1.5, k + 0.25), L = 0.35 + 0.55 * k;
-    nz({ type: 'highpass', f0: 2500, f1: 1200, dur: 0.035, vol: 0.7 * K, att: 0.0005, dist: true });                                       // 터지는 순간의 날카로운 폭음
-    nz({ type: 'lowpass', f0: vary(9000, 0.15), f1: 220, dur: L, vol: 0.85 * K, att: 0.002, q: 0.5, dist: true, rv: 0.45 });              // 넓은 대역 폭음이 낮게 가라앉음 (찌그러뜨려 거칠게)
-    nz({ type: 'bandpass', f0: vary(1200, 0.2), f1: 350, dur: L * 1.3, vol: 0.32 * K, att: 0.03, q: 0.6, delay: 0.02, rv: 0.4 });        // 불길 '화르륵'
+    nz({ type: 'bandpass', f0: 1400, f1: 700, dur: 0.035, vol: 0.45 * K, att: 0.0008, q: 0.7, dist: true });                                       // 터지는 순간의 날카로운 폭음
+    nz({ type: 'lowpass', f0: vary(3800, 0.15), f1: 180, dur: L, vol: 0.85 * K, att: 0.002, q: 0.5, dist: true, rv: 0.45 });              // 넓은 대역 폭음이 낮게 가라앉음 (찌그러뜨려 거칠게)
+    nz({ type: 'bandpass', f0: vary(800, 0.2), f1: 250, dur: L * 1.3, vol: 0.3 * K, att: 0.03, q: 0.6, delay: 0.02, rv: 0.4 });        // 불길 '화르륵'
     nz({ type: 'lowpass', f0: 240, f1: 50, dur: 0.5 + 0.9 * k, vol: 0.9 * K, att: 0.006, buf: 'brown', dist: true });                     // 땅을 울리는 저음 (잡음이라 '퍽' 이 아님)
     nz({ type: 'lowpass', f0: 700, f1: 90, dur: 0.8 + 1.2 * k, vol: 0.35 * K, att: 0.08, delay: 0.05, buf: 'brown', rv: 0.6 });           // 길게 남는 울림
-    crackle(Math.round(6 + 10 * k), 0.06, 0.3 + 0.5 * k, 0.18 * K);                                                                       // 파편 따닥
+    crackle(Math.round(5 + 8 * k), 0.06, 0.3 + 0.5 * k, 0.09 * K);                                                                       // 파편 따닥
   }
 
   // ---------------------------------------------------------------- 소리 목록
