@@ -1256,10 +1256,10 @@ window.CFG = {
       if (m.homing) {
         if (rolling && dist < C.emissile.evadeR) {
           // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
-          loseLock(m);
+          loseLock(m); m.evaded = true;
           perfect();
         } else if (dist < 20 && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
-      }
+      } else if (!m.evaded && dist < 16 && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
     }
   }
 
@@ -3738,16 +3738,19 @@ window.PXSTYLE = {
   function hitKick(p) {
     const h = p.hitFx;
     if (h && h.id !== hitId) {   // 새로 맞음: 맞은 자리에서 불꽃이 튐
-      hitId = h.id; hitAt = now; hitK = h.k; hitA = h.a;
-      const c = HIT[hitK] || HIT.touch, ix = p.x - Math.cos(hitA) * 8, iy = p.y - Math.sin(hitA) * 8, big = hitK !== 'bullet';
+      hitId = h.id;
+      // 큰 피격 연출이 진행 중일 때 작은 탄이 맞으면 흔들림을 덮어쓰지 않고 불똥만 더함 (예전에는 미사일 흔들림이 탄 흔들림으로 바뀌어 사라짐)
+      const cur = HIT[hitK] || HIT.touch, keep = h.k === 'bullet' && hitK !== 'bullet' && now - hitAt < cur.dur;
+      if (!keep) { hitAt = now; hitK = h.k; hitA = h.a; }
+      const c = HIT[h.k] || HIT.touch, ix = p.x - Math.cos(h.a) * 8, iy = p.y - Math.sin(h.a) * 8, big = h.k !== 'bullet';
       if (PT.length < 1400) {
-        for (let i = 0; i < (big ? 18 : 7); i++) { const a = hitA + Math.PI + rnd(-1.3, 1.3), v = rnd(140, big ? 420 : 280); PT.push({ k: 'spark', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, big ? 0.4 : 0.25), drag: 3.5, dl: 0 }); }
+        for (let i = 0; i < (big ? 18 : 7); i++) { const a = h.a + Math.PI + rnd(-1.3, 1.3), v = rnd(140, big ? 420 : 280); PT.push({ k: 'spark', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, big ? 0.4 : 0.25), drag: 3.5, dl: 0 }); }
         if (big) {
           for (let i = 0; i < 12; i++) { const a = rnd(0, TAU), v = rnd(20, 90); PT.push({ k: 'fire', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.2, 0.45), r: rnd(2.5, 5), drag: 4, dl: rnd(0, 0.04) }); }
-          for (let i = 0; i < 5; i++) { const a = hitA + Math.PI + rnd(-1, 1), v = rnd(80, 220); PT.push({ k: 'shard', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.5, 1), drag: 1.8, dl: 0, ang: rnd(0, TAU), spin: rnd(-14, 14), sz: 2, hot: Math.random() < 0.5, c: (DEB.player || DEB.def).c, st: 0 }); }
+          for (let i = 0; i < 5; i++) { const a = h.a + Math.PI + rnd(-1, 1), v = rnd(80, 220); PT.push({ k: 'shard', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.5, 1), drag: 1.8, dl: 0, ang: rnd(0, TAU), spin: rnd(-14, 14), sz: 2, hot: Math.random() < 0.5, c: (DEB.player || DEB.def).c, st: 0 }); }
         } else for (let i = 0; i < 2; i++) PT.push({ k: 'fire', x: ix, y: iy, vx: rnd(-30, 30), vy: rnd(-30, 30), t: 0, T: rnd(0.08, 0.12), r: rnd(1.2, 1.8), drag: 4, dl: 0 });
       }
-      smokeT = c.smoke;
+      smokeT = Math.max(smokeT, c.smoke);
     }
     const c = HIT[hitK] || HIT.touch, ht = now - hitAt, o = { ox: 0, oy: 0, tint: null, glow: 0, a: hitA };
     if (smokeT > 0 && G.state === 'playing') {   // 미사일에 맞은 뒤: 기체에서 잠깐 연기가 샘
