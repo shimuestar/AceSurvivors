@@ -1240,7 +1240,7 @@ window.CFG = {
         if (f.dead) { m.decoy = null; loseLock(m); continue; }
         m.a = U.turnToward(m.a, Math.atan2(f.y - m.y, f.x - m.x), m.turn * 1.6 * dt);
         m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
-        if (U.dist(m.x, m.y, f.x, f.y) < 16) { m.dead = true; boom(m.x, m.y, 26, '#ffd27a'); G.sfx('pop', m.x, m.y); }
+        if (U.dist(m.x, m.y, f.x, f.y) < 16) { m.dead = true; boom(m.x, m.y, 26, '#ffd27a'); G.sfx('shootDown', m.x, m.y); }
         continue;
       }
       const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
@@ -1592,6 +1592,13 @@ window.CFG = {
     nz({ type: 'lowpass', f0: 700, f1: 90, dur: 0.8 + 1.2 * k, vol: 0.35 * K, att: 0.08, delay: 0.05, buf: 'brown', rv: 0.6 });           // 길게 남는 울림
     crackle(Math.round(5 + 8 * k), 0.06, 0.3 + 0.5 * k, 0.09 * K);                                                                       // 파편 따닥
   }
+  // 지상 폭발: 같은 폭발에 땅이 흔들리는 아주 낮은 울림을 더함
+  function blastGround(k) {
+    blast(k);
+    const K = Math.min(1.5, k + 0.25);
+    nz({ type: 'lowpass', f0: 150, f1: 32, dur: 0.7 + 0.8 * k, vol: 1.0 * K, att: 0.008, buf: 'brown', dist: true });                    // 땅이 '쿠웅' 흔들림
+    nz({ type: 'lowpass', f0: 220, f1: 45, dur: 1.0 + 1.0 * k, vol: 0.45 * K, delay: 0.09, att: 0.06, buf: 'brown', rv: 0.5 });            // 뒤따라오는 땅울림
+  }
 
   // ---------------------------------------------------------------- 소리 목록
   // gap: 같은 소리를 이 시간(초) 안에 또 부르면 무시 (연사·연쇄 폭발이 귀를 찌르지 않게)
@@ -1613,10 +1620,10 @@ window.CFG = {
     // 맞힘·격파
     mslHit: { gap: 0.04, play() { blast(0.7); } },
     boomAir: { gap: 0.03, play() { blast(0.65); } },
-    boomGround: { gap: 0.04, play() { blast(0.9); } },
+    boomGround: { gap: 0.04, play() { blastGround(1.0); } },
     boomBig: { gap: 0.1, play() { blast(2); blast(1.2); } },
     pop: { gap: 0.05, play() { blast(0.35); } },
-    shootDown: { gap: 0.05, play() { blast(0.6); } },
+    shootDown: { gap: 0.05, play() { blast(1.25); nz({ type: 'bandpass', f0: 900, f1: 300, dur: 0.12, vol: 0.5, att: 0.001, q: 0.8, dist: true }); } },   // 적 미사일 격추: 크게
     emp: { gap: 0.3, play() { noise('lowpass', 2500, 80, 0.9, 0.7); tone('sawtooth', 1800, 60, 0.7, 0.18); tone('sine', 90, 30, 0.8, 0.6); } },
     beamCharge: { gap: 0.2, play() { tone('sine', 180, 900, 0.9, 0.07); tone('triangle', 360, 1800, 0.9, 0.03); } },
     beamFire: { gap: 0.1, play() { tone('sawtooth', 900, 200, 0.35, 0.2); noise('bandpass', 3000, 600, 0.35, 0.3, 0, 1.5); } },
@@ -1750,7 +1757,7 @@ window.CFG = {
     }
     for (const mm of G.emissiles) {
       if (mm.dead) continue;
-      if (U.dist(mm.x, mm.y, p.x, p.y) < R) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#7dfcff'); }
+      if (U.dist(mm.x, mm.y, p.x, p.y) < R) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#7dfcff'); G.sfx('shootDown', mm.x, mm.y); }
     }
     const stun = E.stun + 0.6 * m.empStun, dmg = E.dmg * Math.pow(2, m.empStun);
     for (const e of G.enemies) {
@@ -1795,7 +1802,7 @@ window.CFG = {
     }
     // 광선이 지나간 자리의 적 탄·미사일도 지움
     for (const b of G.ebullets) if (!b.dead && L().segDist2(x1, y1, x2, y2, b.x, b.y) < (w / 2 + b.r) * (w / 2 + b.r)) b.dead = true;
-    for (const mm of G.emissiles) if (!mm.dead && L().segDist2(x1, y1, x2, y2, mm.x, mm.y) < (w / 2 + 6) * (w / 2 + 6)) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#ff8ad8'); }
+    for (const mm of G.emissiles) if (!mm.dead && L().segDist2(x1, y1, x2, y2, mm.x, mm.y) < (w / 2 + 6) * (w / 2 + 6)) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#ff8ad8'); G.sfx('shootDown', mm.x, mm.y); }
     G.fx.push({ k: 'chargebeam', x: x1, y: y1, x2, y2, w, t: 0, T: 0.32, frac });
     p.beamCd = B.cd * m.beamCd;
     G.shake = Math.min(12, G.shake + 3 + 5 * frac);
