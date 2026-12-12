@@ -4033,15 +4033,29 @@ window.PXSTYLE = {
       glow(X(kickX) + 0.5, Y(kickY) + 0.5, 6 + (1 - kk) * 8, ship.boost[1], 0.7 * kk);
       boostKick = Math.max(0, boostKick - dt * 3.2);
     }
-    if (p.boosting) {   // 속도선: 기체 둘레로 진행 방향을 따라 스치는 가는 흰 줄
-      const vl = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / vl, uy = p.vy / vl;
-      ctx.globalAlpha = 0.22;
-      for (let i = 0; i < 9; i++) {
-        const a = Math.random() * TAU, rr = 26 + Math.random() * 46, sx0 = x + Math.cos(a) * rr, sy0 = y + Math.sin(a) * rr, L = 7 + Math.random() * 12;
-        line(Math.round(sx0), Math.round(sy0), Math.round(sx0 - ux * L), Math.round(sy0 - uy * L), '#ffffff', 1);
+    // 속도선: 기체 앞·옆에서 생겨 뒤로 빠르게 스쳐 지나가는 가는 줄. 앞쪽은 밝고 꼬리는 옅어지며, 생겼다 사라질 때 서서히.
+    // 부스터를 켜고 끌 때 전체 세기도 부드럽게 오르내림
+    boostAmt += ((p.boosting ? 1 : 0) - boostAmt) * Math.min(1, dt * (p.boosting ? 6 : 3.5));
+    if (boostAmt > 0.02) {
+      const vl = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / vl, uy = p.vy / vl, qx = -uy, qy = ux;
+      if (G.state === 'playing') {
+        if (p.boosting && streaks.length < 26) for (let i = 0; i < 2; i++) if (Math.random() < 0.6) {
+          const lat = (Math.random() < 0.5 ? -1 : 1) * (15 + Math.random() * Math.random() * 46);
+          streaks.push({ f: 24 + Math.random() * 46, l: lat, t: 0, T: 0.22 + Math.random() * 0.16, L: 9 + Math.random() * 14, v: 230 + Math.random() * 120 });
+        }
+        for (const q of streaks) { q.t += dt; q.f -= q.v * dt; }
+        for (let i = streaks.length - 1; i >= 0; i--) if (streaks[i].t >= streaks[i].T) streaks.splice(i, 1);
+      }
+      for (const q of streaks) {
+        const k = q.t / q.T, a = Math.sin(Math.min(1, k) * Math.PI) * boostAmt * 0.5;
+        const hx = x + ux * q.f + qx * q.l, hy = y + uy * q.f + qy * q.l;
+        for (let j = 0; j < 3; j++) {   // 앞에서 뒤로 세 토막, 점점 옅게
+          ctx.globalAlpha = a * [1, 0.55, 0.22][j];
+          line(Math.round(hx - ux * q.L * j / 3), Math.round(hy - uy * q.L * j / 3), Math.round(hx - ux * q.L * (j + 1) / 3), Math.round(hy - uy * q.L * (j + 1) / 3), '#e6f6ff', 1);
+        }
       }
       ctx.globalAlpha = 1;
-    }
+    } else streaks.length = 0;
     // ---- 추진 연출: 입력 방향을 기체 기준 앞(fw) · 오른쪽(lt) 성분으로 나눠 부드럽게 따라감
     const inF = p.moving ? p.moveX * ca + p.moveY * sa : 0, inL = p.moving ? -p.moveX * sa + p.moveY * ca : 0;
     thF += (inF - thF) * Math.min(1, dt * 12); thL += (inL - thL) * Math.min(1, dt * 12);
@@ -4630,7 +4644,8 @@ window.PXSTYLE = {
   const trail = [];   // 비행운용 지난 위치
   // 맵 끝을 넘어 반대편으로 옮겨질 때 화면에 남은 위치도 함께 옮김
   G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } for (const c of SCORCH) { c.x += sx; c.y += sy; } for (const c of SPLAT) { c.x += sx; c.y += sy; } };
-  let boostWas = false, boostKick = 0, kickX = 0, kickY = 0;   // 부스터 점화 연출
+  let boostWas = false, boostKick = 0, kickX = 0, kickY = 0, boostAmt = 0;
+  const streaks = [];   // 부스터 점화 연출
   let thF = 0, thL = 0, bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
