@@ -724,6 +724,7 @@ window.CFG = {
     if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing') return false;
     p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1 };
     if (kind === 'missile') G.shake = Math.max(G.shake, 10);
+    if (kind === 'missile' || kind === 'touch') G.sfx('hitMissile', p.x, p.y);
     if (G.test && G.test.god) { p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true; }   // 맞은 표시만
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
     p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
@@ -1639,8 +1640,9 @@ window.CFG = {
     // 기체
     roll: { gap: 0.1, play() { noise('bandpass', 300, 2200, 0.32, 0.22, 0, 1.6); } },
     perfect: { gap: 0.2, play() { tone('sine', 110, 40, 0.8, 0.35); [880, 1320, 1760, 2640].forEach((f, i) => tone('triangle', f, f, 0.35, 0.09, i * 0.05)); } },
-    hurt: { gap: 0.08, play() { tone('square', 180, 55, 0.22, 0.22); noise('lowpass', 1200, 200, 0.18, 0.3); } },
-    shield: { gap: 0.08, play() { tone('sawtooth', 1300, 380, 0.14, 0.12); noise('highpass', 3000, 1500, 0.1, 0.08); } },
+    hurt: { gap: 0.06, play() { nz({ type: 'bandpass', f0: 2400, f1: 1200, dur: 0.06, vol: 0.8, att: 0.0008, q: 1.1, dist: true }); os({ type: 'triangle', f0: vary(520, 0.1), f1: 240, dur: 0.12, vol: 0.3, att: 0.001, rv: 0.25 }); nz({ type: 'lowpass', f0: 1000, f1: 150, dur: 0.16, vol: 0.8, att: 0.001, dist: true }); } },
+    hitMissile: { gap: 0.1, play() { blast(1.15); nz({ type: 'bandpass', f0: 1900, f1: 700, dur: 0.16, vol: 0.4, att: 0.0008, q: 1.5, dist: true }); os({ type: 'triangle', f0: 340, f1: 120, dur: 0.22, vol: 0.12, att: 0.001, rv: 0.4 }); os({ type: 'triangle', f0: 517, f1: 190, dur: 0.18, vol: 0.08, delay: 0.01, rv: 0.4 }); } },
+    shield: { gap: 0.06, play() { nz({ type: 'bandpass', f0: 3200, f1: 1600, dur: 0.08, vol: 0.5, att: 0.0008, q: 1.5, rv: 0.3 }); os({ type: 'sine', f0: vary(1500, 0.08), f1: 600, dur: 0.18, vol: 0.22, att: 0.002, rv: 0.4 }); os({ type: 'triangle', f0: 760, f1: 300, dur: 0.14, vol: 0.12, att: 0.002 }); } },
     death: { gap: 0.5, play() { blast(2.2); blast(1.4); tone('sawtooth', 300, 30, 1.2, 0.2); } },
     overheat: { gap: 0.4, play() { tone('square', 330, 330, 0.08, 0.1); tone('square', 330, 330, 0.08, 0.1, 0.12); } },
     pick: { gap: 0.03, play() { const f = vary(1500, 0.1); os({ type: 'sine', f0: f, f1: f * 1.5, dur: 0.09, vol: 0.2, att: 0.002, rv: 0.25 }); os({ type: 'triangle', f0: f * 2, f1: f * 2.6, dur: 0.06, vol: 0.09, delay: 0.025, rv: 0.25 }); os({ type: 'sine', f0: f * 0.5, f1: f * 0.75, dur: 0.05, vol: 0.08, att: 0.001 }); } },
