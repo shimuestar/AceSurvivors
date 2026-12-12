@@ -685,6 +685,10 @@ window.CFG = {
       G.hivesLeft--;
       G.shake = 12;
       boom(e.x, e.y, 180, '#c77dff'); G.fx[G.fx.length - 1].deb = 'hive';
+      { const hx = e.x, hy = e.y, rr = e.r || 40, T = [0.16, 0.34, 0.5, 0.7, 0.95, 1.25];
+        T.forEach((t, i) => G.after(t, () => { const a = U.rand(TAU), d = U.rand(0.3, 1.1) * rr, last = i === T.length - 1;
+          boom(hx + Math.cos(a) * d, hy + Math.sin(a) * d, last ? 150 : U.rand(60, 105), i % 2 ? '#ff9f5a' : '#c77dff'); G.fx[G.fx.length - 1].deb = last ? 'hive' : 'swarm';
+          G.sfx(last ? 'boomBig' : 'boomGround', hx, hy); G.shake = Math.max(G.shake, last ? 10 : 5); })); }
       if (G.hivesLeft > 0) {
         G.say('둥지 파괴  ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal, 2.5);
       } else if (!G.bossQueued) {
@@ -3645,18 +3649,27 @@ window.PXSTYLE = {
   }
   // 자원: 하늘에 둥둥 떠 위아래로 천천히 흔들리며 돎. 땅에는 작고 옅은 그림자
   function gems() {
-    const fr = gemFrames();
+    const fr = gemFrames(), p = G.player;
     for (const g of G.gems) {
-      if (!vis(g.x, g.y, 14)) continue;
-      const ph = (g.x * 0.013 + g.y * 0.017) % TAU, bob = Math.sin(now * 2.6 + ph), x = X(g.x), y = Y(g.y) - 2 + Math.round(bob * 1.5);
-      ctx.globalAlpha = 0.3 - bob * 0.05; disc(X(g.x) + 4, Y(g.y) + 5, 2, st.shadow.col); ctx.globalAlpha = 1;   // 떠 있는 높이만큼 떨어진 그림자
-      if (g.pull) {   // 빨려 들어가는 중: 기체 반대쪽으로 짧은 빛 꼬리
-        const p = G.player, dx = p.x - g.x, dy = p.y - g.y, dd = Math.hypot(dx, dy) || 1;
-        glowLine(fX(g.x) - (dx / dd) * 7, fY(g.y) - 2 - (dy / dd) * 7, fX(g.x), fY(g.y) - 2, 1.2, '#7dffd6', 0.8);
-        ctx.globalAlpha = 0.5; line(X(g.x - (dx / dd) * 10), Y(g.y - (dy / dd) * 10) - 2, x, y, '#7dffd6', 1); ctx.globalAlpha = 1;
+      if (!vis(g.x, g.y, 30)) continue;
+      // 위아래로 크게 출렁임: 느린 큰 물결 + 빠른 작은 흔들림, 결정마다 박자가 다름
+      const ph = (g.x * 0.013 + g.y * 0.017) % TAU;
+      const bob = Math.sin(now * 2.2 + ph) * 0.8 + Math.sin(now * 3.7 + ph * 2.3) * 0.2;
+      const lift = g.pull ? 0 : bob * 4.5;                    // 빨려 갈 때는 출렁임을 멈추고 곧장 날아감
+      const x = X(g.x), y = Y(g.y) - 3 + Math.round(lift);
+      const hi = (1 - lift / 4.5) * 0.5;                       // 0(낮음)~1(높음)
+      ctx.globalAlpha = 0.34 - hi * 0.14; disc(X(g.x) + 3 + Math.round(hi * 2), Y(g.y) + 5 + Math.round(hi * 2), hi > 0.6 ? 1 : 2, st.shadow.col); ctx.globalAlpha = 1;
+      if (g.pull) {   // 빨려 들어가는 중: 지나온 길을 따라 빛나는 선
+        const dx = p.x - g.x, dy = p.y - g.y, dd = Math.hypot(dx, dy) || 1, ux = dx / dd, uy = dy / dd;
+        const L = Math.min(34, 10 + dd * 0.25);               // 멀수록 길게
+        const tx = g.x - ux * L, ty = g.y - uy * L;
+        glowLine(fX(tx), fY(ty) - 3, fX(g.x), fY(g.y) - 3, 1.4, '#7dffd6', 0.7);
+        ctx.globalAlpha = 0.35; line(X(tx), Y(ty) - 3, x, y, '#3fd6b0', 1);
+        ctx.globalAlpha = 0.85; line(X(g.x - ux * L * 0.5), Y(g.y - uy * L * 0.5) - 3, x, y, '#c9fff0', 1);
+        ctx.globalAlpha = 1;
       }
       blit(fr[Math.floor(now * 9 + ph * 3) % GEM_FR], x, y);
-      glow(fX(g.x), fY(g.y) - 2 + bob * 1.5, 6, '#5ef2c8', 0.45 + 0.2 * Math.sin(now * 5 + ph));
+      glow(fX(g.x), fY(g.y) - 3 + lift, 6, '#5ef2c8', 0.45 + 0.2 * Math.sin(now * 5 + ph));
     }
   }
   function airCv(e) {
