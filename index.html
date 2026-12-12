@@ -1278,6 +1278,7 @@ window.CFG = {
         g.dead = true;
         p.xp += g.v;
         G.sfx('pick');
+        G.fx.push({ k: 'pick', x: g.x, y: g.y, t: 0, T: 0.32 });
         while (p.xp >= p.xpNeed) { p.xp -= p.xpNeed; p.level++; p.xpNeed = xpNeed(p.level); G.pending++; }
         continue;
       }
@@ -1480,11 +1481,11 @@ window.CFG = {
   const G = window.G;
   const AC = window.AudioContext || window.webkitAudioContext;
 
-  let ac = null, master = null, noiseBuf = null;
+  let ac = null, master = null, noiseBuf = null, brownBuf = null, reverb = null, shaper = null;
   let on = true;
   try { on = localStorage.getItem('ace.sound') !== '0'; } catch (e) { /* 저장 안 되는 환경 */ }
   G.soundOn = () => on;
-  const VOL = 0.55;   // 전체 음량
+  const VOL = 0.9;   // 전체 음량
 
   function init() {
     if (ac || !AC) return;
@@ -1494,9 +1495,23 @@ window.CFG = {
       comp.threshold.value = -16; comp.ratio.value = 6;
       master = ac.createGain(); master.gain.value = on ? VOL : 0;
       master.connect(comp); comp.connect(ac.destination);
+      comp.knee.value = 8; comp.attack.value = 0.003; comp.release.value = 0.25;
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      // 갈색 잡음 (낮게 웅웅거리는 폭발 울림용)
+      brownBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const bd = brownBuf.getChannelData(0); let lastB = 0;
+      for (let i = 0; i < bd.length; i++) { lastB = (lastB + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = lastB * 3.5; }
+      // 잔향: 빠르게 줄어드는 잡음으로 만든 공간 울림 (폭발·포성 꼬리)
+      const len = Math.floor(ac.sampleRate * 1.8), ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const c = ir.getChannelData(ch); for (let i = 0; i < len; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+      reverb = ac.createConvolver(); reverb.buffer = ir;
+      const rg = ac.createGain(); rg.gain.value = 0.55; reverb.connect(rg); rg.connect(master);
+      // 살짝 찌그러뜨려 폭발에 힘을 줌
+      shaper = ac.createWaveShaper(); const cu = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; cu[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
+      shaper.curve = cu; shaper.connect(master);
     } catch (e) { ac = null; }
   }
   // 브라우저는 사용자가 뭔가 누르기 전까지 소리를 막으므로, 첫 입력에서 켭니다
@@ -1532,27 +1547,70 @@ window.CFG = {
     s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   }
   let out = null;   // 지금 만드는 소리가 나갈 곳 (거리에 따른 음량이 걸린 노드)
+  let outR = null, outD = null;   // 같은 음량이 걸린 잔향 보내기, 찌그러뜨림 보내기
+  const vary = (v, k) => v * (1 + (Math.random() * 2 - 1) * k);   // 쏠 때마다 조금씩 다르게
+  // 범용 잡음 층: { type, f0, f1, dur, vol, delay, q, att, rv(잔향 비율), dist(찌그러뜨림), buf: 'brown' }
+  function nz(o) {
+    const t = ac.currentTime + (o.delay || 0), dur = o.dur;
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = o.buf === 'brown' ? brownBuf : noiseBuf; s.loop = true;
+    f.type = o.type || 'lowpass'; f.Q.value = o.q || 0.7;
+    f.frequency.setValueAtTime(o.f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol, t + (o.att || 0.002));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(o.dist ? outD : out);
+    if (o.rv) { const r = ac.createGain(); r.gain.value = o.rv; g.connect(r); r.connect(outR); }
+    s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.05);
+  }
+  // 범용 음 층: { type, f0, f1, dur, vol, delay, att, rv, dist }
+  function os(o) {
+    const t = ac.currentTime + (o.delay || 0), dur = o.dur;
+    const v = ac.createOscillator(), g = ac.createGain();
+    v.type = o.type || 'sine';
+    v.frequency.setValueAtTime(o.f0, t); v.frequency.exponentialRampToValueAtTime(Math.max(1, o.f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(o.vol, t + (o.att || 0.003));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    v.connect(g); g.connect(o.dist ? outD : out);
+    if (o.rv) { const r = ac.createGain(); r.gain.value = o.rv; g.connect(r); r.connect(outR); }
+    v.start(t); v.stop(t + dur + 0.05);
+  }
+  // 파편이 튀며 따닥거리는 소리: 짧은 딸깍 여러 개를 흩뿌림
+  function crackle(n, from, to, vol) {
+    for (let i = 0; i < n; i++) { const d = from + Math.random() * (to - from), f = 1500 + Math.random() * 4500; nz({ type: 'bandpass', f0: f, f1: f * 0.7, dur: 0.012 + Math.random() * 0.025, vol: vol * (0.4 + Math.random() * 0.6), delay: d, q: 3, rv: 0.25 }); }
+  }
+  // 폭발 한 방: 크기 k (0.3 작은 공중 폭발 ~ 2 큰 폭발)
+  function blast(k) {
+    nz({ type: 'highpass', f0: 1200, f1: 600, dur: 0.03, vol: 0.5 * Math.min(1.4, k), att: 0.001, dist: true });                // 터지는 순간의 날카로운 충격
+    nz({ type: 'lowpass', f0: vary(2600, 0.2) * (k > 1 ? 0.6 : 1), f1: 90, dur: 0.35 + 0.5 * k, vol: 0.55 * Math.min(1.5, k + 0.2), att: 0.004, rv: 0.5, dist: true });   // 불덩이 쾅
+    os({ type: 'sine', f0: vary(110, 0.15) / Math.sqrt(k), f1: 28, dur: 0.3 + 0.55 * k, vol: 0.75 * Math.min(1.4, k + 0.3), att: 0.004, dist: true });                // 몸으로 느껴지는 저음 쿵
+    nz({ type: 'lowpass', f0: 380, f1: 60, dur: 0.6 + 1.1 * k, vol: 0.45 * Math.min(1.5, k), delay: 0.04, att: 0.08, buf: 'brown', rv: 0.6 });                       // 낮게 남는 울림
+    crackle(Math.round(4 + 8 * k), 0.05, 0.25 + 0.5 * k, 0.12 * Math.min(1.3, k + 0.3));                                                                             // 파편 따닥
+  }
 
   // ---------------------------------------------------------------- 소리 목록
   // gap: 같은 소리를 이 시간(초) 안에 또 부르면 무시 (연사·연쇄 폭발이 귀를 찌르지 않게)
   const SOUNDS = {
     // 플레이어 무기
-    gun: { gap: 0.05, play() { tone('square', 1500, 600, 0.045, 0.05); noise('highpass', 4000, 2500, 0.035, 0.05); } },
-    turret: { gap: 0.08, play() { tone('square', 1100, 500, 0.04, 0.035); } },
+    gun: { gap: 0.05, play() {   // 기관포: 날카로운 딸깍 + 짧은 쿵 + 포구 폭음 + 짧은 잔향
+      nz({ type: 'highpass', f0: 5000, f1: 3000, dur: 0.012, vol: 0.22, att: 0.0008 });
+      os({ type: 'sine', f0: vary(190, 0.08), f1: 55, dur: 0.07, vol: 0.3, att: 0.001, dist: true });
+      nz({ type: 'bandpass', f0: vary(2200, 0.12), f1: 700, dur: 0.075, vol: 0.24, att: 0.001, q: 0.9, rv: 0.22 });
+    } },
+    turret: { gap: 0.08, play() { nz({ type: 'highpass', f0: 6000, f1: 3500, dur: 0.01, vol: 0.18, att: 0.0008 }); os({ type: 'sine', f0: vary(260, 0.08), f1: 90, dur: 0.05, vol: 0.2, att: 0.001 }); nz({ type: 'bandpass', f0: vary(3000, 0.12), f1: 1200, dur: 0.05, vol: 0.18, q: 1, rv: 0.15 }); } },
     missile: { gap: 0.04, play() { noise('bandpass', 500, 2600, 0.38, 0.3, 0, 1.2); tone('sawtooth', 200, 520, 0.28, 0.05); } },
     pod: { gap: 0.06, play() { noise('bandpass', 800, 3000, 0.22, 0.14, 0, 1.2); } },
     counter: { gap: 0.2, play() { tone('triangle', 660, 660, 0.09, 0.14); tone('triangle', 990, 990, 0.12, 0.14, 0.07); noise('bandpass', 500, 3000, 0.45, 0.3, 0, 1); } },
     empty: { gap: 0.3, play() { tone('square', 240, 200, 0.05, 0.08); tone('square', 180, 150, 0.05, 0.08, 0.07); } },
     bombDrop: { gap: 0.1, play() { tone('sine', 1100, 380, 0.5, 0.06); } },
-    explode: { gap: 0.04, play() { noise('lowpass', 1400, 120, 0.55, 0.55); tone('sine', 95, 38, 0.45, 0.5); } },
+    explode: { gap: 0.04, play() { blast(1.1); } },
     laser: { gap: 0.1, play() { tone('sawtooth', 1800, 900, 0.12, 0.05); tone('sine', 2400, 2200, 0.12, 0.04); } },
     // 맞힘·격파
-    mslHit: { gap: 0.04, play() { noise('lowpass', 2600, 300, 0.25, 0.3); } },
-    boomAir: { gap: 0.03, play() { noise('lowpass', 3000, 250, 0.24, 0.35); tone('triangle', 320, 70, 0.16, 0.16); } },
-    boomGround: { gap: 0.04, play() { noise('lowpass', 1600, 120, 0.4, 0.45); tone('sine', 120, 45, 0.3, 0.35); } },
-    boomBig: { gap: 0.1, play() { noise('lowpass', 1000, 60, 1.2, 0.8); tone('sine', 70, 28, 1.0, 0.7); noise('lowpass', 600, 80, 0.9, 0.4, 0.12); } },
-    pop: { gap: 0.05, play() { noise('lowpass', 1800, 300, 0.15, 0.15); } },
-    shootDown: { gap: 0.05, play() { noise('lowpass', 3500, 300, 0.22, 0.35); tone('triangle', 1400, 1800, 0.1, 0.1, 0.03); } },
+    mslHit: { gap: 0.04, play() { blast(0.7); } },
+    boomAir: { gap: 0.03, play() { blast(0.65); } },
+    boomGround: { gap: 0.04, play() { blast(0.9); } },
+    boomBig: { gap: 0.1, play() { blast(2); blast(1.2); } },
+    pop: { gap: 0.05, play() { blast(0.35); } },
+    shootDown: { gap: 0.05, play() { blast(0.6); } },
     emp: { gap: 0.3, play() { noise('lowpass', 2500, 80, 0.9, 0.7); tone('sawtooth', 1800, 60, 0.7, 0.18); tone('sine', 90, 30, 0.8, 0.6); } },
     beamCharge: { gap: 0.2, play() { tone('sine', 180, 900, 0.9, 0.07); tone('triangle', 360, 1800, 0.9, 0.03); } },
     beamFire: { gap: 0.1, play() { tone('sawtooth', 900, 200, 0.35, 0.2); noise('bandpass', 3000, 600, 0.35, 0.3, 0, 1.5); } },
@@ -1564,11 +1622,11 @@ window.CFG = {
     perfect: { gap: 0.2, play() { tone('sine', 110, 40, 0.8, 0.35); [880, 1320, 1760, 2640].forEach((f, i) => tone('triangle', f, f, 0.35, 0.09, i * 0.05)); } },
     hurt: { gap: 0.08, play() { tone('square', 180, 55, 0.22, 0.22); noise('lowpass', 1200, 200, 0.18, 0.3); } },
     shield: { gap: 0.08, play() { tone('sawtooth', 1300, 380, 0.14, 0.12); noise('highpass', 3000, 1500, 0.1, 0.08); } },
-    death: { gap: 0.5, play() { noise('lowpass', 1200, 50, 1.6, 0.9); tone('sawtooth', 300, 30, 1.2, 0.25); tone('sine', 60, 25, 1.4, 0.7); } },
+    death: { gap: 0.5, play() { blast(2.2); blast(1.4); tone('sawtooth', 300, 30, 1.2, 0.2); } },
     overheat: { gap: 0.4, play() { tone('square', 330, 330, 0.08, 0.1); tone('square', 330, 330, 0.08, 0.1, 0.12); } },
-    pick: { gap: 0.035, play() { tone('sine', 1300 + Math.random() * 300, 1900, 0.05, 0.04); } },
+    pick: { gap: 0.03, play() { const f = vary(1500, 0.1); os({ type: 'sine', f0: f, f1: f * 1.5, dur: 0.07, vol: 0.09, att: 0.002, rv: 0.2 }); os({ type: 'triangle', f0: f * 2, f1: f * 2.6, dur: 0.05, vol: 0.04, delay: 0.025, rv: 0.2 }); } },
     // 적
-    eshot: { gap: 0.07, play() { tone('sine', 520, 300, 0.07, 0.035); } },
+    eshot: { gap: 0.07, play() { os({ type: 'sine', f0: vary(560, 0.1), f1: 260, dur: 0.09, vol: 0.08 }); nz({ type: 'bandpass', f0: 1400, f1: 600, dur: 0.06, vol: 0.06, q: 1.5 }); } },
     elaunch: { gap: 0.15, play() { tone('sawtooth', 260, 900, 0.3, 0.08); noise('bandpass', 400, 1500, 0.3, 0.12, 0, 1.2); } },
     lockWarn: { gap: 0.3, play() { tone('square', 1250, 1250, 0.06, 0.05); } },
     boss: { gap: 1, play() { tone('sawtooth', 50, 70, 1.6, 0.22); tone('sawtooth', 53, 75, 1.6, 0.18); noise('lowpass', 300, 100, 1.4, 0.3); } },
@@ -1595,6 +1653,8 @@ window.CFG = {
     }
     last[name] = now;
     out = ac.createGain(); out.gain.value = vol; out.connect(master);
+    outR = ac.createGain(); outR.gain.value = vol; outR.connect(reverb);
+    outD = ac.createGain(); outD.gain.value = vol; outD.connect(shaper);
     try { s.play(); } catch (e) { /* 무시 */ }
   };
 
@@ -3547,7 +3607,7 @@ window.PXSTYLE = {
   const GEM_FR = 12;
   function gemFrames() {
     if (sp.gemFr) return sp.gemFr;
-    const R = 4.6, sz = 11, c0 = 5, PAL = st.gemPal || ['#04140f', '#13705c', '#2fc79c', '#7dffd6', '#ffffff'];
+    const R = 4.2, sz = 11, c0 = 5, PAL = st.gemPal || ['#04140f', '#13705c', '#2fc79c', '#7dffd6', '#ffffff'];
     const L = [-0.45, -0.6, 0.66], ln = Math.hypot(L[0], L[1], L[2]), Lx = L[0] / ln, Ly = L[1] / ln, Lz = L[2] / ln;
     const fr = [];
     for (let f = 0; f < GEM_FR; f++) {
@@ -3577,6 +3637,11 @@ window.PXSTYLE = {
       if (!vis(g.x, g.y, 14)) continue;
       const ph = (g.x * 0.013 + g.y * 0.017) % TAU, bob = Math.sin(now * 2.6 + ph), x = X(g.x), y = Y(g.y) - 2 + Math.round(bob * 1.5);
       ctx.globalAlpha = 0.3 - bob * 0.05; disc(X(g.x) + 4, Y(g.y) + 5, 2, st.shadow.col); ctx.globalAlpha = 1;   // 떠 있는 높이만큼 떨어진 그림자
+      if (g.pull) {   // 빨려 들어가는 중: 기체 반대쪽으로 짧은 빛 꼬리
+        const p = G.player, dx = p.x - g.x, dy = p.y - g.y, dd = Math.hypot(dx, dy) || 1;
+        glowLine(fX(g.x) - (dx / dd) * 7, fY(g.y) - 2 - (dy / dd) * 7, fX(g.x), fY(g.y) - 2, 1.2, '#7dffd6', 0.8);
+        ctx.globalAlpha = 0.5; line(X(g.x - (dx / dd) * 10), Y(g.y - (dy / dd) * 10) - 2, x, y, '#7dffd6', 1); ctx.globalAlpha = 1;
+      }
       blit(fr[Math.floor(now * 9 + ph * 3) % GEM_FR], x, y);
       glow(fX(g.x), fY(g.y) - 2 + bob * 1.5, 6, '#5ef2c8', 0.45 + 0.2 * Math.sin(now * 5 + ph));
     }
@@ -3971,6 +4036,11 @@ window.PXSTYLE = {
         glowLine(xf, yf, x2, y2, w * 1.3, col, 1 - k * 0.8);
         glowLine(xf, yf, x2, y2, w * 0.4, '#ffffff', (1 - k) * 0.9);
         glow(xf, yf, w * 2.5, col, 1 - k);
+      } else if (f.k === 'pick') {   // 자원을 먹음: 기체 쪽에서 작은 빛 고리와 반짝이 4개가 퍼짐
+        const p = G.player, px = fX(p.x), py = fY(p.y), col = '#7dffd6';
+        glowRing(px, py, 3 + 7 * ease(k), 0.6, col, (1 - k) * 0.9);
+        glow(px, py, 6, col, (1 - k) * 0.6);
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + f.x * 0.1, d = 3 + 8 * ease(k); ctx.globalAlpha = 1 - k; rect(Math.round(px + Math.cos(a) * d), Math.round(py + Math.sin(a) * d), 1, 1, k < 0.4 ? '#ffffff' : col); ctx.globalAlpha = 1; }
       } else if (f.k === 'graze') {
         const col = st.friend || '#7dfcff';
         glowRing(xf + 0.5, yf + 0.5, 1 + 4 * ease(k), 0.5, col, (1 - k));
