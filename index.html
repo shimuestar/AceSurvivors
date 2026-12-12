@@ -182,7 +182,7 @@ window.CFG = {
   },
 
   world: {
-    size: 5200,       // 정사각형 작전 구역 한 변
+    size: 5120,       // 정사각형 작전 구역 한 변 (끝과 끝이 이어짐: 지형 조각 128 의 배수)
     seed: 20261206,   // 지형과 배치 시드
     cell: 16,         // 지형 한 칸 크기
     hives: 5,         // 파괴 목표 둥지 수
@@ -353,6 +353,17 @@ window.CFG = {
     const c = hash(ix, iy + 1, seed), d = hash(ix + 1, iy + 1, seed);
     return U.lerp(U.lerp(a, b, sx), U.lerp(c, d, sx), sy);
   };
+  // 주기가 P 칸인 노이즈: 격자 번호를 P 로 감아서 끝과 끝이 이어짐
+  U.noiseP = (x, y, seed, P) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const m = (v) => ((v % P) + P) % P, x0 = m(ix), x1 = m(ix + 1), y0 = m(iy), y1 = m(iy + 1);
+    const a = hash(x0, y0, seed), b = hash(x1, y0, seed);
+    const c = hash(x0, y1, seed), d = hash(x1, y1, seed);
+    return U.lerp(U.lerp(a, b, sx), U.lerp(c, d, sx), sy);
+  };
+  U.wrapD = (d, S) => d - Math.round(d / S) * S;   // 이어진 맵에서 가장 짧은 차이
 })();
 
 </script>
@@ -363,10 +374,13 @@ window.CFG = {
   const U = window.U;
   const W = window.W = { canvas: null, seed: 0 };
 
-  W.height = (x, y) =>
-    U.noise(x / 720, y / 720, W.seed) * 0.62 +
-    U.noise(x / 260, y / 260, W.seed + 11) * 0.28 +
-    U.noise(x / 90, y / 90, W.seed + 23) * 0.10;
+  // 끝과 끝이 이어지는 지형: 겹마다 맵 한 변에 정수 개의 격자가 들어가게 크기를 맞춤
+  W.height = (x, y) => {
+    const S = window.CFG.world.size;
+    return U.noiseP(x * 7 / S, y * 7 / S, W.seed, 7) * 0.62 +
+      U.noiseP(x * 20 / S, y * 20 / S, W.seed + 11, 20) * 0.28 +
+      U.noiseP(x * 57 / S, y * 57 / S, W.seed + 23, 57) * 0.10;
+  };
 
   W.LAND = 0.535;
   W.isLand = (x, y) => W.height(x, y) > W.LAND;
@@ -693,7 +707,7 @@ window.CFG = {
 
   function spawnBoss() {
     const p = G.player, S = C.world.size, a = U.rand(TAU);
-    const x = U.clamp(p.x + Math.cos(a) * 850, 300, S - 300), y = U.clamp(p.y + Math.sin(a) * 850, 300, S - 300);
+    const x = p.x + Math.cos(a) * 850, y = p.y + Math.sin(a) * 850;
     G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
     G.say('모체 출현', 3);
     G.sfx('boss');
@@ -862,8 +876,7 @@ window.CFG = {
 
   function updatePlayer(dt) {
     const p = G.player, P = C.player, I = G.input, S = C.world.size;
-    const m = 60;
-    G.outside = p.x < m || p.y < m || p.x > S - m || p.y > S - m;
+    G.outside = false;   // 맵 끝은 반대편과 이어짐
 
     // 이동 (화면 기준 WASD): W 위, S 아래, A 왼쪽, D 오른쪽. 대각선은 같은 속도로 맞춤
     let ix = (I.right ? 1 : 0) - (I.left ? 1 : 0), iy = (I.down ? 1 : 0) - (I.up ? 1 : 0);
@@ -1019,7 +1032,7 @@ window.CFG = {
     for (const e of G.enemies) if (!e.ground) air++;
     if (air >= S.cap) return;
     const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]);
-    const x = U.clamp(p.x + Math.cos(a) * d, -150, size + 150), y = U.clamp(p.y + Math.sin(a) * d, -150, size + 150);
+    const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
     const n = Math.min(6, 2 + Math.floor(G.t / 90));
     for (let i = 0; i < n; i++) mk('swarm', x + U.rand(-50, 50), y + U.rand(-50, 50));
     if (Math.random() < Math.min(0.55, 0.15 + G.t / 600)) mk('shooter', x, y);
@@ -1133,9 +1146,6 @@ window.CFG = {
         }
         case 'boss': updateBoss(e, dt, dist, ang); break;
       }
-      // 공중 적은 구역 밖으로 멀리 못 나가고, 보스는 항상 구역 안에 머뭅니다.
-      const lim = e.type === 'boss' ? -200 : 250;
-      if (!e.ground) { e.x = U.clamp(e.x, -lim, S + lim); e.y = U.clamp(e.y, -lim, S + lim); }
     }
     for (const c of G.creeps) if (c.hive.dead && c.k > 0) c.k = Math.max(0, c.k - dt * 0.5);
   }
@@ -1310,6 +1320,28 @@ window.CFG = {
     G.fx = G.fx.filter((f) => f.t < f.T);
   }
 
+  // 끝과 끝이 이어진 맵: 플레이어가 끝을 넘으면 반대편으로 옮기고(카메라도 함께),
+  // 다른 물체는 늘 플레이어에게서 반 바퀴 안쪽에 오도록 감아 둡니다. 그래서 거리·조준 계산은 그대로 동작합니다.
+  function wrapWorld() {
+    const S = C.world.size, H = S / 2, p = G.player;
+    let sx = 0, sy = 0;
+    if (p.x < 0) sx = S; else if (p.x >= S) sx = -S;
+    if (p.y < 0) sy = S; else if (p.y >= S) sy = -S;
+    if (sx || sy) {
+      p.x += sx; p.y += sy; G.cam.x += sx; G.cam.y += sy;
+      if (G.mouse && G.mouse.x !== undefined) { G.mouse.x += sx; G.mouse.y += sy; }
+      if (G.onWrap) G.onWrap(sx, sy);
+    }
+    const fix = (o) => {
+      const dx = o.x - p.x > H ? -S : o.x - p.x < -H ? S : 0, dy = o.y - p.y > H ? -S : o.y - p.y < -H ? S : 0;
+      if (!dx && !dy) return;
+      o.x += dx; o.y += dy;
+      if (o.x2 !== undefined) { o.x2 += dx; o.y2 += dy; }
+      if (o.tx !== undefined) { o.tx += dx; o.ty += dy; }
+    };
+    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares]) if (L) for (const o of L) fix(o);
+  }
+
   G.update = function (realDt) {
     if (G.state !== 'playing') return;
     let scale = 1;
@@ -1321,6 +1353,7 @@ window.CFG = {
     for (const tm of timers) { tm.t -= dt; if (tm.t <= 0) tm.fn(); else G.timers.push(tm); }
 
     updatePlayer(dt);
+    wrapWorld();
     if (G.updateSkills) G.updateSkills(dt);
     updateParts(dt);
     updateSpawner(dt);
@@ -2941,9 +2974,10 @@ window.PXSTYLE = {
     const halfW = (bw * S) / 2 / par + 260, halfH = (bh * S) / 2 / par + 260;
     for (let iy = Math.floor((G.cam.y - halfH) / cell); iy <= Math.floor((G.cam.y + halfH) / cell); iy++)
       for (let ix = Math.floor((G.cam.x - drift - halfW) / cell); ix <= Math.floor((G.cam.x - drift + halfW) / cell); ix++) {
-        if (hash2(ix, iy, 101) > K.chance) continue;
-        const cv = cloudCv(rt, Math.floor(hash2(ix, iy, 102) * 8));
-        const wx = (ix + 0.15 + hash2(ix, iy, 104) * 0.7) * cell + drift, wy = (iy + 0.15 + hash2(ix, iy, 106) * 0.7) * cell;
+        const CP = Math.round(C.world.size / cell), qa = ((ix % CP) + CP) % CP, qb = ((iy % CP) + CP) % CP;   // 맵 한 바퀴로 감은 칸 번호
+        if (hash2(qa, qb, 101) > K.chance) continue;
+        const cv = cloudCv(rt, Math.floor(hash2(qa, qb, 102) * 8));
+        const wx = (ix + 0.15 + hash2(qa, qb, 104) * 0.7) * cell + drift, wy = (iy + 0.15 + hash2(qa, qb, 106) * 0.7) * cell;
         out.push([cv, (bw >> 1) + Math.round(((wx - G.cam.x) * par) / S), (bh >> 1) + Math.round(((wy - G.cam.y) * par) / S), X(wx + 70), Y(wy + 110)]);
       }
     return out;
@@ -2980,7 +3014,18 @@ window.PXSTYLE = {
     return [r + (GRADE.haze[0] - r) * GRADE.hz, g + (GRADE.haze[1] - g) * GRADE.hz, b + (GRADE.haze[2] - b) * GRADE.hz].map((v) => Math.max(0, Math.min(255, v)));
   }   // 지형 색 보정 (채도, 밝기, 대기색, 대기 섞는 정도)
   const N = 64, PAD = 3, PADN = 22;   // 절벽 면은 북쪽으로 멀리 살펴봐야 해서 위쪽만 넉넉히
-  function chunk(rt, cx, cy) {
+  // 끝과 끝이 이어진 맵: 조각 번호를 맵 한 바퀴로 감아서 같은 그림을 다시 씀
+  const ckey = (cx, cy) => { const NC = Math.round(C.world.size / ST.S / N); return (((cx % NC) + NC) % NC) + ',' + (((cy % NC) + NC) % NC); };
+  // 주기 노이즈: 점 좌표 gx 를 sc 크기 격자로 볼 때, 맵 한 바퀴(WD 점)에 정수 개 격자가 들어가게 맞춤
+  function tnoise(gx, gy, sc, seed) {
+    const WD = Math.round(C.world.size / ST.S), P = Math.max(1, Math.round(WD / sc)), x = (gx * P) / WD, y = (gy * P) / WD;
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const m = (v) => ((v % P) + P) % P, xa = m(x0), xb = m(x0 + 1), ya = m(y0), yb = m(y0 + 1);
+    const a = hash2(xa, ya, seed), b = hash2(xb, ya, seed), c = hash2(xa, yb, seed), d = hash2(xb, yb, seed);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+  function chunk(rt, cx0, cy0) {
+    const NC = Math.round(C.world.size / rt.st.S / N), cx = ((cx0 % NC) + NC) % NC, cy = ((cy0 % NC) + NC) % NC;
     const key = cx + ',' + cy;
     let cv = rt.chunks.get(key);
     if (cv) return cv;
@@ -2991,7 +3036,7 @@ window.PXSTYLE = {
     const M = N + PAD * 2, MR = N + PAD + PADN, Hh = new Float32Array(M * MR);
     for (let j = 0; j < MR; j++) for (let i = 0; i < M; i++) {
       const wx = (cx * N + i - PAD + 0.5) * S, wy = (cy * N + j - PADN + 0.5) * S;
-      Hh[j * M + i] = wx < 0 || wy < 0 || wx > size || wy > size ? 0 : W.height(wx, wy);
+      Hh[j * M + i] = W.height(wx, wy);
     }
     const hAt = (i, j) => Hh[(j + PADN) * M + i + PAD];
     const lvl = (h) => Math.floor((h - W.LAND) / T.contour);
@@ -3007,11 +3052,12 @@ window.PXSTYLE = {
       let tr = trees.get(key2);
       if (tr !== undefined) return tr;
       tr = null;
-      const ht = hash2(vx, vy, 92);
+      const WD = Math.round(size / S), qx = ((vx % (WD / 10)) + WD / 10) % (WD / 10), qy = ((vy % (WD / 8)) + WD / 8) % (WD / 8);   // 맵 한 바퀴로 감은 칸 번호
+      const ht = hash2(qx, qy, 92);
       if (ht <= 0.92) {
-        const bx = vx * 10 + 5 + (hash2(vx, vy, 89) - 0.5) * 5, by = vy * 8 + 4 + (hash2(vx, vy, 91) - 0.5) * 4;
-        const td = (vnoise(bx / 30, by / 30, 87) - 0.55) / 0.09, tk = W.height(bx * S, by * S);
-        if (!(ht > td * 0.92 + (tk >= TH[5] ? 0.08 : -0.3) || tk < TH[4] || tk >= TH[7])) tr = { bx, by, r: 4.3 + hash2(vx, vy, 97) * 2.3, ht };
+        const bx = vx * 10 + 5 + (hash2(qx, qy, 89) - 0.5) * 5, by = vy * 8 + 4 + (hash2(qx, qy, 91) - 0.5) * 4;
+        const td = (tnoise(bx, by, 30, 87) - 0.55) / 0.09, tk = W.height(bx * S, by * S);
+        if (!(ht > td * 0.92 + (tk >= TH[5] ? 0.08 : -0.3) || tk < TH[4] || tk >= TH[7])) tr = { bx, by, r: 4.3 + hash2(qx, qy, 97) * 2.3, ht };
       }
       trees.set(key2, tr);
       return tr;
@@ -3019,11 +3065,6 @@ window.PXSTYLE = {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const gx = cx * N + i, gy = cy * N + j, wx = (gx + 0.5) * S, wy = (gy + 0.5) * S;
       let col;
-      if (wx < 0 || wy < 0 || wx > size || wy > size) {
-        const e = Math.max(-wx, -wy, wx - size, wy - size);
-        d[j * N + i] = e < S * 1.01 && (((gx + gy) >> 2) & 1) ? bord : oob[((gx + gy) & 3) === 0 ? 1 : 0];
-        continue;
-      }
       const h = hAt(i, j);
       // 언덕 음영: 이웃 높이 차로 빛(왼쪽 위)을 받는 정도를 연속으로
       const sx = hAt(i + 1, j) - hAt(i - 1, j), sy = hAt(i, j + 1) - hAt(i, j - 1);
@@ -3032,25 +3073,25 @@ window.PXSTYLE = {
         // 바다: 깊이에 따라 부드럽게 이어지는 색 + 큰 물결 얼룩 + 반짝임 + 해안 거품
         const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = Math.min(1, Math.floor(t * t * (3 - 2 * t) * 7 + BAY16[(gy & 3) * 4 + (gx & 3)]) / 7);   // 깊이 8단계, 경계는 점을 섞어 부드럽게
         const c = tt < 0.6 ? lerpC(SEA[0], SEA[1], tt / 0.6) : lerpC(SEA[1], SEA[2], (tt - 0.6) / 0.4);
-        const nn = vnoise(gx / 26, gy / 26, 71), lit = nn > 0.62 ? 0.93 : 1;
+        const nn = tnoise(gx, gy, 26, 71), lit = nn > 0.62 ? 0.93 : 1;
         r = c[0] * lit; g = c[1] * lit; b = c[2] * lit;
         const shore = Math.max(0, (h - (W.LAND - 0.03)) / 0.03);   // 0 → 1 해안에 가까움
         if (shore > 0) { const q = Math.min(1, Math.floor(shore * shore * 4 + BAY16[(gy & 3) * 4 + (gx & 3)]) / 4) * 0.55; r += (SHOAL[0] - r) * q; g += (SHOAL[1] - g) * q; b += (SHOAL[2] - b) * q; }
-        const qx = Math.floor(gx / 7), qy = Math.floor(gy / 4), hq = hash2(qx, qy, 7);
-        if (hq < 0.008) { const lx = gx - qx * 7, ly = gy - qy * 4, s0 = 1 + Math.floor(hq * 120); if (ly === 1 && lx >= s0 && lx < s0 + 2) { const q = lx === s0 ? 0.4 : 0.22; r += (255 - r) * q; g += (255 - g) * q; b += (255 - b) * q; } }
+        const qx = Math.floor(gx / 8), qy = Math.floor(gy / 4), hq = hash2(qx, qy, 7);
+        if (hq < 0.008) { const lx = gx - qx * 8, ly = gy - qy * 4, s0 = 1 + Math.floor(hq * 120); if (ly === 1 && lx >= s0 && lx < s0 + 2) { const q = lx === s0 ? 0.4 : 0.22; r += (255 - r) * q; g += (255 - g) * q; b += (255 - b) * q; } }
         const near = (h - (W.LAND - 0.018)) / 0.018;
         if (near > 0) { const rr = hash2(gx, gy, 77), f = near > 0.85 ? 0.92 : rr < near * near * 0.7 ? 0.5 + near * 0.4 : 0; if (f) { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; } }
       } else {
-        const k = band(h), L = lvl(h), n1 = vnoise(gx / 20, gy / 20, 81), fine = hash2(gx, gy, 83);
+        const k = band(h), L = lvl(h), n1 = tnoise(gx, gy, 20, 81), fine = hash2(gx, gy, 83);
         let c, hs = 70, onTree = 0;
         if (k === 4) {   // 모래: 물가는 젖은 색으로 부드럽게
           const t = Math.min(1, (h - W.LAND) / 0.012);
           c = lerpC(WET, SAND, t < 0.5 ? 0 : 1);
           if (fine < 0.1) c = c.map((q) => q * 0.94);
           // 바람 물결 무늬
-          if (t >= 0.5 && ((gy + Math.round(Math.sin(gx * 0.18 + vnoise(gx / 30, gy / 30, 161) * 4) * 2.2)) % 7 + 7) % 7 === 0) c = c.map((q) => q * 0.92);
+          if (t >= 0.5 && ((gy + Math.round(Math.sin(gx * (Math.PI * 2 * 73 / Math.round(size / S)) + tnoise(gx, gy, 30, 161) * 4) * 2.2)) % 8 + 8) % 8 === 0) c = c.map((q) => q * 0.92);
         } else if (k === 8) {   // 바위: 음영을 강하게
-          const n = vnoise(gx / 11, gy / 11, 61);
+          const n = tnoise(gx, gy, 11, 61);
           c = lerpC(ROCK[0], ROCK[1], Math.round(n * 3) / 3); hs = 120;
           if (fine < 0.06) c = c.map((q) => q * 0.88);
         } else {   // 풀: 높이에 따라 밝은 연두 → 짙은 초록, 큰 얼룩으로 색조가 살짝 달라짐
@@ -3059,14 +3100,14 @@ window.PXSTYLE = {
           c = n1 > 0.64 ? lerpC(c, GRASS_DK, 0.3) : n1 < 0.3 ? lerpC(c, GRASS_LT, 0.3) : c;
           if (fine < 0.06) c = c.map((q) => q * 0.9); else if (fine > 0.96) c = c.map((q) => Math.min(255, q * 1.1));
           // 풀 포기 (ㅅ 모양 3점: 어두운 밑동, 밝은 끝), 꽃, 돌멩이
-          const tx = Math.floor(gx / 6), ty = Math.floor(gy / 5), th = hash2(tx, ty, 151);
+          const tx = Math.floor(gx / 8), ty = Math.floor(gy / 5), th = hash2(tx, ty, 151);
           if (th < 0.3) {
-            const ox = tx * 6 + 1 + Math.floor(hash2(tx, ty, 152) * 4), oy = ty * 5 + 1 + Math.floor(hash2(tx, ty, 153) * 3), lx = gx - ox, ly = gy - oy;
+            const ox = tx * 8 + 1 + Math.floor(hash2(tx, ty, 152) * 6), oy = ty * 5 + 1 + Math.floor(hash2(tx, ty, 153) * 3), lx = gx - ox, ly = gy - oy;
             if (th < 0.22) { if ((ly === 0 && (lx === -1 || lx === 1)) ) c = c.map((q) => Math.min(255, q * 1.18)); else if (ly === 1 && lx === 0) c = c.map((q) => q * 0.72); else if (ly === 0 && lx === 0) c = c.map((q) => q * 0.85); }
             else if (th < 0.26) { if (lx === 0 && ly === 0) c = FLOWER[Math.floor(hash2(tx, ty, 154) * FLOWER.length)]; else if (lx === 0 && ly === 1) c = c.map((q) => q * 0.75); }
             else { if (ly === 0 && (lx === 0 || lx === 1)) c = lx === 0 ? C3('#c9c2b4') : C3('#8f877a'); else if (ly === 1 && (lx === 0 || lx === 1)) c = c.map((q) => q * 0.7); }
           }
-          const fz = vnoise(gx / 30, gy / 30, 87);
+          const fz = tnoise(gx, gy, 30, 87);
           if (k >= 5 && fz > 0.47) {
             // 나무: 한 그루씩 둥근 갓(가장자리가 울퉁불퉁), 왼쪽 위는 빛, 오른쪽 아래는 어두운 테.
             // 앞(남쪽) 나무가 뒤 나무를 가리고, 갓 아래로 줄기, 땅에는 오른쪽 아래로 그림자
@@ -3102,7 +3143,7 @@ window.PXSTYLE = {
           let fd = 0, fh = 0, fk = 0, Lu = 0;
           for (let dd = 1; dd <= FH_MAX; dd++) {
             Lu = lvA(i, j - dd);
-            if (Lu > L) { const hu = hAt(i, j - dd); if (band(hu) >= 5) { fd = dd; fk = band(hu); fh = Math.min(FH_MAX, Math.max(3, Math.round(2 + vnoise(gx / 26, (gy - dd) / 26 + Lu * 3.7, 145) ** 1.3 * 17) + (Lu - L - 1) * 6 + Math.floor(hash2(gx >> 2, Lu, 143) * 2))); } break; }
+            if (Lu > L) { const hu = hAt(i, j - dd); if (band(hu) >= 5) { fd = dd; fk = band(hu); fh = Math.min(FH_MAX, Math.max(3, Math.round(2 + tnoise(gx, gy - dd, 26, 145 + Lu * 7) ** 1.3 * 17) + (Lu - L - 1) * 6 + Math.floor(hash2(gx >> 2, Lu, 143) * 2))); } break; }
           }
           if (fd && fd <= fh) {
             // 절벽 면: 폭이 제각각인 세로 바위 판. 판마다 왼쪽 면은 빛을 받고 오른쪽 면은 그늘, 가로 결과 금
@@ -3138,9 +3179,9 @@ window.PXSTYLE = {
             if (onTree) shade = 1 + Math.max(0, Math.min(6, L)) * 0.02;            // 나무는 단 가장자리 음영을 받지 않음
             // 덤불·바위 소품 (숲 밖 풀밭): 둥근 덤불은 빛을 받는 왼쪽 위가 밝고 오른쪽 아래로 그림자
             if (k >= 5 && k < 8 && shade >= 0.95) {
-              const bx = Math.floor(gx / 11), by = Math.floor(gy / 9), bh = hash2(bx, by, 221);
-              if (!onTree && bh < 0.16 && vnoise(gx / 30, gy / 30, 87) <= 0.53) {
-                const cx0 = bx * 11 + 3 + hash2(bx, by, 222) * 5, cy0 = by * 9 + 3 + hash2(bx, by, 223) * 3, rr = bh < 0.11 ? 2.6 : 1.9;
+              const bx = Math.floor(gx / 10), by = Math.floor(gy / 8), bh = hash2(bx, by, 221);
+              if (!onTree && bh < 0.16 && tnoise(gx, gy, 30, 87) <= 0.53) {
+                const cx0 = bx * 10 + 3 + hash2(bx, by, 222) * 4, cy0 = by * 8 + 3 + hash2(bx, by, 223) * 2, rr = bh < 0.11 ? 2.6 : 1.9;
                 const dx = gx + 0.5 - cx0, dy = gy + 0.5 - cy0, d0 = Math.hypot(dx, dy) / rr, ds = Math.hypot(dx - 1.2, dy - 1.4) / rr;
                 if (bh < 0.11) {   // 덤불
                   if (d0 <= 1) { const lf = Math.max(0, Math.min(1, 0.55 - (dx + dy) / rr * 0.4 + (hash2(gx, gy, 225) - 0.5) * 0.3)); c = BUSH[lf < 0.3 ? 1 : lf < 0.7 ? 2 : 3]; if (d0 > 0.82 && dx + dy > 0) c = BUSH[0]; shade = 1; }
@@ -3365,15 +3406,16 @@ window.PXSTYLE = {
     let pre = 0;
     for (let cy = Math.floor(oy / N) - 2; cy <= Math.floor((oy + bh - 1) / N) + 2 && pre < 2; cy++)
       for (let cx = Math.floor(ox / N) - 2; cx <= Math.floor((ox + bw - 1) / N) + 2 && pre < 2; cx++)
-        if (!rt.chunks.has(cx + ',' + cy)) { chunk(rt, cx, cy); pre++; }
+        if (!rt.chunks.has(ckey(cx, cy))) { chunk(rt, cx, cy); pre++; }
     // 물 반짝임: 칸마다 제 박자로 서서히 빛났다 사라짐 (깜빡이지 않게)
-    const g = 14, size = C.world.size;
+    const g = 16, GP = Math.round(C.world.size / S / g), wq = (v) => ((v % GP) + GP) % GP;   // 칸 번호를 맵 한 바퀴로 감음
     for (let gy = Math.floor(oy / g); gy <= Math.floor((oy + bh) / g); gy++) for (let lg = Math.floor(ox / g); lg <= Math.floor((ox + bw) / g); lg++) {
-      if (hash2(lg, gy, 3) > 0.09) continue;
-      const ph = (now * (0.35 + hash2(lg, gy, 4) * 0.3) + hash2(lg, gy, 5)) % 1, a = Math.sin(ph * Math.PI);
+      const qa = wq(lg), qb = wq(gy);
+      if (hash2(qa, qb, 3) > 0.09) continue;
+      const ph = (now * (0.35 + hash2(qa, qb, 4) * 0.3) + hash2(qa, qb, 5)) % 1, a = Math.sin(ph * Math.PI);
       if (a < 0.15) continue;
-      const px = lg * g + Math.floor(hash2(lg, gy, 1) * g), py = gy * g + Math.floor(hash2(lg, gy, 2) * g), wx = px * S, wy = py * S;
-      if (wx < 0 || wy < 0 || wx > size || wy > size || W.height(wx, wy) > W.LAND - 0.012) continue;
+      const px = lg * g + Math.floor(hash2(qa, qb, 1) * g), py = gy * g + Math.floor(hash2(qa, qb, 2) * g), wx = px * S, wy = py * S;
+      if (W.height(wx, wy) > W.LAND - 0.012) continue;
       ctx.globalAlpha = a * 0.55; rect(px - ox, py - oy, 2, 1, '#eaf8ff'); ctx.globalAlpha = 1;
       glow(px - ox + 1, py - oy + 0.5, 2.5, '#9fe6ff', a * 0.3);
     }
@@ -3840,12 +3882,13 @@ window.PXSTYLE = {
     const mm = 52, mx = bw - mm - 7, mmy = bh - mm - 7, kk = mm / C.world.size;
     pill(mx - 3, mmy - 3, mm + 6, mm + 6);
     ctx.globalAlpha = 0.9; ctx.drawImage(minimapCv(rt, mm), mx, mmy); ctx.globalAlpha = 1;
+    const WS = C.world.size, wm = (v) => ((v % WS) + WS) % WS;   // 이어진 맵: 위치를 한 바퀴 안으로
     for (const e of G.enemies) {
       if (e.dead) continue;
-      if (e.type === 'hive') rect(mx + Math.round(e.x * kk) - 1, mmy + Math.round(e.y * kk) - 1, 2, 2, st.pal.N);
-      else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) rect(mx + Math.round(Math.max(0, Math.min(C.world.size, e.x)) * kk) - 1, mmy + Math.round(Math.max(0, Math.min(C.world.size, e.y)) * kk) - 1, 3, 3, st.pal.X);
+      if (e.type === 'hive') rect(mx + Math.round(wm(e.x) * kk) - 1, mmy + Math.round(wm(e.y) * kk) - 1, 2, 2, st.pal.N);
+      else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) rect(mx + Math.round(wm(e.x) * kk) - 1, mmy + Math.round(wm(e.y) * kk) - 1, 3, 3, st.pal.X);
     }
-    const ppx = mx + Math.round(Math.max(0, Math.min(C.world.size, p.x)) * kk), ppy = mmy + Math.round(Math.max(0, Math.min(C.world.size, p.y)) * kk);
+    const ppx = mx + Math.round(wm(p.x) * kk), ppy = mmy + Math.round(wm(p.y) * kk);
     rect(ppx - 1, ppy - 1, 3, 3, H.frame); rect(ppx, ppy, 1, 1, '#ffffff');
     rect(ppx + Math.round(Math.cos(p.a) * 2), ppy + Math.round(Math.sin(p.a) * 2), 1, 1, '#ffffff');
 
@@ -3910,6 +3953,8 @@ window.PXSTYLE = {
   // ---------------------------------------------------------------- 기체 선택 ([ ] 키)
   let skinIx = 0, skinMsgAt = -1e9;
   const trail = [];   // 비행운용 지난 위치
+  // 맵 끝을 넘어 반대편으로 옮겨질 때 화면에 남은 위치도 함께 옮김
+  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } };
   let thF = 0, thL = 0, bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
