@@ -2993,9 +2993,9 @@ window.PXSTYLE = {
       const rim = u32(mix(CR[1], '#000000', 0.25)), hiC = u32(mix(CR[0], '#ffffff', 0.08)), puH = u32(mix(CR[2], '#ffffff', 0.6)), puD = u32(mix(CR[2], '#000000', 0.45));
       for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
         // 꿈틀거림: 살 무늬를 읽는 자리를 시간에 따라 둥글게 밀어 연동 운동처럼 보이게 (한 바퀴에 원래 자리로 돌아옴)
-        const wx = x + Math.sin(T + y / 7 + vnoise(x / 20, y / 20, 61) * 6) * 2.6, wy = y + Math.cos(T + x / 8 + vnoise(x / 20, y / 20, 62) * 6) * 2.6;
+        const wx = x + Math.sin(T + y / 7 + vnoise(x / 20, y / 20, 61) * 6) * 0.9, wy = y + Math.cos(T + x / 8 + vnoise(x / 20, y / 20, 62) * 6) * 0.9;
         const dx = x - r, dy = y - r, dd = Math.hypot(dx, dy) / r, a = Math.atan2(dy, dx);
-        const n = vnoise(x / 10, y / 10, 41), edge = 0.78 + n * 0.22 + 0.05 * Math.sin(T + a * 5 + n * 8);   // 가장자리가 부풀었다 오그라듦
+        const n = vnoise(x / 10, y / 10, 41), edge = 0.78 + n * 0.22 + 0.015 * Math.sin(T + a * 5 + n * 8);   // 가장자리가 부풀었다 오그라듦
         if (dd >= edge) continue;
         const vein = Math.abs(Math.sin(a * 6 + vnoise(wx / 14, wy / 14, 43) * 4 + dd * 3));
         const pulse = 0.5 + 0.5 * Math.sin(T - dd * 9);   // 가운데서 바깥으로 퍼지는 맥박
@@ -3003,7 +3003,7 @@ window.PXSTYLE = {
         const nn = vnoise(wx / 6, wy / 6, 47), base = nn > 0.62 ? CRB : nn > 0.45 ? lerpC(CRA, CRB, 0.5) : CRA;
         let cc = base;
         const vw = 0.07 + 0.05 * (1 - dd);
-        if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, (vein < vw ? 0.65 : 0.25) + 0.3 * pulse);
+        if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, (vein < vw ? 0.75 : 0.32) + 0.12 * pulse);
         const e2 = (edge - dd) / 0.1;   // 0 = 가장자리
         if (e2 < 1) { const lit = -(dx + dy) / (Math.hypot(dx, dy) + 0.01); cc = e2 < 0.3 ? lerpC(cc, CRS, 0.55) : lit > 0.3 ? lerpC(cc, CRH, 0.5) : lit < -0.3 ? lerpC(cc, CRS, 0.35) : cc; }
         cc = gradeC(cc);   // 지형과 같은 대기 색 보정
@@ -3014,7 +3014,7 @@ window.PXSTYLE = {
         if (hash2(qx, qy, 49) > 0.16) continue;
         const px = qx + 3 + Math.floor(hash2(qx, qy, 50) * 5), py = qy + 3 + Math.floor(hash2(qx, qy, 51) * 5);
         if (Math.hypot(px - r, py - r) / r > 0.72) continue;
-        const pr = 2.2 * (0.8 + 0.3 * Math.sin(T * 2 + hash2(qx, qy, 52) * TAU));   // 고름주머니가 부풀었다 줄어듦
+        const pr = 2.2 * (0.92 + 0.1 * Math.sin(T * 2 + hash2(qx, qy, 52) * TAU));   // 고름주머니가 부풀었다 줄어듦
         for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
           const q = Math.hypot(i + 0.6, j + 0.6) / pr; if (q > 1 || px + i < 0 || py + j < 0 || px + i >= sz || py + j >= sz) continue;
           const cc = q < 0.35 ? CRP[2] : q < 0.7 ? CRP[1] : CRP[0];
@@ -3727,18 +3727,11 @@ window.PXSTYLE = {
   function sights() {
     const p = G.player;
     if (G.equipped('bomb')) {
-      // 폭탄 조준: 검은 테를 두른 굵은 십자 + 폭발 반경 고리. 준비되면 밝게 맥박, 재충전 중엔 흐리게
-      const bt = G.bombTarget(), x = X(bt.x), y = Y(bt.y), ready = p.bombT <= 0, col = ready ? '#ffb34a' : '#9a8a70', l = 5, g = 3;
-      const rr = (C.bomb ? C.bomb.radius * (p.mods.bombRadius || 1) : 70) / S, pu = ready ? 0.75 + 0.25 * Math.sin(now * 8) : 0.5;
-      const bar = (x0, y0, w, h) => { rect(x0 - 1, y0 - 1, w + 2, h + 2, '#000000'); };
-      ctx.globalAlpha = 0.85 * pu;
-      bar(x - g - l, y, l, 2); bar(x + g + 1, y, l, 2); bar(x, y - g - l, 2, l); bar(x, y + g + 1, 2, l);
-      ctx.globalAlpha = pu;
-      rect(x - g - l, y, l, 2, col); rect(x + g + 1, y, l, 2, col); rect(x, y - g - l, 2, l, col); rect(x, y + g + 1, 2, l, col);
-      rect(x, y, 2, 2, '#ffffff');
-      glowRing(x + 1, y + 1, rr, 0.6, col, (ready ? 0.55 : 0.25) * pu);
-      ctx.globalAlpha = 1;
-      if (ready) glow(x + 1, y + 1, 6, col, 0.35 * pu);
+      // 폭탄 조준: 1점 두께의 밝은 십자에 얇은 검은 테 (어느 바탕에서도 보이게). 재충전 중엔 흐리게
+      const bt = G.bombTarget(), x = X(bt.x), y = Y(bt.y), ready = p.bombT <= 0, col = '#ffc24a', l = 4, g = 2;
+      const seg = (x0, y0, w, h) => { ctx.globalAlpha = (ready ? 0.7 : 0.35); rect(x0 - 1, y0 - 1, w + 2, h + 2, '#000000'); ctx.globalAlpha = ready ? 1 : 0.45; rect(x0, y0, w, h, col); };
+      seg(x - g - l, y, l, 1); seg(x + g + 1, y, l, 1); seg(x, y - g - l, 1, l); seg(x, y + g + 1, 1, l);
+      ctx.globalAlpha = ready ? 1 : 0.45; rect(x, y, 1, 1, '#ffffff'); ctx.globalAlpha = 1;
       if (bt.lock) brackets(x, y, Math.round((bt.lock.r + 10) / S), col);
     }
   }
