@@ -896,6 +896,9 @@ window.CFG = {
     // 부스터: 연료를 쓰는 동안 줄고, 놓고 잠시 뒤 다시 참. 다 비우면 일정량 찰 때까지 못 씀
     if (p.boostOut && p.boost >= P.boostMax * P.boostRestart) p.boostOut = false;
     p.boosting = p.moving && I.boost && !p.boostOut && p.boost > 0;
+    if (p.boosting && !p.boostWas) { G.sfx('boostOn'); G.shake = Math.max(G.shake, 4); } else if (!p.boosting && p.boostWas) G.sfx('boostOff');
+    p.boostWas = p.boosting;
+    if (G.boostLoop) G.boostLoop(p.boosting ? 1 : 0);
     if (G.test && G.test.infBoost) p.boost = P.boostMax;
     if (p.boosting) {
       p.boost = Math.max(0, p.boost - dt); p.boostT = 0;
@@ -1646,6 +1649,12 @@ window.CFG = {
     hitMissile: { gap: 0.1, play() { blast(1.15); nz({ type: 'bandpass', f0: 1900, f1: 700, dur: 0.16, vol: 0.4, att: 0.0008, q: 1.5, dist: true }); os({ type: 'triangle', f0: 340, f1: 120, dur: 0.22, vol: 0.12, att: 0.001, rv: 0.4 }); os({ type: 'triangle', f0: 517, f1: 190, dur: 0.18, vol: 0.08, delay: 0.01, rv: 0.4 }); } },
     shield: { gap: 0.06, play() { nz({ type: 'bandpass', f0: 900, f1: 400, dur: 0.1, vol: 0.55, att: 0.001, q: 1.2, rv: 0.35 }); os({ type: 'sine', f0: vary(420, 0.06), f1: 140, dur: 0.28, vol: 0.38, att: 0.002, rv: 0.45 }); os({ type: 'triangle', f0: 230, f1: 90, dur: 0.24, vol: 0.22, att: 0.003, dist: true }); nz({ type: 'lowpass', f0: 500, f1: 80, dur: 0.22, vol: 0.4, att: 0.002, buf: 'brown' }); } },
     death: { gap: 0.5, play() { blast(2.2); blast(1.4); tone('sawtooth', 300, 30, 1.2, 0.2); } },
+    boostOn: { gap: 0.15, play() {   // 점화: 터지듯 붙는 불꽃(찌그러뜨림) + 몸으로 느껴지는 저음 + 위로 치솟는 바람 소리
+      nz({ type: 'lowpass', f0: 2200, f1: 380, dur: 0.2, vol: 0.32, att: 0.002, dist: true });
+      nz({ buf: 'brown', type: 'lowpass', f0: 520, f1: 80, dur: 0.55, vol: 0.55, att: 0.008, dist: true });
+      nz({ type: 'bandpass', f0: 320, f1: 2600, dur: 0.5, vol: 0.3, att: 0.05, q: 0.9, rv: 0.3 });
+    } },
+    boostOff: { gap: 0.15, play() { nz({ type: 'bandpass', f0: 1600, f1: 260, dur: 0.38, vol: 0.16, att: 0.01, q: 0.8, rv: 0.2 }); } },
     overheat: { gap: 0.4, play() { tone('square', 330, 330, 0.08, 0.1); tone('square', 330, 330, 0.08, 0.1, 0.12); } },
     pick: { gap: 0.03, play() { const f = vary(1500, 0.1); os({ type: 'sine', f0: f, f1: f * 1.5, dur: 0.09, vol: 0.2, att: 0.002, rv: 0.25 }); os({ type: 'triangle', f0: f * 2, f1: f * 2.6, dur: 0.06, vol: 0.09, delay: 0.025, rv: 0.25 }); os({ type: 'sine', f0: f * 0.5, f1: f * 0.75, dur: 0.05, vol: 0.08, att: 0.001 }); } },
     // 적
@@ -1660,6 +1669,32 @@ window.CFG = {
   };
 
   const last = {};
+  // 부스터 지속 굉음: 잡음 두 겹(쉭 하는 분사 + 낮은 웅웅)을 계속 틀어 두고 크기만 올리고 내림.
+  // 게임이 멈추거나 화면이 바뀌어 한동안 불리지 않으면 저절로 꺼짐
+  let boostL = null, boostLK = -1, boostLAt = 0;
+  G.boostLoop = function (k) {
+    if (!ac || ac.state !== 'running') return;
+    boostLAt = performance.now();
+    if (!boostL) {
+      const s1 = ac.createBufferSource(); s1.buffer = noiseBuf; s1.loop = true;
+      const f1 = ac.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 700; f1.Q.value = 0.55;
+      const s2 = ac.createBufferSource(); s2.buffer = brownBuf; s2.loop = true;
+      const f2 = ac.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = 240;
+      const g2 = ac.createGain(); g2.gain.value = 1.1;
+      const g = ac.createGain(); g.gain.value = 0;
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 11; lg.gain.value = 120;   // 불꽃이 떨리는 느낌
+      lfo.connect(lg); lg.connect(f1.frequency);
+      s1.connect(f1); f1.connect(g); s2.connect(f2); f2.connect(g2); g2.connect(g); g.connect(master);
+      s1.start(); s2.start(); lfo.start();
+      boostL = { g, f1 };
+      setInterval(() => { if (boostL && boostLK !== 0 && performance.now() - boostLAt > 160) { boostLK = 0; boostL.g.gain.setTargetAtTime(0, ac.currentTime, 0.08); } }, 100);
+    }
+    if (k === boostLK) return;
+    boostLK = k;
+    const t = ac.currentTime;
+    boostL.g.gain.cancelScheduledValues(t); boostL.g.gain.setTargetAtTime(k ? 0.17 : 0, t, k ? 0.07 : 0.14);
+    boostL.f1.frequency.cancelScheduledValues(t); boostL.f1.frequency.setTargetAtTime(k ? 1150 : 500, t, 0.12);
+  };
   G.sfx = function (name, x, y) {
     if (!on || !ac || ac.state !== 'running') return;
     const s = SOUNDS[name];
@@ -3970,6 +4005,43 @@ window.PXSTYLE = {
       }
       ctx.globalAlpha = 1;
     }
+    // ---- 부스터 점화·해제 연출
+    const tailW = (S3.h / 2) * S;
+    if (G.state === 'playing') {
+      const nx0 = p.x - ca * tailW, ny0 = p.y - sa * tailW;
+      if (p.boosting && !boostWas) {   // 점화: 충격 고리, 뒤로 퍼지는 연기 고리, 불똥
+        boostKick = 1; kickX = nx0; kickY = ny0;
+        for (let i = 0; i < 4; i++) { const a = p.a + Math.PI + rnd(-1.4, 1.4), v = rnd(40, 100); PT.push({ k: 'smoke', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.3, 0.55), r: rnd(2, 3.5), drag: 4, dl: 0.05 }); }
+        for (let i = 0; i < 8; i++) { const a = p.a + Math.PI + rnd(-0.5, 0.5), v = rnd(60, 160); PT.push({ k: 'fire', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.25), r: rnd(1.5, 2.8), drag: 5, dl: 0 }); }
+        for (let i = 0; i < 12; i++) { const a = p.a + Math.PI + rnd(-0.7, 0.7), v = rnd(180, 380); PT.push({ k: 'spark', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.35), drag: 3, dl: 0 }); }
+      } else if (!p.boosting && boostWas) {   // 해제: 노즐에서 김이 빠지듯 연기
+        for (let i = 0; i < 5; i++) PT.push({ k: 'smoke', x: nx0 + rnd(-3, 3), y: ny0 + rnd(-3, 3), vx: -ca * rnd(20, 50) + rnd(-10, 10), vy: -sa * rnd(20, 50) + rnd(-10, 10), t: 0, T: rnd(0.5, 0.9), r: rnd(2, 4), drag: 2.5, dl: 0 });
+      }
+      if (p.boosting && PT.length < 1300 && Math.random() < 0.6) {   // 분사 뒤로 흩날리는 불티
+        const a = p.a + Math.PI + rnd(-0.25, 0.25), v = rnd(160, 300);
+        PT.push({ k: 'spark', x: nx0, y: ny0, vx: Math.cos(a) * v + p.vx * 0.4, vy: Math.sin(a) * v + p.vy * 0.4, t: 0, T: rnd(0.08, 0.2), drag: 2, dl: 0 });
+      }
+      boostWas = p.boosting;
+    }
+    if (boostKick > 0) {   // 점화 충격 고리 (점화한 자리에 남아 퍼짐)
+      const kk = boostKick;
+      const rr0 = 3 + (1 - kk) * 18, kx = X(kickX), ky = Y(kickY);
+      ctx.globalAlpha = 0.85 * kk; ctx.fillStyle = '#ffffff';
+      for (let i = 0, n = Math.round(rr0 * 4); i < n; i++) { const a = (i / n) * TAU; ctx.fillRect(Math.round(kx + Math.cos(a) * rr0), Math.round(ky + Math.sin(a) * rr0 * 0.8), 1, 1); }   // 점화 충격파 (점 고리)
+      ctx.globalAlpha = 1;
+      glowRing(kx + 0.5, ky + 0.5, rr0, 1.2, '#ffffff', 0.6 * kk);
+      glow(X(kickX) + 0.5, Y(kickY) + 0.5, 6 + (1 - kk) * 8, ship.boost[1], 0.7 * kk);
+      boostKick = Math.max(0, boostKick - dt * 3.2);
+    }
+    if (p.boosting) {   // 속도선: 기체 둘레로 진행 방향을 따라 스치는 가는 흰 줄
+      const vl = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / vl, uy = p.vy / vl;
+      ctx.globalAlpha = 0.22;
+      for (let i = 0; i < 9; i++) {
+        const a = Math.random() * TAU, rr = 26 + Math.random() * 46, sx0 = x + Math.cos(a) * rr, sy0 = y + Math.sin(a) * rr, L = 7 + Math.random() * 12;
+        line(Math.round(sx0), Math.round(sy0), Math.round(sx0 - ux * L), Math.round(sy0 - uy * L), '#ffffff', 1);
+      }
+      ctx.globalAlpha = 1;
+    }
     // ---- 추진 연출: 입력 방향을 기체 기준 앞(fw) · 오른쪽(lt) 성분으로 나눠 부드럽게 따라감
     const inF = p.moving ? p.moveX * ca + p.moveY * sa : 0, inL = p.moving ? -p.moveX * sa + p.moveY * ca : 0;
     thF += (inF - thF) * Math.min(1, dt * 12); thL += (inL - thL) * Math.min(1, dt * 12);
@@ -4003,7 +4075,20 @@ window.PXSTYLE = {
     if (pow > 0.06) {
       const gim = Math.max(-0.55, Math.min(0.55, thL * 0.55));            // 노즐 꺾임 (라디안)
       const ex = -ca * Math.cos(gim) - rx * Math.sin(gim), ey = -sa * Math.cos(gim) - ry * Math.sin(gim);
-      for (const off of ship.nozzles) jet(at(off * K, -tail), ex, ey, pow * 15, 2.2, cols);
+      const jl = pow * (p.boosting ? 22 : 15), jw = 2.2;
+      for (const off of ship.nozzles) {
+        const q = at(off * K, -tail);
+        jet(q, ex, ey, jl, jw, cols);
+        if (p.boosting) {   // 부스터: 흰 심지 + 충격 다이아몬드(불꽃 속 밝은 마디)가 일렁임
+          const ph = (now * 10) % 1;
+          for (let dIx = 0; dIx < 3; dIx++) {
+            const dd = (0.5 + dIx * 0.19 + ph * 0.05) * jl, rr = 1.2 - dIx * 0.25;
+            disc(Math.round(q[0] + ex * dd), Math.round(q[1] + ey * dd), rr, '#ffffff');
+            glow(q[0] + ex * dd + 0.5, q[1] + ey * dd + 0.5, 3, cols[2], 0.6);
+          }
+          glowLine(q[0] + 0.5, q[1] + 0.5, q[0] + 0.5 + ex * jl * 1.3, q[1] + 0.5 + ey * jl * 1.3, 2.4, cols[2], 0.35);   // 길게 번지는 열기
+        }
+      }
     } else for (const off of ship.nozzles) { const q = at(off * K, -tail); disc(Math.round(q[0]), Math.round(q[1]), 1, cols[2]); }   // 노즐만 은은히 달아오름
     // 2) 역추진: 뒤로 갈 때 기수 양옆에서 앞으로 분사
     if (thF < -0.12) {
@@ -4545,6 +4630,7 @@ window.PXSTYLE = {
   const trail = [];   // 비행운용 지난 위치
   // 맵 끝을 넘어 반대편으로 옮겨질 때 화면에 남은 위치도 함께 옮김
   G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } for (const c of SCORCH) { c.x += sx; c.y += sy; } for (const c of SPLAT) { c.x += sx; c.y += sy; } };
+  let boostWas = false, boostKick = 0, kickX = 0, kickY = 0;   // 부스터 점화 연출
   let thF = 0, thL = 0, bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
