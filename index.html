@@ -2811,6 +2811,80 @@ window.PXSTYLE = {
     ell(g, c, c, r * 0.3, r * 0.3, sphere(rage ? ['#a01f4f', '#ff8fb0', '#ffe0ea', '#ffffff'] : [GW[1], GW[3], GW[4], '#ffffff'], c, c, r * 0.3));
     return g;
   }
+  // 모체(보스): 위에서 내려다본 거대한 살덩이 생물. 젖은 주름 피부, 숨 쉬듯 부풀고 줄어드는 몸,
+  // 물결치는 촉수 8개, 맥박치는 핏줄, 몸 곳곳의 작은 눈. 큰 눈은 그릴 때 따로 (플레이어를 따라봄)
+  const BOSS_FR = 12;
+  function bossFrame(r, rage, fi) {
+    sp.bossF = sp.bossF || {};
+    const key = (rage ? 'r' : 'n') + fi;
+    if (sp.bossF[key]) return sp.bossF[key];
+    const T = (fi / BOSS_FR) * TAU, R0 = Math.ceil(r * 1.75), sz = R0 * 2 + 1, c = R0;
+    const cv = mkCanvas(sz, sz), cx2 = cv.getContext('2d'), img = cx2.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
+    const SKIN = rage ? ['#1a0608', '#3e0c14', '#6e1a24', '#9a3036', '#c45a50', '#e89a84'].map(C3) : ['#0e0a12', '#24162a', '#3e2840', '#5e3e56', '#84606e', '#b4949a'].map(C3);
+    const VEIN = rage ? C3('#ff3a2a') : C3('#7fd94e'), VEIN_D = rage ? C3('#2a0408') : C3('#140818'), FLESH = rage ? C3('#d84a3a') : C3('#a8546a');
+    const Lx = -0.5, Ly = -0.6, Lz = 0.62;
+    const breath = 1 + 0.035 * Math.sin(T);
+    const H = new Float32Array(sz * sz), M = new Uint8Array(sz * sz);   // 높이와 부위 (1 몸, 2 촉수)
+    // 촉수: 몸 가장자리에서 뻗어 나가 사인 물결로 굽이침. 굵기는 끝으로 갈수록 가늘어짐
+    for (let k = 0; k < 8; k++) {
+      const a0 = (k / 8) * TAU + 0.2 + Math.sin(k * 2.1) * 0.15, len = r * (0.75 + 0.15 * Math.sin(k * 1.7));
+      for (let s2 = 0; s2 <= 1; s2 += 0.02) {
+        const wav = Math.sin(T * (k % 2 ? 1 : -1) + s2 * 5 + k) * 0.35 * s2, a = a0 + wav;
+        const dd = r * 0.62 * breath + s2 * len, px = c + Math.cos(a) * dd, py = c + Math.sin(a) * dd, w = r * 0.13 * (1 - s2 * 0.88);
+        const wi = Math.ceil(w);
+        for (let yy = -wi; yy <= wi; yy++) for (let xx = -wi; xx <= wi; xx++) {
+          const q = (xx * xx + yy * yy) / (w * w); if (q > 1) continue;
+          const ix = Math.round(px + xx), iy = Math.round(py + yy); if (ix < 0 || iy < 0 || ix >= sz || iy >= sz) continue;
+          const hh = Math.sqrt(1 - q) * w * 0.9 + (1 - s2) * 1.2;
+          if (hh > H[iy * sz + ix]) { H[iy * sz + ix] = hh; M[iy * sz + ix] = 2 + (((s2 * 50) | 0) % 5 === 0 && q < 0.25 ? 1 : 0); }   // 3 = 빨판
+        }
+      }
+    }
+    // 몸: 울퉁불퉁한 덩어리 (가장자리가 숨 쉬며 출렁임) + 주름진 피부
+    for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+      const dx = x - c, dy = y - c, a = Math.atan2(dy, dx), dist = Math.hypot(dx, dy);
+      const edge = r * breath * (0.78 + 0.09 * (vnoise(Math.cos(a) * 2 + 5, Math.sin(a) * 2 + 5, 301) - 0.5) * 2 + 0.03 * Math.sin(a * 3 + T * 2));
+      if (dist > edge) continue;
+      const q = dist / edge, wr = vnoise(x / 4 + Math.sin(T) * 0.3, y / 4, 303) * 0.5 + vnoise(x / 9, y / 9, 305) * 0.5;
+      const hh = Math.sqrt(1 - q * q) * r * 0.55 + (wr - 0.5) * 3.2 + 3;
+      if (hh > H[y * sz + x]) { H[y * sz + x] = hh; M[y * sz + x] = 1; }
+    }
+    const ink = u32('#000000');
+    for (let y = 1; y < sz - 1; y++) for (let x = 1; x < sz - 1; x++) {
+      const i = y * sz + x, m = M[i];
+      if (!m) { if (M[i - 1] || M[i + 1] || M[i - sz] || M[i + sz]) d[i] = ink; continue; }
+      const nx = (H[i - 1] - H[i + 1]) * 0.5, ny = (H[i - sz] - H[i + sz]) * 0.5, nl = Math.hypot(nx, ny, 1.4);
+      const dot = (nx * Lx + ny * Ly) / nl, lit = dot;   // 왼쪽 위에서 오는 빛 (옆으로 기운 정도)
+      const dx = x - c, dy = y - c, q = Math.hypot(dx, dy) / r;
+      const ht = Math.min(1, H[i] / (r * 0.55 + 3));                                   // 높은 곳(몸 가운데)은 밝고 낮은 곳(가장자리·틈)은 어두움
+      const mot = vnoise(x / 5, y / 5, 313), ridge = Math.abs(vnoise(x / 3, y / 3 + T * 0.15, 315) - 0.5);   // 얼룩과 주름 골
+      let lv = Math.max(0, Math.min(1, 0.08 + ht * 0.42 + dot * 0.75 - (mot > 0.66 ? 0.12 : 0) - (ridge < 0.05 ? 0.14 : 0)));
+      let col = SKIN[Math.max(0, Math.min(5, Math.floor(lv * 5.5)))];
+      if (m === 1) {
+        // 핏줄: 가운데서 뻗어 나가는 굵은 혈관. 맥박이 가운데서 바깥으로 퍼지며 빛남
+        const vn = Math.abs(vnoise(x / 7, y / 7, 307) - 0.5) + Math.abs(vnoise(x / 3.5, y / 3.5, 309) - 0.5) * 0.35;
+        const pulse = Math.max(0, Math.sin(T * 2 - q * 7));
+        if (vn < 0.035 && q > 0.25) col = lerpC(VEIN_D, VEIN, Math.pow(pulse, 2) * 0.85);
+        else if (vn < 0.06 && q > 0.25) col = lerpC(col, VEIN_D, 0.5);
+        // 얇은 피부 아래 비치는 살빛 (가장자리)
+        if (q > 0.62 && q < 0.8) col = lerpC(col, FLESH, 0.18);
+        // 몸의 작은 눈들 (깜빡임): 노란 홍채 + 검은 동공
+        for (let e = 0; e < 5; e++) {
+          const ea = (e / 5) * TAU + 0.6, ed = r * 0.5, ex = c + Math.cos(ea) * ed, ey = c + Math.sin(ea) * ed, er = r * 0.07;
+          const open = Math.sin(T + e * 1.9) > -0.8 ? 1 : 0.2, ddx = x - ex, ddy = (y - ey) / open, dd2 = Math.hypot(ddx, ddy);
+          if (dd2 < er + 1) col = dd2 < er * 0.4 ? C3('#040203') : dd2 < er * 0.85 ? (rage ? C3('#c84a1a') : C3('#a8a032')) : SKIN[0];
+        }
+      } else {
+        // 촉수: 마디 결 + 빨판
+        if (m === 3) col = lerpC(SKIN[1], FLESH, 0.4 + lv * 0.3);
+      }
+      // 젖은 피부의 반짝임
+      if (dot > 0.42 && ht > 0.35 && hash2(x, y + fi * 7, 311) > 0.6) col = lerpC(col, C3('#e8e4f0'), 0.45);
+      d[i] = ((255 << 24) | (Math.round(col[2]) << 16) | (Math.round(col[1]) << 8) | Math.round(col[0])) >>> 0;
+    }
+    cx2.putImageData(img, 0, 0);
+    return (sp.bossF[key] = cv);
+  }
   function missileGrid(mini, ramp, tipRamp) {
     if (mini) {   // 유도탄 포드: 가늘고 짧은 소형 다트, 청록 탄두
       const g = grid(3, 7);
@@ -3635,7 +3709,7 @@ window.PXSTYLE = {
     ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) - 1); ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) + 1);
     ctx.globalAlpha = 1;
   }
-  function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
+  function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = e.type === 'boss' ? 0.12 : 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }   // 보스는 계속 맞으므로 번쩍임을 약하게 (살빛이 하얗게 바래지 않게)
 
   function splats() {   // 녹색 피 얼룩: 20초에 걸쳐 옅어짐
     for (let i = SPLAT.length - 1; i >= 0; i--) {
@@ -3837,7 +3911,7 @@ window.PXSTYLE = {
     }
   }
   function airCv(e) {
-    if (e.type === 'boss') return (e.hp < e.maxHp * 0.5 ? sp.bossRage : sp.boss)[Math.min(2, Math.floor((Math.sin(now * 3) * 0.5 + 0.5) * 3))];
+    if (e.type === 'boss') return bossFrame(sp.rB, e.hp < e.maxHp * 0.5, Math.floor(now * 7) % BOSS_FR);
     return rot(e.type === 'swarm' ? sp.swarm : sp.shooter, e.a + Math.PI / 2, ROT);
   }
   // 그림자: 같은 모양을 오른쪽 아래로 밀어 어둡게. k 가 클수록 높이 떠 있음 (지상 객체는 작게)
@@ -3862,11 +3936,25 @@ window.PXSTYLE = {
     for (const [e, cv, x, y] of list) {
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
-        const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB;
-        const ex = x + Math.round(Math.cos(a) * r * 0.13), ey = y + Math.round(Math.sin(a) * r * 0.13);
-        disc(ex, ey, Math.max(1, Math.round(r * 0.11)), P.K);
-        rect(ex - 1, ey - 1, 1, 1, P.W);
-        glow(ex + 0.5, ey + 0.5, r * 0.5, e.hp < e.maxHp * 0.5 ? '#ff3d3d' : '#b6ff4a', 0.4 + 0.2 * Math.sin(now * 4));
+        // 큰 눈: 핏발 선 흰자, 플레이어를 따라 도는 홍채, 세로로 찢어진 동공, 젖은 반짝임. 가끔 눈꺼풀이 감김
+        const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB, rage = e.hp < e.maxHp * 0.5;
+        const blink = (now % 4.3) < 0.14, er = Math.max(3, Math.round(r * 0.24)), eh = blink ? 1 : Math.round(er * 0.72);
+        ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.ellipse(x + 0.5, y + 0.5, er + 1, eh + 1, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = rage ? '#e8b0a0' : '#d8d0b0'; ctx.beginPath(); ctx.ellipse(x + 0.5, y + 0.5, er, eh, 0, 0, TAU); ctx.fill();
+        if (!blink) {
+          ctx.save(); ctx.beginPath(); ctx.ellipse(x + 0.5, y + 0.5, er, eh, 0, 0, TAU); ctx.clip();
+          for (let i = 0; i < 6; i++) { const va = i * 1.05 + 0.3; line(Math.round(x + Math.cos(va) * er), Math.round(y + Math.sin(va) * eh), Math.round(x + Math.cos(va) * er * 0.55), Math.round(y + Math.sin(va) * eh * 0.55), '#a8343a', 1); }   // 핏발
+          const ir = Math.max(2, Math.round(er * 0.55)), ix = x + Math.round(Math.cos(a) * er * 0.38), iy = y + Math.round(Math.sin(a) * eh * 0.38);
+          disc(ix, iy, ir, rage ? '#8a1414' : '#3a6a16'); disc(ix, iy, Math.max(1, ir - 1), rage ? '#d83a1a' : '#7ab82a');
+          rect(ix, iy - ir + 1, 1, ir * 2 - 1, '#050203');   // 세로 동공
+          ctx.restore();
+          rect(x - Math.round(er * 0.4), y - Math.round(eh * 0.5), 2, 1, '#ffffff');   // 젖은 반짝임
+        }
+        glow(x + 0.5, y + 0.5, r * 0.45, rage ? '#ff3d3d' : '#b6ff4a', 0.18 + 0.08 * Math.sin(now * 4));
+        if (e.flash > 0 && G.state === 'playing' && Math.random() < 0.35) {   // 맞은 쪽 살갗에서 녹색 피가 튐
+          const ba = a + rnd(-0.9, 0.9), br = e.r * 0.7;
+          bloodSpurt(e.x + Math.cos(ba) * br, e.y + Math.sin(ba) * br, ba, 4, 110, 0.7);
+        }
       } else if (e.type === 'shooter') { hpBar(e, x, y, Math.round(26 / S)); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
       else glow(x + 0.5, y + 0.5, 3, '#b6ff4a', 0.18);
       if (e.flash > 0) glow(x + 0.5, y + 0.5, (e.r + 8) / S, '#ffffff', 0.5);
@@ -4202,6 +4290,7 @@ window.PXSTYLE = {
   function boomParts(f) {
     if (PT.length > 1400) return;
     if (GROUND_DEB[f.deb]) return groundParts(f);
+    if (f.deb === 'boss') for (let i = 0; i < 5; i++) bloodSpurt(f.x, f.y, rnd(0, TAU), 10, f.r * 1.6, 1.4);   // 모체는 터질 때 녹색 피를 쏟음
     const R = f.r, D = DEB[f.deb] || DEB.def, bvx = (f.dvx || 0) * 0.4, bvy = (f.dvy || 0) * 0.4;
     const nF = Math.min(40, 8 + Math.floor(R / 3));
     for (let i = 0; i < nF; i++) {   // 불덩이: 바깥으로 퍼지며 식음 (흰 노랑 → 주황 → 검붉음 → 연기)
@@ -4510,6 +4599,9 @@ window.PXSTYLE = {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
     if (lg) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, lightCv.width, lightCv.height); lg.globalCompositeOperation = 'lighter'; }
     if (c.canvas.id === 'game') { const cur = G.state === 'playing' && G.player ? 'none' : 'default'; if (c.canvas.style.cursor !== cur) c.canvas.style.cursor = cur; }   // 마우스 커서는 일시정지 때만
+    if (G.bossQueued && (!sp.bossF || Object.keys(sp.bossF).length < BOSS_FR * 2)) {   // 모체가 깨어나기 전 3초 동안 그림을 한 장씩 미리 그려 둠 (등장 순간 끊김 방지)
+      for (let n = 0; n < BOSS_FR * 2; n++) { const rg = n >= BOSS_FR; if (!sp.bossF || !sp.bossF[(rg ? 'r' : 'n') + (n % BOSS_FR)]) { bossFrame(sp.rB, rg, n % BOSS_FR); break; } }
+    }
     if (!G.player) return;
     const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
