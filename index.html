@@ -719,9 +719,11 @@ window.CFG = {
   }
 
   // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
-  function hurt(d) {
+  function hurt(d, kind, sx, sy) {
     const p = G.player;
     if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing') return false;
+    p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1 };
+    if (kind === 'missile') G.shake = Math.max(G.shake, 10);
     if (G.test && G.test.god) { p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true; }   // 맞은 표시만
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
     p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
@@ -1056,7 +1058,7 @@ window.CFG = {
     const d = C.enemy.boss, p = G.player;
     orbitMove(e, d, dt, dist, ang);
     if (e.touchT > 0) e.touchT -= dt;
-    if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch)) e.touchT = 0.6; }
+    if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch, 'touch', e.x, e.y)) e.touchT = 0.6; }
     e.t -= dt;
     if (e.t > 0) return;
     const rage = e.hp < e.maxHp * 0.5;
@@ -1109,7 +1111,7 @@ window.CFG = {
           e.a = U.turnToward(e.a, ang + Math.sin(e.ph) * 0.35, d.turn * dt);
           e.x += Math.cos(e.a) * d.speed * dt;
           e.y += Math.sin(e.a) * d.speed * dt;
-          if (dist < e.r + C.player.hitR + 3 && hurt(d.touch)) kill(e);
+          if (dist < e.r + C.player.hitR + 3 && hurt(d.touch, 'touch', e.x, e.y)) kill(e);
           break;
         }
         case 'shooter': {
@@ -1221,7 +1223,7 @@ window.CFG = {
         if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect();
       } else {
         const rr = b.r + P.hitR;
-        if (d2 < rr * rr && hurt(b.dmg)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
+        if (d2 < rr * rr && hurt(b.dmg, 'bullet', b.x, b.y)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
       }
       // 스침: 맞지 않고 가까이 지나간 탄은 한 발에 한 번 EMP 게이지를 채움
       if (!b.grazed && d2 < C.emp.grazeR * C.emp.grazeR) { b.grazed = true; G.grazeGain(C.emp.graze, b.x, b.y); }
@@ -1256,7 +1258,7 @@ window.CFG = {
           // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
           loseLock(m);
           perfect();
-        } else if (dist < 20 && hurt(m.dmg)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
+        } else if (dist < 20 && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
       }
     }
   }
@@ -1641,7 +1643,7 @@ window.CFG = {
     shield: { gap: 0.08, play() { tone('sawtooth', 1300, 380, 0.14, 0.12); noise('highpass', 3000, 1500, 0.1, 0.08); } },
     death: { gap: 0.5, play() { blast(2.2); blast(1.4); tone('sawtooth', 300, 30, 1.2, 0.2); } },
     overheat: { gap: 0.4, play() { tone('square', 330, 330, 0.08, 0.1); tone('square', 330, 330, 0.08, 0.1, 0.12); } },
-    pick: { gap: 0.03, play() { const f = vary(1500, 0.1); os({ type: 'sine', f0: f, f1: f * 1.5, dur: 0.07, vol: 0.09, att: 0.002, rv: 0.2 }); os({ type: 'triangle', f0: f * 2, f1: f * 2.6, dur: 0.05, vol: 0.04, delay: 0.025, rv: 0.2 }); } },
+    pick: { gap: 0.03, play() { const f = vary(1500, 0.1); os({ type: 'sine', f0: f, f1: f * 1.5, dur: 0.09, vol: 0.2, att: 0.002, rv: 0.25 }); os({ type: 'triangle', f0: f * 2, f1: f * 2.6, dur: 0.06, vol: 0.09, delay: 0.025, rv: 0.25 }); os({ type: 'sine', f0: f * 0.5, f1: f * 0.75, dur: 0.05, vol: 0.08, att: 0.001 }); } },
     // 적
     eshot: { gap: 0.07, play() { os({ type: 'sine', f0: vary(560, 0.1), f1: 260, dur: 0.09, vol: 0.08 }); nz({ type: 'bandpass', f0: 1400, f1: 600, dur: 0.06, vol: 0.06, q: 1.5 }); } },
     elaunch: { gap: 0.15, play() { tone('sawtooth', 260, 900, 0.3, 0.08); noise('bandpass', 400, 1500, 0.3, 0.12, 0, 1.2); } },
@@ -3732,9 +3734,44 @@ window.PXSTYLE = {
       glow(nx + 0.5, ny + 0.5, 3 + 7 * k, col, 0.5 + 0.5 * k * (0.85 + 0.15 * Math.sin(now * 40)));
     }
   }
+  // ---------------------------------------------------------------- 피격 연출: 기체 흔들림, 붉은 번쩍임, 불꽃·연기
+  let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0;
+  const HIT = { missile: { dur: 0.55, amp: 3.2, push: 3, flash: 0.32, smoke: 1.4 }, touch: { dur: 0.4, amp: 2.2, push: 2, flash: 0.24, smoke: 0.6 }, bullet: { dur: 0.2, amp: 1, push: 1, flash: 0.12, smoke: 0 } };
+  function hitKick(p) {
+    const h = p.hitFx;
+    if (h && h.id !== hitId) {   // 새로 맞음: 맞은 자리에서 불꽃이 튐
+      hitId = h.id; hitAt = now; hitK = h.k; hitA = h.a;
+      const c = HIT[hitK] || HIT.touch, ix = p.x - Math.cos(hitA) * 8, iy = p.y - Math.sin(hitA) * 8, big = hitK !== 'bullet';
+      if (PT.length < 1400) {
+        for (let i = 0; i < (big ? 18 : 7); i++) { const a = hitA + Math.PI + rnd(-1.3, 1.3), v = rnd(140, big ? 420 : 280); PT.push({ k: 'spark', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, big ? 0.4 : 0.25), drag: 3.5, dl: 0 }); }
+        if (big) {
+          for (let i = 0; i < 12; i++) { const a = rnd(0, TAU), v = rnd(20, 90); PT.push({ k: 'fire', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.2, 0.45), r: rnd(2.5, 5), drag: 4, dl: rnd(0, 0.04) }); }
+          for (let i = 0; i < 5; i++) { const a = hitA + Math.PI + rnd(-1, 1), v = rnd(80, 220); PT.push({ k: 'shard', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.5, 1), drag: 1.8, dl: 0, ang: rnd(0, TAU), spin: rnd(-14, 14), sz: 2, hot: Math.random() < 0.5, c: (DEB.player || DEB.def).c, st: 0 }); }
+        } else for (let i = 0; i < 2; i++) PT.push({ k: 'fire', x: ix, y: iy, vx: rnd(-30, 30), vy: rnd(-30, 30), t: 0, T: rnd(0.08, 0.12), r: rnd(1.2, 1.8), drag: 4, dl: 0 });
+      }
+      smokeT = c.smoke;
+    }
+    const c = HIT[hitK] || HIT.touch, ht = now - hitAt, o = { ox: 0, oy: 0, tint: null, glow: 0, a: hitA };
+    if (smokeT > 0 && G.state === 'playing') {   // 미사일에 맞은 뒤: 기체에서 잠깐 연기가 샘
+      smokeT -= 1 / 60;
+      if (PT.length < 1400 && Math.random() < 0.45) PT.push({ k: 'smoke', x: p.x + rnd(-4, 4), y: p.y + rnd(-4, 4), vx: rnd(-10, 10) + 6, vy: rnd(-10, 10) + 2, t: 0, T: rnd(0.5, 1), r: rnd(3, 5) * (0.5 + smokeT / c.smoke * 0.5), drag: 2, dl: 0 });
+    }
+    if (ht < c.dur) {
+      const k = 1 - ht / c.dur, dk = k * k, w = Math.sin(ht * 70);
+      const px = Math.cos(hitA), py = Math.sin(hitA);   // 맞은 반대쪽으로 밀리며 좌우로 떨림
+      o.ox = Math.round(px * c.push * dk + -py * w * c.amp * dk); o.oy = Math.round(py * c.push * dk + px * w * c.amp * dk);
+      if (ht < c.flash) { o.tint = Math.floor(ht * 30) & 1 ? '#ffffff' : '#ff3b30'; o.ta = (hitK === 'bullet' ? 0.4 : 0.7) * (1 - ht / c.flash * 0.5); }
+      if (hitK !== 'bullet') o.glow = Math.max(0, 1 - ht / 0.3);
+    }
+    return o;
+  }
   function player() {
     // 기체 화면 위치는 카메라 기준 상대 위치를 한 번에 반올림 (X() 처럼 기체·카메라를 따로 반올림하면 날 때 한 점씩 앞뒤로 흔들림)
-    const p = G.player, P = C.player, x = (bw >> 1) + Math.round((p.x - G.cam.x) / S) - shx, y = (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy, ca = Math.cos(p.a), sa = Math.sin(p.a);
+    const p = G.player, P = C.player, hk = hitKick(p);
+    let x = (bw >> 1) + Math.round((p.x - G.cam.x) / S) - shx;
+    let y = (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;
+    x += hk.ox; y += hk.oy;
+    const ca = Math.cos(p.a), sa = Math.sin(p.a);
     // 롤 각도: 회피 기동이면 기수 축으로 한 바퀴(움직이는 쪽으로), 선회 중이면 도는 쪽으로 기울임
     const tNow = performance.now() / 1000, dt = Math.min(0.1, Math.max(0.001, tNow - bankT)); bankT = tNow;
     // 선회 기울기는 게임의 선회 입력(turnDir · turnPow)으로 정함. 프레임마다 방향 차이로 재면 계산 주기와 그리기 주기가 어긋나 값이 출렁여 기체가 떨림
@@ -3818,7 +3855,9 @@ window.PXSTYLE = {
       jet(at(sd * (geo.noseR + 1.5) * K, geo.noseF * 0.6 * K), ox2, oy2, L * 0.8, 1.6, RCS, true);
     }
     if (st.rim.a > 0) rim(cv, x, y, st.rim.ally, st.rim.a);
-    blit(p.flash > 0 ? tint(cv, '#ffffff') : cv, x, y);
+    blit(cv, x, y);
+    if (hk.tint) { ctx.globalAlpha = hk.ta; blit(tint(cv, hk.tint), x, y); ctx.globalAlpha = 1; }   // 맞은 순간: 붉은·흰 번쩍임을 반투명으로 덮음
+    if (hk.glow > 0) glow(x + 0.5 - Math.cos(hk.a) * 4, y + 0.5 - Math.sin(hk.a) * 4, 10 + 8 * hk.glow, '#ff8a3c', 0.6 * hk.glow);
     // 등의 자동 포탑: 가까운 공중 적을 향해 따로 돎
     if (m.turret > 0 && f === 1) {
       let ta = p.a, best = C.parts.turret.range * C.parts.turret.range;
