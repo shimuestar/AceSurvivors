@@ -3541,7 +3541,45 @@ window.PXSTYLE = {
       if (bt.lock) brackets(x, y, Math.round((bt.lock.r + 10) / S), col);
       ctx.globalAlpha = 1;
     }
-    for (const g of G.gems) if (vis(g.x, g.y, 12)) { blit(sp.gem, X(g.x), Y(g.y)); glow(fX(g.x), fY(g.y), 4.5, '#5ef2c8', 0.35 + 0.2 * Math.sin(now * 5 + g.x)); }
+  }
+  // 자원 결정: 위에서 내려다본 육각 결정 (가운데 꼭짓점에서 6면이 비탈져 내려감). 면마다 빛(왼쪽 위) 받는 정도가 달라
+  // 돌면 반짝이며 빛이 돌아감. 12장을 미리 만들어 둠
+  const GEM_FR = 12;
+  function gemFrames() {
+    if (sp.gemFr) return sp.gemFr;
+    const R = 4.6, sz = 11, c0 = 5, PAL = st.gemPal || ['#04140f', '#13705c', '#2fc79c', '#7dffd6', '#ffffff'];
+    const L = [-0.45, -0.6, 0.66], ln = Math.hypot(L[0], L[1], L[2]), Lx = L[0] / ln, Ly = L[1] / ln, Lz = L[2] / ln;
+    const fr = [];
+    for (let f = 0; f < GEM_FR; f++) {
+      const rotA = (f / GEM_FR) * (Math.PI / 3), cv = mkCanvas(sz, sz), c = cv.getContext('2d'), img = c.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
+      const inside = (x, y) => { const dx = x + 0.5 - c0 - 0.5, dy = y + 0.5 - c0 - 0.5; const a = Math.atan2(dy, dx) - rotA, seg = Math.PI / 3; const am = ((a % seg) + seg) % seg - seg / 2; return Math.hypot(dx, dy) * Math.cos(am) <= R * Math.cos(Math.PI / 6); };
+      for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+        if (!inside(x, y)) { if (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1)) d[y * sz + x] = u32(PAL[0]); continue; }
+        const dx = x - c0, dy = y - c0, rr = Math.hypot(dx, dy);
+        let q;
+        if (rr < 0.8) q = 4;   // 꼭짓점 반짝임
+        else {
+          const seg = Math.PI / 3, fi = Math.floor((Math.atan2(dy, dx) - rotA + seg * 6) / seg) % 6, fa = rotA + (fi + 0.5) * seg;
+          const nx = Math.cos(fa) * 0.62, ny = Math.sin(fa) * 0.62, nz = 0.78, b = nx * Lx + ny * Ly + nz * Lz;
+          q = b > 0.8 ? 3 : b > 0.45 ? 2 : 1;
+          if (q === 3 && rr < 2.2) q = 4;   // 빛 받는 면의 꼭짓점 쪽은 하얗게 반짝임
+        }
+        d[y * sz + x] = u32(PAL[q]);
+      }
+      c.putImageData(img, 0, 0); fr.push(cv);
+    }
+    return (sp.gemFr = fr);
+  }
+  // 자원: 하늘에 둥둥 떠 위아래로 천천히 흔들리며 돎. 땅에는 작고 옅은 그림자
+  function gems() {
+    const fr = gemFrames();
+    for (const g of G.gems) {
+      if (!vis(g.x, g.y, 14)) continue;
+      const ph = (g.x * 0.013 + g.y * 0.017) % TAU, bob = Math.sin(now * 2.6 + ph), x = X(g.x), y = Y(g.y) - 2 + Math.round(bob * 1.5);
+      ctx.globalAlpha = 0.3 - bob * 0.05; disc(X(g.x) + 4, Y(g.y) + 5, 2, st.shadow.col); ctx.globalAlpha = 1;   // 떠 있는 높이만큼 떨어진 그림자
+      blit(fr[Math.floor(now * 9 + ph * 3) % GEM_FR], x, y);
+      glow(fX(g.x), fY(g.y) - 2 + bob * 1.5, 6, '#5ef2c8', 0.45 + 0.2 * Math.sin(now * 5 + ph));
+    }
   }
   function airCv(e) {
     if (e.type === 'boss') return (e.hp < e.maxHp * 0.5 ? sp.bossRage : sp.boss)[Math.min(2, Math.floor((Math.sin(now * 3) * 0.5 + 0.5) * 3))];
@@ -4078,7 +4116,7 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    terrain(); ground(); fog(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
+    terrain(); ground(); fog(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     shots(); fx();
     if (G.state !== 'title' && G.state !== 'loadout') hud();
