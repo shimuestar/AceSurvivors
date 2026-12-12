@@ -2735,13 +2735,23 @@ window.PXSTYLE = {
     }
     return g;
   }
+  // 포탑: 하늘(플레이어)을 향해 포신을 치켜든 모습. 위에서 보면 포신이 짧게 줄어 보이고(원근),
+  // 카메라 쪽으로 다가오는 포구 끝이 굵어지며, 포구 안 구멍(발광)이 들여다보임
   function turretHeadGrid(len) {
-    const h = len * 2 + 3, g = grid(9, h), c = h / 2, AL = ST.alien, BN = ST.bone, GW = ST.glow;
-    poly(g, [[3, c - len], [6, c - len], [6, c], [3, c]], cyl(BN, 4.5, 1.6));                    // 포신 (뼈)
-    seg(g, 3, c - len * 0.55, 6, c - len * 0.55, onto(g, BN[0]));                                 // 포신 마디
-    seg(g, 3.4, c - len + 0.2, 5.6, c - len + 0.2, GW[3]);                                        // 포구 발광
-    ell(g, 4.5, c, 3.6, 3.6, sphere(AL.slice(1), 4.5, c, 3.6));                                   // 포탑 몸
-    paint(g, 4, c - 0.5, GW[2]); paint(g, 3, c - 1.5, GW[4]);
+    const L = Math.max(5, Math.round(len * 1.05)), h = L * 2 + 9, w = 13, g = grid(w, h), c = h / 2 + 2, cx = w / 2, AL = ST.alien, BN = ST.bone, GW = ST.glow;
+    const y1 = c - L;                                                                              // 포구 쪽 끝
+    poly(g, [[cx - 1.5, c], [cx + 1.5, c], [cx + 2.4, y1 + 1.5], [cx - 2.4, y1 + 1.5]], (x, y) => {   // 포신: 끝으로 갈수록 굵고 밝음 (하늘로 솟아 카메라에 가까워짐)
+      const t = Math.max(0, Math.min(1, (c - y - 0.5) / L)), hw = 1.5 + 0.9 * t;
+      return pick(BN, (0.35 + 0.6 * t) - Math.pow(Math.min(1, Math.abs(x + 0.5 - cx) / hw), 1.6) * 0.7);
+    });
+    seg(g, cx - 1.8, c - L * 0.5, cx + 1.8, c - L * 0.5, onto(g, BN[0]));                         // 포신 마디
+    ell(g, cx, y1 + 0.8, 3.4, 2.5, BN[0]);                                                        // 포구 테 바깥 그늘
+    ell(g, cx - 0.2, y1 + 0.5, 3.1, 2.2, BN[3]);                                                  // 포구 테 (가까워 크게 보임, 빛 받는 윗면)
+    ell(g, cx, y1 + 0.8, 2.1, 1.4, '#08030e');                                                    // 포구 구멍: 위에서 포신 안이 들여다보임
+    ell(g, cx, y1 + 0.9, 1, 0.7, GW[2]);                                                          // 구멍 깊은 곳의 발광
+    paint(g, Math.floor(cx), Math.floor(y1 + 0.9), GW[4]);
+    ell(g, cx, c + 0.5, 3.2, 3.2, sphere(AL.slice(1), cx, c + 0.5, 3.2));                         // 포탑 몸
+    paint(g, Math.floor(cx) - 1, c - 0.5, GW[3]);
     return g;
   }
   function samGrid(r, armed) {
@@ -3158,6 +3168,7 @@ window.PXSTYLE = {
     const a = hash2(xa, ya, seed), b = hash2(xb, ya, seed), c = hash2(xa, yb, seed), d = hash2(xb, yb, seed);
     return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
   }
+  const BLG = [C3('#24122a'), C3('#4e2a52')], BLT = ['#12061c', '#2a0e3e', '#46185e', '#682a86', '#8e48aa'].map(C3), BLS = [C3('#140a24'), C3('#34204a'), C3('#6fc84a')], BLV = C3('#8a2ec4');
   function chunk(rt, cx0, cy0) {
     const NC = Math.round(C.world.size / rt.st.S / N), cx = ((cx0 % NC) + NC) % NC, cy = ((cy0 % NC) + NC) % NC;
     const key = cx + ',' + cy;
@@ -3179,6 +3190,8 @@ window.PXSTYLE = {
     const sc = new Map(), sh = (hex, t) => { const k2 = hex + t; let v = sc.get(k2); if (v === undefined) { v = u32(t > 0 ? mix(hex, '#ffffff', t) : mix(hex, '#06140a', -t)); sc.set(k2, v); } return v; };
     const BC = T.bands.map(u32), oob = T.oob.map(u32), bord = u32(T.border), foam = u32(T.foam), foam2 = u32(T.foam2), glint = u32(T.glint), deep = u32(T.deep), wet = u32(T.wet);
     const RK = T.rock.map(u32), FR = T.forest.map(u32);
+    const BL = [];   // 이 조각에 닿는 둥지 군락 (오염 범위)
+    if (G.creeps) { const ccx = (cx + 0.5) * N * S, ccy = (cy + 0.5) * N * S; for (const q of G.creeps) { let dx = ccx - q.x, dy = ccy - q.y; dx -= Math.round(dx / size) * size; dy -= Math.round(dy / size) * size; if (Math.hypot(dx, dy) < q.r * 1.9 + N * S) BL.push(q); } }
     // 나무 자리: 칸마다 한 번만 계산 (밑동 자리의 숲 밀도와 땅 높이로 나무가 설지 정함)
     const trees = new Map();
     function tree(vx, vy) {
@@ -3202,7 +3215,7 @@ window.PXSTYLE = {
       const h = hAt(i, j);
       // 언덕 음영: 이웃 높이 차로 빛(왼쪽 위)을 받는 정도를 연속으로
       const sx = hAt(i + 1, j) - hAt(i - 1, j), sy = hAt(i, j + 1) - hAt(i, j - 1);
-      let r, g, b;
+      let r, g, b, onTreeG = 0;
       if (h < W.LAND) {
         // 바다: 깊이에 따라 부드럽게 이어지는 색 + 큰 물결 얼룩 + 반짝임 + 해안 거품
         const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = Math.min(1, Math.floor(t * t * (3 - 2 * t) * 7 + BAY16[(gy & 3) * 4 + (gx & 3)]) / 7);   // 깊이 8단계, 경계는 점을 섞어 부드럽게
@@ -3258,7 +3271,7 @@ window.PXSTYLE = {
               else if (Math.abs(dx) < 1.1 && gy + 0.5 > ccy + r * 0.6 && gy + 0.5 < by + 1.2) { if (by > topY) { topY = by; hit = 2; hdx = dx; } }
               if (Math.hypot(gx + 0.5 - bx - 2.2, (gy + 0.5 - by - 0.3) * 1.7) < r * 0.95) inShadow = true;
             }
-            onTree = hit;
+            onTree = hit; onTreeG = hit;
             if (hit === 1) {
               const leaf = Math.sin(hdx * 5.2 + hr * 9) * Math.sin(hdy * 5.2 + hr * 5) * 0.22 + (hash2(gx, gy, 229) - 0.5) * 0.08;   // 잎 뭉치
               const lf = 0.48 - (hdx + hdy) * 0.62 + (1 - hdd) * 0.12 + leaf;
@@ -3333,6 +3346,32 @@ window.PXSTYLE = {
       // 하늘에서 내려다본 거리감: 채도·밝기를 낮추고 옅은 푸른 대기를 섞음
       { const lu = r * 0.3 + g * 0.55 + b * 0.15; r = (lu + (r - lu) * GRADE.sat) * GRADE.val; g = (lu + (g - lu) * GRADE.sat) * GRADE.val; b = (lu + (b - lu) * GRADE.sat) * GRADE.val;
         r += (GRADE.haze[0] - r) * GRADE.hz; g += (GRADE.haze[1] - g) * GRADE.hz; b += (GRADE.haze[2] - b) * GRADE.hz; r |= 0; g |= 0; b |= 0; }
+      // 둥지 오염: 군락 둘레의 땅·나무·바다가 보랏빛으로 병듦. 경계는 점을 섞어 번지게
+      if (BL.length) {
+        let bl = 0, vein = 0;
+        for (const q of BL) {
+          let dx = wx - q.x, dy = wy - q.y; dx -= Math.round(dx / size) * size; dy -= Math.round(dy / size) * size;
+          const dd = Math.hypot(dx, dy) / q.r; if (dd > 1.9) continue;
+          const nb = tnoise(gx, gy, 14, 171) * 0.5 + tnoise(gx, gy, 5, 173) * 0.18;
+          const b0 = Math.max(0, Math.min(1, (1.75 - dd + (nb - 0.34) * 0.7) / 0.85));
+          if (b0 > bl) bl = b0;
+          if (dd < 1.55 && dd > 0.6) { const a = Math.atan2(dy, dx), vv = Math.abs(Math.sin(a * 9 + tnoise(gx, gy, 18, 175) * 7 + dd * 4)); if (vv < 0.07 * (1.6 - dd)) vein = Math.max(vein, 1 - (dd - 0.6) / 0.95); }
+        }
+        if (bl > 0) {
+          const q = Math.min(1, Math.floor(bl * 4 + BAY16[(gy & 3) * 4 + (gx & 3)]) / 4);   // 4단계 + 점 섞기
+          if (q > 0) {
+            const lu = (r * 0.3 + g * 0.55 + b * 0.15) / 170;
+            let tc;
+            if (h < W.LAND) tc = lerpC(BLS[0], BLS[1], Math.min(1, lu * 2.2)), (hash2(gx >> 1, gy, 177) < 0.012 * q && (tc = BLS[2]));   // 바다: 탁한 보랏빛 물, 기름띠·떠다니는 고름
+            else if (onTreeG) tc = BLT[Math.max(0, Math.min(4, Math.floor(lu * 7.5)))];        // 나무: 잎이 보랏빛으로 물듦
+            else tc = lerpC(BLG[0], BLG[1], Math.min(1, lu * 1.9));                            // 땅: 병든 흙빛
+            const k2 = q * (h < W.LAND ? 0.85 : 0.9);
+            r += (tc[0] - r) * k2; g += (tc[1] - g) * k2; b += (tc[2] - b) * k2;
+            if (vein > 0 && q >= 0.5 && h >= W.LAND && !onTreeG) { const vk = Math.min(1, vein * 1.4); r += (BLV[0] - r) * vk; g += (BLV[1] - g) * vk; b += (BLV[2] - b) * vk; }   // 땅으로 뻗어 나간 핏줄
+          }
+        }
+      }
+      r |= 0; g |= 0; b |= 0;
       col = ((255 << 24) | (Math.min(255, Math.max(0, b)) << 16) | (Math.min(255, Math.max(0, g)) << 8) | Math.min(255, Math.max(0, r))) >>> 0;
       d[j * N + i] = col;
     }
@@ -3717,6 +3756,8 @@ window.PXSTYLE = {
         shadow(sp.turret, x, y, 0.2);
         hitBlit(sp.turret, e, x, y);
         const head = rot(sp.turretHead, e.a + Math.PI / 2, ROT);   // 포탑은 받침과 따로 돎
+        { const L = sp.turretHead.height / 2 - 3, sx0 = x + 2, sy0 = y + 3, ex = x + Math.cos(e.a) * L + 2 + L * 0.5, ey = y + Math.sin(e.a) * L + 3 + L * 0.7;   // 치켜든 포신의 그림자: 땅에 길게 떨어짐
+          ctx.globalAlpha = st.shadow.alpha * 0.8; line(Math.round(sx0), Math.round(sy0), Math.round(ex), Math.round(ey), st.shadow.col, 2); ctx.globalAlpha = 1; }
         shadow(head, x, y, 0.28);
         hitBlit(head, e, x, y);
         if (e.flash > 0) { const L = (e.r + 6) / S; glow(x + 0.5 + Math.cos(e.a) * L, y + 0.5 + Math.sin(e.a) * L, 4, '#ffd27a', 0.8); }
@@ -4465,6 +4506,7 @@ window.PXSTYLE = {
   R.draw = function (c) {
     ctx = c; rt = RT; st = ST; sp = RT.sp; S = ST.S; bw = c.canvas.width; bh = c.canvas.height; now = performance.now() / 1000;
     if (RT.seed !== W.seed) { RT.chunks.clear(); RT.mm = null; RT.seed = W.seed; }   // 지형이 바뀌면 다시 그림
+    { const sg = G.creeps ? G.creeps.length + ':' + G.creeps.map((q) => { const Z = C.world.size; return ((((q.x % Z) + Z) % Z) | 0) + ',' + ((((q.y % Z) + Z) % Z) | 0); }).join(';') : ''; if (sg !== RT.blSig) { RT.blSig = sg; RT.chunks.clear(); } }   // 둥지 자리가 바뀌면 오염을 다시 그림
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
     if (lg) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, lightCv.width, lightCv.height); lg.globalCompositeOperation = 'lighter'; }
     if (c.canvas.id === 'game') { const cur = G.state === 'playing' && G.player ? 'none' : 'default'; if (c.canvas.style.cursor !== cur) c.canvas.style.cursor = cur; }   // 마우스 커서는 일시정지 때만
