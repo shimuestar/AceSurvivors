@@ -2242,7 +2242,7 @@ window.PXSTYLE = {
   // 지형: bands = 깊은 바다 → 얕은 바다(4) → 모래 → 풀(3) → 바위. 밝고 선명한 색, 땅에는 가는 등고선
   terr: {bands: ['#1d5aa6', '#2470c2', '#2f86d6', '#45a6e4', '#ead49a', '#86d43e', '#6cc232', '#58ab2a', '#9a958d'], dither: 0.006,
     deep: '#184c92', foam: '#ffffff', foam2: '#d8f0ff', glint: '#e6f6ff', wet: '#cdb57a',
-    contour: 0.0105,                        // 등고선 간격 (높이 단위)
+    contour: 0.021,                        // 등고선 간격 (높이 단위)
     grassLo: '#4e9a24', grassHi: '#9be04e', forest: ['#1f5a1c', '#2e7424', '#3f8f2c', '#5aa83a'],
     rock: ['#5e5a55', '#7d7871', '#a19c94', '#c4bfb6'],
     oob: ['#123a6e', '#164278'], border: '#ff5d5d'},
@@ -2551,8 +2551,8 @@ window.PXSTYLE = {
       let r = c[0], gg = c[1], b = c[2];
       if (kind !== 2) {
         // 부드러운 명암 + 하늘빛 반사(위를 향한 면) + 반사광
-        const lf = 0.3 + 1.05 * Math.max(0, nl) + 0.12 * Math.max(0, rz);
-        const sp = Math.min(0.9, Math.pow(nh, kind === 1 ? 24 : 14) * (kind === 1 ? 1.2 : 0.6));
+        const lf = Math.round((0.3 + 1.05 * Math.max(0, nl) + 0.12 * Math.max(0, rz)) * 6) / 6;   // 명암 단계 (도트 느낌)
+        const sp0 = Math.pow(nh, kind === 1 ? 24 : 14) * (kind === 1 ? 1.2 : 0.6), sp = sp0 > 0.5 ? 0.8 : sp0 > 0.18 ? 0.35 : 0;
         const cool = nl < 0 ? Math.min(1, -nl) * 0.25 : 0;   // 그늘은 푸른 기운
         r = r * lf * (1 - cool) + 18 * cool; gg = gg * lf * (1 - cool) + 26 * cool; b = b * lf * (1 - cool) + 60 * cool;
         r += (255 - r) * sp; gg += (255 - gg) * sp; b += (250 - b) * sp;
@@ -2874,12 +2874,12 @@ window.PXSTYLE = {
         if (dd >= edge) continue;
         const a = Math.atan2(dy, dx), vein = Math.abs(Math.sin(a * 6 + vnoise(x / 14, y / 14, 43) * 4 + dd * 3));
         // 부드럽게 이어지는 살덩이 색 + 빛나는 핏줄 + 가장자리는 두툼하게 솟은 느낌
-        const nn = vnoise(x / 6, y / 6, 47), base = lerpC(CRA, CRB, Math.max(0, Math.min(1, (nn - 0.35) * 2.2)));
+        const nn = vnoise(x / 6, y / 6, 47), base = nn > 0.62 ? CRB : nn > 0.45 ? lerpC(CRA, CRB, 0.5) : CRA;
         let cc = base;
         const vw = 0.07 + 0.05 * (1 - dd);
-        if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, Math.max(0, 1 - vein / (vw * 1.8)) * 0.85);
+        if (vein < vw * 1.8 && dd > 0.12) cc = lerpC(base, CRV, vein < vw ? 0.85 : 0.4);
         const e2 = (edge - dd) / 0.1;   // 0 = 가장자리
-        if (e2 < 1) { const lit = -(dx + dy) / (Math.hypot(dx, dy) + 0.01) * 0.5; cc = lerpC(cc, lit > 0 ? CRH : CRS, (1 - e2) * Math.abs(lit) + (e2 < 0.3 ? 0.4 * (1 - e2 / 0.3) : 0)); }
+        if (e2 < 1) { const lit = -(dx + dy) / (Math.hypot(dx, dy) + 0.01); cc = e2 < 0.3 ? lerpC(cc, CRS, 0.55) : lit > 0.3 ? lerpC(cc, CRH, 0.5) : lit < -0.3 ? lerpC(cc, CRS, 0.35) : cc; }
         d[y * sz + x] = ((255 << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
       }
       // 고름주머니 (3×3, 빛은 왼쪽 위)
@@ -2889,7 +2889,7 @@ window.PXSTYLE = {
         if (Math.hypot(px - r, py - r) / r > 0.72) continue;
         for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
           const q = Math.hypot(i + 0.6, j + 0.6) / 2.2; if (q > 1 || px + i < 0 || py + j < 0 || px + i >= sz || py + j >= sz) continue;
-          const cc = q < 0.35 ? CRP[2] : lerpC(CRP[1], CRP[0], (q - 0.35) / 0.65);
+          const cc = q < 0.35 ? CRP[2] : q < 0.7 ? CRP[1] : CRP[0];
           d[(py + j) * sz + px + i] = ((255 << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
         }
       }
@@ -2927,8 +2927,8 @@ window.PXSTYLE = {
       // 덩어리마다 부드러운 명암: 왼쪽 위 흰색 → 오른쪽 아래 푸른 그늘, 가장자리는 서서히 투명
       let sd = 0.5;
       if (top) { const u = (x + 0.5 - ox2 - top[0]) / top[2], vv = (y + 0.5 - oy2 - top[1]) / top[2]; sd = u * 0.55 + vv * 0.85; }
-      const t = Math.max(0, Math.min(1, (sd + 0.2) / 1.1)), cc = t < 0.5 ? lerpC(CLW, CLM, t * 2) : lerpC(CLM, CLD, (t - 0.5) * 2);
-      const al = Math.min(1, fx / 0.18);
+      const t = Math.round(Math.max(0, Math.min(1, (sd + 0.2) / 1.1)) * 3) / 3, cc = t < 0.5 ? lerpC(CLW, CLM, t * 2) : lerpC(CLM, CLD, (t - 0.5) * 2);
+      const al = 1;
       d[y * w + x] = ((Math.round(al * 255) << 24) | (Math.round(cc[2]) << 16) | (Math.round(cc[1]) << 8) | Math.round(cc[0])) >>> 0;
     }
     c.putImageData(img, 0, 0);
@@ -2967,7 +2967,7 @@ window.PXSTYLE = {
   const SAND = C3('#f3dda6'), WET = C3('#c9a86e'), ROCK = ['#8a8580', '#b4aea4'].map(C3);
   const GRASS = ['#9ae04e', '#62c236', '#3f9c2c'].map(C3), GRASS_DK = C3('#2f8a34'), GRASS_LT = C3('#c2e85a');
   const FOREST = ['#163f1e', '#235f24', '#3b8a2e', '#7fcf48'].map(C3);
-  const N = 64, PAD = 2;
+  const N = 64, PAD = 3;
   function chunk(rt, cx, cy) {
     const key = cx + ',' + cy;
     let cv = rt.chunks.get(key);
@@ -3000,12 +3000,12 @@ window.PXSTYLE = {
       let r, g, b;
       if (h < W.LAND) {
         // 바다: 깊이에 따라 부드럽게 이어지는 색 + 큰 물결 얼룩 + 반짝임 + 해안 거품
-        const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = t * t * (3 - 2 * t);
+        const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = Math.round(t * t * (3 - 2 * t) * 6) / 6;   // 깊이 7단계
         const c = tt < 0.6 ? lerpC(SEA[0], SEA[1], tt / 0.6) : lerpC(SEA[1], SEA[2], (tt - 0.6) / 0.4);
-        const nn = vnoise(gx / 26, gy / 26, 71), lit = 1 + (nn - 0.5) * 0.14;
+        const nn = vnoise(gx / 26, gy / 26, 71), lit = nn > 0.62 ? 0.93 : 1;
         r = c[0] * lit; g = c[1] * lit; b = c[2] * lit;
         const shore = Math.max(0, (h - (W.LAND - 0.03)) / 0.03);   // 0 → 1 해안에 가까움
-        if (shore > 0) { const q = shore * shore * 0.55; r += (SHOAL[0] - r) * q; g += (SHOAL[1] - g) * q; b += (SHOAL[2] - b) * q; }
+        if (shore > 0) { const q = Math.round(shore * shore * 3) / 3 * 0.55; r += (SHOAL[0] - r) * q; g += (SHOAL[1] - g) * q; b += (SHOAL[2] - b) * q; }
         const qx = Math.floor(gx / 7), qy = Math.floor(gy / 4), hq = hash2(qx, qy, 7);
         if (hq < 0.008) { const lx = gx - qx * 7, ly = gy - qy * 4, s0 = 1 + Math.floor(hq * 120); if (ly === 1 && lx >= s0 && lx < s0 + 2) { const q = lx === s0 ? 0.4 : 0.22; r += (255 - r) * q; g += (255 - g) * q; b += (255 - b) * q; } }
         const near = (h - (W.LAND - 0.018)) / 0.018;
@@ -3015,16 +3015,16 @@ window.PXSTYLE = {
         let c, hs = 70;
         if (k === 4) {   // 모래: 물가는 젖은 색으로 부드럽게
           const t = Math.min(1, (h - W.LAND) / 0.012);
-          c = lerpC(WET, SAND, t * t);
+          c = lerpC(WET, SAND, t < 0.5 ? 0 : 1);
           if (fine < 0.1) c = c.map((q) => q * 0.94);
         } else if (k === 8) {   // 바위: 음영을 강하게
           const n = vnoise(gx / 11, gy / 11, 61);
-          c = lerpC(ROCK[0], ROCK[1], n); hs = 120;
+          c = lerpC(ROCK[0], ROCK[1], Math.round(n * 3) / 3); hs = 120;
           if (fine < 0.06) c = c.map((q) => q * 0.88);
         } else {   // 풀: 높이에 따라 밝은 연두 → 짙은 초록, 큰 얼룩으로 색조가 살짝 달라짐
-          const t = Math.max(0, Math.min(1, (h - 0.555) / 0.2));
+          const t = Math.round(Math.max(0, Math.min(1, (h - 0.555) / 0.2)) * 4) / 4;   // 높이 5단계
           c = t < 0.5 ? lerpC(GRASS[0], GRASS[1], t * 2) : lerpC(GRASS[1], GRASS[2], (t - 0.5) * 2);
-          c = n1 > 0.5 ? lerpC(c, GRASS_DK, (n1 - 0.5) * 0.9) : lerpC(c, GRASS_LT, (0.5 - n1) * 0.8);
+          c = n1 > 0.64 ? lerpC(c, GRASS_DK, 0.3) : n1 < 0.3 ? lerpC(c, GRASS_LT, 0.3) : c;
           if (fine < 0.06) c = c.map((q) => q * 0.9); else if (fine > 0.96) c = c.map((q) => Math.min(255, q * 1.1));
           const fz = vnoise(gx / 30, gy / 30, 87);
           if (k >= 6 && fz > 0.62) {   // 숲: 둥근 나무 갓, 빛을 받는 쪽은 밝은 연두로 부드럽게
@@ -3036,17 +3036,22 @@ window.PXSTYLE = {
               if (dd < best) { best = dd; bdx = -tx / r2; bdy = -ty / r2; }
             }
             if (best > 1) c = FOREST[0];
-            else { const lf = Math.max(0, Math.min(1, 0.5 - (bdx + bdy) * 0.45 + (1 - best) * 0.15)); c = lf < 0.5 ? lerpC(FOREST[1], FOREST[2], lf * 2) : lerpC(FOREST[2], FOREST[3], (lf - 0.5) * 2); }
+            else { const lf = Math.round(Math.max(0, Math.min(1, 0.5 - (bdx + bdy) * 0.45 + (1 - best) * 0.15)) * 3) / 3; c = lf < 0.5 ? lerpC(FOREST[1], FOREST[2], lf * 2) : lerpC(FOREST[2], FOREST[3], (lf - 0.5) * 2); }
             if (fz < 0.64 && best > 0.8) c = lerpC(c, GRASS[1], 0.6);
           }
         }
-        const shade = Math.max(0.72, Math.min(1.3, 1 + (sx + sy) * hs));
-        r = c[0] * shade; g = c[1] * shade; b = c[2] * shade;
-        // 등고선: 옅게만
+        let shade = Math.round(Math.max(0.9, Math.min(1.1, 1 + (sx + sy) * hs * 0.5)) / 0.05) * 0.05;   // 단 안의 완만한 음영 (약하게)
+        // 계단식 단: 등고 단계마다 한 층. 빛은 왼쪽 위 → 단의 왼쪽 위 가장자리는 밝은 테, 높은 단 바로 오른쪽 아래는 어두운 절벽 면, 그 아래 한두 점은 그림자
         if (k >= 5) {
-          const Ln = lvl(hAt(i, j - 1)), Lw = lvl(hAt(i - 1, j));
-          if ((Ln !== L || Lw !== L) && !(k === 8 && (L & 1))) { r *= 0.86; g *= 0.88; b *= 0.86; }
+          const up = (di, dj) => lvl(hAt(i + di, j + dj)) > L, dn = (di, dj) => lvl(hAt(i + di, j + dj)) < L;
+          if (up(0, -1) || up(-1, 0)) shade = 0.6;                                // 절벽 면 (두 점 높이)
+          else if (up(0, -2) || up(-1, -1)) shade = 0.7;
+          else if (up(-1, -2) || up(-2, -1) || up(-2, -2) || up(0, -3) || up(-3, 0)) shade = 0.86;   // 절벽이 드리운 그림자
+          else if (dn(0, -1) || dn(-1, 0)) shade = 1.2;                           // 밝은 테
+          // 높은 단일수록 살짝 밝게 (층이 쌓인 느낌)
+          shade *= 1 + Math.max(0, Math.min(6, L)) * 0.012;
         }
+        r = c[0] * shade; g = c[1] * shade; b = c[2] * shade;
       }
       col = ((255 << 24) | (Math.min(255, Math.max(0, b)) << 16) | (Math.min(255, Math.max(0, g)) << 8) | Math.min(255, Math.max(0, r))) >>> 0;
       d[j * N + i] = col;
@@ -3153,15 +3158,16 @@ window.PXSTYLE = {
   function blit(cv, x, y) { ctx.drawImage(cv, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2)); }
   // ---------------------------------------------------------------- 빛 레이어 (부드러운 발광)
   // 픽셀 화면 위에 해상도가 더 높은 캔버스를 겹치고 '스크린' 혼합으로 빛을 더함. 좌표는 점 단위(소수 가능)
-  const GS = 3;                       // 점 하나 = 빛 레이어 3픽셀
+  const GS = 1;                       // 빛 레이어도 점 해상도 (도트 느낌 유지)
   let lightCv = null, lg = null;
+  const GLOW_A = 0.5;                 // 빛 세기 (은은하게)
   const gsprites = new Map(), ssprites = new Map();
   const rgba = (hex, a) => { const v = parseInt(hex.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + a + ')'; };
   function glowSprite(col) {         // 가운데 흰빛 → 색 → 투명
     let s = gsprites.get(col);
     if (!s) {
       s = mkCanvas(64, 64); const c = s.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, rgba(col, 0.95)); g.addColorStop(0.4, rgba(col, 0.38)); g.addColorStop(0.7, rgba(col, 0.1)); g.addColorStop(1, rgba(col, 0));
+      g.addColorStop(0, rgba(col, 0.9)); g.addColorStop(0.35, rgba(col, 0.4)); g.addColorStop(1, rgba(col, 0));
       c.fillStyle = g; c.fillRect(0, 0, 64, 64); gsprites.set(col, s);
     }
     return s;
@@ -3177,12 +3183,14 @@ window.PXSTYLE = {
   }
   const fX = (x) => x / S - ox, fY = (y) => y / S - oy;   // 월드 → 점 (반올림 없음)
   function glow(x, y, r, col, a) {
+    a *= GLOW_A; r *= 0.75;
     if (!lg || a <= 0.01 || r <= 0) return;
     lg.globalAlpha = Math.min(1, a);
     const R = r * GS;
     lg.drawImage(glowSprite(col), x * GS - R, y * GS - R, R * 2, R * 2);
   }
   function glowLine(x0, y0, x1, y1, w, col, a) {
+    a *= GLOW_A;
     if (!lg || a <= 0.01) return;
     lg.strokeStyle = col; lg.lineCap = 'round';
     for (const [m, al] of [[3.2, 0.14], [1.8, 0.3], [0.9, 0.7]]) {
@@ -3191,6 +3199,7 @@ window.PXSTYLE = {
     }
   }
   function glowRing(x, y, r, w, col, a) {
+    a *= GLOW_A;
     if (!lg || a <= 0.01 || r <= 0) return;
     lg.strokeStyle = col;
     for (const [m, al] of [[3, 0.14], [1.7, 0.3], [0.8, 0.75]]) {
@@ -3211,8 +3220,8 @@ window.PXSTYLE = {
   function puff(x, y, r, col, a) {
     if (a <= 0.01 || r < 0.5) return;
     ctx.globalAlpha = Math.min(1, a);
-    const R = Math.max(1, Math.round(r));
-    ctx.drawImage(softSprite(col), Math.round(x - R), Math.round(y - R), R * 2, R * 2);
+    disc(Math.round(x), Math.round(y), r, col);   // 가장자리 또렷한 반투명 원 (흐린 원은 도트 느낌을 깸)
+    if (r > 2) { ctx.globalAlpha = Math.min(1, a) * 0.6; disc(Math.round(x - r * 0.3), Math.round(y - r * 0.3), r * 0.5, mix(col, '#ffffff', 0.25)); }
     ctx.globalAlpha = 1;
   }
   function brackets(x, y, r, col) {
@@ -3766,10 +3775,6 @@ window.PXSTYLE = {
     terrain(); cloudShadows(cl); ground(); clouds(cl); sights(); air(); markers();
     if (G.state !== 'dead') player();
     shots(); fx();
-    // 비네트: 가장자리를 살짝 어둡게 (시선이 가운데로)
-    const vg = ctx.createRadialGradient(bw / 2, bh / 2, Math.min(bw, bh) * 0.32, bw / 2, bh / 2, Math.hypot(bw, bh) * 0.62);
-    vg.addColorStop(0, 'rgba(4,10,28,0)'); vg.addColorStop(1, 'rgba(4,10,28,0.42)');
-    ctx.fillStyle = vg; ctx.fillRect(0, 0, bw, bh);
     if (G.state !== 'title' && G.state !== 'loadout') hud();
   };
 
@@ -3785,7 +3790,7 @@ window.PXSTYLE = {
     cv.style.width = (w * kd) / dpr + 'px'; cv.style.height = (h * kd) / dpr + 'px';
     if (!lightCv) {   // 빛 레이어: 게임 캔버스 바로 위, 메뉴 아래
       lightCv = document.createElement('canvas'); lightCv.id = 'glow';
-      lightCv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;mix-blend-mode:screen';
+      lightCv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;mix-blend-mode:screen;image-rendering:pixelated';
       cv.after(lightCv); lg = lightCv.getContext('2d');
     }
     lightCv.width = w * GS; lightCv.height = h * GS; lightCv.style.width = cv.style.width; lightCv.style.height = cv.style.height;
