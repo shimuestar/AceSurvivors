@@ -2968,6 +2968,7 @@ window.PXSTYLE = {
   const SAND = C3('#f3dda6'), WET = C3('#c9a86e'), ROCK = ['#8a8580', '#b4aea4'].map(C3);
   const CLIFF = ['#4a2f22', '#7e5236', '#b07c4c', '#dcae74'].map(C3), CLIFF_R = ['#4e4b4c', '#77716c', '#a39b90', '#cfc6b6'].map(C3), GRASS_EDGE = ['#2f7a26', '#5fb83a'].map(C3), FH_MAX = 20;
   const BUSH = ['#1d4a22', '#2f7a2a', '#55a83a', '#9ad85a'].map(C3);
+  const TREE = ['#0c2c1c', '#17502c', '#277a36', '#47a842', '#a8e468'].map(C3), TRUNK = ['#4a2e1e', '#7a4f30'].map(C3), TREE_FLOOR = C3('#245a2c');
   const GRASS = ['#9ae04e', '#62c236', '#3f9c2c'].map(C3), GRASS_DK = C3('#2f8a34'), GRASS_LT = C3('#c2e85a');
   const FOREST = ['#163f1e', '#235f24', '#3b8a2e', '#7fcf48'].map(C3);
   const N = 64, PAD = 3, PADN = 22;   // 절벽 면은 북쪽으로 멀리 살펴봐야 해서 위쪽만 넉넉히
@@ -2991,6 +2992,22 @@ window.PXSTYLE = {
     const sc = new Map(), sh = (hex, t) => { const k2 = hex + t; let v = sc.get(k2); if (v === undefined) { v = u32(t > 0 ? mix(hex, '#ffffff', t) : mix(hex, '#06140a', -t)); sc.set(k2, v); } return v; };
     const BC = T.bands.map(u32), oob = T.oob.map(u32), bord = u32(T.border), foam = u32(T.foam), foam2 = u32(T.foam2), glint = u32(T.glint), deep = u32(T.deep), wet = u32(T.wet);
     const RK = T.rock.map(u32), FR = T.forest.map(u32);
+    // 나무 자리: 칸마다 한 번만 계산 (밑동 자리의 숲 밀도와 땅 높이로 나무가 설지 정함)
+    const trees = new Map();
+    function tree(vx, vy) {
+      const key2 = vx * 4096 + vy;
+      let tr = trees.get(key2);
+      if (tr !== undefined) return tr;
+      tr = null;
+      const ht = hash2(vx, vy, 92);
+      if (ht <= 0.92) {
+        const bx = vx * 10 + 5 + (hash2(vx, vy, 89) - 0.5) * 5, by = vy * 8 + 4 + (hash2(vx, vy, 91) - 0.5) * 4;
+        const td = (vnoise(bx / 30, by / 30, 87) - 0.55) / 0.09, tk = W.height(bx * S, by * S);
+        if (!(ht > td * 0.92 + (tk >= TH[5] ? 0.08 : -0.3) || tk < TH[4] || tk >= TH[7])) tr = { bx, by, r: 4.3 + hash2(vx, vy, 97) * 2.3, ht };
+      }
+      trees.set(key2, tr);
+      return tr;
+    }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const gx = cx * N + i, gy = cy * N + j, wx = (gx + 0.5) * S, wy = (gy + 0.5) * S;
       let col;
@@ -3017,7 +3034,7 @@ window.PXSTYLE = {
         if (near > 0) { const rr = hash2(gx, gy, 77), f = near > 0.85 ? 0.92 : rr < near * near * 0.7 ? 0.5 + near * 0.4 : 0; if (f) { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; } }
       } else {
         const k = band(h), L = lvl(h), n1 = vnoise(gx / 20, gy / 20, 81), fine = hash2(gx, gy, 83);
-        let c, hs = 70;
+        let c, hs = 70, onTree = 0;
         if (k === 4) {   // 모래: 물가는 젖은 색으로 부드럽게
           const t = Math.min(1, (h - W.LAND) / 0.012);
           c = lerpC(WET, SAND, t < 0.5 ? 0 : 1);
@@ -3042,17 +3059,32 @@ window.PXSTYLE = {
             else { if (ly === 0 && (lx === 0 || lx === 1)) c = lx === 0 ? C3('#c9c2b4') : C3('#8f877a'); else if (ly === 1 && (lx === 0 || lx === 1)) c = c.map((q) => q * 0.7); }
           }
           const fz = vnoise(gx / 30, gy / 30, 87);
-          if (k >= 6 && fz > 0.62) {   // 숲: 둥근 나무 갓, 빛을 받는 쪽은 밝은 연두로 부드럽게
-            let best = 9, bdx = 0, bdy = 0;
-            const ux = Math.floor(gx / 4), uy = Math.floor(gy / 4);
-            for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
-              const tx = vx * 4 + 2 + (hash2(vx, vy, 89) - 0.5) * 2.4 - gx - 0.5, ty = vy * 4 + 2 + (hash2(vx, vy, 91) - 0.5) * 2.4 - gy - 0.5, r2 = 2.1 + hash2(vx, vy, 97) * 0.9;
-              const dd = Math.hypot(tx, ty) / r2;
-              if (dd < best) { best = dd; bdx = -tx / r2; bdy = -ty / r2; }
+          if (k >= 5 && fz > 0.47) {
+            // 나무: 한 그루씩 둥근 갓(가장자리가 울퉁불퉁), 왼쪽 위는 빛, 오른쪽 아래는 어두운 테.
+            // 앞(남쪽) 나무가 뒤 나무를 가리고, 갓 아래로 줄기, 땅에는 오른쪽 아래로 그림자
+            const dens = Math.max(0, Math.min(1, (fz - 0.55) / 0.09)), CW = 10, CH = 8, ux = Math.floor(gx / CW), uy = Math.floor(gy / CH);
+            let topY = -1e9, hit = 0, hdx = 0, hdy = 0, hdd = 0, hr = 1, inShadow = false;
+            for (let vy = uy - 1; vy <= uy + 2; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
+              const tr = tree(vx, vy);
+              if (!tr) continue;
+              const { bx, by, r, ht } = tr;
+              const ccy = by - r * 0.95, dx = gx + 0.5 - bx, dy = gy + 0.5 - ccy;
+              let dd = Math.hypot(dx, dy * 1.05) / r;
+              if (dd < 1.2) dd /= 1 + 0.1 * Math.sin(Math.atan2(dy, dx) * 6 + ht * 40);
+              if (dd <= 1) { if (by > topY) { topY = by; hit = 1; hdx = dx / r; hdy = dy / r; hdd = dd; hr = ht; } }
+              else if (Math.abs(dx) < 1.1 && gy + 0.5 > ccy + r * 0.6 && gy + 0.5 < by + 1.2) { if (by > topY) { topY = by; hit = 2; hdx = dx; } }
+              if (Math.hypot(gx + 0.5 - bx - 2.2, (gy + 0.5 - by - 0.3) * 1.7) < r * 0.95) inShadow = true;
             }
-            if (best > 1) c = FOREST[0];
-            else { const lf = Math.round(Math.max(0, Math.min(1, 0.5 - (bdx + bdy) * 0.45 + (1 - best) * 0.15)) * 3) / 3; c = lf < 0.5 ? lerpC(FOREST[1], FOREST[2], lf * 2) : lerpC(FOREST[2], FOREST[3], (lf - 0.5) * 2); }
-            if (fz < 0.64 && best > 0.8) c = lerpC(c, GRASS[1], 0.6);
+            onTree = hit;
+            if (hit === 1) {
+              const leaf = Math.sin(hdx * 5.2 + hr * 9) * Math.sin(hdy * 5.2 + hr * 5) * 0.22 + (hash2(gx, gy, 229) - 0.5) * 0.08;   // 잎 뭉치
+              const lf = 0.48 - (hdx + hdy) * 0.62 + (1 - hdd) * 0.12 + leaf;
+              c = lf < 0.22 ? TREE[1] : lf < 0.48 ? TREE[2] : lf < 0.74 ? TREE[3] : TREE[4];
+              if (hdd > 0.84 && hdx + hdy > -0.35) c = TREE[0];                     // 오른쪽 아래 어두운 테
+              else if (hdd > 0.9) c = TREE[1];
+            } else if (hit === 2) c = hdx < 0 ? TRUNK[1] : TRUNK[0];
+            else if (inShadow) c = dens > 0.85 && k >= 6 ? TREE_FLOOR : c.map((q) => q * 0.66);
+            else if (dens > 0.85 && k >= 6) c = lerpC(c, TREE_FLOOR, 0.55);
           }
         }
         let shade = Math.round(Math.max(0.9, Math.min(1.1, 1 + (sx + sy) * hs * 0.5)) / 0.05) * 0.05;   // 단 안의 완만한 음영 (약하게)
@@ -3062,7 +3094,7 @@ window.PXSTYLE = {
           let fd = 0, fh = 0, fk = 0, Lu = 0;
           for (let dd = 1; dd <= FH_MAX; dd++) {
             Lu = lvA(i, j - dd);
-            if (Lu > L) { const hu = hAt(i, j - dd); if (band(hu) >= 5) { fd = dd; fk = band(hu); fh = Math.min(FH_MAX, 8 + (Lu - L) * 5 + Math.floor(hash2(gx >> 2, Lu, 143) * 3) - 1); } break; }
+            if (Lu > L) { const hu = hAt(i, j - dd); if (band(hu) >= 5) { fd = dd; fk = band(hu); fh = Math.min(FH_MAX, Math.max(3, Math.round(2 + vnoise(gx / 26, (gy - dd) / 26 + Lu * 3.7, 145) ** 1.3 * 17) + (Lu - L - 1) * 6 + Math.floor(hash2(gx >> 2, Lu, 143) * 2))); } break; }
           }
           if (fd && fd <= fh) {
             // 절벽 면: 폭이 제각각인 세로 바위 판. 판마다 왼쪽 면은 빛을 받고 오른쪽 면은 그늘, 가로 결과 금
@@ -3095,10 +3127,11 @@ window.PXSTYLE = {
             else if (k >= 5 && dn(1, 0)) shade = 0.8;                                 // 동쪽 옆면
             else if (k >= 5 && (dn(0, -1) || dn(-1, 0))) shade = 1.1;                 // 뒤쪽·서쪽 가장자리
             if (k >= 5) shade *= 1 + Math.max(0, Math.min(6, L)) * 0.02;            // 높은 단일수록 살짝 밝게
+            if (onTree) shade = 1 + Math.max(0, Math.min(6, L)) * 0.02;            // 나무는 단 가장자리 음영을 받지 않음
             // 덤불·바위 소품 (숲 밖 풀밭): 둥근 덤불은 빛을 받는 왼쪽 위가 밝고 오른쪽 아래로 그림자
             if (k >= 5 && k < 8 && shade >= 0.95) {
               const bx = Math.floor(gx / 11), by = Math.floor(gy / 9), bh = hash2(bx, by, 221);
-              if (bh < 0.16 && vnoise(gx / 30, gy / 30, 87) <= 0.6) {
+              if (!onTree && bh < 0.16 && vnoise(gx / 30, gy / 30, 87) <= 0.53) {
                 const cx0 = bx * 11 + 3 + hash2(bx, by, 222) * 5, cy0 = by * 9 + 3 + hash2(bx, by, 223) * 3, rr = bh < 0.11 ? 2.6 : 1.9;
                 const dx = gx + 0.5 - cx0, dy = gy + 0.5 - cy0, d0 = Math.hypot(dx, dy) / rr, ds = Math.hypot(dx - 1.2, dy - 1.4) / rr;
                 if (bh < 0.11) {   // 덤불
