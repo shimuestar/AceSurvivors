@@ -669,6 +669,7 @@ window.CFG = {
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
     boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
+    G.fx[G.fx.length - 1].deb = e.type; G.fx[G.fx.length - 1].dvx = e.vx || 0; G.fx[G.fx.length - 1].dvy = e.vy || 0;
     G.sfx(e.type === 'hive' || e.type === 'boss' ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
     if (e.owner) e.owner.kids--;
     const v = d.xp;
@@ -683,7 +684,7 @@ window.CFG = {
     if (e.type === 'hive' && !G.test) {
       G.hivesLeft--;
       G.shake = 12;
-      boom(e.x, e.y, 180, '#c77dff');
+      boom(e.x, e.y, 180, '#c77dff'); G.fx[G.fx.length - 1].deb = 'hive';
       if (G.hivesLeft > 0) {
         G.say('둥지 파괴  ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal, 2.5);
       } else if (!G.bossQueued) {
@@ -723,7 +724,7 @@ window.CFG = {
     if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
     if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt'); }
     else { G.rumble(0.25, 0.4, 90); G.sfx('shield'); }   // 쉴드로 막음
-    if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.state = 'dead'; G.sfx('death'); }
+    if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.fx[G.fx.length - 1].deb = 'player'; G.state = 'dead'; G.sfx('death'); }
     return true;
   }
 
@@ -3294,6 +3295,23 @@ window.PXSTYLE = {
     const R2 = (ri + 0.5) * (ri + 0.5);
     for (let dy = -ri; dy <= ri; dy++) { const hw = Math.floor(Math.sqrt(R2 - dy * dy)); ctx.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); }
   }
+  // 같은 원판을 그림 한 장으로 만들어 두고 한 번에 찍음 (폭발 연기처럼 큰 원을 많이 그릴 때)
+  const discCache = new Map();
+  function discFast(cx, cy, r, col) {
+    const ri = Math.round(r);
+    if (ri < 3 || typeof col !== 'string') return disc(cx, cy, r, col);
+    const key = ri + col;
+    let cv = discCache.get(key);
+    if (!cv) {
+      if (discCache.size > 600) discCache.clear();
+      cv = mkCanvas(ri * 2 + 1, ri * 2 + 1);
+      const c = cv.getContext('2d'), R2 = (ri + 0.5) * (ri + 0.5);
+      c.fillStyle = col;
+      for (let dy = -ri; dy <= ri; dy++) { const hw = Math.floor(Math.sqrt(R2 - dy * dy)); c.fillRect(ri - hw, ri + dy, hw * 2 + 1, 1); }
+      discCache.set(key, cv);
+    }
+    ctx.drawImage(cv, cx - ri, cy - ri);
+  }
   // 속이 빈 원판 (col 은 색 또는 무늬)
   function annulus(cx, cy, ro, ri, fill) {
     ctx.fillStyle = fill;
@@ -3770,7 +3788,104 @@ window.PXSTYLE = {
   }
   function boomRamp(col) { return st.boomRamp || ['#ffffff', mix(col, '#ffffff', 0.55), col, mix(col, '#7a1a10', 0.55), '#4a4450']; }
   const ease = (k) => 1 - (1 - k) * (1 - k);
+  // ---------------------------------------------------------------- 폭발 입자: 불덩이·연기·불똥·파편 (화면 쪽에서만 움직임)
+  const PT = [];
+  let ptLast = 0;
+  const DEB = {   // 파편 색 (어두운 면, 밝은 면) 과 양
+    swarm: { c: ['#2a1640', '#7a4cb8'], n: 9 }, shooter: { c: ['#3a1238', '#a04a9a'], n: 12 },
+    turret: { c: ['#26262c', '#7c7884'], n: 12 }, sam: { c: ['#203018', '#6a8a3a'], n: 10 },
+    hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
+    def: { c: ['#2a2830', '#8a8490'], n: 0 }
+  };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function boomParts(f) {
+    if (PT.length > 1400) return;
+    const R = f.r, D = DEB[f.deb] || DEB.def, bvx = (f.dvx || 0) * 0.4, bvy = (f.dvy || 0) * 0.4;
+    const nF = Math.min(40, 8 + Math.floor(R / 3));
+    for (let i = 0; i < nF; i++) {   // 불덩이: 바깥으로 퍼지며 식음 (흰 노랑 → 주황 → 검붉음 → 연기)
+      const a = rnd(0, TAU), v = rnd(0.4, 1.5) * R * 1.7, o = rnd(0, R * 0.25);
+      PT.push({ k: 'fire', x: f.x + Math.cos(a) * o, y: f.y + Math.sin(a) * o, vx: Math.cos(a) * v + bvx, vy: Math.sin(a) * v + bvy, t: 0, T: rnd(0.25, 0.75), r: R * rnd(0.06, 0.15), drag: 4.5, dl: rnd(0, 0.08) });
+    }
+    const nS = Math.min(18, 3 + Math.floor(R / 8));
+    for (let i = 0; i < nS; i++) {   // 짙은 연기: 늦게 피어올라 오래 머물며 바람에 흘러감
+      const a = rnd(0, TAU), v = rnd(0.2, 0.8) * R * 0.9;
+      PT.push({ k: 'smoke', x: f.x + Math.cos(a) * R * 0.2, y: f.y + Math.sin(a) * R * 0.2, vx: Math.cos(a) * v + 8 + bvx * 0.5, vy: Math.sin(a) * v + 2 + bvy * 0.5, t: 0, T: rnd(1.1, 2.4), r: R * rnd(0.16, 0.28), drag: 2.2, dl: rnd(0.08, 0.25) });
+    }
+    const nE = Math.min(30, 6 + Math.floor(R / 4));
+    for (let i = 0; i < nE; i++) {   // 불똥: 빠르게 튀어 나가는 가는 줄
+      const a = rnd(0, TAU), v = rnd(4, 11) * Math.max(14, R);
+      PT.push({ k: 'spark', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.18, 0.45), drag: 3.5, dl: 0 });
+    }
+    const nD = D.n ? D.n + Math.floor(Math.random() * 4) : R > 24 ? 4 : 0;
+    for (let i = 0; i < nD; i++) {   // 파편: 돌며 날아가고, 달아오른 것은 연기 꼬리를 끎
+      const a = rnd(0, TAU), v = rnd(90, 340) * (R > 100 ? 1.4 : 1);
+      PT.push({ k: 'shard', x: f.x + rnd(-R, R) * 0.2, y: f.y + rnd(-R, R) * 0.2, vx: Math.cos(a) * v + bvx, vy: Math.sin(a) * v + bvy, t: 0, T: rnd(0.7, 1.6), drag: 1.6, dl: 0,
+        ang: rnd(0, TAU), spin: rnd(-14, 14), sz: Math.random() < 0.3 ? 4 : Math.random() < 0.6 ? 3 : 2, hot: Math.random() < 0.45, c: D.c, st: 0 });
+    }
+  }
+  function partsUpdate() {
+    const dt = Math.min(0.05, Math.max(0, now - ptLast)); ptLast = now;
+    if (G.state === 'paused' || !dt) return;
+    for (let i = PT.length - 1; i >= 0; i--) {
+      const q = PT[i];
+      if (q.dl > 0) { q.dl -= dt; continue; }
+      q.t += dt;
+      if (q.t >= q.T) { PT[i] = PT[PT.length - 1]; PT.pop(); continue; }
+      const dr = Math.exp(-q.drag * dt); q.vx *= dr; q.vy *= dr; q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.k === 'shard') {
+        q.ang += q.spin * dt; q.spin *= Math.exp(-0.8 * dt);
+        if (q.hot && q.t < q.T * 0.75 && PT.length < 1400 && (q.st -= dt) <= 0) { q.st = 0.035; PT.push({ k: 'trail', x: q.x, y: q.y, vx: 0, vy: 0, t: 0, T: 0.45, r: 1.6 + q.sz, drag: 0, dl: 0 }); }
+      }
+    }
+  }
+  function partsDraw(layer) {
+    for (const q of PT) {
+      if (q.dl > 0) continue;
+      const k = q.t / q.T;
+      if (layer === 0) {   // 아래층: 연기, 연기 꼬리
+        if (q.k === 'smoke') {
+          const fin = Math.min(1, q.t / 0.25), r = (q.r * (1 + 1.6 * ease(k))) / S, a = 0.5 * fin * Math.pow(1 - k, 1.3);
+          const col = k < 0.25 ? '#3a3230' : k < 0.6 ? '#46454c' : '#5a5c64';
+          ctx.globalAlpha = a * 0.55; discFast(X(q.x), Y(q.y), r, col);
+          ctx.globalAlpha = a; discFast(X(q.x) - Math.round(r * 0.15), Y(q.y) - Math.round(r * 0.15), r * 0.72, col);
+          ctx.globalAlpha = a * 0.5; discFast(X(q.x) - Math.round(r * 0.35), Y(q.y) - Math.round(r * 0.4), r * 0.35, '#7a7c84');
+          ctx.globalAlpha = 1;
+        } else if (q.k === 'trail') {
+          ctx.globalAlpha = 0.45 * (1 - k); discFast(X(q.x), Y(q.y), (q.r * (1 + k)) / S + 0.3, k < 0.3 ? '#4a3a34' : '#55565c'); ctx.globalAlpha = 1;
+        }
+        continue;
+      }
+      if (q.k === 'fire') {   // 온도에 따라 색이 식음, 가장자리는 어두운 붉은 테
+        const r = (q.r * (0.7 + 1.1 * ease(k))) / S, x = X(q.x), y = Y(q.y);
+        const col = k < 0.12 ? '#fff4d8' : k < 0.3 ? '#ffd27a' : k < 0.5 ? '#ff9640' : k < 0.72 ? '#c8461e' : '#4a3430';
+        const a = k < 0.6 ? 1 : Math.max(0, (1 - k) / 0.4) * 0.85;
+        ctx.globalAlpha = a * 0.6; discFast(x, y, r, k < 0.72 ? mix(col, '#3a0c06', 0.55) : col);   // 어두운 바깥 (반투명이라 가장자리가 거칠게 겹침)
+        ctx.globalAlpha = a; discFast(x + (q.vx > 0 ? -1 : 0) * Math.round(r * 0.15), y + (q.vy > 0 ? -1 : 0) * Math.round(r * 0.15), r * 0.7, col);
+        if (k < 0.25 && r > 1.5) discFast(x, y, r * 0.3, '#fffaf0');   // 아주 뜨거운 심만 잠깐
+        ctx.globalAlpha = 1;
+        if (k < 0.55) glow(fX(q.x), fY(q.y), r * 1.8, '#ff8a3a', (0.55 - k) * 0.9);
+      } else if (q.k === 'spark') {
+        const x2 = fX(q.x), y2 = fY(q.y), x1 = fX(q.x - q.vx * 0.03), y1 = fY(q.y - q.vy * 0.03), col = k < 0.3 ? '#ffffff' : k < 0.6 ? '#ffe0a0' : '#ff9a4a';
+        ctx.globalAlpha = 1 - k; line(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), col, 1); ctx.globalAlpha = 1;
+        glowLine(x1, y1, x2, y2, 0.5, '#ffb060', (1 - k) * 0.7);
+      } else if (q.k === 'shard') {   // 돌아가는 작은 조각: 어두운 면 + 빛 받는 면, 달아오른 것은 주황에서 식음
+        const x = X(q.x), y = Y(q.y), ca = Math.cos(q.ang), sa = Math.sin(q.ang), fade = k > 0.8 ? (1 - k) / 0.2 : 1;
+        const heat = q.hot ? Math.max(0, 1 - k * 2.2) : 0, dk = heat > 0 ? mix(q.c[0], '#ff7a2a', heat) : q.c[0], lt = heat > 0 ? mix(q.c[1], '#ffd08a', heat) : q.c[1];
+        ctx.globalAlpha = fade;
+        const hl = q.sz / 2, wd = q.sz > 2 ? 1 : 0.5;   // 길쭉한 판: 길이 sz, 폭 1~2점. 회전에 따라 한쪽 면이 빛을 받음
+        for (let u = -hl; u <= hl; u += 0.5) for (let v = -wd; v <= wd; v += 0.5) {
+          const px = Math.round(x + ca * u - sa * v), py = Math.round(y + sa * u + ca * v);
+          rect(px, py, 1, 1, v * (ca - sa) < 0 ? lt : dk);
+        }
+        rect(Math.round(x + ca * hl), Math.round(y + sa * hl), 1, 1, '#000000');
+        ctx.globalAlpha = 1;
+        if (heat > 0.2) glow(fX(q.x), fY(q.y), 2.2, '#ff8a3a', heat * 0.6);
+      }
+    }
+  }
   function fx() {
+    partsUpdate();
+    partsDraw(0);
     for (const f of G.fx) {
       const k = f.t / f.T;
       if (f.k === 'text') {   // 떠오르며 커졌다 작아지고 서서히 사라짐
@@ -3784,34 +3899,13 @@ window.PXSTYLE = {
       if (!vis(f.x, f.y, m)) continue;
       const x = X(f.x), y = Y(f.y), xf = fX(f.x), yf = fY(f.y);
       if (f.k === 'boom') {
-        const E = boomRamp(f.col), R0 = f.r / S, R = Math.max(1, R0 * (0.45 + 0.75 * ease(k)));
-        // 불덩이: 하얀 심 → 색 → 어두운 연기로 식으며 서서히 투명해짐
-        // 불덩이 여러 개가 뭉쳐 부풀었다가 어두운 연기로 식음 (덩어리마다 위치·크기·박자가 다름)
-        const nb = R0 > 20 ? 6 : 4, seed = Math.round(f.x * 7 + f.y * 3);
-        for (let i = 0; i < nb; i++) {
-          const a = hash2(seed, i, 11) * TAU, dd = R0 * (0.15 + 0.4 * hash2(seed, i, 12)) * (0.6 + 0.6 * ease(k)), rr = R * (0.45 + 0.35 * hash2(seed, i, 13));
-          const kk = Math.min(1, k * (0.8 + 0.5 * hash2(seed, i, 14)));
-          const bx = x + Math.cos(a) * dd, by = y + Math.sin(a) * dd - R0 * 0.3 * kk;
-          const col = kk < 0.12 ? '#fffbe8' : kk < 0.28 ? E[1] : kk < 0.42 ? E[2] : E[3];
-          if (kk < 0.5) blob(bx, by, rr * (0.75 + 0.5 * kk) * (1 - Math.max(0, kk - 0.35) * 1.4), col, 1);
-          else puff(bx, by - R0 * 0.2 * kk, rr * (0.7 + 0.7 * kk), mix(E[4], '#1a1420', 0.2), 0.55 * (1 - kk) / 0.5);   // 식으면 옅은 연기로 흩어짐
-        }
-        if (k < 0.2) disc(x, y, R * 0.5 * (1 - k / 0.2), '#ffffff');
-        // 빛: 터지는 순간 큰 섬광, 이어 주황 잔광, 퍼지는 충격파 고리
-        glow(xf, yf, R0 * 3.2, f.col, Math.max(0, 1 - k * 4) * 1.0);
-        glow(xf, yf, R0 * 2, mix(f.col, '#ff6a1a', 0.4), (1 - k) * (1 - k) * 0.85);
-        if (R0 > 4) glowRing(xf, yf, R0 * (0.5 + 1.9 * ease(k)), Math.max(0.6, R0 * 0.12 * (1 - k)), mix(f.col, '#ffffff', 0.4), (1 - k) * 0.8);
-        // 파편: 꼬리 달린 불똥이 날아가며 식음
-        if (R0 > 3) {
-          const n = R0 > 30 ? 14 : R0 > 12 ? 9 : 6;
-          for (let i = 0; i < n; i++) {
-            const a = hash2(Math.round(f.x), i, 5) * TAU, sp2 = 0.7 + 0.7 * hash2(i, Math.round(f.y), 9), d = R0 * (0.4 + 1.6 * ease(k)) * sp2, d0 = Math.max(0, d - R0 * 0.35 * (1 - k));
-            const c1 = k < 0.4 ? '#ffffff' : k < 0.7 ? E[1] : E[2];
-            const x2 = xf + Math.cos(a) * d, y2 = yf + Math.sin(a) * d;
-            ctx.globalAlpha = 1 - k; rect(Math.round(x2), Math.round(y2), 1, 1, c1); ctx.globalAlpha = 1;
-            glowLine(xf + Math.cos(a) * d0, yf + Math.sin(a) * d0, x2, y2, 0.5, E[2], (1 - k) * 0.9);
-          }
-        }
+        // 사실적인 폭발: 터지는 순간 짧은 섬광만 여기서, 불·연기·불똥·파편은 입자로 (boomParts)
+        if (!f._sp) { f._sp = 1; boomParts(f); }
+        const R0 = f.r / S;
+        if (k < 0.18) { ctx.globalAlpha = 1 - k / 0.18; disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6'); ctx.globalAlpha = 1; }
+        glow(xf, yf, R0 * 2.4, '#ffd9a0', Math.max(0, 1 - k * 5) * 0.9);
+        glow(xf, yf, R0 * 1.6, '#ff7a2a', (1 - k) * (1 - k) * 0.5);
+        if (R0 > 18) glowRing(xf, yf, R0 * (0.4 + 1.6 * ease(k)), 0.6, '#ffe6c0', (1 - k) * 0.35);   // 큰 폭발만 옅은 충격파
       } else if (f.k === 'smoke') {
         const r = (f.r * (1 + 1.8 * ease(k))) / S;
         puff(x, y - 2 * k, r, k < 0.3 ? st.smoke[0] : st.smoke[1], 0.6 * (1 - k));
@@ -3845,6 +3939,7 @@ window.PXSTYLE = {
         glow(xf + 0.5, yf + 0.5, 3, '#ffffff', (1 - k) * 0.7);
       }
     }
+    partsDraw(1);
   }
 
   // ---------------------------------------------------------------- HUD (모두 점 좌표)
@@ -4012,7 +4107,7 @@ window.PXSTYLE = {
   let skinIx = 0, skinMsgAt = -1e9;
   const trail = [];   // 비행운용 지난 위치
   // 맵 끝을 넘어 반대편으로 옮겨질 때 화면에 남은 위치도 함께 옮김
-  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } };
+  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } };
   let thF = 0, thL = 0, bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
