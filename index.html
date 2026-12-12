@@ -3584,7 +3584,22 @@ window.PXSTYLE = {
   }
   function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
 
+  function splats() {   // 녹색 피 얼룩: 20초에 걸쳐 옅어짐
+    for (let i = SPLAT.length - 1; i >= 0; i--) {
+      const c = SPLAT[i], age = now - c.t0;
+      if (age > 20) { SPLAT.splice(i, 1); continue; }
+      if (!vis(c.x, c.y, 8)) continue;
+      const x = X(c.x), y = Y(c.y), A = age < 14 ? 1 : (20 - age) / 6;
+      ctx.globalAlpha = 0.7 * A;
+      if (c.r >= 2) { disc(x, y, c.r - 1, BLOOD[1]); rect(x + (c.h > 0.5 ? c.r : -c.r), y + (c.h * 10 % 1 > 0.5 ? 1 : -1), 1, 1, BLOOD[1]); }   // 큰 얼룩: 작은 덩이 + 튄 점
+      else rect(x, y, c.h > 0.6 ? 2 : 1, 1, BLOOD[1]);
+      ctx.globalAlpha = A; rect(x, y, 1, 1, age < 1.5 ? BLOOD[2] : BLOOD[1]);
+      if (c.r > 1) { ctx.globalAlpha = 0.6 * A; rect(x + (c.h > 0.5 ? 1 : -1), y + 1, 1, 1, BLOOD[0]); }
+    }
+    ctx.globalAlpha = 1;
+  }
   function scorch() {   // 그을음 자국: 검게 탄 자리 + 잠깐 남는 불씨, 12초에 걸쳐 옅어짐
+    splats();
     for (let i = SCORCH.length - 1; i >= 0; i--) {
       const c = SCORCH[i], age = now - c.t0;
       if (age > 12) { SCORCH.splice(i, 1); continue; }
@@ -3610,7 +3625,7 @@ window.PXSTYLE = {
   const hiveDmg = new Map();
   function hiveDamage(e, cv, x, y) {
     const hpK = Math.max(0, e.hp / e.maxHp), dmg = 1 - hpK;
-    if (dmg < 0.08) return;
+    if (dmg < 0.02) return;
     let D = hiveDmg.get(e);
     if (!D) {   // 둥지마다 금·그을음·불 자리를 한 번 정해 둠
       const rr = e.r / S, cr = [], sp2 = [];
@@ -3633,30 +3648,38 @@ window.PXSTYLE = {
       const pts = D.cr[i], n = Math.max(2, Math.ceil(pts.length * Math.min(1, dmg * 1.6)));
       for (let j = 1; j < Math.min(n, pts.length); j++) {
         line(Math.round(x + pts[j - 1][0]), Math.round(y + pts[j - 1][1]), Math.round(x + pts[j][0]), Math.round(y + pts[j][1]), '#0a0408', 1);
-        if (dmg > 0.45) { ctx.globalAlpha = 0.7; rect(Math.round(x + pts[j][0]), Math.round(y + pts[j][1]), 1, 1, '#ff5a2a'); ctx.globalAlpha = 1; }
+        if (dmg > 0.45) { ctx.globalAlpha = 0.8; rect(Math.round(x + pts[j][0]), Math.round(y + pts[j][1]), 1, 1, BLOOD[2]); ctx.globalAlpha = 1; }   // 금 사이로 녹색 체액이 비침
       }
     }
     // 떨어져 나간 자리 (반 넘게 깎이면): 검게 파인 구멍과 드러난 살
     if (dmg > 0.5) for (let i = 0; i < Math.min(D.sp.length, Math.ceil((dmg - 0.5) * 10)); i++) {
       const [ox, oy, r] = D.sp[i];
       disc(Math.round(x + ox), Math.round(y + oy), r, '#0c0608');
-      disc(Math.round(x + ox - r * 0.2), Math.round(y + oy - r * 0.2), Math.max(1, r * 0.55), '#4a1222');
+      disc(Math.round(x + ox - r * 0.2), Math.round(y + oy - r * 0.2), Math.max(1, r * 0.55), '#1c5a10');
+      rect(Math.round(x + ox - r * 0.3), Math.round(y + oy - r * 0.3), 1, 1, BLOOD[2]);   // 고인 체액의 반짝임
     }
-    // 불: 체력 30% 아래로 떨어지면 상처에서 불길이 일렁이고 연기가 오름
-    if (dmg > 0.7) for (let i = 0; i < 3; i++) {
-      const [ox, oy, r, ph] = D.sp[i], fl = 0.6 + 0.4 * Math.sin(now * 14 + ph * 30);
-      disc(Math.round(x + ox), Math.round(y + oy) - 1, Math.max(1, r * 0.5 * fl), '#ff8a34');
-      rect(Math.round(x + ox), Math.round(y + oy) - 1, 1, 1, '#fff0c8');
-      glow(x + ox + 0.5, y + oy, r * 1.6, '#ff7a2a', 0.5 * fl);
+    // 녹색 피: 상처마다 심장 박동처럼 주기적으로 뿜어져 나옴. 다칠수록 상처가 늘고 세게, 자주 뿜음
+    const nW = Math.min(D.sp.length, 1 + Math.floor(dmg * 6)), rate = 0.9 - dmg * 0.5;
+    if (G.state === 'playing') {
+      for (let i = 0; i < nW; i++) {
+        const w = D.sp[i];
+        w[4] = (w[4] == null ? w[3] * rate : w[4]) - 1 / 60;
+        if (w[4] <= 0) {
+          w[4] = rate * rnd(0.7, 1.3);
+          const a = Math.atan2(w[1], w[0]) + rnd(-0.5, 0.5);
+          bloodSpurt(e.x + w[0] * S, e.y + w[1] * S, a, 3 + Math.round(dmg * 7), 50 + dmg * 90, 0.35);
+        }
+      }
+      // 맞는 순간: 맞은 쪽 가장자리에서 피가 튐
+      if (e.flash > 0 && !D.fl) bloodSpurt(e.x + rnd(-e.r, e.r) * 0.6, e.y + rnd(-e.r, e.r) * 0.6, rnd(0, TAU), 5 + Math.round(dmg * 6), 90, 1.2);
+      D.fl = e.flash > 0;
     }
-    // 연기: 손상이 클수록 자주
-    if (G.state === 'playing' && PT.length < 1300 && Math.random() < dmg * dmg * 0.35) {
-      const [ox, oy] = D.sp[Math.floor(Math.random() * D.sp.length)];
-      PT.push({ k: 'smoke', x: e.x + ox * S, y: e.y + oy * S, vx: 8 + rnd(-5, 5), vy: 2 + rnd(-5, 5), t: 0, T: rnd(0.9, 1.6), r: rnd(4, 8) * (0.5 + dmg), drag: 1.5, dl: 0 });
-    }
-    if (dmg > 0.45 && G.state === 'playing' && PT.length < 1300 && Math.random() < 0.04) {   // 가끔 튀는 불똥
-      const a = rnd(0, TAU), v = rnd(60, 160);
-      PT.push({ k: 'spark', x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.3), drag: 3, dl: 0 });
+    // 상처에 고인 체액이 맥박치듯 빛남
+    if (dmg > 0.3) for (let i = 0; i < nW; i++) {
+      const [ox, oy, r, ph] = D.sp[i], fl = 0.5 + 0.5 * Math.sin(now * 6 + ph * 30);
+      disc(Math.round(x + ox), Math.round(y + oy), Math.max(1, r * 0.35), BLOOD[1]);
+      rect(Math.round(x + ox), Math.round(y + oy), 1, 1, BLOOD[3]);
+      glow(x + ox + 0.5, y + oy + 0.5, r * 1.2, '#5dff3a', 0.3 * fl * dmg);
     }
   }
   function ground() {
@@ -4067,6 +4090,16 @@ window.PXSTYLE = {
     }
     ragCache.set(key, cv); return cv;
   }
+  // 녹색 피: 상처에서 뿜어져 포물선을 그리며 떨어지고, 땅에 닿으면 얼룩으로 남음
+  const SPLAT = [];
+  const BLOOD = ['#0e3a08', '#2a9a18', '#5dff3a', '#c8ff9a'];
+  function bloodSpurt(x, y, a, n, spd, spread) {
+    for (let i = 0; i < n && PT.length < 1500; i++) {
+      const aa = a + rnd(-spread, spread), v = spd * rnd(0.45, 1.15);
+      PT.push({ k: 'blood', x, y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, z: rnd(2, 8), vz: rnd(40, 120), t: 0, T: 3, drag: 1.2, dl: rnd(0, 0.05), sz: Math.random() < 0.3 ? 2 : 1 });
+    }
+  }
+  function splat(x, y, r) { if (SPLAT.length > 420) SPLAT.splice(0, 40); SPLAT.push({ x, y, r, t0: now, h: Math.random() }); }
   const GROUND_DEB = { turret: 1, sam: 1, hive: 1, hivebit: 1 };
   const SCORCH = [];   // 지상 폭발이 남긴 그을음 자국 (잠시 불씨가 타다 서서히 사라짐)
   function groundParts(f) {   // 지상 폭발: 섬광 원 대신 잘게 부서진 불길, 흙먼지, 흙덩이, 그을음 자국
@@ -4092,6 +4125,11 @@ window.PXSTYLE = {
       const a = rnd(0, TAU), v = rnd(80, 300) * (R > 100 ? 1.3 : 1), dirt = i % 3 === 2;
       PT.push({ k: 'shard', x: f.x + rnd(-R, R) * 0.2, y: f.y + rnd(-R, R) * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.4), drag: 2, dl: 0,
         ang: rnd(0, TAU), spin: rnd(-14, 14), sz: Math.random() < 0.4 ? 3 : 2, hot: !dirt && Math.random() < 0.4, c: dirt ? ['#2a2014', '#6a5434'] : D.c, st: 0 });
+    }
+    if (f.deb === 'hive' || f.deb === 'hivebit') {   // 둥지는 유기체: 터질 때 녹색 피가 사방으로 쏟아짐
+      const n = f.deb === 'hive' ? 60 : 18;
+      for (let i = 0; i < 4; i++) bloodSpurt(f.x, f.y, rnd(0, TAU), Math.round(n / 4), R * 1.4, 1.6);
+      for (let i = 0; i < (f.deb === 'hive' ? 26 : 8); i++) { const a = rnd(0, TAU), d = rnd(0, R * 0.5); splat(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, Math.random() < 0.6 ? 2 : 3); }
     }
     if (SCORCH.length > 40) SCORCH.shift();
     SCORCH.push({ x: f.x, y: f.y, r: Math.max(10, R * 0.55), t0: now, seed: Math.random() * 1000 });
@@ -4131,6 +4169,11 @@ window.PXSTYLE = {
       q.t += dt;
       if (q.t >= q.T) { PT[i] = PT[PT.length - 1]; PT.pop(); continue; }
       const dr = Math.exp(-q.drag * dt); q.vx *= dr; q.vy *= dr; q.x += q.vx * dt; q.y += q.vy * dt;
+      if (q.k === 'blood') {
+        q.vz -= 420 * dt; q.z += q.vz * dt;
+        if (q.z <= 0) { if (Math.random() < 0.55) splat(q.x, q.y, q.sz + (Math.random() < 0.15 ? 1 : 0)); PT[i] = PT[PT.length - 1]; PT.pop(); }
+        continue;
+      }
       if (q.k === 'shard') {
         q.ang += q.spin * dt; q.spin *= Math.exp(-0.8 * dt);
         if (q.hot && q.t < q.T * 0.75 && PT.length < 1400 && (q.st -= dt) <= 0) { q.st = 0.035; PT.push({ k: 'trail', x: q.x, y: q.y, vx: 0, vy: 0, t: 0, T: 0.45, r: 1.6 + q.sz, drag: 0, dl: 0 }); }
@@ -4168,6 +4211,14 @@ window.PXSTYLE = {
         continue;
       }
       if (q.k === 'dust') continue;
+      if (q.k === 'blood') {   // 떠 있는 높이만큼 위로 그림 (땅의 그림자 점 + 방울)
+        const x = X(q.x), y = Y(q.y), hz = Math.round(q.z / S);
+        ctx.globalAlpha = 0.35; rect(x, y, 1, 1, '#06140a'); ctx.globalAlpha = 1;
+        rect(x, y - hz, q.sz, q.sz, BLOOD[2]);
+        if (q.sz > 1) rect(x, y - hz, 1, 1, BLOOD[3]);
+        else if (q.vz < 0) rect(x, y - hz + 1, 1, 1, BLOOD[1]);   // 떨어질 때 꼬리
+        continue;
+      }
       if (q.k === 'fire') {   // 온도에 따라 색이 식음, 가장자리는 어두운 붉은 테
         const r = (q.r * (0.7 + 1.1 * ease(k))) / S, x = X(q.x), y = Y(q.y);
         const col = k < 0.12 ? '#fff4d8' : k < 0.3 ? '#ffd27a' : k < 0.5 ? '#ff9640' : k < 0.72 ? '#c8461e' : '#4a3430';
@@ -4426,7 +4477,7 @@ window.PXSTYLE = {
   let skinIx = 0, skinMsgAt = -1e9;
   const trail = [];   // 비행운용 지난 위치
   // 맵 끝을 넘어 반대편으로 옮겨질 때 화면에 남은 위치도 함께 옮김
-  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } for (const c of SCORCH) { c.x += sx; c.y += sy; } };
+  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } for (const c of SCORCH) { c.x += sx; c.y += sy; } for (const c of SPLAT) { c.x += sx; c.y += sy; } };
   let thF = 0, thL = 0, bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
