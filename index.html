@@ -2412,7 +2412,7 @@ window.PXSTYLE = {
   // 색 격자(g.p)와 함께 점마다 윗면 높이(g.zt) · 아랫면 높이(g.zb)를 칠합니다.
   // 그릴 때 이 모형을 롤 각도만큼 기수 축으로 돌리고, 방향만큼 돌린 뒤, 화면 기준 빛(왼쪽 위 위쪽)으로 점마다 명암을 다시 계산합니다.
   // parts: { turret, pod, laser } 장착한 자동 파츠를 기체에 붙여 그림
-  const SHIP_K = 39 / 27;
+  const SHIP_K = 1.22;   // 설계 좌표(가로 27칸) → 점 배율
   // 다각형 줄마다 왼쪽 끝 · 오른쪽 끝 (둥근 몸통 높이 계산용)
   function rowSpan(w, h, pts) {
     const m = grid(w, h);
@@ -2433,7 +2433,7 @@ window.PXSTYLE = {
     const pt = (x, y, col) => paint(g, x * k, y * k, col);
     const hullC = pick(H, 0.72), hullD = pick(H, 0.55);
     // ---- 높이 함수 (점 단위)
-    const cxP = 13.5 * k + 0.0;
+    const cxP = 13.5 * k;
     // 날개: 뿌리가 두껍고 끝으로 갈수록 얇음 (좌우로 기울어진 윗면 → 왼쪽 날개는 밝고 오른쪽 날개는 어두움)
     const wingZ = (t0, t1) => (x) => { const f = Math.max(0, 1 - Math.abs(x + 0.5 - cxP) / (13 * k)); const z = (t0 + (t1 - t0) * f) * k; return [z, -z * 0.55]; };
     // 원통 (엔진·노즐): 가운데 cx, 반지름 r, 높이 중심 zc
@@ -2453,7 +2453,7 @@ window.PXSTYLE = {
     const mk = (w, h) => { const q = grid(w, h); q.zt = new Float32Array(w * h); q.zb = new Float32Array(w * h); return q; };
 
     if (sh.id === 'jet') {
-      g = mk(39, 48); const cx = 13.5;
+      g = mk(Math.ceil(27 * k), Math.ceil(33.3 * k)); const cx = 13.5;
       const body = [[13.5, 0.4], [15.4, 5.5], [16.2, 12], [16.6, 26], [15.8, 30.6], [11.2, 30.6], [10.4, 26], [10.8, 12], [11.6, 5.5]];
       pM([[11, 25], [5.5, 29.5], [5.5, 31.5], [11, 30]], hullD, wingZ(0.25, 0.6));               // 수평 꼬리날개
       pM([[11.2, 13], [1, 22.5], [1, 25], [4, 25], [11.2, 23.5]], hullC, wingZ(0.3, 1.0));       // 주익
@@ -2472,7 +2472,7 @@ window.PXSTYLE = {
       if (parts.turret) el(cx, 16, 2.2, 2.2, pick(MD, 0.6), bulge(cx, 16, 2.2, 2.2, 1.6));
       return g;
     }
-    g = mk(39, 45); const cx = 13.5;
+    g = mk(Math.ceil(27 * k), Math.ceil(31.2 * k)); const cx = 13.5;
     const body = [[13.5, 0.4], [16.6, 7], [17.6, 14], [17.2, 25], [15.6, 28.6], [11.4, 28.6], [9.8, 25], [9.4, 14], [10.4, 7]];
     pM([[7, 19], [10, 19], [10, 28.5], [7, 28.5]], pick(MD, 0.62), cylZ(8.5, 1.7, 0.1));         // 엔진 포드
     pM([[11.2, 10.5], [2, 21.5], [1, 25], [4, 26.2], [11.2, 24]], hullC, wingZ(0.3, 1.1));      // 날개
@@ -3072,7 +3072,7 @@ window.PXSTYLE = {
   function textW(str, font) { let w = 0; for (const ch of str) w += glyph(font, ch, '#ffffff').adv; return w; }
 
   // ---------------------------------------------------------------- 그리기 도구 (전부 정수 좌표의 사각 점)
-  let ctx, rt, st, sp, S, ox, oy, bw, bh, now = 0;
+  let ctx, rt, st, sp, S, ox, oy, bw, bh, now = 0, shx = 0, shy = 0;
   const X = (x) => Math.round(x / S) - ox, Y = (y) => Math.round(y / S) - oy;
   const vis = (x, y, m) => { const ax = X(x), ay = Y(y), k = m / S; return ax > -k && ax < bw + k && ay > -k && ay < bh + k; };
   function rect(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
@@ -3279,17 +3279,26 @@ window.PXSTYLE = {
     }
   }
   function player() {
-    const p = G.player, P = C.player, x = X(p.x), y = Y(p.y), ca = Math.cos(p.a), sa = Math.sin(p.a);
+    // 기체 화면 위치는 카메라 기준 상대 위치를 한 번에 반올림 (X() 처럼 기체·카메라를 따로 반올림하면 날 때 한 점씩 앞뒤로 흔들림)
+    const p = G.player, P = C.player, x = (bw >> 1) + Math.round((p.x - G.cam.x) / S) - shx, y = (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy, ca = Math.cos(p.a), sa = Math.sin(p.a);
     // 롤 각도: 회피 기동이면 기수 축으로 한 바퀴(움직이는 쪽으로), 선회 중이면 도는 쪽으로 기울임
     const tNow = performance.now() / 1000, dt = Math.min(0.1, Math.max(0.001, tNow - bankT)); bankT = tNow;
-    let da = p.a - prevA; da = Math.atan2(Math.sin(da), Math.cos(da)); prevA = p.a;
-    if (G.state === 'playing') bank += (Math.max(-0.7, Math.min(0.7, -(da / dt) * 0.16)) - bank) * Math.min(1, dt * 7);
+    // 선회 기울기는 게임의 선회 입력(turnDir · turnPow)으로 정함. 프레임마다 방향 차이로 재면 계산 주기와 그리기 주기가 어긋나 값이 출렁여 기체가 떨림
+    const bankTarget = G.state === 'playing' ? -(p.turnDir || 0) * (p.turnPow || 0) * 0.6 : 0;
+    bank += (bankTarget - bank) * Math.min(1, dt * 5);
+    // 그림 단계(15도)가 경계에서 오락가락하지 않게: 0.75 단계 넘게 벗어날 때만 바꿈
+    const bq = bank / (TAU / ROLL_STEPS);
+    if (Math.abs(bq - bankIx) > 0.75) bankIx = Math.round(bq);
+    // 방향 단계도 같은 식으로 (커서를 따라 미세하게 흔들려도 그림이 바뀌지 않게)
+    const aq = (p.a + Math.PI / 2) / (TAU / SHIP_DIRS);
+    let ad = aq - headIx; ad -= Math.round(ad / SHIP_DIRS) * SHIP_DIRS;
+    if (Math.abs(ad) > 0.7) headIx = Math.round(aq);
     if (p.rollT > 0 && !wasRolling) { const lat = p.moving ? p.moveX * -sa + p.moveY * ca : 0; rollDir = lat >= 0 ? 1 : -1; }
     wasRolling = p.rollT > 0;
     const rs = p.rollT > 0 ? 1 - p.rollT / P.rollTime : 0, ease = rs * rs * (3 - 2 * rs);
-    const phi = bank - rollDir * ease * TAU * (p.rollT > 0 ? 1 : 0), cphi = Math.cos(phi), f = cphi > 0.9 ? 1 : 0;
+    const phi = bankIx * (TAU / ROLL_STEPS) - rollDir * ease * TAU * (p.rollT > 0 ? 1 : 0), cphi = Math.cos(phi), f = cphi > 0.9 ? 1 : 0;
     const ship = st.ships[skinIx], m = p.mods, S3 = shipCv(rt, skinIx, { turret: m.turret > 0, pod: m.pod > 0, laser: m.laser > 0 });
-    const cv = shipView(S3, p.a + Math.PI / 2, phi), base = { height: S3.h };
+    const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };
     shadow(cv, x, y, 1);
     // 비행운: 날개 끝 두 곳의 지나온 자리를 가는 흰 줄로 (빨리 날 때만 진하게)
     if (G.state === 'playing') { trail.push([p.x, p.y, p.a, cphi]); if (trail.length > 28) trail.shift(); }
@@ -3593,8 +3602,9 @@ window.PXSTYLE = {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
     if (!G.player) return;
     const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
-    ox = Math.round(G.cam.x / S) - (bw >> 1) + Math.round((Math.random() - 0.5) * sh);
-    oy = Math.round(G.cam.y / S) - (bh >> 1) + Math.round((Math.random() - 0.5) * sh);
+    shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
+    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
+    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
     const cl = cloudList();
     terrain(); cloudShadows(cl); ground(); clouds(cl); sights(); air(); markers();
     if (G.state !== 'dead') player();
@@ -3618,7 +3628,7 @@ window.PXSTYLE = {
   // ---------------------------------------------------------------- 기체 선택 ([ ] 키)
   let skinIx = 0, skinMsgAt = -1e9;
   const trail = [];   // 비행운용 지난 위치
-  let prevA = 0, bank = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
+  let bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향
   try { const v = parseInt(localStorage.getItem('ace.ship'), 10); if (v >= 0 && v < ST.ships.length) skinIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   R.skinCount = ST.ships.length;
   R.skinIndex = () => skinIx;
