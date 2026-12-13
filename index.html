@@ -1730,7 +1730,16 @@ window.CFG = {
     beamCharge: { gap: 0.2, play() { tone('sine', 180, 900, 0.9, 0.07); tone('triangle', 360, 1800, 0.9, 0.03); } },
     beamFire: { gap: 0.1, play() { tone('sawtooth', 900, 200, 0.35, 0.2); noise('bandpass', 3000, 600, 0.35, 0.3, 0, 1.5); } },
     beamFull: { gap: 0.1, play() { tone('sawtooth', 1200, 120, 0.55, 0.25); tone('square', 600, 80, 0.5, 0.12); noise('bandpass', 4000, 500, 0.5, 0.45, 0, 1.2); } },
-    flare: { gap: 0.15, play() { noise('highpass', 2500, 800, 0.5, 0.25); [0, 0.06, 0.12].forEach((d) => tone('square', 700, 500, 0.04, 0.06, d)); } },
+    flare: { gap: 0.15, play() {   // 마그네슘이 타는 쉬익 + 지글지글
+      nz({ type: 'highpass', f0: 3200, f1: 1400, dur: 1.1, vol: 0.16, att: 0.02, rv: 0.3 });
+      nz({ type: 'bandpass', f0: 5200, f1: 3000, dur: 0.9, vol: 0.1, att: 0.05, q: 1.5 });
+      crackle(14, 0.05, 0.9, 0.05);
+    } },
+    flarePop: { gap: 0.03, play() {   // 투하기에서 한 쌍씩 튀어 나가는 퐁
+      os({ type: 'sine', f0: 210, f1: 70, dur: 0.09, vol: 0.4, att: 0.002 });
+      nz({ type: 'highpass', f0: 5000, f1: 2500, dur: 0.03, vol: 0.14, att: 0.001 });
+      nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.12, vol: 0.08, att: 0.003, q: 2 });
+    } },
     ready: { gap: 0.3, play() { tone('triangle', 1320, 1320, 0.08, 0.1); tone('triangle', 1760, 1760, 0.12, 0.1, 0.07); } },
     // 기체
     roll: { gap: 0.1, play() { noise('bandpass', 300, 2200, 0.32, 0.22, 0, 1.6); } },
@@ -1975,10 +1984,17 @@ window.CFG = {
     }
     p.flares--;
     const n = F.count + 2 * m.flareCount, life = F.life * (1 + 0.3 * m.flareCount);
-    for (let i = 0; i < n; i++) {
-      const a = p.a + Math.PI + (i - (n - 1) / 2) * (1.6 / Math.max(1, n - 1)) + U.rand(-0.15, 0.15), s = U.rand(170, 260);
-      G.flares.push({ x: p.x, y: p.y, vx: Math.cos(a) * s + p.vx * 0.3, vy: Math.sin(a) * s + p.vy * 0.3, life, T: life, dead: false, smokeT: 0 });
-    }
+    const pairs = Math.ceil((n + 8) / 2);   // 실제 미끼 n 개 + 날개를 채우는 장식 섬광 8 개, 좌우 한 쌍씩
+    let idx = 0;
+    const pop = (k) => { const pp = G.player; if (!pp || G.state !== 'playing') return;
+      for (const sd of [-1, 1]) {
+        const deco = idx >= n; idx++;
+        const a = pp.a + Math.PI + sd * (1.05 + k * 0.1 + U.rand(-0.08, 0.08)), s = U.rand(200, 270), L = deco ? life * U.rand(0.55, 0.8) : life;   // 옆으로 튀어 나가 뒤로 휘어지며 날개 모양
+        G.flares.push({ x: pp.x - Math.cos(pp.a) * 14, y: pp.y - Math.sin(pp.a) * 14, vx: 0, vy: 0, ex: Math.cos(a) * s, ey: Math.sin(a) * s, ix: pp.vx * 0.85, iy: pp.vy * 0.85, life: L, T: L, dead: false, smokeT: 0, deco });
+      }
+      G.sfx('flarePop', pp.x, pp.y); };
+    pop(0);
+    for (let k = 1; k < pairs; k++) G.after(k * 0.065, () => pop(k));
     L().text(p.x, p.y - 34, '플레어', '#ffcf6b');
     G.sfx('flare');
   }
@@ -2012,11 +2028,13 @@ window.CFG = {
     for (const f of G.flares) {
       f.life -= dt;
       if (f.life <= 0) { f.dead = true; continue; }
+      if (f.ex !== undefined) {
+        f.ex *= 1 - 3.2 * dt; f.ey *= 1 - 3.2 * dt; f.ix *= 1 - 0.9 * dt; f.iy *= 1 - 0.9 * dt;
+        f.vx = f.ex + f.ix; f.vy = f.ey + f.iy;
+      } else { f.vx *= 1 - 2.2 * dt; f.vy *= 1 - 2.2 * dt; }
       f.x += f.vx * dt; f.y += f.vy * dt;
-      f.vx *= 1 - 2.2 * dt; f.vy *= 1 - 2.2 * dt;
       f.smokeT -= dt;
-      if (f.smokeT <= 0) { f.smokeT = 0.06; G.fx.push({ k: 'smoke', x: f.x, y: f.y, r: 3, t: 0, T: 0.5 }); }
-      any = f;
+      if (!f.deco) any = f;   // 연기 꼬리는 화면 쪽에서 그림
     }
     if (G.flares.length) G.flares = G.flares.filter((f) => !f.dead);
     if (any) {
@@ -2026,7 +2044,7 @@ window.CFG = {
         const dx = mm.x - p.x, dy = mm.y - p.y;
         if (dx * dx + dy * dy > R2) continue;
         let best = null, bd = Infinity;
-        for (const f of G.flares) { const d = U.dist(mm.x, mm.y, f.x, f.y); if (d < bd) { bd = d; best = f; } }
+        for (const f of G.flares) { if (f.deco) continue; const d = U.dist(mm.x, mm.y, f.x, f.y); if (d < bd) { bd = d; best = f; } }
         if (best) mm.decoy = best;
       }
     }
@@ -4153,10 +4171,37 @@ window.PXSTYLE = {
       const x = X(at.x), y = Y(at.y), r = Math.round((at.r + 8) / S), col = st.friend || '#fff3b0';
       rect(x - r, y, 2, 1, col); rect(x + r - 1, y, 2, 1, col); rect(x, y - r, 1, 2, col); rect(x, y + r - 1, 1, 2, col);
     }
+    // 플레어: 흰 연기 꼬리(휘어 남아 천천히 퍼지며 사라짐) + 눈부신 흰 심지 + 일렁이는 주황 후광 + 떨어지는 불티
+    const playing = G.state === 'playing';
     for (const f of G.flares) {
-      const k = f.life / f.T, x = X(f.x), y = Y(f.y);
-      disc(x, y, Math.round(1.4 * k), '#fff6d8');
-      glow(x + 0.5, y + 0.5, 4 + 6 * k, st.mono ? st.friend : '#ffa53a', 0.5 + 0.5 * k * (0.8 + 0.2 * Math.random()));
+      let tr = FTR.get(f);
+      if (!tr) {   // 막 튀어 나옴: 작은 섬광과 불티
+        tr = { pts: [], seen: now }; FTR.set(f, tr); FTRAILS.push(tr);
+        for (let i = 0; i < 3; i++) { const a = rnd(0, TAU), v = rnd(30, 90); PT.push({ k: 'spark', x: f.x, y: f.y, vx: Math.cos(a) * v + f.vx * 0.3, vy: Math.sin(a) * v + f.vy * 0.3, t: 0, T: rnd(0.12, 0.25), drag: 3, dl: 0, col: '#fff2c0' }); }
+        tr.flash = now;
+      }
+      tr.seen = now;
+      if (playing && (!tr.pts.length || now - tr.pts[tr.pts.length - 1].t > 0.03)) tr.pts.push({ x: f.x, y: f.y, t: now });
+      if (playing && Math.random() < 0.45) PT.push({ k: 'spark', x: f.x, y: f.y, vx: rnd(-25, 25), vy: rnd(-25, 25), t: 0, T: rnd(0.15, 0.35), drag: 2, dl: 0, col: Math.random() < 0.5 ? '#ffe9a8' : '#ffb04a' });
+    }
+    for (let i = FTRAILS.length - 1; i >= 0; i--) {
+      const tr = FTRAILS[i];
+      while (tr.pts.length && now - tr.pts[0].t > 2.2) tr.pts.shift();
+      if (!tr.pts.length && now - tr.seen > 0.1) { FTRAILS.splice(i, 1); continue; }
+      for (let j = 1; j < tr.pts.length; j++) {
+        const a0 = tr.pts[j - 1], a1 = tr.pts[j], age = (now - a1.t) / 2.2;
+        ctx.globalAlpha = 0.6 * (1 - age) * (1 - age * 0.5);
+        ctx.strokeStyle = age < 0.15 ? '#fff4dc' : '#dfe6ee'; ctx.lineWidth = 1.6 + age * 5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(fX(a0.x), fY(a0.y)); ctx.lineTo(fX(a1.x), fY(a1.y)); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (const f of G.flares) {
+      const k = f.life / f.T, x = X(f.x), y = Y(f.y), fl = 0.75 + 0.25 * Math.random(), tr = FTR.get(f);
+      glow(x + 0.5, y + 0.5, (10 + 12 * k) * fl, st.mono ? st.friend : '#ff9a2e', 0.6 * k + 0.25);   // 넓은 주황 후광 (땅을 비춤)
+      glow(x + 0.5, y + 0.5, (4 + 4 * k) * fl, '#fff3c8', 1);
+      disc(x, y, Math.max(1, Math.round(2.2 * k * fl)), '#ffffff');
+      if (tr && now - tr.flash < 0.08) glow(x + 0.5, y + 0.5, 12, '#ffffff', 1 - (now - tr.flash) / 0.08);   // 튀어 나온 순간 번쩍
     }
     if (p.beamOn && G.state !== 'dead') {
       const k = Math.min(1, p.beamC / (C.beam.charge * p.mods.beamCharge)), ca = Math.cos(p.a), sa = Math.sin(p.a), col = st.friend || '#ff8ad8';
@@ -4167,6 +4212,7 @@ window.PXSTYLE = {
     }
   }
   // ---------------------------------------------------------------- 피격 연출: 기체 흔들림, 붉은 번쩍임, 불꽃·연기
+  const FTR = new WeakMap(), FTRAILS = [];   // 플레어 연기 꼬리
   let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0, smoke0 = 1;
   const HIT = { missile: { dur: 0.55, amp: 3.2, push: 3, flash: 0.32, smoke: 1.4 }, touch: { dur: 0.4, amp: 2.2, push: 2, flash: 0.24, smoke: 0.6 }, bullet: { dur: 0.2, amp: 1, push: 1, flash: 0.12, smoke: 0 } };
   function hitKick(p) {
