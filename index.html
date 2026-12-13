@@ -1039,7 +1039,7 @@ window.CFG = {
       if (p.laserT <= 0) {
         const t = pickTargets(1, { range: PT.laser.range, groundOnly: true })[0];
         if (t) {
-          G.fx.push({ k: 'beam', x: p.x, y: p.y, x2: t.x, y2: t.y, t: 0, T: 0.18 });
+          G.fx.push({ k: 'beam', lz: 1, x: p.x, y: p.y, x2: t.x, y2: t.y, t: 0, T: 0.38 });
           damage(t, PT.laser.dmg * m.laser, false, '대지 레이저');
           G.sfx('laser');
           p.laserT = PT.laser.cd;
@@ -1657,7 +1657,13 @@ window.CFG = {
     empty: { gap: 0.3, play() { tone('square', 240, 200, 0.05, 0.08); tone('square', 180, 150, 0.05, 0.08, 0.07); } },
     bombDrop: { gap: 0.1, play() { tone('sine', 1100, 380, 0.5, 0.06); } },
     explode: { gap: 0.04, play() { blast(1.1); } },
-    laser: { gap: 0.1, play() { tone('sawtooth', 1800, 900, 0.12, 0.05); tone('sine', 2400, 2200, 0.12, 0.04); } },
+    laser: { gap: 0.1, play() {
+      nz({ type: 'highpass', f0: 7000, f1: 4000, dur: 0.04, vol: 0.2, att: 0.001 });
+      os({ type: 'sawtooth', f0: 540, f1: 360, dur: 0.34, vol: 0.1, att: 0.006, rv: 0.25 });
+      os({ type: 'square', f0: 1080, f1: 760, dur: 0.3, vol: 0.04, att: 0.006 });
+      nz({ type: 'bandpass', f0: 3800, f1: 2200, dur: 0.36, vol: 0.22, att: 0.01, q: 2.5 });
+      nz({ type: 'lowpass', f0: 1500, f1: 200, dur: 0.45, vol: 0.3, att: 0.01, delay: 0.03, dist: true, rv: 0.3 });
+    } },
     // 맞힘·격파
     mslHit: { gap: 0.04, play() { blast(0.85); } },
     podHit: { gap: 0.04, play() { blast(0.3); nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.05, vol: 0.25, att: 0.0008, q: 1.2 }); } },
@@ -1714,9 +1720,9 @@ window.CFG = {
     // 적
     eshot: { gap: 0.07, play() { os({ type: 'sine', f0: vary(560, 0.1), f1: 260, dur: 0.09, vol: 0.08 }); nz({ type: 'bandpass', f0: 1400, f1: 600, dur: 0.06, vol: 0.06, q: 1.5 }); } },
     elaunch: { gap: 0.15, play() { tone('sawtooth', 260, 900, 0.3, 0.08); noise('bandpass', 400, 1500, 0.3, 0.12, 0, 1.2); } },
-    mslNear: { gap: 0.04, play() { tone('square', 1480, 1480, 0.04, 0.11); } },   // 근접 경고: 날카로운 삐삑
-    mslClose: { gap: 0.03, play() { tone('square', 1960, 1960, 0.03, 0.14); tone('sine', 980, 980, 0.03, 0.06); } },        // 아주 가까움: 더 높고 다급하게
-    lockWarn: { gap: 0.3, play() { tone('square', 1250, 1250, 0.06, 0.05); } },
+    mslNear: { gap: 0.04, play() { tone('triangle', 820, 820, 0.05, 0.13); tone('sine', 410, 410, 0.05, 0.08); } },   // 근접 경고: 날카로운 삐삑
+    mslClose: { gap: 0.03, play() { tone('triangle', 1100, 1100, 0.04, 0.14); tone('sine', 550, 550, 0.04, 0.09); } },        // 아주 가까움: 더 높고 다급하게
+    lockWarn: { gap: 0.3, play() { tone('triangle', 620, 620, 0.07, 0.07); } },
     boss: { gap: 1, play() { tone('sawtooth', 50, 70, 1.6, 0.22); tone('sawtooth', 53, 75, 1.6, 0.18); noise('lowpass', 300, 100, 1.4, 0.3); } },
     // 진행·메뉴
     levelup: { gap: 0.3, play() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.16, 0.16, i * 0.07)); } },
@@ -4653,6 +4659,23 @@ window.PXSTYLE = {
         glow(xf + 0.5, yf + 0.5, 4 * (1 - k * 0.5), col, (1 - k) * 0.9);
         const d = 1 + 4 * ease(k);
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.6; glowLine(xf + 0.5 + Math.cos(a) * d * 0.4, yf + 0.5 + Math.sin(a) * d * 0.4, xf + 0.5 + Math.cos(a) * d, yf + 0.5 + Math.sin(a) * d, 0.4, col, (1 - k) * 0.8); }
+      } else if (f.k === 'beam' && f.lz) {   // 대지 레이저: 기체 배에서 땅으로 꽂히는 빔. 깜빡이며 가늘어지고, 맞은 자리는 지글지글 타며 그을음이 남음
+        const col = '#7dffb0', pl = G.player, sx = pl ? fX(pl.x) : xf, sy = pl ? fY(pl.y) : yf, x2 = fX(f.x2), y2 = fY(f.y2);
+        if (!f._sp) {
+          f._sp = 1;
+          for (let i = 0; i < 12; i++) { const a = rnd(0, TAU), v = rnd(60, 200); PT.push({ k: 'spark', x: f.x2, y: f.y2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.4), drag: 3, dl: 0 }); }
+          for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), v = rnd(20, 70); PT.push({ k: 'fire', x: f.x2, y: f.y2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.2, 0.45), r: rnd(2, 3.5), drag: 5, dl: rnd(0, 0.1), rag: 1 }); }
+          for (let i = 0; i < 4; i++) PT.push({ k: 'smoke', x: f.x2 + rnd(-4, 4), y: f.y2 + rnd(-4, 4), vx: rnd(-10, 10) + 6, vy: rnd(-10, 10), t: 0, T: rnd(0.8, 1.4), r: rnd(3, 5), drag: 2, dl: rnd(0.1, 0.3) });
+          SCORCH.push({ x: f.x2, y: f.y2, r: 7, t0: now, seed: Math.random() * 1000 });
+        }
+        const w = (1 - k * 0.7) * (0.8 + Math.random() * 0.4);
+        glowLine(sx, sy, x2, y2, 3.2 * w, col, 0.55 * (1 - k));
+        glowLine(sx, sy, x2, y2, 1.2 * w, '#ffffff', 0.9 * (1 - k));
+        if (k < 0.75) { ctx.globalAlpha = 1 - k; line(Math.round(sx), Math.round(sy), Math.round(x2), Math.round(y2), '#e8fff2', 1); ctx.globalAlpha = 1; }
+        glow(sx, sy, 4 * w, col, 0.8 * (1 - k));                       // 배의 발사구
+        glow(x2, y2, 7 * w, col, 0.9 * (1 - k)); glow(x2, y2, 3.5, '#ffffff', 1 - k);   // 맞은 자리
+        glowRing(x2, y2, 2 + k * 12, 0.8, col, 0.6 * (1 - k));
+        if (k < 0.7 && G.state === 'playing' && Math.random() < 0.6) { const a = rnd(0, TAU), v = rnd(50, 140); PT.push({ k: 'spark', x: f.x2, y: f.y2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.1, 0.25), drag: 3, dl: 0 }); }
       } else if (f.k === 'beam') {
         const col = st.friend || '#9dff8a', x2 = fX(f.x2), y2 = fY(f.y2);
         if (k < 0.5) line(x, y, X(f.x2), Y(f.y2), '#ffffff', 1);
