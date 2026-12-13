@@ -1103,7 +1103,7 @@ window.CFG = {
     p.assist = assistTarget();
     p.mslLock = ((p.msl > 0 && G.equipped('missile')) || p.counterT > 0) ? pickTargets(1, { range: C.missile.lockRange, cone: C.missile.lockCone })[0] || null : null;
     p.gunT -= dt;
-    if ((C.gun.auto || I.gun) && p.gunT <= 0 && !p.beamOn) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
+    if ((C.gun.auto || I.gun) && p.gunT <= 0 && !p.beamFire) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     p.bombT -= dt;
     // bombTap: 아주 짧게 눌렀다 떼도(한 프레임 안) 한 번은 투하되도록 기억
     if (p.bombT <= 0) {
