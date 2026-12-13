@@ -2416,7 +2416,6 @@ window.CFG = {
     if (G.beamLoop) G.beamLoop(1, f.frac);
     G.shake = Math.max(G.shake, 1 + 1.5 * f.frac);
     if (f.t >= f.T) {   // 끝: 광선이 가늘어지며 사라지고 냉각 시작
-      G.fx.push({ k: 'chargebeam', x: x1, y: y1, x2, y2, w, t: 0, T: 0.28, frac: f.frac });
       p.beamFire = null; p.beamGeo = null; p.beamCd = B.cd * m.beamCd;
       if (G.beamLoop) G.beamLoop(0); G.sfx('beamEnd');
     }
