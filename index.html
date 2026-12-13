@@ -847,7 +847,10 @@ window.CFG = {
 
   function fireGun() {
     const p = G.player, g = C.gun, n = p.mods.barrels, tier = gunTier();
-    const ox = p.x + Math.cos(p.a) * 16, oy = p.y + Math.sin(p.a) * 16;
+    const go = G.gunOff || { lat: 15, fwd: 4 }, ca0 = Math.cos(p.a), sa0 = Math.sin(p.a);
+    p.gunSide = -(p.gunSide || 1); p.muzzleT = G.t;
+    const muzzle = (sd) => [p.x + ca0 * go.fwd - sa0 * go.lat * sd, p.y + sa0 * go.fwd + ca0 * go.lat * sd];
+    const ox = p.x + ca0 * go.fwd, oy = p.y + sa0 * go.fwd;
     const t = p.assist && !p.assist.dead ? p.assist : null;
     let base = p.a;
     G.sfx('gun');
@@ -858,8 +861,9 @@ window.CFG = {
     }
     for (let i = 0; i < n; i++) {
       const a = base + (i - (n - 1) / 2) * 0.07 + (t ? 0 : U.rand(-g.spread, g.spread));
+      const [mx, my] = muzzle(n === 1 ? p.gunSide : (i % 2 ? 1 : -1));
       G.pbullets.push({
-        x: ox, y: oy, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
+        x: mx, y: my, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
         life: g.life, dmg: g.dmg * p.mods.gunDmg, target: t, tier, dead: false
       });
     }
@@ -2645,6 +2649,7 @@ window.PXSTYLE = {
     const el = (x, y, rx, ry, col, z) => withZ(z, () => ell(g, x * k, y * k, rx * k, ry * k, col));
     const sg = (x0, y0, x1, y1, col) => seg(g, x0 * k, y0 * k, x1 * k, y1 * k, col), sgM = (x0, y0, x1, y1, col) => segM(g, x0 * k, y0 * k, x1 * k, y1 * k, col);
     const pt = (x, y, col) => paint(g, x * k, y * k, col);
+    const ptM = (x, y, col) => { paint(g, x * k, y * k, col); paint(g, g.w - x * k - 0.001, y * k, col); };
     const hullC = pick(H, 0.72), hullD = pick(H, 0.55);
     // ---- 높이 함수 (점 단위)
     const cxP = 13.5 * k;
@@ -2681,7 +2686,7 @@ window.PXSTYLE = {
       sg(cx - 0.5, 13, cx - 0.5, 22, onto(g, hullD));                                                // 등뼈 이음매
       sg(10.5, 4, 16.5, 4, onto(g, A[2]));                                                           // 기수 띠
       el(cx, 7.6, 1.6, 3, GL[2], bulge(cx, 7.6, 1.6, 3, 1.3));                                     // 조종석 (볼록)
-      sgM(8.6, 16, 8.6, 19, MD[1]);                                                                  // 날개 기관포
+      sgM(8.6, 13.4, 8.6, 19, MD[1]); ptM(8.6, 13.4, '#ffe27a');                                    // 날개 기관포 (포구 표시)
       if (parts.laser) { el(cx, 20, 1.2, 1.2, ST.glow[3]); pt(cx - 0.5, 19.6, ST.glow[4]); }
       if (parts.turret) el(cx, 16, 2.2, 2.2, pick(MD, 0.6), bulge(cx, 16, 2.2, 2.2, 1.6));
       return g;
@@ -2702,7 +2707,7 @@ window.PXSTYLE = {
     sg(10.5, 20.5, 12.4, 20.5, onto(g, A[1])); sg(14.6, 20.5, 16.5, 20.5, onto(g, A[1]));
     sgM(11.4, 16, 11.4, 17.2, MD[1]);                                                                // 흡입구
     el(cx, 10, 2.3, 3.8, GL[2], bulge(cx, 10, 2.3, 3.8, 1.6));                                    // 조종석 (볼록)
-    sgM(6.5, 17.6, 6.5, 20.6, MD[2]);                                                                // 날개 기관포
+    sgM(6.5, 15, 6.5, 20.6, MD[2]); ptM(6.5, 15, '#ffe27a');                                         // 날개 기관포 (포구 표시)
     if (parts.laser) { el(cx, 23.5, 1.3, 1.3, ST.glow[3]); pt(cx - 0.5, 23, ST.glow[4]); }
     if (parts.turret) el(cx, 15.5, 2.4, 2.4, pick(MD, 0.6), bulge(cx, 15.5, 2.4, 2.4, 1.8));
     return g;
@@ -2777,10 +2782,11 @@ window.PXSTYLE = {
   const SHIP_DIRS = 64, ROLL_STEPS = 24;
   // 등에 얹는 자동 포탑 (따로 돎)
   function miniTurretGrid() {
-    const g = grid(7, 11), MD = ST.metalDark, H = ST.ships[0].hull;
-    poly(g, [[2.6, 0.5], [4.4, 0.5], [4.4, 5.5], [2.6, 5.5]], cyl(H, 3.5, 1.2));
-    paint(g, 3, 0.5, '#ffe27a');
-    ell(g, 3.5, 5.5, 2.4, 2.4, sphere(MD.concat(H.slice(3)), 3.5, 5.5, 2.4));
+    const g = grid(7, 11), LT = ['#4a5866', '#7c8ea2', '#aebdcc', '#dfe8f0', '#ffffff'];   // 밝은 은색: 어두운 기체 위에서 눈에 띄게
+    poly(g, [[2.6, 0.5], [4.4, 0.5], [4.4, 5.5], [2.6, 5.5]], cyl(LT, 3.5, 1.2));
+    paint(g, 3, 0.5, '#7ff4ff');
+    ell(g, 3.5, 5.5, 2.4, 2.4, sphere(LT, 3.5, 5.5, 2.4));
+    paint(g, 3, 6, '#3fe0ff');
     return g;
   }
 
@@ -4182,6 +4188,15 @@ window.PXSTYLE = {
       }
       ctx.globalAlpha = 1;
     }
+    // ---- 날개 기관포 위치를 게임 규칙에 알려 줌 (탄이 나가는 자리) + 쏠 때 그 포구에서 번쩍임
+    { const gx = ship.id === 'jet' ? 8.6 : 6.5, gy = ship.id === 'jet' ? 13.4 : 15, hh = ship.id === 'jet' ? 33.3 : 31.2;
+      const lat = (13.5 - gx) * SHIP_K, fwd = (hh / 2 - gy) * SHIP_K;
+      G.gunOff = { lat: lat * S, fwd: fwd * S };
+      if (G.t - (p.muzzleT || -9) < 0.045 && f === 1) {
+        const sd = p.gunSide || 1, q = [x + ca * fwd - sa * lat * sd * cphi, y + sa * fwd + ca * lat * sd * cphi];
+        disc(Math.round(q[0] + ca * 1.5), Math.round(q[1] + sa * 1.5), 1, '#ffffff');
+        glow(q[0] + 0.5 + ca * 2, q[1] + 0.5 + sa * 2, 4, '#ffe27a', 0.85);
+      } }
     // ---- 부스터 점화·해제 연출
     const tailW = (S3.h / 2) * S;
     if (G.state === 'playing') {
