@@ -41,6 +41,7 @@
   .tag-기체 .tag { background: #8cf5a0; color: #053112; }
   .card .num { position: absolute; top: 10px; right: 12px; font-size: 13px; font-weight: 700; color: #8fb0e8; border: 1px solid rgba(140, 180, 255, 0.4); border-radius: 3px; padding: 0 6px; }
   .card .lv { font-size: 12px; color: #9fc2ff; }
+  .card .for { font-size: 12px; font-weight: 700; color: #ffd27a; letter-spacing: 0.02em; margin-bottom: -6px; }
   .hint { margin: 16px 0 0; font-size: 13px; color: #8fb0e8; }
   .stats { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: center; margin: 0 0 22px; font-size: 15px; color: #c8dafc; }
   .stats b { color: #fff; font-variant-numeric: tabular-nums; }
@@ -5465,9 +5466,13 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
+            empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
+            flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
+          const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
           return '<button class="card tag-' + c.tag + '" data-card="' + i + '">' +
             '<span class="num">' + (i + 1) + '</span><span class="tag">' + c.tag + '</span>' +
-            G.cardIcon(c) + '<strong>' + c.name + '</strong><em>' + c.desc + '</em>' +
+            G.cardIcon(c) + '<span class="for">' + fr + '</span><strong>' + c.name + '</strong><em>' + c.desc + '</em>' +
             '<span class="lv">' + (lv === 0 ? '신규' : 'Lv ' + lv + ' → ' + (lv + 1)) + '</span></button>';
         }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3 · 패드는 ← → 로 고르고 A</p></div>';
     },
