@@ -1902,6 +1902,13 @@ window.CFG = {
       os({ type: 'triangle', f0: 880, f1: 880, dur: 0.07, vol: 0.06, att: 0.004, rv: 0.15 }); os({ type: 'sine', f0: 440, f1: 440, dur: 0.07, vol: 0.035, att: 0.004 });
       os({ type: 'triangle', f0: 1175, f1: 1175, dur: 0.09, vol: 0.06, att: 0.004, delay: 0.1, rv: 0.15 }); os({ type: 'sine', f0: 587, f1: 587, dur: 0.09, vol: 0.035, att: 0.004, delay: 0.1 });
     } },
+    lockSoft: { gap: 0.6, play() {
+      os({ type: 'sine', f0: 880, f1: 880, dur: 0.07, vol: 0.1, att: 0.006, rv: 0.15 }); os({ type: 'triangle', f0: 1760, f1: 1760, dur: 0.05, vol: 0.0125, att: 0.006 });
+      os({ type: 'sine', f0: 1320, f1: 1320, dur: 0.09, vol: 0.09, att: 0.006, delay: 0.09, rv: 0.15 }); os({ type: 'triangle', f0: 2640, f1: 2640, dur: 0.06, vol: 0.01, att: 0.006, delay: 0.09 });
+    } },
+    dangerSoft: { gap: 0.5, play() {
+      for (let i = 0; i < 2; i++) { os({ type: 'sine', f0: 1480, f1: 1480, dur: 0.05, vol: 0.1, att: 0.004, delay: i * 0.085, rv: 0.12 }); os({ type: 'triangle', f0: 740, f1: 740, dur: 0.05, vol: 0.03, att: 0.004, delay: i * 0.085 }); }
+    } },
     lockOn: { gap: 0.35, play() {   // 미사일 발사 경보: 빠른 두 음 떨림 '삐리리리' + 낮은 '둥'
       for (let i = 0; i < 9; i++) { const f = i % 2 ? 1480 : 1100, dl = i * 0.045;
         os({ type: 'square', f0: f, f1: f, dur: 0.042, vol: 0.13, att: 0.002, delay: dl, rv: 0.12 });
@@ -2019,30 +2026,23 @@ window.CFG = {
     if (G.player && G.say) G.say(on ? '소리 켬' : '소리 끔', 1.2);
   };
 
-  // 락온 경보: 지대공 조준(발사 직전) → 발사 경보 → 날아오는 동안 거리에 따라 빨라지는 경보
-  const lockSeen = new WeakSet(), LOCK = { f: 760, period: 0.4, duty: 0.6, v: 0.5 };   // '삐— 삐—' 레이더 락 톤
+  // 미사일 알림: 진짜 위협(나를 향해 날아오는 미사일)만 — 락이 걸릴 때 한 번, 위험 거리에서 한 번
+  G.mslThreat = (m, p) => {
+    if (m.dead || !m.homing) return false;
+    if (m.rise && G.t - (m.born || 0) < m.rise * 0.8) return false;   // 아직 솟아오르는 중
+    if (m.kind === 'viper') { if (m.st === 'launch' || m.lure) return false; if (m.st === 'turn') return true; }
+    const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy) || 1;
+    return (Math.cos(m.a) * dx + Math.sin(m.a) * dy) / d > 0.35;   // 나를 향해 오는 중 (멀어지거나 플레어로 꺾이면 제외)
+  };
+  const lockSeen = new WeakSet();
   setInterval(() => {
-    if (G.state !== 'playing' || !G.emissiles || !G.player) { G.lockTone && G.lockTone(null); return; }
-    const p = G.player, t = performance.now() / 1000;
-    for (const m of G.emissiles) {   // 새로 락이 걸린 적색 미사일 → 발사 경보 한 번
-      if (m.dead || !m.homing || m.kind === 'viper' || lockSeen.has(m)) continue;
-      if (m.rise && G.t - (m.born || 0) < m.rise * 0.8) continue;
-      lockSeen.add(m);
-    }
-    let dMin = Infinity;
+    if (G.state !== 'playing' || !G.emissiles || !G.player) return;
+    const p = G.player;
     for (const m of G.emissiles) {
-      if (m.dead || !m.homing) continue;
-      if (m.kind === 'viper' ? m.st !== 'fire' : !lockSeen.has(m)) continue;   // 녹색은 조준하는 동안 자기 조준음, 돌진부터 경보
-      const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < dMin) dMin = d;
+      if (!G.mslThreat(m, p)) continue;
+      if (!lockSeen.has(m)) { lockSeen.add(m); if (m.kind !== 'viper') G.sfx('lockSoft'); }   // 녹색은 조준음(viperLock)이 락 알림
+      if (!m._dz && Math.hypot(m.x - p.x, m.y - p.y) < 250) { m._dz = 1; G.sfx('dangerSoft'); }
     }
-    if (dMin < Infinity) {
-      const k = Math.max(0, Math.min(1, 1 - (dMin - 100) / 700));   // 800 밖: 0 → 100 안: 1
-      G.lockTone({ f: LOCK.f, period: LOCK.period - 0.28 * k, duty: LOCK.duty, v: LOCK.v }); return;
-    }
-    // 지대공이 나를 조준 중 (발사 1.2초 전부터, 화면 밖이어도): 낮은 레이더 락 톤
-    const locking = (G.enemies && G.enemies.some((e) => !e.dead && e.type === 'sam' && e.t < 1.2 && Math.hypot(e.x - p.x, e.y - p.y) < 720)) || G.emissiles.some((m) => !m.dead && m.homing && m.kind !== 'viper' && !lockSeen.has(m));
-    if (locking) G.lockTone(LOCK);
-    else G.lockTone(null);
   }, 25);
 })();
 
@@ -5264,6 +5264,36 @@ window.PXSTYLE = {
     if (f > 0) rect(x, y, f, h, col);
     if (seg) for (let i = seg; i < w; i += seg) { ctx.globalAlpha = 0.85; rect(x + i - 1, y, 1, h, H.pill); ctx.globalAlpha = 1; }
   }
+  // 미사일 방향 알림: 화면 밖 미사일은 가장자리 화살표, 화면 안의 가까운 미사일은 기체 둘레 작은 눈금
+  // (나를 향해 오는 미사일만, 색은 미사일 색, 가까울수록 크고 빠르게 깜빡임)
+  function missileAlerts() {
+    const p = G.player; if (!p || !G.emissiles || !G.mslThreat) return;
+    const cx = X(p.x) + 0.5, cy = Y(p.y) + 0.5;
+    const tri = (x, y, a, sz, col, al) => {   // 끝이 뾰족하고 뒤가 파인 화살촉 (방향이 또렷하게)
+      const ca = Math.cos(a), sa = Math.sin(a), L = sz * 2.3, w = sz * 1.15, nx = x - ca * L * 0.62, ny = y - sa * L * 0.62;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x - ca * L - sa * w, y - sa * L + ca * w); ctx.lineTo(nx, ny); ctx.lineTo(x - ca * L + sa * w, y - sa * L - ca * w); ctx.closePath();
+      ctx.lineJoin = 'miter'; ctx.globalAlpha = 0.8 * al; ctx.strokeStyle = '#000000'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.globalAlpha = al; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
+    };
+    for (const m of G.emissiles) {
+      if (!G.mslThreat(m, p)) continue;
+      const d = Math.hypot(m.x - p.x, m.y - p.y), k = Math.max(0, Math.min(1, 1 - (d - 250) / 1000));
+      const col = m.kind === 'viper' ? '#c6ff4a' : '#ff4a5a', ph = (m.born || 0) * 7.3;
+      const al = 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(now * (5 + 13 * k) * Math.PI + ph));
+      const sx = X(m.x), sy = Y(m.y), a = Math.atan2(sy - cy, sx - cx);
+      if (!vis(m.x, m.y, 0)) {   // 화면 밖: 그쪽 가장자리에 화살표
+        const ca = Math.cos(a), sa = Math.sin(a);   // 가장자리 안쪽 테두리(위아래는 HUD를 피해 조금 더 안쪽)와 만나는 곳
+        const tx2 = ca > 0 ? (bw - 10 - cx) / ca : (cx - 10) / Math.max(1e-3, -ca), ty2 = sa > 0 ? (bh - 40 - cy) / sa : (cy - 30) / Math.max(1e-3, -sa);
+        const t = Math.max(0, Math.min(tx2, ty2)), ex = cx + ca * t, ey = cy + sa * t, sz = 3.5 + 2.5 * k;
+        glow(ex, ey, 9 + 8 * k, col, 0.3 * al);
+        tri(ex, ey, a, sz, col, al);
+      } else if (d < 450) {   // 화면 안·가까움: 기체 둘레 눈금
+        const R = 23, tx = cx + Math.cos(a) * R, ty = cy + Math.sin(a) * R;
+        tri(tx, ty, a, 2.4 + 1.6 * k, col, al * 0.9);
+      }
+    }
+  }
   function hud() {
     const p = G.player, H = st.hud, F = st.font, Fs = st.fontS, cx = bw >> 1, lh = lineH(Fs);
     const T = (s, x, y, o) => text(s, x, y, Object.assign({ font: Fs, color: H.ink }, o));
@@ -5392,6 +5422,7 @@ window.PXSTYLE = {
     shots(); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
     RISEQ.length = 0;
+    if (G.state !== 'title' && G.state !== 'loadout' && G.state !== 'dead') missileAlerts();
     if (G.state !== 'title' && G.state !== 'loadout') hud();
   };
 
