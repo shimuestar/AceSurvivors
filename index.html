@@ -6291,7 +6291,7 @@ window.PXSTYLE = {
   ov.addEventListener('click', (e) => {
     focusGame();
     if (e.target.closest('button')) G.sfx('ui');
-    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill]');
+    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-stage]');
     const act = t && t.dataset.act;
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
