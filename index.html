@@ -1211,7 +1211,7 @@ window.CFG = {
         }
         case 'sam': {
           e.t -= dt;
-          if (e.t <= 0 && dist < d.range) { const r = Math.random(); if (r < 0.6) emissile(e.x, e.y, ang, { kind: 'std', rise: 1 }); else emissile(e.x, e.y, ang + (Math.random() < 0.5 ? -1 : 1) * U.rand(0.9, 1.6), { kind: 'viper', rise: 0.6 }); e.t = d.cd; }
+          if (e.t <= 0 && dist < d.range) { const r = Math.random(); if (r < 0.6) emissile(e.x, e.y, ang, { kind: 'std', rise: 0.5 }); else emissile(e.x, e.y, ang + (Math.random() < 0.5 ? -1 : 1) * U.rand(0.9, 1.6), { kind: 'viper', rise: 0.6 }); e.t = d.cd; }
           break;
         }
         case 'hive': {
@@ -1345,6 +1345,7 @@ window.CFG = {
         if (dist > 1400) { m.dead = true; return; }   // 화면 밖으로 나가면 사라짐
       }
       m.va = m.a;
+      if (m.st === 'launch' && m.rise) { m.speed = 0; return; }   // 지상 발사 녹색: 수직 상승 중엔 제자리 (위로만 솟음)
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
     }
     // 추적을 잃은 유도탄: 옆으로 빗나가 잠시 뒤 혼자 터집니다 (회피 성공과 추적 시간 종료가 같은 연출)
@@ -4169,7 +4170,7 @@ window.PXSTYLE = {
     }
   }
   // 보스(모체) 손상: 그을림·금·상처에서 뿜는 녹색 피, 맞은 쪽에서 피가 튐, 발사 포드(차오름·발사 번쩍임·터진 자리)
-  const bossDmg = new WeakMap(), craterCache = new Map();
+  const bossDmg = new WeakMap(), craterCache = new Map(), RISEQ = [];
   function podCrater(rr, rage, seed) {   // 찢겨 나간 포드 자리: 그을린 둘레 → 찢긴 살 테 → 검은 구멍 → 가운데 고인 녹색 체액
     const key = rr + '|' + rage + '|' + seed; let cv = craterCache.get(key); if (cv) return cv;
     const R = Math.ceil(rr * 0.48), W = R * 2 + 1; cv = mkCanvas(W, W); const o = cv.getContext('2d');
@@ -4765,12 +4766,30 @@ window.PXSTYLE = {
       else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) { base = vp ? sp.emslViperBlink : sp.emissileBlink; blink = true; }
       const cv = rot(base, (m.va ?? m.a) + Math.PI / 2, ROT);
       const ra = m.rise ? (G.t - (m.born || 0)) / m.rise : 1;
-      if (ra < 1) {   // 솟아오르는 중
-        const e2 = ra * ra * (3 - 2 * ra), sc = 0.4 + 0.6 * e2, w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), H = st.shadow;
+      if (vp && ra < 1) {   // 지상 발사 녹색: 수직으로 솟아오름 — 위에서 보면 기수가 카메라를 향해 점점 커지고, 아래로 불꽃·연기 기둥
+        const e2 = ra * ra, rr2 = 1 + Math.round(e2 * 3.5), fl2 = 0.7 + 0.3 * Math.random();
+        if (ra < 0.3) { const k0 = ra / 0.3; glowRing(x + 0.5, y + 0.5, 3 + 14 * k0, 1, '#ffd27a', 0.8 * (1 - k0)); glow(x + 0.5, y + 0.5, 14 * (1 - k0), '#ffffff', 0.8 * (1 - k0)); }   // 발사 순간 섬광·불꽃 고리
+        if (PX.shadows) { ctx.globalAlpha = st.shadow.alpha * (1 - e2 * 0.5); disc(x + Math.round(e2 * 7), y + Math.round(e2 * 9), Math.max(1, rr2 - 1), st.shadow.col); ctx.globalAlpha = 1; }   // 그림자가 점점 멀어짐 = 높이 솟음
+        glow(x + 0.5, y + 0.5, 6 + 8 * e2, '#d8ff7a', 0.9 * fl2);
+        RISEQ.push(() => {   // 위에서 본 기수: 연기에 가리지 않게 연기·불꽃 위에 따로 그림
+          disc(x, y, rr2 + 1, '#000000'); disc(x, y, rr2, '#7ab83a'); disc(x - 1, y - 1, Math.max(1, rr2 - 1), '#b6ff3a'); rect(x - 1, y - 1, 1, 1, '#ffffff');
+          if (rr2 >= 2) for (let i = 0; i < 4; i++) { const a2 = i * 1.5708 + 0.785; rect(Math.round(x + Math.cos(a2) * (rr2 + 1.5)), Math.round(y + Math.sin(a2) * (rr2 + 1.5)), 1, 1, '#d8ff9a'); }
+        });
+        if (G.state === 'playing' && PT.length < 1300) {
+          if (!m._lp) { m._lp = 1; for (let i = 0; i < 10; i++) { const a = rnd(0, TAU), v = rnd(90, 160); PT.push({ k: 'smoke', x: m.x + Math.cos(a) * 6, y: m.y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.0), r: rnd(2, 3.5), drag: 3, dl: 0 }); } }   // 발사대에서 바깥으로 퍼지는 흙먼지 고리
+          { const u = 0.35 + Math.random() * 0.65; PT.push({ k: 'smoke', x: m.x + u * e2 * 7 * S + rnd(-2, 2), y: m.y + u * e2 * 9 * S + rnd(-2, 2), vx: rnd(-8, 8), vy: rnd(-8, 8), t: 0, T: rnd(0.8, 1.4), r: rnd(1.5, 2.8), drag: 1.5, dl: 0 }); }   // 연기 기둥: 미사일 아래(그림자 쪽)로 비스듬히
+          if (Math.random() < 0.5) PT.push({ k: 'spark', x: m.x, y: m.y, vx: rnd(-50, 50), vy: rnd(-50, 50), t: 0, T: rnd(0.1, 0.2), drag: 4, dl: 0, col: '#d8ff7a' });
+        }
+        continue;
+      }
+      const tipK = vp && m.rise ? (G.t - (m.born || 0) - m.rise) / 0.25 : 1;   // 하늘에서 기수를 눕히며 방향을 트는 순간: 작게 → 원래 크기
+      if ((!vp && ra < 1) || tipK < 1) {   // 솟아오르는 중
+        const e2 = vp ? 0.5 + 0.5 * tipK : ra * ra * (3 - 2 * ra), sc = 0.4 + 0.6 * e2, w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), H = st.shadow;
         if (PX.shadows) { ctx.globalAlpha = H.airAlpha + (st.shadow.alpha - H.airAlpha) * (1 - e2); const t2 = tint(cv, st.shadow.col), sw = Math.max(1, Math.round(cv.width * (0.9 - 0.3 * e2))), sh = Math.max(1, Math.round(cv.height * (0.9 - 0.3 * e2)));
           ctx.drawImage(t2, Math.round(x + (H.airDX * 0.7 * e2) / S - sw / 2), Math.round(y + (H.airDY * 0.7 * e2) / S - sh / 2), sw, sh); ctx.globalAlpha = 1; }
         if (st.rim.a > 0) { ctx.globalAlpha = st.rim.a; ctx.drawImage(tint(cv, st.rim.foe), Math.round(x - w / 2) - 1, Math.round(y - h / 2), w + 2, h); ctx.drawImage(tint(cv, st.rim.foe), Math.round(x - w / 2), Math.round(y - h / 2) - 1, w, h + 2); ctx.globalAlpha = 1; }
         ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+        RISEQ.push(() => ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h));
         glow(x + 0.5, y + 0.5, 3 + 4 * (1 - e2), vp ? '#d8ff7a' : '#ffb04a', 0.7);
         if (G.state === 'playing' && PT.length < 1300) {
           if (!m._lp) { m._lp = 1; for (let i = 0; i < 8; i++) { const a = rnd(0, TAU), v = rnd(30, 80); PT.push({ k: 'smoke', x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.8, 1.4), r: rnd(2.5, 4.5), drag: 2.5, dl: 0 }); } }   // 발사대 흙먼지
@@ -4824,6 +4843,7 @@ window.PXSTYLE = {
       }
       if (st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a);
       blit(cv, x, y);
+      if (vp && m.rise && m.st === 'turn') RISEQ.push(() => blit(cv, x, y));   // 발사대 위에서 몸을 트는 동안은 연기 위에
       if (blink) glow(x + 0.5, y + 0.5, 6, vp ? '#e8ff3a' : '#ff2a4a', 0.6);
     }
     const fr = Math.floor(now * 8) & 1;
@@ -5304,6 +5324,8 @@ window.PXSTYLE = {
     terrain(); ground(); fog(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     shots(); fx();
+    for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
+    RISEQ.length = 0;
     if (G.state !== 'title' && G.state !== 'loadout') hud();
   };
 
