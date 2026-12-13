@@ -243,7 +243,7 @@ window.CFG = {
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
   // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐
   // assistOn: 처음 켤 때 폭탄 자동 조준을 켤지. 게임 중 B 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
-  bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false },
+  bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false, autoR: 26 },   // autoR: 조준점이 지상 적 몸 반경 + 이 거리 안이면 자동 투하
 
   // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
   // 게이지: 가만히 있어도 초당 passive 만큼, 적 탄이 grazeR 안을 스쳐 가면 한 발마다 graze 만큼, 적 미사일이 스치면 grazeMissile 만큼 참
@@ -262,7 +262,7 @@ window.CFG = {
 
   // 수동 스킬 슬롯 기본 장착 (LT·Q / RT·E / LB·F / RB·C). 출격 전 화면에서 바꾸고 저장됨
   // 스킬: missile 유도 미사일, bomb 폭탄, emp EMP 충격파, beam 차지 레이저, flare 플레어
-  loadout: ['missile', 'bomb', 'emp', 'beam'],
+  loadout: ['missile', 'flare', 'emp', 'beam'],   // 폭탄은 기본 무기라 칸에 넣지 않음
 
   // 수동 무기 3: 유도 미사일 (L) - 공중/지상 모두
   // 날개 아래에서 떨어져(launchSpeed) 점화 후 speed 까지 가속(accel). 기체보다 확실히 빨라 앞으로 치고 나감
@@ -511,13 +511,13 @@ window.CFG = {
 
   // ---------------------------------------------------------------- 수동 스킬 장착 (4칸)
   // 칸 순서: 0 = LT·Q·좌클릭, 1 = RT·E·우클릭, 2 = LB·F, 3 = RB·C. 출격 전 화면에서 고르고 저장됨
-  G.SKILL_IDS = ['missile', 'bomb', 'emp', 'beam', 'flare'];
+  G.SKILL_IDS = ['missile', 'emp', 'beam', 'flare'];
   G.loadout = C.loadout.slice();
   try {
     const v = JSON.parse(localStorage.getItem('ace.loadout') || 'null');
     if (Array.isArray(v) && v.length === 4 && v.every((s) => G.SKILL_IDS.includes(s)) && new Set(v).size === 4) G.loadout = v;
   } catch (e) { /* 저장 안 되는 환경 */ }
-  G.equipped = (id) => G.loadout.includes(id);
+  G.equipped = (id) => id === 'bomb' || G.loadout.includes(id);   // 폭탄은 늘 장착된 기본 무기
   // 칸의 스킬을 바꿈. 이미 다른 칸에 있는 스킬을 고르면 두 칸이 서로 바뀜
   G.setSlot = function (slot, id) {
     const other = G.loadout.indexOf(id);
@@ -985,7 +985,12 @@ window.CFG = {
     if ((C.gun.auto || I.gun) && p.gunT <= 0) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     p.bombT -= dt;
     // bombTap: 아주 짧게 눌렀다 떼도(한 프레임 안) 한 번은 투하되도록 기억
-    if ((I.bomb || I.bombTap) && p.bombT <= 0 && G.equipped('bomb')) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
+    if (p.bombT <= 0) {
+      // 자동 투하: 십자 조준점(또는 조준 보조가 잡은 적)이 지상 적 위에 있을 때
+      const bt = bombTarget(); let onT = !!bt.lock;
+      if (!onT) for (const e of G.enemies) { if (e.dead || !e.ground) continue; if (U.dist(bt.x, bt.y, e.x, e.y) < e.r + C.bomb.autoR) { onT = true; break; } }
+      if (onT || I.bomb || I.bombTap) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
+    }
     I.bombTap = false;
     const max = C.missile.max + p.mods.mslMax;
     if (p.msl < max) {
@@ -5060,7 +5065,7 @@ window.PXSTYLE = {
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
       '<tr><th>수동 스킬 4칸</th><td>Q·좌클릭 / E·우클릭 / F / C (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움</td></tr>' +
-      '<tr><th>폭탄 조준</th><td>B 키로 폭탄 자동 조준(조준점 근처 적 위로 낙하) 켜기/끄기</td></tr>' +
+      '<tr><th>폭탄</th><td>기본 무기. 기수 앞 + 조준점이 지상 적 위에 오면 자동 투하 · B 키로 조준 보조(조준점 근처 적까지 잡음) 켜기/끄기</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 미사일 버튼으로 무료 3연발 반격</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 쐐기형 우주정 / 쌍발 전투기 (성능은 같음)</td></tr>' +
