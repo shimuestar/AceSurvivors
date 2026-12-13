@@ -2020,16 +2020,15 @@ window.CFG = {
   };
 
   // 락온 경보: 지대공 조준(발사 직전) → 발사 경보 → 날아오는 동안 거리에 따라 빨라지는 경보
-  let lockNext = 0, holdT = 0; const lockSeen = new WeakSet();
+  const lockSeen = new WeakSet(), LOCK = { f: 760, period: 0.4, duty: 0.6, v: 0.7 };   // '삐— 삐—' 레이더 락 톤
   setInterval(() => {
     if (G.state !== 'playing' || !G.emissiles || !G.player) { G.lockTone && G.lockTone(null); return; }
     const p = G.player, t = performance.now() / 1000;
     for (const m of G.emissiles) {   // 새로 락이 걸린 적색 미사일 → 발사 경보 한 번
       if (m.dead || !m.homing || m.kind === 'viper' || lockSeen.has(m)) continue;
       if (m.rise && G.t - (m.born || 0) < m.rise * 0.8) continue;
-      lockSeen.add(m); if (t > lockNext) { G.sfx('lockOn'); lockNext = t + 0.35; holdT = t + 0.42; }
+      lockSeen.add(m);
     }
-    if (t < holdT) { G.lockTone(null); return; }   // 발사 경보가 끝날 때까지 잠깐 비움
     let dMin = Infinity;
     for (const m of G.emissiles) {
       if (m.dead || !m.homing) continue;
@@ -2037,13 +2036,11 @@ window.CFG = {
       const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < dMin) dMin = d;
     }
     if (dMin < Infinity) {
-      if (dMin < 120) G.lockTone({ f: 1250, period: 0.045, duty: 1, warble: true, v: 1.1 });   // 아주 가까움: 끊김 없는 삐리리리—
-      else { const k = Math.max(0, Math.min(1, 1 - (dMin - 120) / 900)); G.lockTone({ f: 1000 + 200 * k, period: 0.3 - 0.23 * k, duty: 0.5 + 0.25 * k, v: 0.85 + 0.25 * k }); }
-      return;
+      G.lockTone(LOCK); return;
     }
     // 지대공이 나를 조준 중 (발사 1.2초 전부터, 화면 밖이어도): 낮은 레이더 락 톤
     const locking = (G.enemies && G.enemies.some((e) => !e.dead && e.type === 'sam' && e.t < 1.2 && Math.hypot(e.x - p.x, e.y - p.y) < 720)) || G.emissiles.some((m) => !m.dead && m.homing && m.kind !== 'viper' && !lockSeen.has(m));
-    if (locking) G.lockTone({ f: 760, period: 0.4, duty: 0.6, v: 0.7 });
+    if (locking) G.lockTone(LOCK);
     else G.lockTone(null);
   }, 25);
 })();
