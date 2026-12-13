@@ -162,6 +162,118 @@
   #testpanel button:hover { border-color: #7fe3ff; }
   #testpanel button.tog.on { background: #1f6f9a; border-color: #7fe3ff; }
 body.padmode, body.padmode * { cursor: none !important; }
+
+  /* ───── UI 개편: 금속 패널 · 리벳 · 베벨 버튼 · 태그색 카드 (HUD와 같은 언어) ───── */
+  #overlay { background:
+      radial-gradient(ellipse at 50% 45%, rgba(8, 14, 26, 0.35) 0%, rgba(3, 5, 10, 0.86) 75%),
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px); }
+  .panel { position: relative; border-radius: 3px; border: 2px solid #05070b; backdrop-filter: none;
+    background: linear-gradient(180deg, #263248 0%, #182131 38%, #111722 100%);
+    box-shadow: inset 0 2px 0 #5d6e89, inset 2px 0 0 #3a475e, inset 0 -2px 0 #070a10, inset -2px 0 0 #0b0f17,
+      0 0 0 1px #34415a, 0 14px 36px rgba(0, 0, 0, 0.6); }
+  .panel::before { content: ""; position: absolute; inset: 6px; pointer-events: none;
+    background:
+      radial-gradient(circle at 3px 3px, #a9b8cc 0 1px, #56657d 1.5px, #05070b 2.6px, transparent 3px) left top / 6px 6px no-repeat,
+      radial-gradient(circle at 3px 3px, #a9b8cc 0 1px, #56657d 1.5px, #05070b 2.6px, transparent 3px) right top / 6px 6px no-repeat,
+      radial-gradient(circle at 3px 3px, #a9b8cc 0 1px, #56657d 1.5px, #05070b 2.6px, transparent 3px) left bottom / 6px 6px no-repeat,
+      radial-gradient(circle at 3px 3px, #a9b8cc 0 1px, #56657d 1.5px, #05070b 2.6px, transparent 3px) right bottom / 6px 6px no-repeat; }
+  .panel::after { content: ""; position: absolute; left: 18%; right: 18%; top: -2px; height: 2px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, #7fe3ff 30%, #ffffff 50%, #7fe3ff 70%, transparent); opacity: 0.75; }
+
+  /* 제목 로고: 위는 희고 아래로 갈수록 하늘색, 짙은 점 그림자 두 겹 + 은은한 빛 */
+  h1 { color: transparent; text-shadow: none; padding-bottom: 2px; margin-bottom: 0;
+    background: linear-gradient(180deg, #ffffff 0%, #ffffff 42%, #9fe9ff 58%, #4fb4dc 100%); -webkit-background-clip: text; background-clip: text;
+    filter: drop-shadow(0 3px 0 #0d3550) drop-shadow(3px 3px 0 #05070b) drop-shadow(0 0 14px rgba(127, 227, 255, 0.35)); }
+  .panel.title .sub { display: inline-block; margin: 6px 0 12px; padding: 3px 10px; color: #7fe3ff; letter-spacing: 0.1em;
+    background: rgba(5, 8, 14, 0.6); border: 1px solid #05070b; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+  h2 { color: #f2f6fb; text-shadow: 0 2px 0 #05070b; margin-bottom: 14px; }
+  h2::after { content: ""; display: block; width: 140px; height: 2px; margin: 8px auto 0;
+    background: linear-gradient(90deg, transparent, #7fe3ff, transparent); }
+  h2.bad { color: #ff6b6b; text-shadow: 0 2px 0 #05070b, 0 0 14px rgba(255, 70, 70, 0.45); }
+  h2.bad::after { background: linear-gradient(90deg, transparent, #ff5050, transparent); }
+  h2.good { color: #b6ff6a; text-shadow: 0 2px 0 #05070b, 0 0 14px rgba(160, 255, 90, 0.45); }
+  h2.good::after { background: linear-gradient(90deg, transparent, #9dff5a, transparent); }
+  .goal { color: #e3eaf3; }
+  .goal b { color: #ffd43b; }
+
+  /* 조작표: 각인된 홈 안에, 항목 이름은 하늘색 */
+  .keys { background: rgba(4, 7, 12, 0.55); border: 1px solid #05070b; box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05); }
+  .keys th { color: #7fe3ff; padding-left: 12px; }
+  .keys td { color: #cfd8e3; padding-right: 12px; }
+  .keys tr + tr { border-top: 1px solid rgba(127, 227, 255, 0.08); }
+  .keys tr:nth-child(even) { background: rgba(255, 255, 255, 0.02); }
+
+  /* 버튼: 두툼한 베벨 키 — 위는 밝고 아래는 어두운 면, 누르면 내려감 */
+  .btn { position: relative; border-radius: 3px; border: 2px solid #05070b; color: #1a0a03; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+    background: linear-gradient(180deg, #ffc08a 0%, #ff8a48 45%, #e8612a 100%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(0, 0, 0, 0.28), 0 3px 0 #05070b, 0 6px 12px rgba(0, 0, 0, 0.35);
+    transition: transform 0.08s, filter 0.12s, box-shadow 0.08s; }
+  .btn:hover { background: linear-gradient(180deg, #ffd0a6 0%, #ff9a5e 45%, #f06c34 100%); filter: none;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.28), 0 3px 0 #05070b, 0 0 16px rgba(255, 140, 70, 0.45); }
+  .btn:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.25), 0 0 0 #05070b; }
+  .btn.alt { color: #04121c; background: linear-gradient(180deg, #d6f8ff 0%, #8fe6ff 45%, #47b7dc 100%); }
+  .btn.alt:hover { background: linear-gradient(180deg, #e8fbff 0%, #a6edff 45%, #58c4e6 100%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.25), 0 3px 0 #05070b, 0 0 16px rgba(127, 227, 255, 0.45); }
+  .btn.ghost { color: #dbe3ee; text-shadow: 0 1px 0 #05070b; border: 2px solid #05070b;
+    background: linear-gradient(180deg, #3b4862 0%, #27324a 50%, #1b2336 100%); }
+  .btn.ghost:hover { border-color: #05070b; background: linear-gradient(180deg, #4a5a78 0%, #313e5a 50%, #222c42 100%);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 3px 0 #05070b, 0 0 12px rgba(127, 227, 255, 0.2); }
+  .btn.alt, .btn.ghost { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(0, 0, 0, 0.28), 0 3px 0 #05070b, 0 6px 12px rgba(0, 0, 0, 0.35); }
+  .btn.ghost { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.14), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 3px 0 #05070b, 0 6px 12px rgba(0, 0, 0, 0.35); }
+  .btns { gap: 12px; }
+  .btns .btn { margin-bottom: 4px; }
+
+  /* 레벨업 카드: 태그색으로 물든 금속판, 아이콘 홈, 키캡 번호, 올리면 떠오르며 태그색 빛 */
+  .card { --tc: #7fe3ff; border-radius: 3px; border: 2px solid #05070b; padding-top: 14px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 16%, #1f2a3d) 0%, #171f2e 46%, #10161f 100%);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--tc) 50%, #5d6e89), inset 0 -2px 0 #070a10, 0 0 0 1px #34415a, 0 5px 0 rgba(0, 0, 0, 0.4);
+    transition: transform 0.12s, box-shadow 0.12s; }
+  .card.tag-수동 { --tc: #ffd43b; } .card.tag-자동 { --tc: #5ef2ff; } .card.tag-기체 { --tc: #8cf5a0; }
+  .card:hover { transform: translateY(-4px); border-color: #05070b;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 24%, #233049) 0%, #1a2333 46%, #121925 100%);
+    box-shadow: inset 0 2px 0 var(--tc), inset 0 -2px 0 #070a10, 0 0 0 1px var(--tc), 0 9px 0 rgba(0, 0, 0, 0.35), 0 0 22px color-mix(in srgb, var(--tc) 45%, transparent); }
+  .card .tag { background: var(--tc); color: #0b1626; padding: 2px 8px; box-shadow: 0 2px 0 #05070b; }
+  .card .num { top: 10px; right: 10px; padding: 1px 6px; color: #0b1626; border: 1px solid #05070b; border-radius: 2px;
+    background: linear-gradient(180deg, #f4f7fb, #b3bfce); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2), 0 2px 0 #05070b; }
+  .card .pxi, .slot .pxi, .skill .pxi { box-sizing: content-box; padding: 5px; border: 1px solid #05070b;
+    background: radial-gradient(circle, color-mix(in srgb, var(--tc, var(--c)) 26%, transparent) 0%, rgba(0, 0, 0, 0.35) 72%);
+    box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.08); }
+  .card .for { color: var(--tc); }
+  .card strong { color: #ffffff; text-shadow: 0 1px 0 #05070b; }
+  .card em { color: #c3cdda; }
+  .card .lv { color: var(--tc); border-top: 1px solid rgba(255, 255, 255, 0.07); padding-top: 6px; }
+
+  /* 스킬 장착: 칸과 스킬도 같은 판 — 스킬색이 위 모서리와 아이콘 홈에 */
+  .slot, .skill { border-radius: 3px; border: 2px solid #05070b;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 12%, #1f2a3d) 0%, #151c29 55%, #10161f 100%);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--c) 45%, #5d6e89), inset 0 -2px 0 #070a10, 0 0 0 1px #34415a, 0 4px 0 rgba(0, 0, 0, 0.4);
+    transition: transform 0.12s, box-shadow 0.12s; }
+  .slot:hover, .skill:hover { transform: translateY(-2px);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 20%, #233049) 0%, #182031 55%, #121925 100%); }
+  .slot.sel, .skill.cur { border-color: #05070b;
+    background: linear-gradient(180deg, color-mix(in srgb, #ffd43b 18%, #263042) 0%, #1a2130 55%, #121822 100%);
+    box-shadow: inset 0 2px 0 #ffd43b, inset 0 -2px 0 #070a10, 0 0 0 1px #ffd43b, 0 4px 0 rgba(0, 0, 0, 0.4), 0 0 16px rgba(255, 212, 59, 0.3); }
+  .slot .key { border: 1px solid #05070b; border-radius: 2px; box-shadow: 0 2px 0 #05070b; }
+
+  /* 결과 숫자: 작은 계기 타일 */
+  .stats { gap: 6px; flex-wrap: nowrap; }
+  .stats span { flex: 1 1 0; white-space: nowrap; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 6px 6px 7px;
+    font: 12px/1.3 Galmuri11, sans-serif; color: #93a3b8; background: rgba(4, 7, 12, 0.6); border: 1px solid #05070b;
+    box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.5), 0 1px 0 rgba(255, 255, 255, 0.06); }
+  .stats b { font: 15px/1.2 Galmuri14, Galmuri11, sans-serif; color: #ffffff; }
+  .cardsum { color: #93a3b8; }
+  .hint { color: #7d8ca2; }
+
+  /* 테스트 패널: 옆으로 붙은 금속 판 */
+  #testpanel { background: linear-gradient(180deg, #212b3e 0%, #141b28 100%); border-left: 2px solid #05070b;
+    box-shadow: inset 2px 0 0 #3e4b62, -6px 0 18px rgba(0, 0, 0, 0.45); }
+  #testpanel button { border: 1px solid #05070b; border-radius: 2px; color: #dbe3ee;
+    background: linear-gradient(180deg, #34415a, #222b3e); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 #05070b; }
+  #testpanel button:hover { border-color: #05070b; background: linear-gradient(180deg, #43526f, #2a3550); }
+  #testpanel button:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.3); }
+  #testpanel button.tog.on { background: linear-gradient(180deg, #2d5a74, #1d3c50); border-color: #05070b; box-shadow: inset 0 1px 0 rgba(127, 227, 255, 0.4), 0 0 0 1px #5ef2ff; }
+  #testpanel h4 { color: #7fe3ff; border-bottom: 1px solid rgba(127, 227, 255, 0.12); padding-bottom: 3px; }
+  .tp-dps i { background: linear-gradient(90deg, #ff8a48, #ffd43b); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.3); }
 </style>
 </head>
 <body>
@@ -5310,90 +5422,171 @@ window.PXSTYLE = {
       }
     }
   }
+  // ───── HUD 부품: 베벨 금속 판(빛은 왼쪽 위), 움푹한 홈, 칸 막대 ─────
+  const UIC = { top: '#2a364b', bot: '#141b27', hi: '#5d6e89', lo: '#05070b', rim: '#000000', rivet: '#8a99b3', well: '#060a10', wellHi: '#2b3648', empty: '#161e2a' };
+  function plate(x, y, w, h, o) {
+    o = o || {};
+    ctx.globalAlpha = 0.85; rect(x - 1, y - 1, w + 2, h + 2, o.edge || UIC.rim); ctx.globalAlpha = 1;
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, o.top || UIC.top); g.addColorStop(1, o.bot || UIC.bot);
+    ctx.globalAlpha = o.alpha || 0.92; ctx.fillStyle = g; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
+    rect(x, y, w, 1, o.hi || UIC.hi); rect(x, y + 1, 1, h - 1, o.hi || UIC.hi);
+    rect(x + 1, y + h - 1, w - 1, 1, UIC.lo); rect(x + w - 1, y + 1, 1, h - 2, UIC.lo);
+    if (o.rivets && w > 24 && h > 14) for (const [rx, ry] of [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]]) { rect(x + rx, y + ry, 1, 1, UIC.rivet); rect(x + rx + 1, y + ry + 1, 1, 1, UIC.lo); }
+  }
+  function well(x, y, w, h) { rect(x, y, w, h, UIC.well); rect(x, y, w, 1, '#000000'); rect(x, y + h - 1, w, 1, UIC.wellHi); }
+  // 칸 막대: n 칸으로 나눈 눈금(칸마다 위는 밝게, 아래는 어둡게). n=1 이면 왼쪽 c2 → 오른쪽 c1 으로 이어지는 한 줄
+  function segBar(x, y, w, h, k, c1, c2, n) {
+    well(x - 1, y - 1, w + 2, h + 2);
+    k = Math.max(0, Math.min(1, k));
+    if (!n || n < 2) {
+      rect(x, y, w, h, UIC.empty);
+      const fw = Math.round(w * k); if (fw <= 0) return;
+      const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, c2); g.addColorStop(1, c1);
+      ctx.fillStyle = g; ctx.fillRect(x, y, fw, h);
+      if (h >= 2) { ctx.globalAlpha = 0.45; rect(x, y, fw, 1, '#ffffff'); ctx.globalAlpha = 1; }
+      if (h >= 3) { ctx.globalAlpha = 0.3; rect(x, y + h - 1, fw, 1, '#000000'); ctx.globalAlpha = 1; }
+      return;
+    }
+    const f = k * n, sw = (w - (n - 1)) / n;
+    for (let i = 0; i < n; i++) {
+      const sx = Math.round(x + i * (sw + 1)), cw = Math.round(x + (i + 1) * (sw + 1) - 1) - sx, fill = Math.max(0, Math.min(1, f - i));
+      rect(sx, y, cw, h, UIC.empty);
+      if (fill <= 0) continue;
+      const col = mix(c2, c1, i / (n - 1)), fw = fill >= 1 ? cw : Math.max(1, Math.round(cw * fill));
+      rect(sx, y, fw, h, col);
+      if (h >= 3) { rect(sx, y, fw, 1, mix(col, '#ffffff', 0.45)); rect(sx, y + h - 1, fw, 1, mix(col, '#000000', 0.35)); }
+    }
+  }
+  // 작은 둥지 그림 (살아 있으면 빛나는 초록, 부서졌으면 어두운 재)
+  function hiveGlyph(x, y, alive) {
+    disc(x, y, 3, '#000000');
+    if (alive) { disc(x, y, 2, '#5aa83a'); rect(x - 1, y - 1, 2, 1, '#c6ff6a'); rect(x, y, 1, 1, '#eaffb0'); }
+    else { disc(x, y, 2, '#3a3f4a'); rect(x - 1, y - 1, 1, 1, '#5a606c'); rect(x + 1, y + 1, 1, 1, '#232730'); }
+  }
   function hud() {
     const p = G.player, H = st.hud, F = st.font, Fs = st.fontS, cx = bw >> 1, lh = lineH(Fs);
     const T = (s, x, y, o) => text(s, x, y, Object.assign({ font: Fs, color: H.ink }, o));
     const TO = (s, x, y, o) => text(s, x, y, Object.assign({ font: F, color: H.ink, outline: H.frame }, o));   // 패널 밖 글자는 테두리
+    const dtU = Math.min(0.1, now - (RT.uiNow || now)); RT.uiNow = now;
     // 슬로모션·피격: 화면 가장자리에 옅은 색 띠
     const edgeTint = (col, a, t) => { ctx.globalAlpha = a; rect(0, 0, bw, t, col); rect(0, bh - t, bw, t, col); rect(0, t, t, bh - t * 2, col); rect(bw - t, t, t, bh - t * 2, col); ctx.globalAlpha = 1; };
     if (G.slowT > 0) edgeTint(st.shieldCol, 0.22, 4);
     if (p.flash > 0) edgeTint(st.pal.X, 0.35 * Math.min(1, p.flash * 4), 6);
 
-    // 경험치: 화면 맨 위 가는 줄
-    bar(0, 0, bw, 2, p.xp / p.xpNeed, H.xp, 0);
+    // 왼쪽 위: 레벨 배지 + 기체 상태 (선체 · 쉴드 · 경험치)
+    const y0 = 5, bx0 = 5, bwd = 26, ph = lh * 3 + 3;
+    plate(bx0, y0, bwd, ph, { rivets: true });
+    T('LV', bx0 + (bwd >> 1), y0 + 4, { align: 'center', color: H.dim });
+    text(String(p.level), bx0 + (bwd >> 1), y0 + 4 + lh, { font: F, align: 'center', color: H.acc, outline: H.frame });
+    const px0 = bx0 + bwd + 3, pw = 124;
+    plate(px0, y0, pw, ph);
+    const lx = px0 + 5, gx = px0 + 33, gw = pw - 39;
+    const low = p.hp < p.maxHp * 0.3, blink = low && Math.sin(now * 10) > 0;
+    T('HULL', lx, y0 + 2, { color: low ? (blink ? '#ffffff' : st.pal.X) : H.dim });
+    segBar(gx, y0 + 5, gw, 5, p.hp / p.maxHp, blink ? '#ffffff' : '#ff8a4a', blink ? '#ffd0d0' : '#c8243a', 12);
+    T('SHLD', lx, y0 + 2 + lh, { color: H.dim });
+    segBar(gx, y0 + 6 + lh, gw, 3, p.shield / p.maxShield, '#b8f6ff', '#2a8fd8', 1);
+    T('EXP', lx, y0 + 2 + lh * 2, { color: H.dim });
+    segBar(gx, y0 + 6 + lh * 2, gw, 3, p.xp / p.xpNeed, '#f0ff8a', '#5fc83a', 1);
+    // 격추 수: 배지 아래 작은 판
+    { const ks = String(p.kills).padStart(2, '0'), kw = textW(ks, Fs) + 18, ky = y0 + ph + 4;
+      plate(bx0, ky, kw, lh + 3);
+      const ix = bx0 + 6, iy = ky + 1 + (lh >> 1);   // 조준선 그림
+      rect(ix - 3, iy, 2, 1, '#ff8a92'); rect(ix + 2, iy, 2, 1, '#ff8a92'); rect(ix, iy - 3, 1, 2, '#ff8a92'); rect(ix, iy + 2, 1, 2, '#ff8a92'); rect(ix, iy, 1, 1, '#ffffff');
+      T(ks, bx0 + kw - 4, ky + 2, { align: 'right' }); }
 
-    // 왼쪽 위: HULL 눈금 · SHLD 줄 · 레벨 / 격추
-    const px0 = 5, py0 = 6, pw = 118, ph = lh * 2 + 7;
-    pill(px0, py0, pw, ph);
-    const lx = px0 + 5, bx = px0 + 38, bwid = pw - 43;
-    T('HULL', lx, py0 + 3, { color: H.dim });
-    const low = p.hp < p.maxHp * 0.3 && Math.sin(now * 10) > 0;
-    bar(bx, py0 + 5, bwid, 4, p.hp / p.maxHp, low ? '#ffffff' : H.hp, 5);
-    bar(bx, py0 + 10, bwid, 1, p.shield / p.maxShield, H.sh, 0);
-    T('LV ' + p.level, lx, py0 + 3 + lh, { color: H.acc });
-    T('KILLS ' + String(p.kills).padStart(2, '0'), px0 + pw - 5, py0 + 3 + lh, { align: 'right', color: H.ink });
-
-    // 가운데 위: 목표 · 시간 / 보스 체력
+    // 가운데 위: 목표(둥지 그림 · 시간) / 보스 체력
     if (G.boss) {
-      const w = Math.round(bw * 0.4), x = cx - (w >> 1), k = G.boss.hp / G.boss.maxHp;
-      pill(x, py0, w, lh + 8);
-      T('모체', x + 5, py0 + 3, { color: '#ff8a92' });
-      const b0 = x + 5 + textW('모체', Fs) + 5, pct = Math.ceil(k * 100) + '%';
-      bar(b0, py0 + 6, w - (b0 - x) - textW('100%', Fs) - 10, 3, k, k < 0.5 ? st.pal.X : st.pal.N, 0);
-      T(pct, x + w - 5, py0 + 3, { align: 'right', color: H.dim });
+      const w = Math.round(Math.max(120, Math.min(bw * 0.46, 260, bw - 2 * (px0 + pw + 6)))), x = cx - (w >> 1), k = G.boss.hp / G.boss.maxHp;   // 왼쪽 상태판과 겹치지 않게
+      RT.bossTrail = Math.max(k, Math.min(RT.bossTrail ?? 1, 1) - dtU * 0.35);   // 깎인 체력이 흰 띠로 잠깐 남음
+      plate(x, y0, w, lh + 9, { rivets: true, edge: k < 0.35 && Math.sin(now * 8) > 0 ? '#5a0d14' : undefined });
+      T('모체', x + 6, y0 + 4, { color: '#ff8a92' });
+      const b0 = x + 10 + textW('모체', Fs), pct = Math.ceil(k * 100) + '%', bwid = w - (b0 - x) - textW('100%', Fs) - 12, by = y0 + 6;
+      segBar(b0, by, bwid, 4, RT.bossTrail, '#ffffff', '#c8c8d0', 1);
+      { const fw = Math.round(bwid * k); if (fw > 0) { const g = ctx.createLinearGradient(b0, 0, b0 + bwid, 0); g.addColorStop(0, '#8a0f2a'); g.addColorStop(1, k < 0.35 ? '#ff4a3a' : '#ff5a8a'); ctx.fillStyle = g; ctx.fillRect(b0, by, fw, 4); ctx.globalAlpha = 0.45; rect(b0, by, fw, 1, '#ffffff'); ctx.globalAlpha = 1; } }
+      for (const t of [0.7, 0.35]) { const tx = b0 + Math.round(bwid * t); rect(tx, by - 2, 1, 8, k > t ? '#ffd27a' : '#5a606c'); }   // 단계가 바뀌는 곳
+      T(pct, x + w - 6, y0 + 4, { align: 'right', color: H.ink });
     } else {
-      const goal = G.test ? '테스트 모드' : G.hivesLeft > 0 ? '둥지 ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal : '모체 접근 중';
-      const tm = mmss(G.t), w = textW(goal, Fs) + textW(tm, Fs) + 22, x = cx - (w >> 1);
-      pill(x, py0, w, lh + 6);
-      T(goal, x + 6, py0 + 3, { color: '#ffe27a' });
-      rect(x + w - textW(tm, Fs) - 10, py0 + 3, 1, lh, H.line);
-      T(tm, x + w - 6, py0 + 3, { align: 'right', color: H.dim });
+      const tm = mmss(G.t), n = G.hivesTotal || 0, left = G.hivesLeft || 0;
+      const label = G.test ? '테스트 모드' : n > 0 && left > 0 ? '둥지' : '모체 접근 중';
+      const icons = !G.test && n > 0 && left > 0 ? n * 9 + 2 : 0, tw = textW(tm, Fs);
+      const w = textW(label, Fs) + icons + tw + 26, x = cx - (w >> 1);
+      plate(x, y0, w, lh + 6);
+      const lc = G.test ? '#ffe27a' : left > 0 ? '#c6ff6a' : (Math.sin(now * 6) > 0 ? '#ff8a92' : '#ffd27a');
+      T(label, x + 6, y0 + 3, { color: lc });
+      if (icons) for (let i = 0; i < n; i++) hiveGlyph(x + 12 + textW(label, Fs) + i * 9, y0 + 3 + (lh >> 1), i >= n - left);
+      well(x + w - tw - 10, y0 + 2, tw + 8, lh + 2);
+      T(tm, x + w - 6, y0 + 3, { align: 'right', color: H.ink });
     }
 
-    // 왼쪽 아래: 롤 / 속도 / 부스터, 그 위에 켜 둔 보조 기능
-    const P = C.player, sw = 100, shh = lh * 3 + 6, sx0 = 5, sy0 = bh - shh - 6, mxb = sx0 + 46, mw = sw - 52;
-    pill(sx0, sy0, sw, shh);
-    const row = (i, label, k, col, lc) => { T(label, sx0 + 5, sy0 + 3 + lh * i, { color: lc || H.dim }); bar(mxb, sy0 + 7 + lh * i, mw, 2, k, col, 0); };
-    row(0, 'ROLL', 1 - Math.max(0, p.rollCd) / (P.rollCd * p.mods.rollCd), H.sh);
-    row(1, 'SPD', p.spd / (P.speed * P.boostMul), p.boosting ? '#ffffff' : H.sh);
-    row(2, 'BOOST', p.boost / P.boostMax, p.boostOut ? (Math.sin(G.t * 14) > 0 ? st.pal.X : st.pal.x) : '#ffb43a', p.boostOut ? st.pal.X : H.dim);
-    let ny = sy0 - lh - 4;
-    const note = (str, col) => { const w = textW(str, Fs) + 10; pill(sx0, ny - 2, w, lh + 3); T(str, sx0 + 5, ny, { color: col }); ny -= lh + 5; };
+    // 왼쪽 아래: 비행 계기 (롤 · 속도 · 부스터), 그 위에 켜 둔 보조 기능
+    const P = C.player, sw = 116, shh = lh * 3 + 5, sx0 = 5, sy0 = bh - shh - 6, mxb = sx0 + 40, mw = sw - 46;
+    plate(sx0, sy0, sw, shh, { rivets: true });
+    const row = (i, label, k, c1, c2, lc) => { T(label, sx0 + 6, sy0 + 2 + lh * i, { color: lc || H.dim }); segBar(mxb, sy0 + 6 + lh * i, mw, 3, k, c1, c2, 10); };
+    const rk = 1 - Math.max(0, p.rollCd) / (P.rollCd * p.mods.rollCd);
+    row(0, 'ROLL', rk, rk >= 1 ? '#b8f6ff' : '#5fb8e8', '#2a6fb8', rk >= 1 ? H.acc : H.dim);
+    row(1, 'SPD', p.spd / (P.speed * P.boostMul), p.boosting ? '#ffffff' : '#b8f6ff', '#2a8fd8');
+    const hot = p.boostOut && Math.sin(G.t * 14) > 0;
+    row(2, p.boostOut ? '과열' : 'BOOST', p.boost / P.boostMax, p.boostOut ? (hot ? '#ff4a3a' : '#a01a1a') : '#ffe27a', p.boostOut ? '#5a0d0d' : '#ff7a2a', p.boostOut ? st.pal.X : H.dim);
+    let ny = sy0 - lh - 6;
+    const note = (str, col) => { const w = textW(str, Fs) + 12; plate(sx0, ny - 2, w, lh + 3); T(str, sx0 + 6, ny, { color: col }); ny -= lh + 7; };
     if (G.opt.bombAssist && G.equipped('bomb')) note('폭탄 자동 조준', '#ffb27a');
     if (G.opt.gunAssist) note('기관포 자동 조준', '#fff3b0');
     if (G.device === 'pad' && G.padAimName) note('조준 Y: ' + G.padAimName(), H.dim);
 
-    // 가운데 아래: 스킬 4칸 (반투명 칸, 준비되면 스킬 색 가는 테두리, 왼쪽 위에 작은 키 글자)
-    const Z = 26, gap = 5, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 7, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : ['Q', 'E', 'F', 'C'];
+    // 가운데 아래: 스킬 소켓 4칸 — 쿨타임은 시계 방향으로 걷히는 그늘, 준비되면 스킬 색 테두리와 은은한 빛, 충전 수는 아래 점
+    const Z = 28, gap = 8, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 10, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : ['Q', 'E', 'F', 'C'];
     const ms = G.loadout.indexOf('missile');
     for (let i = 0; i < n; i++) {
-      const id = G.loadout[i], cd = G.skillCd(id), col = G.SKILLS[id].color, x = x0 + i * (Z + gap);
-      const hot = p.counterT > 0 && (i === ms || ms < 0) && Math.sin(now * 20) > 0;
-      pill(x, sy, Z, Z, { edge: hot ? '#ffffff' : cd.ready ? col : H.line });
-      ctx.globalAlpha = cd.ready ? 1 : 0.55;
-      ctx.drawImage(iconCv(rt, id, cd.ready ? col : H.dim), x + ((Z - 14) >> 1), sy + ((Z - 14) >> 1) + 1);
+      const id = G.loadout[i], cd = G.skillCd(id), col = G.SKILLS[id].color, x = x0 + i * (Z + gap), ccx = x + Z / 2, ccy = sy + Z / 2;
+      const hot2 = p.counterT > 0 && (i === ms || ms < 0) && Math.sin(now * 20) > 0;
+      if (cd.ready) glow(ccx, ccy, Z * 0.75, col, 0.16 + 0.06 * Math.sin(now * 3 + i));
+      plate(x, sy, Z, Z, { edge: hot2 ? '#ffffff' : cd.ready ? col : undefined, top: cd.ready ? mix(col, '#2a364b', 0.78) : UIC.top });
+      well(x + 3, sy + 3, Z - 6, Z - 6);
+      ctx.globalAlpha = cd.ready ? 1 : 0.5;
+      ctx.drawImage(iconCv(rt, id, cd.ready ? col : H.dim), Math.round(ccx - 7), Math.round(ccy - 7) + 1);
       ctx.globalAlpha = 1;
-      if (cd.frac > 0.001) { const hgt = Math.round(Z * Math.min(1, cd.frac)); ctx.globalAlpha = 0.55; rect(x, sy, Z, hgt, H.frame); ctx.globalAlpha = 1; }
-      if (cd.charging) { const hgt = Math.round(Z * cd.charge); ctx.globalAlpha = 0.5; rect(x, sy + Z - hgt, Z, hgt, cd.charge >= 1 ? '#ffffff' : col); ctx.globalAlpha = 1; }
-      if (cd.max !== undefined && cd.count < cd.max) rect(x + 2, sy + Z - 2, Math.round((Z - 4) * cd.next), 1, col);
-      if (cd.max !== undefined) TO(String(cd.count), x + Z - 2, sy + Z - lh - 1, { font: Fs, align: 'right', color: cd.count > 0 ? H.ink : st.pal.X });
-      else if (!cd.ready && cd.pct) TO(cd.pct, x + (Z >> 1), sy + ((Z - lh) >> 1) + 1, { font: Fs, align: 'center' });
-      T(keys[i], x + 2, sy + 1, { color: cd.ready ? H.ink : H.dim });
+      if (cd.frac > 0.001 && !cd.ready) {   // 남은 쿨타임: 시계 방향으로 걷히는 그늘
+        ctx.save(); ctx.beginPath(); ctx.rect(x + 3, sy + 3, Z - 6, Z - 6); ctx.clip();
+        ctx.globalAlpha = 0.6; ctx.fillStyle = '#04070c'; ctx.beginPath(); ctx.moveTo(ccx, ccy);
+        ctx.arc(ccx, ccy, Z, -Math.PI / 2 + TAU * (1 - Math.min(1, cd.frac)), Math.PI * 1.5); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
+      }
+      if (cd.charging) { const hgt = Math.round((Z - 6) * cd.charge); ctx.globalAlpha = 0.45; rect(x + 3, sy + Z - 3 - hgt, Z - 6, hgt, cd.charge >= 1 ? '#ffffff' : col); ctx.globalAlpha = 1; }
+      if (cd.max !== undefined && cd.max <= 8) {   // 충전 수: 소켓 아래 점
+        const pw2 = 3, pg = 1, tw2 = cd.max * pw2 + (cd.max - 1) * pg, px2 = Math.round(ccx - tw2 / 2), py2 = sy + Z + 3;
+        for (let j = 0; j < cd.max; j++) {
+          const qx = px2 + j * (pw2 + pg); rect(qx - 1, py2 - 1, pw2 + 2, 4, '#000000'); rect(qx, py2, pw2, 2, UIC.empty);
+          if (j < cd.count) { rect(qx, py2, pw2, 2, col); rect(qx, py2, pw2, 1, mix(col, '#ffffff', 0.5)); }
+          else if (j === cd.count) rect(qx, py2 + 1, Math.round(pw2 * cd.next), 1, mix(col, '#000000', 0.2));
+        }
+      } else if (cd.max !== undefined) TO(String(cd.count), x + Z - 3, sy + Z - lh - 2, { font: Fs, align: 'right', color: cd.count > 0 ? H.ink : st.pal.X });
+      else if (!cd.ready && cd.pct) TO(cd.pct, ccx, sy + ((Z - lh) >> 1) + 1, { font: Fs, align: 'center' });
+      // 키 글자: 왼쪽 위 작은 키캡
+      const kw = textW(keys[i], Fs) + 5;
+      plate(x - 3, sy - 4, kw, lh, { top: '#4a5872', bot: '#2a3446' });
+      T(keys[i], x - 1, sy - 4, { color: cd.ready ? '#ffffff' : H.dim });
     }
 
-    // 오른쪽 아래: 미니맵 (가는 테두리)
-    const mm = 52, mx = bw - mm - 7, mmy = bh - mm - 7, kk = mm / C.world.size;
-    pill(mx - 3, mmy - 3, mm + 6, mm + 6);
-    ctx.globalAlpha = 0.9; ctx.drawImage(minimapCv(rt, mm), mx, mmy); ctx.globalAlpha = 1;
+    // 오른쪽 아래: 레이더 (금속 테 · 격자 · 지금 보이는 범위 · 둥지/모체 · 내 기체 방향)
+    const mm = 58, mx = bw - mm - 9, mmy = bh - mm - 9, kk = mm / C.world.size;
+    plate(mx - 5, mmy - 5, mm + 10, mm + 10, { rivets: true });
+    well(mx - 1, mmy - 1, mm + 2, mm + 2);
+    ctx.globalAlpha = 0.8; ctx.drawImage(minimapCv(rt, mm), mx, mmy); ctx.globalAlpha = 0.28; rect(mx, mmy, mm, mm, '#04121e'); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.14; for (let q = 1; q < 4; q++) { rect(mx + Math.round(mm * q / 4), mmy, 1, mm, '#9be9ff'); rect(mx, mmy + Math.round(mm * q / 4), mm, 1, '#9be9ff'); } ctx.globalAlpha = 1;
     const WS = C.world.size, wm = (v) => ((v % WS) + WS) % WS;   // 이어진 맵: 위치를 한 바퀴 안으로
+    ctx.save(); ctx.beginPath(); ctx.rect(mx, mmy, mm, mm); ctx.clip();
+    const ppx = mx + wm(p.x) * kk, ppy = mmy + wm(p.y) * kk, vw = bw * S * kk, vh = bh * S * kk;
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(Math.round(ppx - vw / 2) + 0.5, Math.round(ppy - vh / 2) + 0.5, Math.round(vw), Math.round(vh)); ctx.globalAlpha = 1;
     for (const e of G.enemies) {
       if (e.dead) continue;
-      if (e.type === 'hive') rect(mx + Math.round(wm(e.x) * kk) - 1, mmy + Math.round(wm(e.y) * kk) - 1, 2, 2, st.pal.N);
-      else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) rect(mx + Math.round(wm(e.x) * kk) - 1, mmy + Math.round(wm(e.y) * kk) - 1, 3, 3, st.pal.X);
+      const ex = mx + Math.round(wm(e.x) * kk), ey = mmy + Math.round(wm(e.y) * kk);
+      if (e.type === 'hive') { const pu = Math.floor(now * 3 + e.x) % 3; rect(ex - 1, ey - 1, 3, 3, '#000000'); rect(ex - 1, ey - 1, 2, 2, '#c6ff6a'); if (pu === 0) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#c6ff6a'; ctx.strokeRect(ex - 2.5, ey - 2.5, 5, 5); ctx.globalAlpha = 1; } }
+      else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) { rect(ex - 2, ey - 2, 5, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, st.pal.X); }
     }
-    const ppx = mx + Math.round(wm(p.x) * kk), ppy = mmy + Math.round(wm(p.y) * kk);
-    rect(ppx - 1, ppy - 1, 3, 3, H.frame); rect(ppx, ppy, 1, 1, '#ffffff');
-    rect(ppx + Math.round(Math.cos(p.a) * 2), ppy + Math.round(Math.sin(p.a) * 2), 1, 1, '#ffffff');
+    { const a = p.a, c = Math.cos(a), s2 = Math.sin(a), qx = Math.round(ppx) + 0.5, qy = Math.round(ppy) + 0.5;   // 내 기체: 진행 방향 화살촉
+      ctx.beginPath(); ctx.moveTo(qx + c * 4, qy + s2 * 4); ctx.lineTo(qx - c * 3 - s2 * 3, qy - s2 * 3 + c * 3); ctx.lineTo(qx - c * 1.5, qy - s2 * 1.5); ctx.lineTo(qx - c * 3 + s2 * 3, qy - s2 * 3 - c * 3); ctx.closePath();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#000000'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill(); }
+    ctx.restore();
 
     // 화면 밖 목표
     const mg = 14, cy = bh >> 1;
@@ -5403,14 +5596,20 @@ window.PXSTYLE = {
       if (e.dead || (e.type !== 'hive' && e.type !== 'boss')) continue;
       const sx = X(e.x), sy2 = Y(e.y);
       if (sx > mg && sx < bw - mg && sy2 > mg && sy2 < bh - mg) continue;
-      const top = mg + 24, bot = mg + 34;   // 위·아래 HUD 를 피함
+      const top = mg + 24, bot = mg + 40;   // 위·아래 HUD 를 피함
       const dx = sx - cx, dy = sy2 - cy, k = Math.min((cx - mg) / Math.abs(dx || 1e-6), (dy < 0 ? cy - top : cy - bot) / Math.abs(dy || 1e-6));
       const x = Math.round(cx + dx * k), y = Math.round(cy + dy * k), a = Math.atan2(dy, dx);
       blit(rot(chevCv(rt, e.type === 'boss' ? st.pal.X : st.pal.N), a + Math.PI / 2, 16, true), x, y);
       if (e === nearHive || e.type === 'boss') TO(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10) + 'm', Math.round(x - Math.cos(a) * 16), Math.round(y - Math.sin(a) * 13) - (lh >> 1), { font: Fs, align: 'center', color: '#ffe27a' });
     }
 
-    const banner = (s, y, col) => { const w = textW(s, F) + 16; pill(cx - (w >> 1), y - 3, w, lineH(F) + 5); text(s, cx, y, { font: F, align: 'center', color: col }); };
+    // 알림 띠: 금속 판 + 양끝 색 캡
+    const banner = (s, y, col) => {
+      const w = textW(s, F) + 24, x = cx - (w >> 1), h = lineH(F) + 6;
+      plate(x, y - 3, w, h);
+      rect(x + 2, y - 1, 3, h - 4, col); rect(x + w - 5, y - 1, 3, h - 4, col);
+      text(s, cx, y, { font: F, align: 'center', color: col });
+    };
     if (p.counterT > 0) banner((ms >= 0 ? keys[ms] : '스킬 버튼') + ' — 반격 3연발', cy + 34, Math.sin(now * 16) > 0 ? '#ffffff' : H.acc);
     if (G.outside) banner('작전 구역 이탈 — 자동 복귀 중', cy - 44, st.pal.X);
     if (G.msg && (G.msg.t > 0.25 || (Math.floor(now * 20) & 1))) banner(G.msg.s, Math.round(bh * 0.22), '#ffe27a');
