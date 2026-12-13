@@ -4782,9 +4782,22 @@ window.PXSTYLE = {
         }
         continue;
       }
-      const tipK = vp && m.rise ? (G.t - (m.born || 0) - m.rise) / 0.25 : 1;   // 하늘에서 기수를 눕히며 방향을 트는 순간: 작게 → 원래 크기
-      if ((!vp && ra < 1) || tipK < 1) {   // 솟아오르는 중
-        const e2 = vp ? 0.5 + 0.5 * tipK : ra * ra * (3 - 2 * ra), sc = 0.4 + 0.6 * e2, w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), H = st.shadow;
+      const tipK = vp && m.rise ? (G.t - (m.born || 0) - m.rise) / 0.3 : 1;   // 하늘에서 기수를 90도 눕힘
+      if (tipK < 1) {   // 위를 보던 미사일이 날아갈 쪽으로 넘어감: 몸이 짧게 눌려 보이다가 점점 길어짐, 꼬리 불꽃이 아래에서 뒤로, 그림자도 점 → 미사일 모양
+        const tk = tipK * tipK * (3 - 2 * tipK), L = 0.18 + 0.82 * tk, ma = m.va ?? m.a, ca = Math.cos(ma), sa = Math.sin(ma);
+        const dx = Math.round(-ca * (1 - L) * base.height * 0.35), dy = Math.round(-sa * (1 - L) * base.height * 0.35);   // 꼬리 쪽을 축으로 기수가 넘어감
+        const drawP = (img, ox, oy) => { ctx.save(); ctx.translate(x + ox + dx + 0.5, y + oy + dy + 0.5); ctx.rotate(ma + Math.PI / 2); ctx.scale(1, L); ctx.drawImage(img, -Math.round(base.width / 2), -Math.round(base.height / 2)); ctx.restore(); };
+        if (PX.shadows) { const H = st.shadow; ctx.globalAlpha = H.airAlpha; drawP(tint(base, st.shadow.col), Math.round((H.airDX * 0.7) / S), Math.round((H.airDY * 0.7) / S)); ctx.globalAlpha = 1; }
+        const tx = x + 0.5 + dx - ca * (base.height * 0.5 * L), ty = y + 0.5 + dy - sa * (base.height * 0.5 * L);
+        glow(tx, ty, 5 - 2 * tk, '#d8ff7a', 0.85);                                                 // 꼬리 불꽃: 처음엔 몸 아래(가운데), 눕을수록 뒤로
+        glowLine(tx, ty, tx - ca * 4 * tk, ty - sa * 4 * tk, 1.2, '#b6ff3a', 0.8 * tk);
+        drawP(base, 0, 0); RISEQ.push(() => drawP(base, 0, 0));
+        if (tk < 0.35) { const r3 = Math.max(1, Math.round(4.5 * (1 - tk / 0.35))); RISEQ.push(() => { disc(x, y, r3, '#7ab83a'); rect(x - 1, y - 1, 1, 1, '#ffffff'); }); }   // 넘어가기 시작할 때 남은 기수 끝
+        if (G.state === 'playing' && Math.random() < 0.6 && PT.length < 1300) PT.push({ k: 'smoke', x: m.x - ca * 8 * tk, y: m.y - sa * 8 * tk, vx: rnd(-8, 8), vy: rnd(-8, 8), t: 0, T: rnd(0.6, 1.0), r: rnd(1.5, 2.5), drag: 1.5, dl: 0 });
+        continue;
+      }
+      if (!vp && ra < 1) {   // 솟아오르는 중 (적색)
+        const e2 = ra * ra * (3 - 2 * ra), sc = 0.4 + 0.6 * e2, w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), H = st.shadow;
         if (PX.shadows) { ctx.globalAlpha = H.airAlpha + (st.shadow.alpha - H.airAlpha) * (1 - e2); const t2 = tint(cv, st.shadow.col), sw = Math.max(1, Math.round(cv.width * (0.9 - 0.3 * e2))), sh = Math.max(1, Math.round(cv.height * (0.9 - 0.3 * e2)));
           ctx.drawImage(t2, Math.round(x + (H.airDX * 0.7 * e2) / S - sw / 2), Math.round(y + (H.airDY * 0.7 * e2) / S - sh / 2), sw, sh); ctx.globalAlpha = 1; }
         if (st.rim.a > 0) { ctx.globalAlpha = st.rim.a; ctx.drawImage(tint(cv, st.rim.foe), Math.round(x - w / 2) - 1, Math.round(y - h / 2), w + 2, h); ctx.drawImage(tint(cv, st.rim.foe), Math.round(x - w / 2), Math.round(y - h / 2) - 1, w, h + 2); ctx.globalAlpha = 1; }
