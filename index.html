@@ -276,6 +276,8 @@ window.CFG = {
     seed: 20261206,   // 지형과 배치 시드
     cell: 16,         // 지형 한 칸 크기
     hives: 3,         // 파괴 목표 둥지 수
+    timeLimit: 600,   // 스테이지 제한 시간(초). 0이 되면 연료가 바닥나 추락 (테스트 모드는 제한 없음)
+    crashTime: 2.6,   // 추락하는 데 걸리는 시간
     seaTurrets: 8     // 바다 위 부유 포대 수
   },
 
@@ -628,7 +630,7 @@ window.CFG = {
   G.reset = function () {
     const S = C.world.size, P = C.player;
     W.init(C.world.seed);
-    G.t = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
+    G.t = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
     G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = [];
@@ -835,7 +837,7 @@ window.CFG = {
   // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
   function hurt(d, kind, sx, sy) {
     const p = G.player;
-    if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing') return false;
+    if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing' || p.crash != null) return false;   // 추락 중엔 더 맞지 않음
     p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1 };
     if (kind === 'missile') G.shake = Math.max(G.shake, 10);
     if (kind === 'missile' || kind === 'touch') G.sfx('hitMissile', p.x, p.y);
@@ -1001,9 +1003,33 @@ window.CFG = {
     }
   }
 
+  // 시간 초과: 연료가 바닥나 엔진이 꺼지고, 조종을 잃은 채 빙글빙글 돌며 땅으로 떨어짐
+  function startCrash() {
+    const p = G.player;
+    p.crash = 0; p.crashSpin = (Math.random() < 0.5 ? -1 : 1) * U.rand(2.2, 3.2); p.crashRoll = 0; p.crashRollV = p.crashSpin * 1.6;
+    p.boosting = false; p.rollT = 0; G.slowT = 0; if (G.boostLoop) G.boostLoop(0);
+    G.deathWhy = 'time'; G.crashAt = G.t; G.say('시간 초과 — 연료 고갈!', 3);
+    G.sfx('crashDive'); G.sfx('engineCough'); G.after(0.8, () => G.sfx('engineCough')); G.after(1.5, () => G.sfx('engineCough'));
+    G.shake = Math.max(G.shake, 6); G.rumble && G.rumble(0.6, 0.4, 300);
+  }
+  function updateCrash(dt) {
+    const p = G.player, T = C.world.crashTime;
+    p.crash += dt; const k = Math.min(1, p.crash / T);
+    const dr = Math.exp(-0.7 * dt); p.vx *= dr; p.vy *= dr;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.spd = Math.hypot(p.vx, p.vy);
+    p.a += p.crashSpin * (0.5 + k * 1.2) * dt; p.crashRoll += p.crashRollV * (0.4 + k) * dt;
+    p.boosting = false; p.moving = false; if (G.boostLoop) G.boostLoop(0);
+    if (p.crash >= T) {   // 땅에 부딪힘
+      const land = W.isLand(p.x, p.y);
+      boom(p.x, p.y, 120, '#ffb347'); const f = G.fx[G.fx.length - 1]; f.deb = 'player'; f.grnd = land ? 1 : 0; f.splash = land ? 0 : 1;
+      G.sfx('boomBig'); G.sfx('boomGround'); G.shake = Math.max(G.shake, 16); G.rumble && G.rumble(1, 1, 500);
+      p.hp = 0; G.state = 'dead'; G.sfx('death');
+    }
+  }
   function updatePlayer(dt) {
     const p = G.player, P = C.player, I = G.input, S = C.world.size;
     G.outside = false;   // 맵 끝은 반대편과 이어짐
+    if (p.crash != null) { updateCrash(dt); return; }
 
     // 이동 (화면 기준 WASD): W 위, S 아래, A 왼쪽, D 오른쪽. 대각선은 같은 속도로 맞춤
     let ix = (I.right ? 1 : 0) - (I.left ? 1 : 0), iy = (I.down ? 1 : 0) - (I.up ? 1 : 0);
@@ -1160,7 +1186,7 @@ window.CFG = {
     G.sfx('elaunch', x, y);
     const m = Object.assign({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false, kind: 'std', wt: 0 }, o || null);
     m.born = G.t;
-    if (m.kind === 'viper') { m.st = 'launch'; m.stT = m.rise ? m.rise + 0.35 : 0.22; m.speed = 300; m.life = 8; m.lk = 0; }   // launch → turn(조준) → fire(돌진)
+    if (m.kind === 'viper') { m.st = 'launch'; m.stT = m.rise ? m.rise + 0.25 : 0.22; m.speed = 300; m.life = 8; m.lk = 0; }   // launch → turn(조준) → fire(돌진)
     G.emissiles.push(m);
   }
 
@@ -1225,7 +1251,7 @@ window.CFG = {
       ebullet(e.x + Math.cos(q.a) * e.r * 0.86 + Math.cos(a) * 4, e.y + Math.sin(q.a) * e.r * 0.86 + Math.sin(a) * 4, a, sp, dm, sz); };
     const ring = (count, waves, gap, speed, alt) => { for (let w = 0; w < waves; w++) G.after(w * gap, () => {
       if (e.dead) return; e.spin += (alt && w % 2 ? -1 : 1) * Math.PI / count;
-      for (let i = 0; i < count; i++) { const a = e.spin + (i * TAU) / count; shoot(a, speed * (alt && w % 2 ? 0.75 : 1), 10, 6); } }); };
+      for (let i = 0; i < count; i++) { const a = e.spin + (i * TAU) / count; shoot(a, speed * (alt && w % 2 ? 0.75 : 1), 16, 6); } }); };
     const fan = (n, waves, gap, step, speed) => { for (let w = 0; w < waves; w++) G.after(w * gap, () => {
       if (e.dead) return; const a = aim(), h = (n - 1) / 2;
       for (let i = 0; i < n; i++) shoot(a + (i - h) * step, speed, 10, 5); }); };
@@ -1251,7 +1277,7 @@ window.CFG = {
     };
     const flower = () => {   // 꽃잎: 느린 고리 여러 겹을 꽃잎 모양으로 + 가운데 빠른 조준 연사
       for (let w = 0; w < 3; w++) G.after(w * 0.4, () => { if (e.dead) return; const n = 40;
-        for (let i = 0; i < n; i++) { const a = e.spin + (i * TAU) / n, sp = 90 + 45 * Math.abs(Math.sin(a * 3 + w)); shoot(a, sp, 10, 6); } e.spin += 0.2; });
+        for (let i = 0; i < n; i++) { const a = e.spin + (i * TAU) / n, sp = 90 + 45 * Math.abs(Math.sin(a * 3 + w)); shoot(a, sp, 16, 6); } e.spin += 0.2; });
       for (let k = 0; k < 10; k++) G.after(0.3 + k * 0.09, () => { if (e.dead) return; const a = aim(); eyeShot(a + U.rand(-0.05, 0.05), 260, 10, 5); }); };
     const P = {
       1: [() => ring(20, 2, 0.55, d.ringSpeed), () => fan(7, 3, 0.35, 0.13, d.fanSpeed), () => summon(4), () => salvo(3, 1.2, 0.4, 'std')],
@@ -1310,7 +1336,7 @@ window.CFG = {
         }
         case 'sam': {
           e.t -= dt;
-          if (e.t <= 0 && dist < d.range) { const r = Math.random(); if (r < 0.6) emissile(e.x, e.y, ang, { kind: 'std', rise: 0.5 }); else emissile(e.x, e.y, ang + (Math.random() < 0.5 ? -1 : 1) * U.rand(0.9, 1.6), { kind: 'viper', rise: 0.6 }); e.t = d.cd; }
+          if (e.t <= 0 && dist < d.range) { const r = Math.random(); if (r < 0.6) emissile(e.x, e.y, ang, { kind: 'std', rise: 0.5 }); else emissile(e.x, e.y, ang + (Math.random() < 0.5 ? -1 : 1) * U.rand(0.9, 1.6), { kind: 'viper', rise: 0.35 }); e.t = d.cd; }
           break;
         }
         case 'hive': {
@@ -1450,7 +1476,7 @@ window.CFG = {
         if (dist > 1400) { m.dead = true; return; }   // 화면 밖으로 나가면 사라짐
       }
       m.va = m.a;
-      if (m.st === 'launch' && m.rise) { const age = G.t - m.born; m.speed = age < m.rise ? 110 : Math.max(35, 110 - (age - m.rise) * 220); }   // 지상 발사 녹색: 60도 상승 중엔 앞으로 천천히 나아가고, 수평을 찾으며 느려짐
+      if (m.st === 'launch' && m.rise) { const age = G.t - m.born; m.speed = age < m.rise ? 150 : Math.max(35, 150 - (age - m.rise) * 400); }   // 지상 발사 녹색: 60도 상승 중엔 앞으로 천천히 나아가고, 수평을 찾으며 느려짐
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
     }
     // 추적을 잃은 유도탄: 옆으로 빗나가 잠시 뒤 혼자 터집니다 (회피 성공과 추적 시간 종료가 같은 연출)
@@ -1584,14 +1610,21 @@ window.CFG = {
     if (G.slowT > 0) { G.slowT -= realDt; scale = C.player.slowmoScale; }
     const dt = realDt * scale;
     G.t += dt;
+    // 제한 시간: 남은 1분 경고, 마지막 10초 초읽기, 0이 되면 추락 시작
+    if (!G.test && C.world.timeLimit) {
+      const left = C.world.timeLimit - G.t, p = G.player;
+      if (left <= 60 && G.timeWarned < 1) { G.timeWarned = 1; G.say('남은 시간 1분!', 2.6); G.sfx('timeWarn'); }
+      if (left <= 10 && left > 0) { const s = Math.ceil(left); if (s !== G.timeTick) { G.timeTick = s; G.sfx('timeTick'); } }
+      if (left <= 0 && p.crash == null) startCrash();
+    }
 
     const timers = G.timers; G.timers = [];
     for (const tm of timers) { tm.t -= dt; if (tm.t <= 0) tm.fn(); else G.timers.push(tm); }
 
     updatePlayer(dt);
     wrapWorld();
-    if (G.updateSkills) G.updateSkills(dt);
-    updateParts(dt);
+    if (G.updateSkills && G.player.crash == null) G.updateSkills(dt);
+    if (G.player.crash == null) updateParts(dt);
     updateSpawner(dt);
     updateEnemies(dt);
     updateWrecks(dt);
@@ -2021,6 +2054,17 @@ window.CFG = {
       for (let i = 0; i < 5; i++) { const f = 500 + Math.random() * 700; os({ type: 'sine', f0: f, f1: f * 1.8, dur: 0.06, vol: 0.08, att: 0.004, delay: 0.05 + i * 0.045 }); }   // 체액 방울
       nz({ type: 'bandpass', f0: 2200, f1: 700, dur: 0.18, vol: 0.12, att: 0.005, q: 1.2, delay: 0.02 });
     } },
+    crashDive: { gap: 1, play() {
+      os({ type: 'triangle', f0: 1100, f1: 260, dur: 2.5, vol: 0.12, att: 0.3, rv: 0.3 });                     // 떨어지는 휘파람 ↘
+      os({ type: 'sine', f0: 1650, f1: 390, dur: 2.5, vol: 0.05, att: 0.3 });
+      nz({ type: 'bandpass', f0: 500, f1: 1800, dur: 2.5, vol: 0.22, att: 0.6, q: 1.2 });                        // 점점 거세지는 바람
+      nz({ type: 'lowpass', f0: 1200, f1: 120, dur: 0.7, vol: 0.32, att: 0.005, buf: 'brown', dist: true });     // 엔진이 '퍽' 꺼짐
+      os({ type: 'sawtooth', f0: 160, f1: 40, dur: 0.9, vol: 0.12, att: 0.01, dist: true });
+    } },
+    timeWarn: { gap: 1, play() {
+      for (let i = 0; i < 3; i++) { os({ type: 'square', f0: 880, f1: 880, dur: 0.12, vol: 0.07, att: 0.004, delay: i * 0.32 }); os({ type: 'square', f0: 660, f1: 660, dur: 0.12, vol: 0.07, att: 0.004, delay: i * 0.32 + 0.14 }); }
+    } },
+    timeTick: { gap: 0.5, play() { os({ type: 'square', f0: 1046, f1: 1046, dur: 0.07, vol: 0.08, att: 0.003 }); os({ type: 'sine', f0: 523, f1: 523, dur: 0.12, vol: 0.1, att: 0.003 }); } },
     mslEmpty: { gap: 0.22, play() {
       nz({ type: 'highpass', f0: 4200, f1: 2600, dur: 0.014, vol: 0.171, att: 0.001 });                          // 방아쇠 '철'
       nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.05, vol: 0.304, att: 0.001, q: 3 });                       // 빈 발사관 금속 울림
@@ -2862,7 +2906,7 @@ window.PXSTYLE = {
   S: 2, dith: 0.9, font: '12px Galmuri11', fontS: '10px Galmuri9',
   outline: '#000000',                       // 모든 객체의 외곽선 (한 점 두께 검정)
   light: 0.30, dark: 0.32,                  // 회전한 뒤 왼쪽 위 가장자리를 밝히고 오른쪽 아래 가장자리를 어둡게 하는 양
-  shadow: { col: '#050a12', alpha: 0.5, airScale: 0.62, airAlpha: 0.26, airDX: 46, airDY: 64 },  // 그림자 (지상 객체 진하기 / 공중: 크기 비율, 진하기, 떨어진 거리)
+  shadow: { col: '#050a12', alpha: 0.5, airScale: 0.5, airAlpha: 0.26, airDX: 46, airDY: 64 },  // 그림자 (지상 객체 진하기 / 공중: 크기 비율, 진하기, 떨어진 거리)
   rim: { ally: '#000000', allyShot: '#000000', foe: '#000000', a: 0 },     // 가독성 외곽선: 아군 기체, 아군 미사일, 적 (기체·미사일), 진하기
   ships: [
     { id: 'craft', name: '쐐기형 우주정', nozzles: [-5, 5], flame: ['#fff6c8', '#ffb43a', '#ff5a1f'], boost: ['#ffffff', '#fff1a0', '#ff8a2a'],
@@ -4850,6 +4894,27 @@ window.PXSTYLE = {
     }
     return o;
   }
+  function crashShip(p, S3, x, y) {
+    const k = Math.min(1, p.crash / C.world.crashTime), hs = TAU / SHIP_DIRS, rs = TAU / ROLL_STEPS;
+    const cv = shipView(S3, Math.round((p.a + Math.PI / 2) / hs) * hs, Math.round(p.crashRoll / rs) * rs);
+    const sc = 1 - 0.55 * k * k, dw = Math.max(2, Math.round(cv.width * sc)), dh = Math.max(2, Math.round(cv.height * sc));
+    if (PX.shadows) {   // 그림자: 떨어질수록 몸에 가까워지고 커지며 진해짐
+      const H = st.shadow, ss = H.airScale + (sc - H.airScale) * k, sw = Math.max(1, Math.round(cv.width * ss)), sh = Math.max(1, Math.round(cv.height * ss));
+      ctx.globalAlpha = H.airAlpha + 0.3 * k;
+      ctx.drawImage(tint(cv, H.col), Math.round(x + (H.airDX * (1 - k)) / S - sw / 2), Math.round(y + (H.airDY * (1 - k)) / S - sh / 2), sw, sh);
+    }
+    ctx.globalAlpha = 1; ctx.drawImage(cv, Math.round(x - dw / 2), Math.round(y - dh / 2), dw, dh);
+    ctx.globalAlpha = 0.15 + 0.6 * k; ctx.drawImage(tint(cv, '#120a08'), Math.round(x - dw / 2), Math.round(y - dh / 2), dw, dh); ctx.globalAlpha = 1;   // 그을림
+    const ca = Math.cos(p.a), sa = Math.sin(p.a), tl = (S3.h / 2) * sc;
+    if (Math.random() < 0.8) glow(x + 0.5 - ca * tl * 0.6 + rnd(-1, 1), y + 0.5 - sa * tl * 0.6 + rnd(-1, 1), 3 + Math.random() * 3, '#ff8a3a', 0.7);   // 엔진에서 불
+    if (Math.random() < 0.12) glow(x + 0.5 - ca * tl, y + 0.5 - sa * tl, 6, '#ffe27a', 0.8);   // 꺼져 가는 엔진이 가끔 '퍽'
+    if (G.state === 'playing' && PT.length < 1300) {
+      const tx = p.x - ca * tl * S * 0.6, ty = p.y - sa * tl * S * 0.6;
+      for (let i = 0; i < 2; i++) PT.push({ k: 'smoke', x: tx + rnd(-4, 4), y: ty + rnd(-4, 4), vx: rnd(-10, 10), vy: rnd(-10, 10), t: 0, T: rnd(0.8, 1.4), r: rnd(3, 5.5) * (1 - 0.4 * k), drag: 2, dl: 0 });
+      if (Math.random() < 0.7) PT.push({ k: 'fire', x: tx, y: ty, vx: rnd(-25, 25), vy: rnd(-25, 25), t: 0, T: rnd(0.12, 0.28), r: rnd(1.5, 2.6), drag: 4, dl: 0 });
+      if (Math.random() < 0.2) PT.push({ k: 'spark', x: p.x, y: p.y, vx: rnd(-120, 120), vy: rnd(-120, 120), t: 0, T: rnd(0.15, 0.3), drag: 3, dl: 0, col: '#ffb060' });
+    }
+  }
   function player() {
     // 기체 화면 위치는 카메라 기준 상대 위치를 한 번에 반올림 (X() 처럼 기체·카메라를 따로 반올림하면 날 때 한 점씩 앞뒤로 흔들림)
     const p = G.player, P = C.player, hk = hitKick(p);
@@ -4875,6 +4940,7 @@ window.PXSTYLE = {
     const rs = p.rollT > 0 ? 1 - p.rollT / P.rollTime : 0, ease = rs * rs * (3 - 2 * rs);
     const phi = bankIx * (TAU / ROLL_STEPS) - rollDir * ease * TAU * (p.rollT > 0 ? 1 : 0), cphi = Math.cos(phi), f = cphi > 0.9 ? 1 : 0;
     const ship = st.ships[skinIx], m = p.mods, S3 = shipCv(rt, skinIx, { turret: m.turret > 0, pod: m.pod > 0, laser: m.laser > 0, wingGuns: m.barrels >= 2 });
+    if (p.crash != null) { crashShip(p, S3, x, y); return; }
     const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };
     shadow(cv, x, y, 1);
     // 비행운: 날개 끝 두 곳의 지나온 자리를 가는 흰 줄로 (빨리 날 때만 진하게)
@@ -5103,7 +5169,7 @@ window.PXSTYLE = {
       const ra = m.rise ? (G.t - (m.born || 0)) / m.rise : 1;
       if (vp && m.rise && m.st === 'launch') {   // 지상 발사 녹색: 60도로 비스듬히 솟아오른 뒤 하늘에서 수평을 찾음
         // 위에서 보면 60도로 선 미사일은 길이가 cos60 = 절반으로 짧아 보임 → 수평이 되며 원래 길이로 늘어남
-        const age = G.t - (m.born || 0), r0 = Math.min(1, age / m.rise), lv = Math.min(1, Math.max(0, (age - m.rise) / 0.35));
+        const age = G.t - (m.born || 0), r0 = Math.min(1, age / m.rise), lv = Math.min(1, Math.max(0, (age - m.rise) / 0.25));
         const e2 = r0 * r0 * (3 - 2 * r0), tk = lv * lv * (3 - 2 * lv), sc = 0.55 + 0.45 * e2, L = 0.5 + 0.5 * tk;
         const ma = m.va ?? m.a, ca = Math.cos(ma), sa = Math.sin(ma), bw = base.width, bh = base.height;
         if (m._ox === undefined) { m._ox = m.x; m._oy = m.y; }
@@ -5532,6 +5598,10 @@ window.PXSTYLE = {
   // ---------------------------------------------------------------- HUD (모두 점 좌표)
   // 최소한의 HUD: 모서리마다 작은 반투명 남색 알약 패널, 작은 글자, 가는 막대
   const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+  // 스테이지 남은 시간: 제한이 있으면 거꾸로 셈 (테스트 모드는 흐른 시간)
+  const timeLeft = () => !G.test && C.world.timeLimit ? Math.max(0, C.world.timeLimit - G.t) : null;
+  const clockStr = () => { const r = timeLeft(); return r == null ? mmss(G.t) : mmss(Math.ceil(r)); };
+  const clockCol = (ink) => { const r = timeLeft(); if (r == null || r > 60) return ink; if (r <= 0) return '#ff4a3a'; return r <= 10 || Math.floor(now * 3) % 2 ? '#ff5a4a' : '#ffd27a'; };
   // 알약 패널: 반투명 바탕, 모서리 한 점씩 깎음, 원하면 가는 테두리
   function pill(x, y, w, h, o) {
     const H = st.hud; o = o || {};
@@ -5663,8 +5733,10 @@ window.PXSTYLE = {
       { const fw = Math.round(bwid * k); if (fw > 0) { const bc = k < 0.35 ? '#ff4a3a' : '#e8305a'; rect(b0, by, fw, 4, bc); rect(b0, by, fw, 1, mix(bc, '#ffffff', 0.5)); rect(b0, by + 3, fw, 1, mix(bc, '#000000', 0.4)); } }
       for (const t of [0.7, 0.35]) { const tx = b0 + Math.round(bwid * t); rect(tx, by - 2, 1, 8, k > t ? '#ffd27a' : '#5a606c'); }   // 단계가 바뀌는 곳
       T(pct, x + w - 6, y0 + 4, { align: 'right', color: H.ink });
+      if (timeLeft() != null) { const tm = clockStr(), tw = textW(tm, Fs), ww = tw + 14, tx = cx - (ww >> 1), ty = y0 + lh + 12;   // 보스전에도 남은 시간
+        plate(tx, ty, ww, lh + 5); T(tm, tx + ww - 7, ty + 2, { align: 'right', color: clockCol(H.ink) }); }
     } else {
-      const tm = mmss(G.t), n = G.hivesTotal || 0, left = G.hivesLeft || 0;
+      const tm = clockStr(), n = G.hivesTotal || 0, left = G.hivesLeft || 0;
       const label = G.test ? '테스트 모드' : n > 0 && left > 0 ? '둥지' : '모체 접근 중';
       const icons = !G.test && n > 0 && left > 0 ? n * 9 + 2 : 0, tw = textW(tm, Fs);
       const w = textW(label, Fs) + icons + tw + 26, x = cx - (w >> 1);
@@ -5673,7 +5745,7 @@ window.PXSTYLE = {
       T(label, x + 6, y0 + 3, { color: lc });
       if (icons) for (let i = 0; i < n; i++) hiveGlyph(x + 12 + textW(label, Fs) + i * 9, y0 + 3 + (lh >> 1), i >= n - left);
       well(x + w - tw - 10, y0 + 2, tw + 8, lh + 2);
-      T(tm, x + w - 6, y0 + 3, { align: 'right', color: H.ink });
+      T(tm, x + w - 6, y0 + 3, { align: 'right', color: clockCol(H.ink) });
     }
 
     // 왼쪽 아래: 비행 계기 (롤 · 속도 · 부스터), 그 위에 켜 둔 보조 기능
@@ -5954,7 +6026,7 @@ window.PXSTYLE = {
   function stats() {
     const p = G.player;
     return '<div class="stats">' +
-      '<span>시간 <b>' + mmss(G.t) + '</b></span>' +
+      '<span>시간 <b>' + mmss(G.deathWhy === 'time' ? G.crashAt : G.t) + '</b></span>' +
       '<span>레벨 <b>' + p.level + '</b></span>' +
       '<span>격추 <b>' + p.kills + '</b></span>' +
       '<span>저스트 회피 <b>' + p.perfects + '</b></span>' +
@@ -6033,7 +6105,8 @@ window.PXSTYLE = {
     dead: () => G.test
       ? '<div class="panel"><h2 class="bad">격추됨</h2><p class="goal">테스트 모드에서 무적을 꺼 둔 상태였습니다.</p>' +
         '<button class="btn" data-act="test">테스트 다시 시작 (R)</button></div>'
-      : '<div class="panel"><h2 class="bad">격추됨</h2>' + stats() + resultButtons('다시 출격'),
+      : '<div class="panel"><h2 class="bad">' + (G.deathWhy === 'time' ? '시간 초과' : '격추됨') + '</h2>' +
+        (G.deathWhy === 'time' ? '<p class="goal">10분 안에 모체를 쓰러뜨리지 못해 연료가 바닥났습니다.</p>' : '') + stats() + resultButtons('다시 출격'),
     clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + resultButtons('다시 하기')
   };
 
