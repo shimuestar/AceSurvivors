@@ -667,7 +667,7 @@ window.CFG = {
     applyStage();
     const S = C.world.size, P = C.player;
     W.init(C.world.seed);
-    G.t = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
+    G.t = 0; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
     G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = [];
@@ -1367,14 +1367,20 @@ window.CFG = {
     if (!e.vuln || e.dead) return;
     const d = C.enemy.leech;
     e.vuln = false; e.st = 'heal'; e.t = d.writhe + 0.5 + d.healT + 0.8; e.burst = { x: e.mx, y: e.my, t: G.t }; e.miss = null;
-    G.sfx('leechBurst', e.mx, e.my); G.sfx('leechScream', e.mx, e.my); G.shake = Math.max(G.shake, 5); G.rumble(0.4, 0.5, 140);
+    G.sfx('leechBurst', e.mx, e.my); G.sfx('leechScream', e.mx, e.my); G.shake = Math.max(G.shake, 8); G.rumble(0.85, 0.9, 260); G.hitStop = 0.08; e.torn = 0; e.kb = 0;
     text(e.mx, e.my - 26, '촉수 입 파열!', '#c6ff6a');
   }
   G.lib.mouthBurst = mouthBurst;
   function mouthDmg(e, dmg, hx, hy) {   // 입이 맞음: 움찔하며 버팀. 맞는 동안은 공중에 더 머묾
     if (!e.vuln || e.dead) return;
     const d = C.enemy.leech;
-    e.mhp = (e.mhp ?? d.mouthHp) - dmg; e.tentHitT = G.t; e.flinchT = G.t; e.flinchA = Math.atan2(e.my - hy, e.mx - hx);
+    const hp0 = e.mhp ?? d.mouthHp;
+    e.mhp = hp0 - dmg; e.tentHitT = G.t; e.flinchT = G.t; e.flinchA = Math.atan2(e.my - hy, e.mx - hx);
+    e.kb = Math.min(1.6, (e.kb || 0) * Math.exp(-2 * (G.t - (e.kbT ?? G.t))) + 0.35); e.kbT = G.t;   // 연달아 맞을수록 더 크게 밀려남
+    const st0 = Math.floor(3 * Math.max(0, hp0) / d.mouthHp - 1e-6), st1 = Math.floor(3 * Math.max(0, e.mhp) / d.mouthHp - 1e-6);
+    if (e.mhp > 0 && st1 < st0) { e.torn = (e.torn || 0) + 1; e.tornT = G.t; G.sfx('leechTear', e.mx, e.my); G.shake = Math.max(G.shake, 3); }   // 체력 2/3·1/3: 입술이 찢겨 나감
+    G.leechDmgK = 1 - Math.max(0, e.mhp) / d.mouthHp;
+    G.shake = Math.max(G.shake, 1.5); G.rumble(0.12, 0.3, 45);
     if (e.miss) { const el = e.miss.T - e.t, need = el + 0.6 - e.miss.hv; if (need > 0) { e.miss.hv += need; e.miss.T += need; e.t += need; } }
     G.sfx('leechHurt', e.mx, e.my);
     if (e.mhp <= 0) mouthBurst(e);
@@ -1417,7 +1423,7 @@ window.CFG = {
           e.ph += dt; if (!e.st) e.st = 'idle'; e.sd ??= Math.random() * 6.28; e.vuln = false;
           if (e.st === 'recoil' && e.miss && e.miss.hv > 0) {   // 공중에서 벌렁거리는 입: 위치를 계산해 두고 공중 무기에 맞을 수 있게
             const el = e.miss.T - e.t;
-            if (el < e.miss.hv) { const m = Math.min(1, (el / e.miss.hv) * 3); e.mx = e.miss.x + Math.sin(G.t * 2.1 + e.sd) * 24 * m; e.my = e.miss.y + Math.cos(G.t * 1.7 + e.sd) * 18 * m; e.vuln = true; G.vulnL.push(e); }
+            if (el < e.miss.hv) { const m = Math.min(1, (el / e.miss.hv) * 3); if (G.t - (e.flinchT ?? -9) >= 0.045) { e.mx = e.miss.x + Math.sin(G.t * 2.1 + e.sd) * 24 * m; e.my = e.miss.y + Math.cos(G.t * 1.7 + e.sd) * 18 * m; } e.vuln = true; G.vulnL.push(e); }
           }
           if (e.st === 'heal') { e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.t = 0.4; } break; }
           if (e.st === 'idle') {
@@ -1747,6 +1753,7 @@ window.CFG = {
 
   G.update = function (realDt) {
     if (G.state !== 'playing') return;
+    if (G.hitStop > 0) { G.hitStop -= realDt; return; }   // 히트스톱: 아주 잠깐 세상이 멈춤
     let scale = 1;
     if (G.slowT > 0) { G.slowT -= realDt; scale = C.player.slowmoScale; }
     const dt = realDt * scale;
@@ -2223,9 +2230,17 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 1800, f1: 500, dur: 0.12, vol: 0.28, att: 0.002, q: 2.5 });
       for (let i = 0; i < 9; i++) nz({ type: 'bandpass', f0: 600 + Math.random() * 900, f1: 300, dur: 0.05, vol: 0.09, att: 0.003, q: 5, buf: 'brown', delay: 0.12 + i * 0.07 + Math.random() * 0.05 });
     } },
-    leechHurt: { gap: 0.07, play() {   // 입이 맞음: 젖은 '찍' + 짧게 떠는 비명
-      nz({ type: 'bandpass', f0: 1400 + Math.random() * 600, f1: 600, dur: 0.06, vol: 0.16, att: 0.002, q: 3, buf: 'brown' });
-      os({ type: 'sawtooth', f0: 700 + Math.random() * 200, f1: 380, dur: 0.12, vol: 0.05, att: 0.005, delay: 0.01 });
+    leechHurt: { gap: 0.06, play() {   // 입이 맞음: 살에 박히는 낮은 '퍽' + 젖은 '찍' + 비명 (다칠수록 높고 다급)
+      const k = G.leechDmgK || 0, r = 0.85 + Math.random() * 0.3;
+      os({ type: 'sine', f0: 170 * r, f1: 60, dur: 0.09, vol: 0.22, att: 0.002 });
+      nz({ type: 'lowpass', f0: 2400 * r, f1: 300, dur: 0.07, vol: 0.26, att: 0.001, buf: 'brown', dist: true });
+      nz({ type: 'bandpass', f0: 1500 * r, f1: 650, dur: 0.06, vol: 0.18, att: 0.002, q: 3, buf: 'brown' });
+      os({ type: 'sawtooth', f0: (650 + k * 600) * r, f1: (380 + k * 420) * r, dur: 0.1 + k * 0.08, vol: 0.06 + k * 0.05, att: 0.004, delay: 0.015 });
+    } },
+    leechTear: { gap: 0.15, play() {   // 입술이 찢겨 나감: 질긴 살이 '찌이익' 찢기는 소리 + 체액
+      nz({ type: 'bandpass', f0: 2600, f1: 700, dur: 0.18, vol: 0.22, att: 0.004, q: 4, buf: 'brown', dist: true });
+      os({ type: 'sawtooth', f0: 900, f1: 500, dur: 0.2, vol: 0.06, att: 0.01 });
+      nz({ type: 'lowpass', f0: 1200, f1: 200, dur: 0.15, vol: 0.2, att: 0.002, buf: 'brown', delay: 0.05 });
     } },
     leechScream: { gap: 0.3, play() {   // 터진 뒤 몸부림: 떨리며 높낮이가 요동치는 젖은 비명이 1.4초 동안 잦아듦
       for (let i = 0; i < 7; i++) os({ type: 'sawtooth', f0: 520 + Math.sin(i * 2.3) * 160, f1: 300 + Math.cos(i * 1.7) * 120, dur: 0.22, vol: 0.07 * (1 - i / 9), att: 0.01, delay: i * 0.19 });
@@ -4873,6 +4888,7 @@ window.PXSTYLE = {
   // 거머리: 황토·호박색 몸에 검은 마디 띠, 붉은 빨판 — 분홍·보라인 다른 유기체 적과 한눈에 구별되고 녹색 땅 위에서 또렷함
   // 거머리 촉수 마디 그리기: z 범위의 마디만 (낮은 부분은 땅 층, 높은 부분은 안개 위 층)
   const TENT_Z = 0.4;
+  let FRAMENO = 0;
   function tentSegs(T, z0, z1) {
     const P = T.pts, sel = [];
     for (let i = 0; i < T.N; i++) { const z = P[i].z; if (z >= z0 && z < z1) sel.push(i); }
@@ -4896,10 +4912,11 @@ window.PXSTYLE = {
     }
     // 입 벌림: 빗나간 뒤엔 불규칙하게 벌렁 (쩍 벌어졌다 오므라듦)
     const op = T.flap > 0 ? T.flap * Math.max(0, Math.sin(now * 9.5 + T.seed) * 0.6 + Math.sin(now * 23 + T.seed * 2) * 0.4) : 0;
-    const sr = Math.round(2 + T.lift * 3 + op * 2.5);
-    disc(sx, sy, sr + 1, LCH.ol); disc(sx, sy, sr, LCH.suck);
+    const sr = Math.round(2 + T.lift * 3 + op * 2.5 + (T.kb || 0) * 1.5), sc = (T.dk || 0) > 0 ? mix(LCH.suck, '#c02a48', T.dk * 0.8) : LCH.suck;   // 다칠수록 붉게 짓무름
+    disc(sx, sy, sr + 1, LCH.ol); disc(sx, sy, sr, sc);
+    for (let k = 0; k < (T.torn || 0) * 2; k++) { const a = T.seed + k * 2.4; rect(Math.round(sx + Math.cos(a) * sr), Math.round(sy + Math.sin(a) * sr), 2, 2, LCH.ol); rect(Math.round(sx + Math.cos(a) * (sr - 1)), Math.round(sy + Math.sin(a) * (sr - 1)), 1, 1, '#3aa020'); }   // 찢겨 나간 자리
     if (op > 0.25) {   // 벌어진 입: 꽃잎 같은 입술 5장이 젖혀지고 안쪽 목구멍이 보임
-      for (let k = 0; k < 5; k++) { const a = k * 1.2566 + T.seed + now * 0.4, rr = sr + 1 + op * 2;
+      for (let k = 0; k < 5 - 2 * (T.torn || 0); k++) { const a = k * 1.2566 + T.seed + now * 0.4, rr = sr + 1 + op * 2;
         disc(Math.round(sx + Math.cos(a) * rr), Math.round(sy + Math.sin(a) * rr), 1 + (op > 0.6 ? 1 : 0), LCH.ol);
         rect(Math.round(sx + Math.cos(a) * rr), Math.round(sy + Math.sin(a) * rr), 1, 1, LCH.suck); }
       disc(sx, sy, Math.max(1, sr - 1), '#5a0a2a'); disc(sx, sy, Math.max(1, sr - 2), LCH.suckIn);
@@ -4909,6 +4926,7 @@ window.PXSTYLE = {
       disc(sx, sy, Math.max(1, sr - 1), LCH.suckIn);
       for (let k = 0; k < 6; k++) { const a = k * 1.047 + now * 0.5; rect(Math.round(sx + Math.cos(a) * (sr - 0.5)), Math.round(sy + Math.sin(a) * (sr - 0.5)), 1, 1, '#fff6c0'); }   // 빨판 이빨 고리
     }
+    if (T.imp) { glow(sx + 0.5, sy + 0.5, sr + 5, '#ffffff', 0.7); disc(sx, sy, sr + 1, '#ffffff'); }   // 박힌 순간 하얗게 번쩍
     if (T.st === 'strike') glow(sx + 0.5, sy + 0.5, 6, LCH.suck, 0.5);
     if (wk > 0.35 && Math.sin(now * (6 + wk * 26)) > 0) { glow(sx + 0.5, sy + 0.5, 4 + wk * 3, LCH.suck, 0.3 + 0.35 * wk); rect(sx, sy, 1, 1, '#ffffff'); }
   }
@@ -4925,13 +4943,18 @@ window.PXSTYLE = {
   // 촉수의 높은 부분: 안개 위에 그려 하늘로 솟은 느낌 (밑동은 안개에 흐려지고 위쪽은 또렷)
   function leechTop() {
     for (const e of G.enemies) {
-      const T = e._tent; if (e.type !== 'leech' || e.dead || !T || T.frame !== now) continue;
+      const T = e._tent; if (e.type !== 'leech' || e.dead || !T || T.frame !== FRAMENO) continue;
       tentSegs(T, TENT_Z, 9);
       if (T.lift >= TENT_Z) tentSucker(T);
     }
   }
   const LCH = { ol: '#12061e', body: ['#4a1a70', '#6a2c96', '#9048c0', '#b874e0'], spot: '#f2c23a', ten: '#7e42aa', dk: '#33154e', hi: '#d0a6f0', ring: '#f0be36', suck: '#ffcc40', suckIn: '#3a0a24', strain: '#ffe6a0', wind: '#ffd050' };   // 거머리: 짙은 보라 몸에 노란 반점·마디 띠, 노란 빨판
   function leech(e, x, y) {
+    const fz = G.t - (e.flinchT ?? -9) < 0.045 && G.t >= (e.flinchT ?? -9);
+    if (!fz) e._lastNow = now;
+    leechDraw(e, x, y, fz ? (e._lastNow ?? now) : now);
+  }
+  function leechDraw(e, x, y, now) {
     const L = C.enemy.leech, p = G.player, R = Math.max(4, Math.round(e.r / S)), seed = (e.lseed ??= Math.random() * 6.28);
     fleshPad(e, x, y);
     // 몸통: 위에서 본 둥근 살덩이 (왼쪽 위 빛) + 주름 + 촉수가 나오는 구멍
@@ -4957,9 +4980,13 @@ window.PXSTYLE = {
       // 빗나감: 촉수는 공중에 머문 채 빨판 입을 벌렁거리며 두리번 (missHover) → 그다음 하늘에서 천천히 거둬들이며 끝 무렵에야 땅으로 내려앉음
       const HV = e.miss.hv ?? L.missHover, el = e.miss.T - Math.max(0, e.t);
       if (el < HV) { tipX = e.mx ?? e.miss.x; tipY = e.my ?? e.miss.y; lift = 0.96 + 0.04 * Math.sin(now * 3); flap = 1;
-        const fk = (G.t - (e.flinchT ?? -9)) / 0.2;   // 맞으면 움찔: 맞은 쪽 반대로 튕기고 입을 꽉 다묾
-        if (fk < 1) { const o = 14 * (1 - fk) * (1 - fk); tipX += Math.cos(e.flinchA) * o + (Math.random() - 0.5) * 3; tipY += Math.sin(e.flinchA) * o + (Math.random() - 0.5) * 3; flap = 0.1; thrash = 0.5 * (1 - fk); }
-        if (e.flinchT && e._flinchDone !== e.flinchT && G.state === 'playing') { e._flinchDone = e.flinchT; bloodSpurt(tipX, tipY, e.flinchA, 5, 110, 0.7); }
+        const f0 = G.t - (e.flinchT ?? -9), fk = Math.max(0, f0 - 0.045) / 0.2;   // 맞으면 멈칫(히트스톱) 뒤 움찔: 맞은 쪽 반대로 튕기고 입을 꽉 다묾. 연달아 맞을수록 더 크게
+        if (f0 < 0.045) flap = 0.1;
+        if (f0 >= 0.045 && fk < 1) { const o = 14 * (1 + (e.kb || 0)) * (1 - fk) * (1 - fk); tipX += Math.cos(e.flinchA) * o + (Math.random() - 0.5) * 3; tipY += Math.sin(e.flinchA) * o + (Math.random() - 0.5) * 3; flap = 0.1; thrash = 0.5 * (1 - fk); }
+        if (e.flinchT && e._flinchDone !== e.flinchT && G.state === 'playing') { e._flinchDone = e.flinchT; bloodSpurt(tipX, tipY, e.flinchA, 11, 170, 0.42); bloodSpurt(tipX, tipY, e.flinchA + Math.PI, 3, 60, 0.8);
+          for (let i = 0; i < 3 && PT.length < 1500; i++) { const a = e.flinchA + rnd(-0.6, 0.6), v = rnd(70, 150); PT.push({ k: 'meat', x: tipX, y: tipY + 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, z: 20, vz: rnd(30, 110), t: 0, T: rnd(2, 3.5), drag: 1, dl: 0, ang: rnd(0, TAU), spin: rnd(-18, 18), sz: 1, c: ['#3c1858', '#a868d0'] }); } }
+        if (e.tornT && e._tornDone !== e.tornT && G.state === 'playing') { e._tornDone = e.tornT; bloodSpurt(tipX, tipY, Math.random() * 6.28, 16, 140, 3.2);   // 입술이 찢겨 날아감
+          for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(80, 170); PT.push({ k: 'meat', x: tipX, y: tipY + 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, z: 40, vz: rnd(40, 140), t: 0, T: rnd(3, 4.5), drag: 0.9, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 3, c: ['#a07018', '#ffcc40'] }); } }
         const dk = 1 - Math.max(0, e.mhp ?? L.mouthHp) / L.mouthHp; if (Math.random() < dk * 0.25 && G.state === 'playing') bloodSpurt(tipX, tipY, Math.random() * 6.28, 1, 30, 3); }   // 다칠수록 피가 뚝뚝
       else { const k = Math.min(1, (el - HV) / (e.miss.T - HV)), q = k * k * (3 - 2 * k), ex = HV > 0 ? (e.mx ?? e.miss.x) : e.miss.x, ey = HV > 0 ? (e.my ?? e.miss.y) : e.miss.y;
         tipX = ex + (ix - ex) * q; tipY = ey + (iy - ey) * q; lift = 1 - Math.pow(q, 3); flap = HV > 0 ? Math.max(0, 1 - k * 4) : 0; }
@@ -4995,11 +5022,14 @@ window.PXSTYLE = {
       const t = i / N, u = Math.pow(t, 1 + 0.9 * lift), z = lift * (1 - Math.pow(1 - t, 2.4));
       const sw = Math.sin(t * Math.PI) * bend * Math.sin(seed + now * (0.9 + thrash * 9)) + Math.sin(t * Math.PI * 3 - now * (6 + thrash * 12) + seed) * wig * Math.sin(t * Math.PI);
       const jit = strain > 0.3 ? (Math.random() - 0.5) * strain * 3 : 0;
-      const w = (2.6 - 0.9 * t) * (1 + 1.7 * z) * (1 - 0.3 * strain) + 1.6 * Math.exp(-((t - bul) * (t - bul)) / 0.004);
-      pts.push({ x: e.x + dxw * u + px * (sw + jit), y: e.y + dyw * u + py * (sw + jit), t, z, w });
+      const hw = G.t - (e.flinchT ?? -9), kw = Math.min(1, Math.max(0, hw - 0.045) / 0.35), tb = 1 - kw;   // 맞은 끝에서 몸통 쪽으로 출렁이는 파동
+      const wave = hw < 0.4 ? 2.4 * (1 - kw) * Math.exp(-((t - tb) * (t - tb)) / 0.006) : 0, swell = hw < 0.15 ? 1 + 0.35 * (1 - hw / 0.15) : 1;
+      const w = ((2.6 - 0.9 * t) * (1 + 1.7 * z) * (1 - 0.3 * strain) + 1.6 * Math.exp(-((t - bul) * (t - bul)) / 0.004) + wave) * swell;
+      const wv = wave > 0.05 ? Math.sin((t - tb) * 40) * wave * 1.6 : 0;
+      pts.push({ x: e.x + dxw * u + px * (sw + jit + wv), y: e.y + dyw * u + py * (sw + jit + wv), t, z, w });
     }
     const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, LCH.strain, strain * 0.6) : wk > 0.35 ? mix(LCH.ten, LCH.wind, (wk - 0.35) * 0.7 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.4)) : LCH.ten;
-    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: now, flap, seed, cut: !!((e.st === 'recoil' && e.miss && e.miss.cut) || e.st === 'heal') };
+    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: FRAMENO, flap, seed, imp: G.t - (e.flinchT ?? -9) < 0.06, dk: 1 - Math.max(0, e.mhp ?? L.mouthHp) / L.mouthHp, torn: e.torn || 0, kb: G.t - (e.flinchT ?? -9) < 0.3 ? (e.kb || 0) * (1 - (G.t - e.flinchT) / 0.3) : 0, cut: !!((e.st === 'recoil' && e.miss && e.miss.cut) || e.st === 'heal') };
     const H = st.shadow;
     // 땅에 드리운 촉수 그림자: 높이만큼 비스듬히 밀려나고(기체 그림자와 같은 방향·거리), 굵기는 땅 기준 그대로
     ctx.globalAlpha = 0.55;
@@ -6318,7 +6348,7 @@ window.PXSTYLE = {
 
   // ---------------------------------------------------------------- 한 프레임
   R.draw = function (c) {
-    ctx = c; rt = RT; st = ST; sp = RT.sp; S = ST.S; bw = c.canvas.width; bh = c.canvas.height; now = performance.now() / 1000;
+    ctx = c; rt = RT; st = ST; sp = RT.sp; S = ST.S; bw = c.canvas.width; bh = c.canvas.height; now = performance.now() / 1000; FRAMENO++;
     if (RT.seed !== W.seed) { RT.chunks.clear(); RT.mm = null; RT.seed = W.seed; }   // 지형이 바뀌면 다시 그림
     { const sg = G.creeps ? G.creeps.length + ':' + G.creeps.map((q) => { const Z = C.world.size; return ((((q.x % Z) + Z) % Z) | 0) + ',' + ((((q.y % Z) + Z) % Z) | 0); }).join(';') : ''; if (sg !== RT.blSig) { RT.blSig = sg; RT.chunks.clear(); } }   // 둥지 자리가 바뀌면 오염을 다시 그림
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
