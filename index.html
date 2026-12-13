@@ -1060,10 +1060,10 @@ window.CFG = {
     G.sfx('eshot', x, y);
     G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false });
   }
-  function emissile(x, y, a) {
+  function emissile(x, y, a, o) {
     const M = C.emissile;
     G.sfx('elaunch', x, y);
-    G.emissiles.push({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false });
+    G.emissiles.push(Object.assign({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false }, o || null));
   }
 
   function updateSpawner(dt) {
@@ -1092,46 +1092,54 @@ window.CFG = {
     e.y += Math.sin(e.a) * d.speed * dt;
   }
 
+  // 보스(모체) 공격: 체력 70% / 35% 에서 단계가 오름. 단계마다 패턴 목록을 차례로 돎
+  //  1단계: 방사 탄막 · 조준 부채꼴 · 졸개 소환 · 미사일 3발
+  //  2단계: 탄 2배 이상 + 회전 나선 · 미사일 10발 일제 사격 · 엇갈리는 이중 고리
+  //  3단계: 나선+부채꼴 동시 · 미사일 14발 원형 일제 사격 · 꽃잎 탄막 · 소환+미사일
   function updateBoss(e, dt, dist, ang) {
     const d = C.enemy.boss, p = G.player;
     orbitMove(e, d, dt, dist, ang);
     if (e.touchT > 0) e.touchT -= dt;
     if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch, 'touch', e.x, e.y)) e.touchT = 0.6; }
+    const ph = e.hp < e.maxHp * 0.35 ? 3 : e.hp < e.maxHp * 0.7 ? 2 : 1;
+    if ((e.phase || 1) < ph) {   // 단계 상승: 포효 + 화면 흔들림 + 사방으로 터지는 고리 + 잠깐 숨 고름
+      e.phase = ph; e.t = 1.6; e.k = 0;
+      G.sfx('boss'); G.shake = Math.max(G.shake, 14);
+      G.say(ph === 2 ? '모체가 분노한다' : '모체가 발광한다 — 최후의 공세', 2.5);
+      for (let w = 0; w < 2; w++) G.after(w * 0.25, () => { if (e.dead) return; const n = 48; for (let i = 0; i < n; i++) { const a = (i + w * 0.5) * TAU / n; ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a, 130, 10, 6); } });
+    }
     e.t -= dt;
     if (e.t > 0) return;
-    const rage = e.hp < e.maxHp * 0.5;
-    e.pat = (e.pat + 1) % 4;
     const aim = () => Math.atan2(p.y - e.y, p.x - e.x);
-    if (e.pat === 0) {
-      // 방사형 탄막: 틈 사이로 빠지거나 롤로 뚫기
-      const count = rage ? 26 : 20, waves = rage ? 3 : 2;
-      for (let w = 0; w < waves; w++) {
-        G.after(w * 0.55, () => {
-          if (e.dead) return;
-          e.spin += Math.PI / count;
-          for (let i = 0; i < count; i++) {
-            const a = e.spin + (i * TAU) / count;
-            ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a, d.ringSpeed, 10, 6);
-          }
-        });
-      }
-    } else if (e.pat === 1) {
-      // 조준 부채꼴
-      for (let w = 0; w < 3; w++) {
-        G.after(w * 0.35, () => {
-          if (e.dead) return;
-          const a = aim();
-          for (let i = -3; i <= 3; i++) ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a + i * 0.13, d.fanSpeed, 10, 5);
-        });
-      }
-    } else if (e.pat === 2) {
-      const n = rage ? 6 : 4;
-      for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-40, 40), e.y + U.rand(-40, 40));
-    } else {
-      const n = rage ? 3 : 2;
-      for (let i = 0; i < n; i++) G.after(i * 0.4, () => { if (!e.dead) emissile(e.x, e.y, aim() + U.rand(-0.6, 0.6)); });
-    }
-    e.t = rage ? 2.2 : 3.0;
+    const mx = (a) => e.x + Math.cos(a) * e.r * 0.8, my = (a) => e.y + Math.sin(a) * e.r * 0.8;
+    const ring = (count, waves, gap, speed, alt) => { for (let w = 0; w < waves; w++) G.after(w * gap, () => {
+      if (e.dead) return; e.spin += (alt && w % 2 ? -1 : 1) * Math.PI / count;
+      for (let i = 0; i < count; i++) { const a = e.spin + (i * TAU) / count; ebullet(mx(a), my(a), a, speed * (alt && w % 2 ? 0.75 : 1), 10, 6); } }); };
+    const fan = (n, waves, gap, step, speed) => { for (let w = 0; w < waves; w++) G.after(w * gap, () => {
+      if (e.dead) return; const a = aim(), h = (n - 1) / 2;
+      for (let i = 0; i < n; i++) ebullet(mx(a), my(a), a + (i - h) * step, speed, 10, 5); }); };
+    const spiral = (arms, dur, every, turn, speed) => { const n = Math.round(dur / every), a0 = U.rand(TAU), dir = Math.random() < 0.5 ? 1 : -1;
+      for (let k = 0; k < n; k++) G.after(k * every, () => { if (e.dead) return;
+        for (let i = 0; i < arms; i++) { const a = a0 + dir * k * turn + (i * TAU) / arms; ebullet(mx(a), my(a), a, speed, 10, 5); } }); };
+    const salvo = (n, arc, gap) => { const a0 = aim();   // 미사일 일제 사격: 바깥으로 퍼져 나갔다가 휘어서 돌아옴
+      for (let i = 0; i < n; i++) G.after(i * gap, () => { if (e.dead) return;
+        const a = arc >= TAU - 0.01 ? a0 + (i * TAU) / n : a0 + (n > 1 ? (i / (n - 1) - 0.5) * arc : 0);
+        emissile(mx(a), my(a), a, { speed: 300, turn: 1.9, life: 4.2, dmg: 14 }); });
+      G.shake = Math.max(G.shake, 4); };
+    const summon = (n) => { for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-50, 50), e.y + U.rand(-50, 50)); };
+    const flower = () => {   // 꽃잎: 느린 고리 여러 겹을 꽃잎 모양으로 + 가운데 빠른 조준 연사
+      for (let w = 0; w < 3; w++) G.after(w * 0.4, () => { if (e.dead) return; const n = 40;
+        for (let i = 0; i < n; i++) { const a = e.spin + (i * TAU) / n, sp = 90 + 45 * Math.abs(Math.sin(a * 3 + w)); ebullet(mx(a), my(a), a, sp, 10, 6); } e.spin += 0.2; });
+      for (let k = 0; k < 10; k++) G.after(0.3 + k * 0.09, () => { if (e.dead) return; const a = aim(); ebullet(mx(a), my(a), a + U.rand(-0.05, 0.05), 260, 10, 5); }); };
+    const P = {
+      1: [() => ring(20, 2, 0.55, d.ringSpeed), () => fan(7, 3, 0.35, 0.13, d.fanSpeed), () => summon(4), () => salvo(3, 1.2, 0.4)],
+      2: [() => ring(40, 4, 0.4, d.ringSpeed, true), () => spiral(4, 2.4, 0.08, 0.16, 150), () => salvo(10, 2.8, 0.07),
+          () => fan(13, 5, 0.28, 0.1, d.fanSpeed * 1.1), () => { summon(6); ring(28, 2, 0.5, 120); }],
+      3: [() => { spiral(6, 2.6, 0.075, 0.14, 160); fan(9, 4, 0.55, 0.12, 200); }, () => { salvo(14, TAU, 0.05); G.after(0.9, () => ring(36, 2, 0.4, 120)); },
+          () => flower(), () => ring(48, 5, 0.32, d.ringSpeed * 1.15, true), () => { summon(8); salvo(6, 1.6, 0.1); fan(15, 4, 0.3, 0.09, 190); }]
+    }[ph];
+    e.k = ((e.k || 0) % P.length); P[e.k](); e.k++;
+    e.t = ph === 3 ? 2.1 : ph === 2 ? 2.5 : 3.0;
   }
 
   function updateEnemies(dt) {
