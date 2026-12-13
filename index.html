@@ -4098,8 +4098,7 @@ window.PXSTYLE = {
   }
   function markers() {
     const p = G.player, ml = p.mslLock, at = p.assist;
-    const pc = G.padCursor && G.padCursor();   // 패드 '커서 이동' 조준 방식의 커서
-    if (pc && G.state === 'playing') { const x = X(pc.x), y = Y(pc.y), c = '#c8ebff'; rect(x - 4, y, 3, 1, c); rect(x + 2, y, 3, 1, c); rect(x, y - 4, 1, 3, c); rect(x, y + 2, 1, 3, c); }
+    // 패드 '커서 이동' 조준 방식의 커서는 보이지 않게 둠 (기수가 따라가므로 따로 표시하지 않음)
     if (ml && !ml.dead) brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
     if (at && !at.dead) {
       const x = X(at.x), y = Y(at.y), r = Math.round((at.r + 8) / S), col = st.friend || '#fff3b0';
