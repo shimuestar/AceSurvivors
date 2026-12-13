@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ace Survivors v2</title>
-<meta name="claude:search" content="Ace Survivors v2는 브라우저에서 바로 하는 탑다운 탄막 슈팅 게임입니다. 전투기를 몰고 외계 생물에게 점령된 섬과 바다 위를 날며 둥지 5개를 부수고 모체 보스를 격추합니다. 레벨업 때 카드 3장 중 하나를 골라 강해지는 뱀파이어 서바이버류이고, 화면은 외곽선과 명암이 있는 픽셀 아트입니다.">
+<meta name="claude:search" content="Ace Survivors v2는 브라우저에서 바로 하는 탑다운 탄막 슈팅 게임입니다. 전투기를 몰고 외계 생물에게 점령된 섬과 바다 위를 날며 둥지 3개를 부수고 모체 보스를 격추합니다. 레벨업 때 카드 3장 중 하나를 골라 강해지는 뱀파이어 서바이버류이고, 화면은 외곽선과 명암이 있는 픽셀 아트입니다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1a33; }
@@ -187,7 +187,7 @@ window.CFG = {
     size: 5120,       // 정사각형 작전 구역 한 변 (끝과 끝이 이어짐: 지형 조각 128 의 배수)
     seed: 20261206,   // 지형과 배치 시드
     cell: 16,         // 지형 한 칸 크기
-    hives: 5,         // 파괴 목표 둥지 수
+    hives: 3,         // 파괴 목표 둥지 수
     seaTurrets: 8     // 바다 위 부유 포대 수
   },
 
@@ -1765,12 +1765,14 @@ window.CFG = {
     bombDrop: { gap: 0.1, play() { tone('sine', 1100, 380, 0.5, 0.06); } },
     explode: { gap: 0.04, play() { blast(1.1); } },
     laser: { gap: 0.1, play() {
-      nz({ type: 'highpass', f0: 7000, f1: 4000, dur: 0.04, vol: 0.2, att: 0.001 });
-      os({ type: 'sine', f0: 5200, f1: 1600, dur: 0.16, vol: 0.12, att: 0.002, rv: 0.2 });
-      os({ type: 'sawtooth', f0: 2400, f1: 900, dur: 0.22, vol: 0.07, att: 0.002, rv: 0.2 });
-      os({ type: 'square', f0: 1320, f1: 1180, dur: 0.3, vol: 0.035, att: 0.004 });
-      nz({ type: 'bandpass', f0: 6500, f1: 3500, dur: 0.3, vol: 0.2, att: 0.003, q: 4 });
-      nz({ type: 'lowpass', f0: 1800, f1: 300, dur: 0.25, vol: 0.14, att: 0.005, delay: 0.03, dist: true });
+      nz({ type: 'highpass', f0: 6000, f1: 2500, dur: 0.035, vol: 0.85, att: 0.0005 });                    // 발사 순간 '짝' 파열
+      nz({ type: 'bandpass', f0: 2600, f1: 900, dur: 0.07, vol: 0.7, att: 0.0005, q: 1.2, dist: true });    // 굵은 타격
+      os({ type: 'sawtooth', f0: 3200, f1: 420, dur: 0.18, vol: 0.26, att: 0.0008, dist: true });             // '퓨웅' 굵게 떨어짐
+      os({ type: 'sawtooth', f0: 3330, f1: 440, dur: 0.18, vol: 0.14, att: 0.0008 });
+      os({ type: 'sine', f0: 6000, f1: 1500, dur: 0.12, vol: 0.18, att: 0.0008, rv: 0.25 });                 // 밝은 빛줄기
+      os({ type: 'sine', f0: 180, f1: 50, dur: 0.14, vol: 0.6, att: 0.001 });                                // 저음 '둥'
+      nz({ type: 'bandpass', f0: 5500, f1: 3000, dur: 0.28, vol: 0.12, att: 0.01, q: 5, delay: 0.04 });     // 잦아드는 지글거림
+      nz({ type: 'lowpass', f0: 1600, f1: 250, dur: 0.22, vol: 0.12, att: 0.005, delay: 0.05, dist: true }); // 땅을 태우는 울림
     } },
     // 맞힘·격파
     mslHit: { gap: 0.04, play() { blast(0.85); } },
@@ -5614,7 +5616,7 @@ window.PXSTYLE = {
   const screens = {
     title: () =>
       '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 스테이지 1 · 픽셀 화면</p>' +
-      '<p class="goal">둥지 5개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
+      '<p class="goal">둥지 3개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
       '<table class="keys">' +
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
