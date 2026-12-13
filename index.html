@@ -1269,6 +1269,9 @@ window.CFG = {
       const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       switch (e.type) {
         case 'swarm': {
+          if (e.emerge && G.t - e.born < e.emerge) {   // 아가리에서 솟아오르는 중: 바깥으로 밀려 나가며 아직 부딪혀도 다치지 않음
+            const k = (G.t - e.born) / e.emerge; e.x += Math.cos(e.a) * 90 * (1 - k) * dt; e.y += Math.sin(e.a) * 90 * (1 - k) * dt; break;
+          }
           e.ph += dt * 3;
           e.a = U.turnToward(e.a, ang + Math.sin(e.ph) * 0.35, d.turn * dt);
           e.x += Math.cos(e.a) * d.speed * dt;
@@ -1307,10 +1310,16 @@ window.CFG = {
         case 'hive': {
           e.ph += dt;
           e.t -= dt;
-          if (e.t <= 0 && dist < d.aggro && e.kids < d.cap) {
-            for (let i = 0; i < d.brood; i++) { mk('swarm', e.x + U.rand(-20, 20), e.y + U.rand(-20, 20), { owner: e }); e.kids++; }
-            e.t = d.cd;
-          }
+          if (e.bloom != null) {
+            e.bloom += dt;
+            if (!e.bloomOut && e.bloom >= 0.55) {
+              e.bloomOut = true;
+              const a0 = U.rand(TAU);
+              for (let i = 0; i < d.brood; i++) { const a = a0 + (i / d.brood) * TAU + U.rand(-0.3, 0.3); mk('swarm', e.x + Math.cos(a) * 6, e.y + Math.sin(a) * 6, { owner: e, a, born: G.t, emerge: 0.6 }); e.kids++; }
+              G.sfx('hiveBirth', e.x, e.y);
+            }
+            if (e.bloom >= 1.3) e.bloom = null;
+          } else if (e.t <= 0 && dist < d.aggro && e.kids < d.cap) { e.bloom = 0; e.bloomOut = false; e.t = d.cd; G.sfx('hiveOpen', e.x, e.y); }
           break;
         }
         case 'boss': updateBoss(e, dt, dist, ang); break;
@@ -1982,6 +1991,17 @@ window.CFG = {
       nz({ type: 'lowpass', f0: 500, f1: 80, dur: 0.45, vol: 0.28, att: 0.01, delay: d + 0.3, buf: 'brown' });
     } },
     heatTick: { gap: 0.07, play() { const f = 2400 + Math.random() * 2200; os({ type: 'sine', f0: f, f1: f * 0.97, dur: 0.05, vol: 0.1, att: 0.001 }); os({ type: 'sine', f0: f * 1.51, f1: f * 1.5, dur: 0.03, vol: 0.04, att: 0.001 }); } },   // 식는 금속이 틱틱
+    hiveOpen: { gap: 0.4, play() {
+      nz({ type: 'lowpass', f0: 260, f1: 900, dur: 0.5, vol: 0.32, att: 0.08, buf: 'brown' });                  // 살이 늘어나는 '끄으'
+      os({ type: 'sawtooth', f0: 70, f1: 120, dur: 0.5, vol: 0.06, att: 0.1, dist: true });                         // 낮은 신음
+      for (let i = 0; i < 4; i++) nz({ type: 'bandpass', f0: 900 + i * 300, f1: 500, dur: 0.05, vol: 0.12, att: 0.004, q: 5, delay: 0.12 + i * 0.09 });   // 끈적한 뜯김
+    } },
+    hiveBirth: { gap: 0.3, play() {
+      nz({ type: 'lowpass', f0: 1400, f1: 160, dur: 0.22, vol: 0.5, att: 0.003, buf: 'brown', dist: true });   // '뽀옥'
+      os({ type: 'sine', f0: 180, f1: 60, dur: 0.2, vol: 0.32, att: 0.004 });
+      for (let i = 0; i < 5; i++) { const f = 500 + Math.random() * 700; os({ type: 'sine', f0: f, f1: f * 1.8, dur: 0.06, vol: 0.08, att: 0.004, delay: 0.05 + i * 0.045 }); }   // 체액 방울
+      nz({ type: 'bandpass', f0: 2200, f1: 700, dur: 0.18, vol: 0.12, att: 0.005, q: 1.2, delay: 0.02 });
+    } },
     mslEmpty: { gap: 0.22, play() {
       nz({ type: 'highpass', f0: 4200, f1: 2600, dur: 0.014, vol: 0.171, att: 0.001 });                          // 방아쇠 '철'
       nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.05, vol: 0.304, att: 0.001, q: 3 });                       // 빈 발사관 금속 울림
@@ -3276,6 +3296,22 @@ window.PXSTYLE = {
     }
     return g;
   }
+  function petalCv(L, W, inner) {
+    const c = document.createElement('canvas'); c.width = W; c.height = L; const g = c.getContext('2d');
+    const AL = ST.alien, IN = ['#3a0f2e', '#8a2a5e', '#d0508a', '#f48cba', '#ffd6ea'];
+    for (let y = 0; y < L; y++) {
+      const t = 1 - (y + 0.5) / L, hw = (W / 2) * Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI), 0.7) * (t < 0.12 ? t / 0.12 * 0.8 + 0.2 : 1);   // t: 끝(0)→경첩(1)
+      for (let x = 0; x < W; x++) {
+        const dx = Math.abs(x + 0.5 - W / 2); if (dx > hw) continue;
+        const edge = dx > hw - 1 || y === 0;
+        let col;
+        if (inner) col = edge ? IN[0] : dx < 0.8 && t > 0.15 ? (t > 0.5 ? '#c6ff6a' : '#7ad83a') : rp(IN.slice(1), 0.25 + 0.6 * (1 - dx / hw) * (0.4 + 0.6 * t) + (((x + y) & 1) ? 0.04 : -0.04));
+        else col = edge ? AL[0] : dx < 0.8 ? AL[1] : rp(AL.slice(1, 5), 0.2 + 0.7 * (1 - dx / hw) * (1 - t * 0.5) + (((x + y) & 1) ? 0.04 : -0.04));
+        g.fillStyle = col; g.fillRect(x, y, 1, 1);
+      }
+    }
+    return c;
+  }
   function hiveGrid(r, pulse) {
     const AL = ST.alien, GW = ST.glow, P = ST.pal, sz = Math.ceil(r * 1.3) * 2 + 3, c = sz / 2, g = grid(sz, sz);
     for (let i = 0; i < 9; i++) {                                           // 땅으로 뻗은 뿌리
@@ -3573,6 +3609,7 @@ window.PXSTYLE = {
     const rH = Math.round(C.enemy.hive.r / S), rB = Math.round(C.enemy.boss.r / S), rT = C.enemy.turret.r / S, rS = C.enemy.sam.r / S;
     sp.rB = rB;
     sp.hive = [0, 1, 2].map((i) => fin(hiveGrid(rH, 0.93 + i * 0.07)));
+    sp.petalOut = petalCv(Math.round(rH * 0.85), 15, false); sp.petalIn = petalCv(Math.round(rH * 0.85), 15, true);   // 둥지 꽃잎
     sp.boss = [0, 1, 2].map((i) => fin(bossGrid(rB, 0.95 + i * 0.05, false)));
     sp.bossRage = [0, 1, 2].map((i) => fin(bossGrid(rB, 0.95 + i * 0.05, true)));
     sp.turret = fin(moundGrid(rT * 1.2, st.alien.slice(1), 8));
@@ -4468,6 +4505,29 @@ window.PXSTYLE = {
       }
     }
   }
+  // 꽃잎 6장: 경첩은 아가리 가장자리. 열림 o=0 이면 안쪽으로 접혀 아가리를 덮고(봉오리), 1 이면 바깥으로 활짝.
+  // 위에서 내려다보면 접힌 길이가 L·(2o−1) 로 보임 → 0.5 부근에선 꼿꼿이 서서 짧게 보임
+  function hiveBloom(e, x, y) {
+    const b = e.bloom, r = e.r / S;
+    let o = 0.12 + 0.03 * Math.sin(e.ph * 2);   // 평소: 살짝 벌어진 봉오리 (틈으로 빛이 샘)
+    if (b != null) {
+      if (b < 0.35) o = 0.12 - 0.08 * Math.sin(b / 0.35 * Math.PI) + 0.04 * Math.sin(b * 40);   // 부풀며 꿈틀 (꽉 오므렸다가)
+      else if (b < 0.62) { const k = (b - 0.35) / 0.27; o = 0.1 + 0.95 * (1 - Math.pow(1 - k, 3)); }   // 확 벌어짐 (살짝 넘침)
+      else if (b < 0.95) o = 1.02 + 0.05 * Math.sin((b - 0.62) * 18) * (0.95 - b) * 3;
+      else { const k = (b - 0.95) / 0.35; o = 1.02 - 0.9 * k * k * (3 - 2 * k); }
+      if (b < 0.62) glow(x + 0.5, y + 0.5, r * (0.5 + 0.4 * Math.min(1, b / 0.55)), '#c6ff6a', 0.25 + 0.5 * Math.min(1, b / 0.55));   // 아가리 빛이 차오름
+      if (b >= 0.55 && b < 0.9) { const k = (b - 0.55) / 0.35; glowRing(x + 0.5, y + 0.5, r * (0.45 + 1.3 * k), 1, '#c6ff6a', 0.7 * (1 - k)); glow(x + 0.5, y + 0.5, r * 0.8, '#eaffb0', 0.6 * (1 - k)); }
+      if (!e._bloomFx && b >= 0.55) { e._bloomFx = true; bloodSpurt(e.x, e.y, 0, 14, 110, Math.PI); for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), v = rnd(10, 30); PT.push({ k: 'smoke', x: e.x + Math.cos(a) * 10, y: e.y + Math.sin(a) * 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(3, 6), drag: 1.5, dl: 0, col: '#b8d890' }); } }
+    } else e._bloomFx = false;
+    const n = 6, R0 = r * 0.3, L = sp.petalOut.height, rotA = e.x * 0.01;
+    const s = Math.max(-1, Math.min(1.08, 2 * o - 1));
+    for (let i = 0; i < n; i++) {
+      const a = rotA + (i / n) * TAU, hx = x + 0.5 + Math.cos(a) * R0, hy = y + 0.5 + Math.sin(a) * R0;
+      const len = Math.max(0.22, Math.abs(s)), cv = s >= 0 ? sp.petalIn : sp.petalOut;
+      ctx.save(); ctx.translate(Math.round(hx), Math.round(hy)); ctx.rotate(a + (s >= 0 ? Math.PI / 2 : -Math.PI / 2)); ctx.scale(1, len);
+      ctx.drawImage(cv, -Math.floor(cv.width / 2), -L); ctx.restore();
+    }
+  }
   function ground() {
     scorch();
     for (const e of G.enemies) {
@@ -4478,6 +4538,7 @@ window.PXSTYLE = {
         shadow(cv, x, y, 0.22);
         hitBlit(cv, e, x, y);
         hiveDamage(e, cv, x, y);
+        hiveBloom(e, x, y);
         const hk = Math.max(0.15, e.hp / e.maxHp);   // 다칠수록 생명의 빛이 약해지고 불규칙하게 깜빡임
         glow(x + 0.5, y + 0.5, e.r / S * 1.1, '#9dff4a', (0.28 + 0.14 * Math.sin(e.ph * 2)) * hk * (hk < 0.4 && Math.sin(now * 23) > 0.6 ? 0.3 : 1));
         if (e.flash > 0) glow(x + 0.5, y + 0.5, e.r / S, '#ffffff', 0.4);
@@ -4612,8 +4673,16 @@ window.PXSTYLE = {
     const P = st.pal, p = G.player;
     const list = [];
     for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) list.push([e, airCv(e), X(e.x), Y(e.y)]);
-    for (const [e, cv, x, y] of list) shadow(cv, x, y, e.type === 'boss' ? 1.6 : 1);
+    const emk = (e) => (e.emerge && G.t - e.born < e.emerge ? (G.t - e.born) / e.emerge : 1);
+    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) shadow(cv, x, y, e.type === 'boss' ? 1.6 : 1);
     for (const [e, cv, x, y] of list) {
+      const ek = emk(e);
+      if (ek < 1) {   // 아가리에서 솟아오름: 35% → 100% 크기, 살짝 끈적한 녹색 빛
+        const sc = 0.35 + 0.65 * (1 - Math.pow(1 - ek, 2)), w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc));
+        glow(x + 0.5, y + 0.5, 4 + 4 * (1 - ek), '#c6ff6a', 0.45 * (1 - ek));
+        ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+        continue;
+      }
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
         bossDamage(e, cv, x, y);
