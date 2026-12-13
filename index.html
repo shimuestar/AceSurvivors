@@ -250,6 +250,17 @@ body.padmode, body.padmode * { cursor: none !important; }
   #testpanel button.tog.on::before { color: #04121c; }
   #testpanel h4 { color: #ffd43b; text-shadow: 1px 1px 0 #000; border-bottom: 2px dotted #2a3762; padding-bottom: 3px; }
   .tp-dps i { background: #ffd43b; border-radius: 0; box-shadow: inset 0 -2px 0 #c2410c; }
+  /* 스테이지 고르기 */
+  .stages { display: flex; gap: 12px; justify-content: center; margin: 12px 0 6px; }
+  .stage { flex: 1 1 0; min-width: 0; max-width: 210px; font: inherit; color: #cfd8ea; cursor: pointer; text-align: center; display: flex; flex-direction: column; gap: 3px;
+    padding: 2px 6px 4px; background: none; border: 8px solid transparent; border-image: var(--fr-card-gray) 4 fill / 8px stretch; image-rendering: pixelated; }
+  .stage .no { color: #8796ae; font-size: 11px; letter-spacing: 1px; }
+  .stage b { color: #ffffff; font-size: 16px; text-shadow: 2px 2px 0 #000; }
+  .stage em { font-style: normal; font-size: 11px; color: #9fb3d9; line-height: 1.35; }
+  .stage .clr { color: #ffd43b; font-size: 11px; min-height: 1.2em; }
+  .stage:hover, #overlay .stage.padsel { transform: translateY(-2px); border-image-source: var(--fr-card-hi); }
+  .stage.sel { border-image-source: var(--fr-card-sel) !important; transform: translateY(-3px); }
+  .stage.sel .no { color: #ffd43b; } .stage.sel .no::before { content: '▶ '; animation: pxblink 0.5s steps(1) infinite; }
 </style>
 </head>
 <body>
@@ -391,6 +402,13 @@ window.CFG = {
 
   // 주변에서 계속 몰려오는 공중 적
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
+
+  // 스테이지 (임시 3개). seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
+  stages: [
+    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
+    { name: '안개 군도', desc: '둥지 4개 · 적 체력 +30% · 더 자주 나옴', seed: 7130419, hives: 4, sea: 12, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
+    { name: '모체의 땅', desc: '둥지 5개 · 적 체력 +60% · 피해 +30%', seed: 4402917, hives: 5, sea: 14, hp: 1.6, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 }
+  ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
   xp: { base: 8, perLevel: 6, pow: 1.2 }
@@ -627,7 +645,24 @@ window.CFG = {
   };
 
   // ---------------------------------------------------------------- 초기화
+  G.stageIx = 0;
+  try { const v = Number(localStorage.getItem('ace.stage')); if (v >= 0 && v < C.stages.length) G.stageIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.cleared = {};
+  try { G.cleared = JSON.parse(localStorage.getItem('ace.cleared') || '{}') || {}; } catch (e) { G.cleared = {}; }
+  G.stage = () => C.stages[G.stageIx];
+  G.setStage = function (i) {
+    i = (i + C.stages.length) % C.stages.length;
+    if (i === G.stageIx) return;
+    G.stageIx = i; G.choiceVer++;
+    try { localStorage.setItem('ace.stage', String(i)); } catch (e) { /* 저장 안 되는 환경 */ }
+  };
+  function applyStage() {
+    const st = G.stage();
+    C.world.seed = st.seed; C.world.hives = st.hives; C.world.seaTurrets = st.sea; C.world.timeLimit = st.time;
+    G.diff = G.test ? { hp: 1, dmg: 1, spawn: 1, boss: 1 } : { hp: st.hp, dmg: st.dmg, spawn: st.spawn, boss: st.boss };
+  }
   G.reset = function () {
+    applyStage();
     const S = C.world.size, P = C.player;
     W.init(C.world.seed);
     G.t = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
@@ -651,7 +686,7 @@ window.CFG = {
     place();
   };
 
-  G.start = function () { G.test = null; G.reset(); G.state = 'playing'; G.say('둥지를 모두 파괴하라 — W 로 전진', 3.5); };
+  G.start = function () { G.test = null; G.reset(); G.state = 'playing'; G.say('스테이지 ' + (G.stageIx + 1) + ' · ' + G.stage().name + ' — 둥지 ' + C.world.hives + '개를 모두 파괴하라', 3.5); };
 
   function mk(type, x, y, extra) {
     const d = C.enemy[type];
@@ -660,6 +695,8 @@ window.CFG = {
       t: U.rand(0.5, (d.cd || 1) + 0.5), flash: 0, ph: U.rand(TAU), dead: false
     };
     if (extra) Object.assign(e, extra);
+    const hk = G.diff ? (type === 'boss' ? G.diff.boss : G.diff.hp) : 1;   // 스테이지 난이도
+    if (hk !== 1) { e.hp *= hk; e.maxHp *= hk; }
     G.enemies.push(e);
     return e;
   }
@@ -822,6 +859,7 @@ window.CFG = {
       G.ebullets.length = 0; G.emissiles.length = 0;
       G.shake = 18;
       G.clearTime = G.t;
+      G.cleared[G.stageIx] = Math.min(G.cleared[G.stageIx] || 1e9, Math.round(G.t)); try { localStorage.setItem('ace.cleared', JSON.stringify(G.cleared)); } catch (e2) { /* 저장 안 되는 환경 */ }
       G.after(1.6, () => { G.state = 'clear'; G.sfx('clear'); });
     }
   }
@@ -838,6 +876,7 @@ window.CFG = {
   function hurt(d, kind, sx, sy) {
     const p = G.player;
     if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing' || p.crash != null) return false;   // 추락 중엔 더 맞지 않음
+    if (G.diff) d *= G.diff.dmg;   // 스테이지 난이도
     p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1 };
     if (kind === 'missile') G.shake = Math.max(G.shake, 10);
     if (kind === 'missile' || kind === 'touch') G.sfx('hitMissile', p.x, p.y);
@@ -1196,7 +1235,7 @@ window.CFG = {
     G.spawnT -= dt;
     if (G.spawnT > 0) return;
     const k = Math.min(1, G.t / S.rampTime);
-    G.spawnT = U.lerp(S.start, S.end, k) * (G.boss ? 1.7 : 1);
+    G.spawnT = U.lerp(S.start, S.end, k) * (G.boss ? 1.7 : 1) * (G.diff ? G.diff.spawn : 1);
     let air = 0;
     for (const e of G.enemies) if (!e.ground) air++;
     if (air >= S.cap) return;
@@ -6115,14 +6154,17 @@ window.PXSTYLE = {
       case 'KeyM': G.toggleSound(); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
-      case 'Digit1': case 'Numpad1': G.choose(0); break;
-      case 'Digit2': case 'Numpad2': G.choose(1); break;
-      case 'Digit3': case 'Numpad3': G.choose(2); break;
+      case 'Digit1': case 'Numpad1': if (G.state === 'title') G.setStage(0); else G.choose(0); break;
+      case 'Digit2': case 'Numpad2': if (G.state === 'title') G.setStage(1); else G.choose(1); break;
+      case 'Digit3': case 'Numpad3': if (G.state === 'title') G.setStage(2); else G.choose(2); break;
+      case 'ArrowLeft': if (G.state === 'title') G.setStage(G.stageIx - 1); break;
+      case 'ArrowRight': if (G.state === 'title') G.setStage(G.stageIx + 1); break;
       case 'Enter': if (G.state === 'title') G.openLoadout(); break;
       case 'KeyT':
         if (G.state === 'title') G.startTest();
         else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
         break;
+      case 'KeyN': if (G.state === 'clear' && G.stageIx < C.stages.length - 1) { G.setStage(G.stageIx + 1); G.openLoadout(); } break;
       case 'KeyR':
         if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.openLoadout(); }
         break;
@@ -6165,8 +6207,11 @@ window.PXSTYLE = {
 
   const screens = {
     title: () =>
-      '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 스테이지 1 · 픽셀 화면</p>' +
-      '<p class="goal">둥지 3개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어.</p>' +
+      '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 픽셀 화면</p>' +
+      '<div class="stages">' + C.stages.map((s, i) => '<button class="stage' + (i === G.stageIx ? ' sel' : '') + '" data-stage="' + i + '">' +
+        '<span class="no">STAGE ' + (i + 1) + '</span><b>' + s.name + '</b><em>' + s.desc + '</em>' +
+        '<span class="clr">' + (G.cleared[i] ? '★ 클리어 ' + mmss(G.cleared[i]) : '　') + '</span></button>').join('') + '</div>' +
+      '<p class="goal">스테이지를 고르세요 (1 · 2 · 3 키, ← → 키). 둥지 ' + G.stage().hives + '개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어. 제한 시간 ' + Math.round(G.stage().time / 60) + '분.</p>' +
       '<table class="keys">' +
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
@@ -6229,8 +6274,9 @@ window.PXSTYLE = {
       ? '<div class="panel"><h2 class="bad">격추됨</h2><p class="goal">테스트 모드에서 무적을 꺼 둔 상태였습니다.</p>' +
         '<button class="btn" data-act="test">테스트 다시 시작 (R)</button></div>'
       : '<div class="panel"><h2 class="bad">' + (G.deathWhy === 'time' ? '시간 초과' : '격추됨') + '</h2>' +
-        (G.deathWhy === 'time' ? '<p class="goal">10분 안에 모체를 쓰러뜨리지 못해 연료가 바닥났습니다.</p>' : '') + stats() + resultButtons('다시 출격'),
-    clear: () => '<div class="panel"><h2 class="good">스테이지 클리어</h2>' + stats() + resultButtons('다시 하기')
+        (G.deathWhy === 'time' ? '<p class="goal">' + Math.round(C.world.timeLimit / 60) + '분 안에 모체를 쓰러뜨리지 못해 연료가 바닥났습니다.</p>' : '') + stats() + resultButtons('다시 출격'),
+    clear: () => '<div class="panel"><h2 class="good">스테이지 ' + (G.stageIx + 1) + ' 클리어</h2><p class="goal">' + G.stage().name + '</p>' + stats() +
+      (G.stageIx < C.stages.length - 1 ? '<div class="btns"><button class="btn" data-act="next">다음 스테이지 — ' + C.stages[G.stageIx + 1].name + ' (N)</button></div>' : '<p class="goal">마지막 스테이지까지 모두 클리어했습니다!</p>') + resultButtons('다시 하기')
   };
 
   // 결과 화면 버튼: 다시 하기 + 이 카드로 테스트 + 시작 화면
@@ -6249,6 +6295,8 @@ window.PXSTYLE = {
     const act = t && t.dataset.act;
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
+    else if (t && t.dataset.stage !== undefined) G.setStage(Number(t.dataset.stage));
+    else if (act === 'next') { G.setStage(G.stageIx + 1); G.openLoadout(); }
     else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
     else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
     else if (act === 'test') G.startTest();

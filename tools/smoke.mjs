@@ -1,5 +1,5 @@
 // 스모크 테스트: 헤드리스 크롬으로 실행해 오류를 잡고, 간단한 봇으로 한 판을 빨리감기합니다.
-// 사용: node tools/smoke.mjs [--god] [--shots 폴더]
+// 사용: node tools/smoke.mjs [--god] [--stage 1|2|3] [--shots 폴더]
 // playwright 가 필요합니다 (전역 설치면 PLAYWRIGHT_PATH 로 경로 지정).
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,6 +15,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const god = args.includes('--god');
 const shotDir = args.includes('--shots') ? args[args.indexOf('--shots') + 1] : null;
+const stage = args.includes('--stage') ? Number(args[args.indexOf('--stage') + 1]) - 1 : 0;
 const page_ = args.includes('--page') ? args[args.indexOf('--page') + 1] : 'index.html';
 if (shotDir) mkdirSync(shotDir, { recursive: true });
 
@@ -25,6 +26,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 
+await page.addInitScript((i) => { try { localStorage.setItem('ace.stage', String(i)); } catch (e) { /* 무시 */ } }, stage);
 await page.goto(pathToFileURL(path.join(root, page_)).href);
 await page.waitForTimeout(400);
 const shot = async (name) => { if (shotDir) await page.screenshot({ path: path.join(shotDir, name + '.png') }); };
