@@ -2246,6 +2246,12 @@ window.CFG = {
       for (let i = 0; i < 7; i++) os({ type: 'sawtooth', f0: 520 + Math.sin(i * 2.3) * 160, f1: 300 + Math.cos(i * 1.7) * 120, dur: 0.22, vol: 0.07 * (1 - i / 9), att: 0.01, delay: i * 0.19 });
       nz({ type: 'bandpass', f0: 900, f1: 400, dur: 1.4, vol: 0.06, att: 0.05, q: 2, buf: 'brown' });
     } },
+    leechBeat: { gap: 0.3, play() {
+      os({ type: 'sine', f0: 75, f1: 40, dur: 0.14, vol: 0.3, att: 0.006 });
+      nz({ type: 'lowpass', f0: 500, f1: 150, dur: 0.1, vol: 0.14, att: 0.004, buf: 'brown' });
+      os({ type: 'sine', f0: 65, f1: 36, dur: 0.12, vol: 0.22, att: 0.006, delay: 0.21 });
+      nz({ type: 'bandpass', f0: 800, f1: 400, dur: 0.12, vol: 0.07, att: 0.01, q: 3, buf: 'brown', delay: 0.05 });
+    } },
     leechLash: { gap: 0.15, play() {   // 촉수가 휙 뻗음: 젖은 채찍 바람 소리
       nz({ type: 'bandpass', f0: 500, f1: 2200, dur: 0.2, vol: 0.2, att: 0.01, q: 1.4 });
       nz({ type: 'lowpass', f0: 400, f1: 900, dur: 0.15, vol: 0.18, att: 0.01, buf: 'brown' });
@@ -4655,7 +4661,7 @@ window.PXSTYLE = {
   }
   function fleshPad(e, x, y) {
     const v = (e.padV ??= Math.floor(Math.random() * 3)), ph = (e.padP ??= Math.random() * 6);
-    const cv = (e.type === 'leech' ? sp.padL : sp.pad)[v][Math.sin(now * 2.4 + ph) > 0.2 ? 1 : 0];
+    const cv = (e.type === 'leech' ? sp.padL : sp.pad)[v][e._padBeat != null ? e._padBeat : Math.sin(now * 2.4 + ph) > 0.2 ? 1 : 0];
     blit(cv, x, y + 1);
     if (e.flash > 0) { ctx.globalAlpha = 0.35; blit(tint(cv, '#ffffff'), x, y + 1); ctx.globalAlpha = 1; }
   }
@@ -4956,12 +4962,32 @@ window.PXSTYLE = {
   }
   function leechDraw(e, x, y, now) {
     const L = C.enemy.leech, p = G.player, R = Math.max(4, Math.round(e.r / S)), seed = (e.lseed ??= Math.random() * 6.28);
+    // 회복 중 심장 박동: '쿵-쿵' (두 번 뛰고 쉼). 뛸 때마다 몸통·받침이 부풀고 노란 핏줄이 빛나며 체액이 사방으로 뿜어짐
+    let hb = 0;
+    if (e.st === 'heal' && e.burst) {
+      const W0 = L.writhe + 0.5, el = (W0 + L.healT + 0.8) - Math.max(0, e.t);
+      if (el >= W0 && el < W0 + L.healT) {
+        const PER = 0.78, tt = el - W0, n = Math.floor(tt / PER), ph = tt - n * PER;
+        hb = Math.max(Math.exp(-(ph * ph) / 0.003), 0.8 * Math.exp(-((ph - 0.21) * (ph - 0.21)) / 0.003));
+        const key = n * 2 + (ph >= 0.21 ? 1 : 0);
+        if (e._beat !== key && G.state === 'playing') {
+          const big = key % 2 === 0; e._beat = key;
+          if (big) G.sfx('leechBeat', e.x, e.y);
+          G.shake = Math.max(G.shake, big && vis(e.x, e.y, 0) ? 1.2 : 0);
+          const nn = big ? 10 : 6, rr = e.r + 4;
+          for (let i = 0; i < nn; i++) { const a = (i / nn) * TAU + rnd(-0.25, 0.25); bloodSpurt(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, a, big ? 2 : 1, big ? 150 : 100, 0.3); }
+        }
+      }
+    }
+    e._padBeat = e.st === 'heal' ? (hb > 0.35 ? 1 : 0) : null;
     fleshPad(e, x, y);
     // 몸통: 위에서 본 둥근 살덩이 (왼쪽 위 빛) + 주름 + 촉수가 나오는 구멍
     const wk = e.st === 'windup' ? Math.min(1, e.stT / L.windup) : 0;   // 예비 동작 진행도
-    const br = R + (Math.sin(now * (2.2 + wk * 14) + seed) > 0.3 ? 1 : 0) + Math.round(wk * 2), fl = e.flash > 0;
-    disc(x, y, br + 1, LCH.ol); disc(x, y, br, fl ? '#ffffff' : LCH.body[0]); disc(x - 1, y - 1, br - 1, fl ? '#ffffff' : LCH.body[1]);
-    disc(x - 2, y - 2, Math.max(1, br - 3), fl ? '#ffffff' : LCH.body[2]); disc(x - 3, y - 3, Math.max(1, br - 6), fl ? '#ffffff' : LCH.body[3]);
+    const br = R + (hb > 0 ? 0 : Math.sin(now * (2.2 + wk * 14) + seed) > 0.3 ? 1 : 0) + Math.round(wk * 2 + hb * 3), fl = e.flash > 0;
+    const bc = (i) => fl ? '#ffffff' : hb > 0.2 ? mix(LCH.body[i], '#e0a0ff', hb * 0.35) : LCH.body[i];
+    disc(x, y, br + 1, LCH.ol); disc(x, y, br, bc(0)); disc(x - 1, y - 1, br - 1, bc(1));
+    disc(x - 2, y - 2, Math.max(1, br - 3), bc(2)); disc(x - 3, y - 3, Math.max(1, br - 6), bc(3));
+    if (hb > 0.15) glowRing(x + 0.5, y + 0.5, br + 2 + hb * 3, 0.8, '#ffd050', hb * 0.5);   // 뛸 때마다 노란 핏줄 빛이 퍼짐
     for (let i = 0; i < 6; i++) { const a = seed + i * 1.05, rr = br - 2 - (i & 1) * 2; rect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 2, 1, fl ? '#ffffff' : LCH.spot); }   // 노란 반점
     // 촉수 끝 자리
     let tipX, tipY, lift = 0, flap = 0, thrash = 0;
