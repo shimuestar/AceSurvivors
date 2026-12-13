@@ -3519,9 +3519,9 @@ window.PXSTYLE = {
 
   // ---------------------------------------------------------------- 파츠 조립: 외계 지상 적 (받침 + 따로 도는 포탑)
   // 지상 포대·지대공 아래 살덩이 받침: 녹색 숲·모래와 대비되는 분홍빛 살, 울퉁불퉁한 가장자리, 굵은 핏줄, 고름 점. 숨 쉬듯 두 장
-  function fleshPadCv(R, swell, seed) {
+  function fleshPadCv(R, swell, seed, PAL) {
     const n = R * 2 + 3, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
-    const P = { ol: '#14040e', dk: '#5a1036', bd: '#9c2c64', md: '#c84a84', hi: '#ef86b2', ve: '#4a0a2c', pu: '#ffd6ea', core: '#b6ff4a' };
+    const P = PAL || { ol: '#14040e', dk: '#5a1036', bd: '#9c2c64', md: '#c84a84', hi: '#ef86b2', ve: '#4a0a2c', pu: '#ffd6ea', core: '#b6ff4a' };
     const lump = (a) => 1 + 0.14 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 5 + seed * 2.3) + 0.06 * Math.sin(a * 9 + seed * 0.7);
     const veins = [0, 1, 2, 3, 4, 5].map((i) => (i / 6) * Math.PI * 2 + seed * 0.37 + Math.sin(i * 7.1) * 0.3);
     const ctr = n / 2;
@@ -3904,6 +3904,8 @@ window.PXSTYLE = {
     sp.turretHead = toCanvas(turretHeadGrid(Math.round(rT * 1.15)));
     sp.sam = [false, true].map((armed) => fin(samGrid(rS * 1.2, armed)));
     sp.pad = [0, 1, 2].map((v) => [1, 1.06].map((sw) => fleshPadCv(Math.round(rT * 1.9), sw, 1.3 + v * 2.1)));   // 살덩이 받침 (모양 3종 × 숨 2장)
+    { const AMB = { ol: '#1a0a02', dk: '#5a2e08', bd: '#9a5a12', md: '#c88420', hi: '#f2bc52', ve: '#2e1404', pu: '#fff0c0', core: '#b6ff4a' };   // 거머리 전용: 황토·호박색 (분홍 적들과 구별)
+      sp.padL = [0, 1, 2].map((v) => [1, 1.06].map((sw) => fleshPadCv(Math.round(rT * 1.9), sw, 1.3 + v * 2.1, AMB))); }
     sp.drone = fin(droneGrid());
     sp.ebullet = {}; sp.icons = {}; sp.chev = {}; sp.creep = {};
     return sp;
@@ -4588,7 +4590,7 @@ window.PXSTYLE = {
   }
   function fleshPad(e, x, y) {
     const v = (e.padV ??= Math.floor(Math.random() * 3)), ph = (e.padP ??= Math.random() * 6);
-    const cv = sp.pad[v][Math.sin(now * 2.4 + ph) > 0.2 ? 1 : 0];
+    const cv = (e.type === 'leech' ? sp.padL : sp.pad)[v][Math.sin(now * 2.4 + ph) > 0.2 ? 1 : 0];
     blit(cv, x, y + 1);
     if (e.flash > 0) { ctx.globalAlpha = 0.35; blit(tint(cv, '#ffffff'), x, y + 1); ctx.globalAlpha = 1; }
   }
@@ -4818,7 +4820,8 @@ window.PXSTYLE = {
   }
   // 거머리 촉수: 살덩이 몸통에서 긴 촉수 하나. 평소엔 땅 위에서 꿈틀, 잡으면 기체 배까지 솟아올라 빨판으로 붙음
   //  솟아오른 쪽(기체 쪽)은 카메라에 가까워 굵게, 땅에는 촉수 그림자. 팽팽해질수록 곧게 펴지고 가늘어지며 밝아지고 떨림
-  const LCH = { ol: '#160410', body: ['#4a1640', '#6a2456', '#8e3a72', '#b85c94'], ten: '#9a3a7a', hi: '#d47ab0', ring: '#5a1a48', suck: '#ff8ad8' };
+  // 거머리: 황토·호박색 몸에 검은 마디 띠, 붉은 빨판 — 분홍·보라인 다른 유기체 적과 한눈에 구별되고 녹색 땅 위에서 또렷함
+  const LCH = { ol: '#1a0a02', body: ['#5a2a08', '#8a4a10', '#c27a1c', '#f0b040'], ten: '#d08a22', hi: '#ffd890', ring: '#2e1404', suck: '#ff4a2a', strain: '#fff0b0', wind: '#ffe060' };
   function leech(e, x, y) {
     const L = C.enemy.leech, p = G.player, R = Math.max(4, Math.round(e.r / S)), seed = (e.lseed ??= Math.random() * 6.28);
     fleshPad(e, x, y);
@@ -4864,7 +4867,7 @@ window.PXSTYLE = {
       line(X(a[0] + H.airDX * o0), Y(a[1] + H.airDY * o0), X(b[0] + H.airDX * o1), Y(b[1] + H.airDY * o1), H.col, 2); }
     ctx.globalAlpha = 1;
     const wAt = (t) => Math.max(1, Math.round((3 - 1.5 * t) * (1 + lift * t * 1.1) * (1 - 0.35 * strain)));
-    const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, '#ffc0e0', strain * 0.7) : wk > 0.35 ? mix(LCH.ten, '#ff9ae0', (wk - 0.35) * 0.9 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.5)) : LCH.ten;
+    const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, LCH.strain, strain * 0.7) : wk > 0.35 ? mix(LCH.ten, LCH.wind, (wk - 0.35) * 0.9 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.5)) : LCH.ten;
     for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1]; line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), LCH.ol, wAt(a[2]) + 2); }
     for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1]; line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), i % 3 === 1 ? (hit ? '#ffffff' : LCH.ring) : col, wAt(a[2])); }
     for (let i = 0; i < N; i += 2) { const a = pts[i], b = pts[i + 1]; if (wAt(a[2]) >= 2) line(X(a[0]) - 1, Y(a[1]) - 1, X(b[0]) - 1, Y(b[1]) - 1, LCH.hi, 1); }
@@ -4872,7 +4875,7 @@ window.PXSTYLE = {
     const sr = Math.round(2 + lift * 2.5), sx = X(tipX), sy = Y(tipY);
     disc(sx, sy, sr + 1, LCH.ol); disc(sx, sy, sr, LCH.suck); disc(sx, sy, Math.max(1, sr - 1), '#2a0a20');
     if (e.st === 'strike') glow(sx + 0.5, sy + 0.5, 5, LCH.suck, 0.5);
-    if (wk > 0.35 && Math.sin(now * (8 + wk * 34)) > 0) { glow(sx + 0.5, sy + 0.5, 4 + wk * 3, '#ff6ad0', 0.35 + 0.4 * wk); rect(sx, sy, 1, 1, '#ffffff'); }   // 빨판이 점점 빨리 깜빡임
+    if (wk > 0.35 && Math.sin(now * (8 + wk * 34)) > 0) { glow(sx + 0.5, sy + 0.5, 4 + wk * 3, LCH.suck, 0.35 + 0.4 * wk); rect(sx, sy, 1, 1, '#ffffff'); }   // 빨판이 점점 빨리 깜빡임
     disc(x + Math.round(Math.cos(Math.atan2(dyw, dxw)) * (br - 2)), y + Math.round(Math.sin(Math.atan2(dyw, dxw)) * (br - 2)), 2, LCH.ol);   // 촉수가 나오는 구멍
     if (strain > 0.5 && Math.random() < strain * 0.5 && G.state === 'playing') { const m = pts[Math.floor(N * (0.3 + Math.random() * 0.5))]; bloodSpurt(m[0], m[1], Math.random() * 6.28, 1, 40, 3); }   // 팽팽하면 체액이 배어 나옴
     // 끊긴 순간: 녹색 체액이 터지고, 몸통 쪽 남은 촉수가 휘청
