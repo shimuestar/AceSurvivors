@@ -1105,36 +1105,52 @@ window.CFG = {
     orbitMove(e, d, dt, dist, ang);
     if (e.touchT > 0) e.touchT -= dt;
     if (dist < e.r + C.player.hitR && e.touchT <= 0) { if (hurt(d.touch, 'touch', e.x, e.y)) e.touchT = 0.6; }
+    if (!e.pods) { const ord = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5); e.pods = [0, 1, 2, 3, 4, 5].map((i) => ({ a: (i * TAU) / 6 + TAU / 12, alive: true, shot: -9, chg: -9, lau: -9, die: -9, ord: ord.indexOf(i) })); }
+    { const lost = Math.min(6, Math.floor((1 - e.hp / e.maxHp) * 7));
+      for (const q of e.pods) if (q.alive && q.ord < lost) {   // 포드가 터져 나감
+        q.alive = false; q.die = G.t;
+        const qx = e.x + Math.cos(q.a) * e.r * 0.8, qy = e.y + Math.sin(q.a) * e.r * 0.8;
+        boom(qx, qy, 80, '#ffd27a'); G.fx[G.fx.length - 1].deb = 'bosspod';
+        G.sfx('boomGround'); G.sfx('podBurst'); G.shake = Math.max(G.shake, 9);
+      } }
     const ph = e.hp < e.maxHp * 0.35 ? 3 : e.hp < e.maxHp * 0.7 ? 2 : 1;
     if ((e.phase || 1) < ph) {   // 단계 상승: 포효 + 화면 흔들림 + 사방으로 터지는 고리 + 잠깐 숨 고름
       e.phase = ph; e.t = 1.6; e.k = 0;
       G.sfx('boss'); G.shake = Math.max(G.shake, 14);
       G.say(ph === 2 ? '모체가 분노한다' : '모체가 발광한다 — 최후의 공세', 2.5);
-      for (let w = 0; w < 2; w++) G.after(w * 0.25, () => { if (e.dead) return; const n = 48; for (let i = 0; i < n; i++) { const a = (i + w * 0.5) * TAU / n; ebullet(e.x + Math.cos(a) * e.r * 0.8, e.y + Math.sin(a) * e.r * 0.8, a, 130, 10, 6); } });
+      for (let w = 0; w < 2; w++) G.after(w * 0.25, () => { if (e.dead) return; const n = 48; for (let i = 0; i < n; i++) { const a = (i + w * 0.5) * TAU / n; ebullet(e.x + Math.cos(a) * e.r * 0.3, e.y + Math.sin(a) * e.r * 0.3, a, 130, 10, 6); } e.eyeShot = G.t; });
     }
     e.t -= dt;
     if (e.t > 0) return;
     const aim = () => Math.atan2(p.y - e.y, p.x - e.x);
     const mx = (a) => e.x + Math.cos(a) * e.r * 0.8, my = (a) => e.y + Math.sin(a) * e.r * 0.8;
+    const ad = (x, y) => Math.abs(U.angDiff(x, y));
+    const podFor = (a) => { let b = null, bd = 1.25; for (const q of e.pods) if (q.alive && ad(q.a, a) < bd) { bd = ad(q.a, a); b = q; } return b; };
+    const eyeShot = (a, sp, dm, sz) => { e.eyeShot = G.t; ebullet(e.x + Math.cos(a) * e.r * 0.3, e.y + Math.sin(a) * e.r * 0.3, a, sp, dm, sz); };
+    const shoot = (a, sp, dm, sz) => { const q = podFor(a); if (!q) return eyeShot(a, sp, dm, sz); q.shot = G.t;   // 가장 가까운 포드 구멍에서
+      ebullet(e.x + Math.cos(q.a) * e.r * 0.86 + Math.cos(a) * 4, e.y + Math.sin(q.a) * e.r * 0.86 + Math.sin(a) * 4, a, sp, dm, sz); };
     const ring = (count, waves, gap, speed, alt) => { for (let w = 0; w < waves; w++) G.after(w * gap, () => {
       if (e.dead) return; e.spin += (alt && w % 2 ? -1 : 1) * Math.PI / count;
-      for (let i = 0; i < count; i++) { const a = e.spin + (i * TAU) / count; ebullet(mx(a), my(a), a, speed * (alt && w % 2 ? 0.75 : 1), 10, 6); } }); };
+      for (let i = 0; i < count; i++) { const a = e.spin + (i * TAU) / count; shoot(a, speed * (alt && w % 2 ? 0.75 : 1), 10, 6); } }); };
     const fan = (n, waves, gap, step, speed) => { for (let w = 0; w < waves; w++) G.after(w * gap, () => {
       if (e.dead) return; const a = aim(), h = (n - 1) / 2;
-      for (let i = 0; i < n; i++) ebullet(mx(a), my(a), a + (i - h) * step, speed, 10, 5); }); };
+      for (let i = 0; i < n; i++) shoot(a + (i - h) * step, speed, 10, 5); }); };
     const spiral = (arms, dur, every, turn, speed) => { const n = Math.round(dur / every), a0 = U.rand(TAU), dir = Math.random() < 0.5 ? 1 : -1;
       for (let k = 0; k < n; k++) G.after(k * every, () => { if (e.dead) return;
-        for (let i = 0; i < arms; i++) { const a = a0 + dir * k * turn + (i * TAU) / arms; ebullet(mx(a), my(a), a, speed, 10, 5); } }); };
-    const salvo = (n, arc, gap, kind) => { const a0 = aim(); if (kind === 'viper') G.sfx('viperSalvo');   // 미사일 일제 사격: 바깥으로 퍼져 나갔다가 휘어서 돌아옴
-      for (let i = 0; i < n; i++) G.after(i * gap, () => { if (e.dead) return;
-        const a = arc >= TAU - 0.01 ? a0 + (i * TAU) / n : a0 + (n > 1 ? (i / (n - 1) - 0.5) * arc : 0);
-        emissile(mx(a), my(a), a, kind === 'viper' ? { kind, dmg: 14, boss: true } : { kind: 'std' }); });   // 일제 사격은 옆·뒤로 고르게 나눠 협공
-      G.shake = Math.max(G.shake, 4); };
+        for (let i = 0; i < arms; i++) { const a = a0 + dir * k * turn + (i * TAU) / arms; shoot(a, speed, 10, 5); } }); };
+    const salvo = (n, arc, gap, kind) => { const a0 = aim(); if (kind === 'viper') G.sfx('viperSalvo');   // 미사일: 포드가 부풀며 차오른 뒤(0.4초) 포드에서 차례로 튀어 나옴
+      const full = arc >= TAU - 0.01, al = e.pods.filter((q) => q.alive && (full || ad(q.a, a0) < arc / 2 + 0.9)).sort((q1, q2) => ad(q1.a, a0) - ad(q2.a, a0));
+      for (const q of al) q.chg = G.t;
+      for (let i = 0; i < n; i++) G.after(0.4 + i * gap, () => { if (e.dead) return;
+        const o = kind === 'viper' ? { kind, dmg: 14, boss: true } : { kind: 'std' }, q = al.length ? al[i % al.length] : null;
+        if (q && q.alive) { q.shot = q.lau = G.t; const la = q.a + U.rand(-0.35, 0.35); emissile(e.x + Math.cos(q.a) * e.r * 0.92, e.y + Math.sin(q.a) * e.r * 0.92, la, o); G.sfx('podLaunch'); }
+        else { const a = full ? a0 + (i * TAU) / n : a0 + (n > 1 ? (i / (n - 1) - 0.5) * arc : 0); e.eyeShot = G.t; emissile(e.x + Math.cos(a) * e.r * 0.3, e.y + Math.sin(a) * e.r * 0.3, a, o); } });
+      G.after(0.4, () => { G.shake = Math.max(G.shake, 4); }); };
     const summon = (n) => { for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-50, 50), e.y + U.rand(-50, 50)); };
     const flower = () => {   // 꽃잎: 느린 고리 여러 겹을 꽃잎 모양으로 + 가운데 빠른 조준 연사
       for (let w = 0; w < 3; w++) G.after(w * 0.4, () => { if (e.dead) return; const n = 40;
-        for (let i = 0; i < n; i++) { const a = e.spin + (i * TAU) / n, sp = 90 + 45 * Math.abs(Math.sin(a * 3 + w)); ebullet(mx(a), my(a), a, sp, 10, 6); } e.spin += 0.2; });
-      for (let k = 0; k < 10; k++) G.after(0.3 + k * 0.09, () => { if (e.dead) return; const a = aim(); ebullet(mx(a), my(a), a + U.rand(-0.05, 0.05), 260, 10, 5); }); };
+        for (let i = 0; i < n; i++) { const a = e.spin + (i * TAU) / n, sp = 90 + 45 * Math.abs(Math.sin(a * 3 + w)); shoot(a, sp, 10, 6); } e.spin += 0.2; });
+      for (let k = 0; k < 10; k++) G.after(0.3 + k * 0.09, () => { if (e.dead) return; const a = aim(); eyeShot(a + U.rand(-0.05, 0.05), 260, 10, 5); }); };
     const P = {
       1: [() => ring(20, 2, 0.55, d.ringSpeed), () => fan(7, 3, 0.35, 0.13, d.fanSpeed), () => summon(4), () => salvo(3, 1.2, 0.4, 'std')],
       2: [() => ring(40, 4, 0.4, d.ringSpeed, true), () => spiral(4, 2.4, 0.08, 0.16, 150), () => salvo(10, 2.8, 0.07, 'viper'),
@@ -1775,6 +1791,17 @@ window.CFG = {
     viperLock: { gap: 0.06, play() {   // 조준: 높낮이가 빠르게 오가는 트릴, 점점 올라감
       for (let i = 0; i < 8; i++) { const f = (i % 2 ? 1900 : 1350) * (1 + i * 0.04); os({ type: 'square', f0: f, f1: f, dur: 0.045, vol: 0.075, att: 0.002, delay: i * 0.05 }); }
       os({ type: 'sine', f0: 600, f1: 1200, dur: 0.42, vol: 0.09, att: 0.02 });
+    } },
+    podLaunch: { gap: 0.04, play() {
+      nz({ type: 'lowpass', f0: 700, f1: 120, dur: 0.14, vol: 0.32, att: 0.002, buf: 'brown' });
+      nz({ type: 'bandpass', f0: 1300, f1: 380, dur: 0.09, vol: 0.16, att: 0.002, q: 4 });
+      os({ type: 'sine', f0: 190, f1: 60, dur: 0.14, vol: 0.12, att: 0.003 });
+    } },
+    podBurst: { gap: 0.2, play() {
+      nz({ type: 'bandpass', f0: 900, f1: 200, dur: 0.35, vol: 0.4, att: 0.003, q: 2, buf: 'brown', dist: true });
+      for (let i = 0; i < 5; i++) nz({ type: 'bandpass', f0: 1800, f1: 600, dur: 0.06, vol: 0.18, att: 0.002, q: 5, delay: 0.05 + i * 0.07 + Math.random() * 0.03 });
+      os({ type: 'sawtooth', f0: 420, f1: 140, dur: 0.7, vol: 0.06, att: 0.04, delay: 0.05, rv: 0.4 });
+      os({ type: 'sawtooth', f0: 445, f1: 150, dur: 0.7, vol: 0.05, att: 0.04, delay: 0.05 });
     } },
     viperSalvo: { gap: 0.3, play() {   // 보스 일제 사격 시작: 발사관이 철컥철컥 열리고 유압이 웅— 올라감
       for (let i = 0; i < 5; i++) { nz({ type: 'bandpass', f0: 1400, f1: 700, dur: 0.04, vol: 0.3, att: 0.001, delay: i * 0.06, q: 3 }); os({ type: 'square', f0: 180, f1: 90, dur: 0.05, vol: 0.08, att: 0.001, delay: i * 0.06 }); }
@@ -4020,7 +4047,7 @@ window.PXSTYLE = {
     ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) - 1); ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) + 1);
     ctx.globalAlpha = 1;
   }
-  function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
+  function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = e.type === 'boss' ? 0.14 : 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
 
   function splats() {   // 녹색 피 얼룩: 20초에 걸쳐 옅어짐
     for (let i = SPLAT.length - 1; i >= 0; i--) {
@@ -4118,6 +4145,107 @@ window.PXSTYLE = {
       disc(Math.round(x + ox), Math.round(y + oy), Math.max(1, r * 0.35), BLOOD[1]);
       rect(Math.round(x + ox), Math.round(y + oy), 1, 1, BLOOD[3]);
       glow(x + ox + 0.5, y + oy + 0.5, r * 1.2, '#5dff3a', 0.3 * fl * dmg);
+    }
+  }
+  // 보스(모체) 손상: 그을림·금·상처에서 뿜는 녹색 피, 맞은 쪽에서 피가 튐, 발사 포드(차오름·발사 번쩍임·터진 자리)
+  const bossDmg = new WeakMap(), craterCache = new Map();
+  function podCrater(rr, rage, seed) {   // 찢겨 나간 포드 자리: 그을린 둘레 → 찢긴 살 테 → 검은 구멍 → 가운데 고인 녹색 체액
+    const key = rr + '|' + rage + '|' + seed; let cv = craterCache.get(key); if (cv) return cv;
+    const R = Math.ceil(rr * 0.48), W = R * 2 + 1; cv = mkCanvas(W, W); const o = cv.getContext('2d');
+    const flesh = rage ? ['#4a0e1e', '#8a2440', '#c8506e'] : ['#3a1040', '#7a2a6a', '#b85a9a'];
+    for (let yy = -R; yy <= R; yy++) for (let xx = -R; xx <= R; xx++) {
+      const d = Math.hypot(xx, yy), an = Math.atan2(yy, xx), nz2 = Math.sin(an * 5 + seed) * 0.5 + Math.sin(an * 9 + seed * 2.3) * 0.3 + (hash2(xx + seed * 7, yy, 41) - 0.5) * 0.6;
+      const hole = rr * (0.27 + 0.06 * nz2), h = hash2(xx, yy + seed * 11, 77);
+      let c = null, al = 1;
+      if (d < hole * 0.5) c = d < hole * 0.25 && h > 0.6 ? BLOOD[2] : h > 0.85 ? BLOOD[3] : BLOOD[1];
+      else if (d < hole * 0.62) c = BLOOD[0];
+      else if (d < hole) c = d > hole - 1.5 && h > 0.5 ? '#1a0810' : '#08030a';
+      else if (d < hole + 2.2) c = h > 0.75 ? flesh[2] : h > 0.3 ? flesh[1] : flesh[0];
+      else if (d < hole + 3.2 && h > 0.45) c = '#000000';
+      else if (d <= R) { c = '#120810'; al = 0.55 * (1 - (d - hole) / (R - hole)) * (0.5 + h * 0.5); }
+      if (!c) continue;
+      o.globalAlpha = Math.max(0, al); o.fillStyle = c; o.fillRect(xx + R, yy + R, 1, 1);
+    }
+    craterCache.set(key, cv); return cv;
+  }
+  function bossDamage(e, cv, x, y) {
+    const dmg = 1 - Math.max(0, e.hp / e.maxHp), rr = sp.rB, rage = e.hp < e.maxHp * 0.5, playing = G.state === 'playing', pl = G.player;
+    let D = bossDmg.get(e);
+    if (!D) {
+      const cr = [], wd = [];
+      for (let i = 0; i < 12; i++) {
+        const a0 = rnd(0, TAU), pts = [[Math.cos(a0) * rr * 0.34, Math.sin(a0) * rr * 0.34]];
+        let a = a0, px = pts[0][0], py = pts[0][1];
+        for (let j = 0; j < 6; j++) { a += rnd(-0.6, 0.6); const L = rr * rnd(0.08, 0.14); px += Math.cos(a) * L; py += Math.sin(a) * L; if (Math.hypot(px, py) > rr * 0.72) break; pts.push([px, py]); }
+        cr.push(pts);
+      }
+      for (let i = 0; i < 8; i++) { const a = rnd(0, TAU), d = rnd(0.42, 0.66) * rr; wd.push([Math.cos(a) * d, Math.sin(a) * d, rnd(0.09, 0.14) * rr, rnd(0, 1)]); }
+      D = { cr, wd, spT: 0, dead: new Set() }; bossDmg.set(e, D);
+    }
+    if (dmg > 0.03) { ctx.globalAlpha = dmg * 0.32; blit(tint(cv, '#160a10'), x, y); ctx.globalAlpha = 1; }   // 그을림
+    const nC = Math.min(D.cr.length, Math.ceil(dmg * 14));   // 금: 다칠수록 많고 길게, 반 넘게 다치면 틈으로 체액이 비침
+    for (let i = 0; i < nC; i++) {
+      const pts = D.cr[i], n = Math.max(2, Math.ceil(pts.length * Math.min(1, dmg * 1.8)));
+      for (let j = 1; j < Math.min(n, pts.length); j++) {
+        line(Math.round(x + pts[j - 1][0]), Math.round(y + pts[j - 1][1]), Math.round(x + pts[j][0]), Math.round(y + pts[j][1]), '#0a0408', 1);
+        if (dmg > 0.4 && j % 2 === 0) { ctx.globalAlpha = 0.85; rect(Math.round(x + pts[j][0]), Math.round(y + pts[j][1]), 1, 1, BLOOD[2]); ctx.globalAlpha = 1; }
+      }
+    }
+    const nW = dmg < 0.2 ? 0 : Math.min(D.wd.length, Math.ceil((dmg - 0.2) * 10));   // 몸통 상처: 살이 파여 드러나고 체액이 고여 빛남
+    for (let i = 0; i < nW; i++) {
+      const [ox, oy, r, ph] = D.wd[i], fl = 0.5 + 0.5 * Math.sin(now * 5 + ph * 30);
+      disc(Math.round(x + ox), Math.round(y + oy), r, '#0c0608');
+      disc(Math.round(x + ox - r * 0.2), Math.round(y + oy - r * 0.2), Math.max(1, r * 0.6), rage ? '#5a1424' : '#3a1450');
+      disc(Math.round(x + ox), Math.round(y + oy), Math.max(1, r * 0.35), BLOOD[1]);
+      rect(Math.round(x + ox), Math.round(y + oy), 1, 1, BLOOD[3]);
+      glow(x + ox + 0.5, y + oy + 0.5, r * 1.6, '#5dff3a', 0.28 * fl);
+      if (playing) { D.wd[i][4] = (D.wd[i][4] == null ? ph : D.wd[i][4]) - 1 / 60;   // 심장 박동처럼 주기적으로 뿜음
+        if (D.wd[i][4] <= 0) { D.wd[i][4] = (0.9 - dmg * 0.45) * rnd(0.7, 1.3); bloodSpurt(e.x + ox * S, e.y + oy * S, Math.atan2(oy, ox) + rnd(-0.5, 0.5), 3 + Math.round(dmg * 6), 60 + dmg * 90, 0.4); } }
+    }
+    // 맞는 순간: 플레이어 쪽(탄이 날아오는 쪽) 살갗에서 피가 튐
+    if (playing && e.flash > 0 && now - D.spT > 0.1) {
+      D.spT = now; const a = Math.atan2(pl.y - e.y, pl.x - e.x) + rnd(-0.8, 0.8), d = e.r * rnd(0.5, 0.8);
+      bloodSpurt(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, a + rnd(-0.4, 0.4), 4 + Math.round(dmg * 5), 70 + dmg * 70, 0.9);
+    }
+    // 발사 포드
+    const gc = rage ? '#ff4d6a' : '#b6ff4a';
+    for (const q of e.pods || []) {
+      const ca = Math.cos(q.a), sa = Math.sin(q.a), lx = x + ca * rr * 0.74, ly = y + sa * rr * 0.74, mx = x + ca * rr * 0.88, my = y + sa * rr * 0.88;
+      if (q.alive) {
+        const ch = G.t - q.chg, sh = G.t - q.shot, la = G.t - q.lau, pulse = 0.5 + 0.5 * Math.sin(now * 4 + q.a * 3);
+        const k = ch < 0.4 ? ch / 0.4 : 0, rimC = rage ? '#d6336c' : '#a874dc', rimD = rage ? '#6a1430' : '#36195a';
+        if (k > 0) { ctx.globalAlpha = 0.18 + 0.4 * k; disc(Math.round(lx), Math.round(ly), rr * 0.42, gc); ctx.globalAlpha = 1; }   // 차오름: 혹 전체가 빛으로 물듦
+        for (let f = 0; f < 3; f++) {   // 살 덮개 3장: 차오르면 바깥으로 벌어짐
+          const fa = q.a + (f - 1) * 1.6 + Math.PI * (f === 1 ? 0 : 0), op = 3 + k * 2.5 + (la < 0.3 ? 2 * (1 - la / 0.3) : 0);
+          disc(Math.round(mx + Math.cos(fa) * op), Math.round(my + Math.sin(fa) * op), 2, rimD);
+          rect(Math.round(mx + Math.cos(fa) * op) - 1, Math.round(my + Math.sin(fa) * op) - 1, 1, 1, rimC);
+        }
+        disc(Math.round(mx), Math.round(my), 4, '#000000');   // 발사관: 검은 테 → 밝은 테 → 검은 구멍 → 빛나는 핵
+        disc(Math.round(mx), Math.round(my), 3, rimD);
+        rect(Math.round(mx) - 2, Math.round(my) - 3, 3, 1, rimC); rect(Math.round(mx) - 3, Math.round(my) - 2, 1, 3, rimC);
+        disc(Math.round(mx), Math.round(my), 2, '#06020a');
+        rect(Math.round(mx), Math.round(my), 1, 1, k > 0 ? (k > 0.7 && (Math.floor(now * 30) & 1) ? '#ffffff' : gc) : rage ? '#a01f4f' : '#5dbf2a');
+        glow(mx + 0.5, my + 0.5, 4 + pulse * 2, gc, 0.18 + 0.12 * pulse);
+        if (k > 0) glow(mx + 0.5, my + 0.5, 5 + 10 * k, gc, 0.5 + 0.5 * k);
+        if (sh < 0.07) glow(mx + 0.5, my + 0.5, 7, '#ffffff', 0.8 * (1 - sh / 0.07));   // 탄 발사 번쩍
+        if (la < 0.3) {   // 미사일이 튀어 나옴: 큰 번쩍 + 퍼지는 고리 + 체액 방울·연기
+          glow(mx + 0.5, my + 0.5, 12 * (1 - la / 0.3) + 4, '#ffffff', 0.9 * (1 - la / 0.3));
+          glowRing(mx + 0.5, my + 0.5, 3 + la * 40, 1, gc, 0.7 * (1 - la / 0.3));
+          if (q._lf !== q.lau && playing) { q._lf = q.lau; bloodSpurt(e.x + ca * e.r * 0.9, e.y + sa * e.r * 0.9, q.a, 4, 90, 0.5);
+            for (let i = 0; i < 3; i++) PT.push({ k: 'smoke', x: e.x + ca * e.r * 0.95, y: e.y + sa * e.r * 0.95, vx: ca * rnd(30, 70) + rnd(-15, 15), vy: sa * rnd(30, 70) + rnd(-15, 15), t: 0, T: rnd(0.4, 0.8), r: rnd(2, 3.5), drag: 2.5, dl: 0 }); }
+        }
+      } else {   // 터져 나간 포드: 검게 파인 구멍, 찢긴 살, 고인 체액, 계속 뿜는 피와 연기
+        const age = G.t - q.die;
+        if (!D.dead.has(q)) { D.dead.add(q); for (let i = 0; i < 4; i++) bloodSpurt(e.x + ca * e.r * 0.8, e.y + sa * e.r * 0.8, q.a + rnd(-1, 1), 12, 200, 0.9); }
+        blit(podCrater(rr, rage, q.ord), Math.round(lx), Math.round(ly));
+        glow(lx + 0.5, ly + 0.5, rr * 0.35, '#5dff3a', 0.25 + 0.15 * Math.sin(now * 6 + q.a));
+        if (age < 1.2) glow(lx + 0.5, ly + 0.5, rr * 0.6, '#ff8a3c', 0.6 * (1 - age / 1.2));
+        if (playing) {
+          if (Math.random() < 0.08) bloodSpurt(e.x + ca * e.r * 0.85, e.y + sa * e.r * 0.85, q.a + rnd(-0.6, 0.6), 3, 80, 0.4);
+          if (Math.random() < (age < 3 ? 0.35 : 0.1) && PT.length < 1300) PT.push({ k: 'smoke', x: e.x + ca * e.r * 0.8, y: e.y + sa * e.r * 0.8, vx: ca * 30 + rnd(-10, 10), vy: sa * 30 + rnd(-10, 10), t: 0, T: rnd(0.6, 1.1), r: rnd(2, 4), drag: 1.5, dl: 0 });
+          if (age < 2 && Math.random() < 0.2) PT.push({ k: 'spark', x: e.x + ca * e.r * 0.8, y: e.y + sa * e.r * 0.8, vx: ca * rnd(40, 120) + rnd(-40, 40), vy: sa * rnd(40, 120) + rnd(-40, 40), t: 0, T: rnd(0.15, 0.3), drag: 3, dl: 0, col: '#ffb060' });
+        }
+      }
     }
   }
   function ground() {
@@ -4268,14 +4396,16 @@ window.PXSTYLE = {
     for (const [e, cv, x, y] of list) {
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
+        bossDamage(e, cv, x, y);
         const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB;
+        if (G.t - (e.eyeShot || -9) < 0.08) glow(x + 0.5, y + 0.5, r * 0.45, '#ffffff', 0.7);   // 가운데 눈에서 쏠 때 번쩍
         const ex = x + Math.round(Math.cos(a) * r * 0.13), ey = y + Math.round(Math.sin(a) * r * 0.13);
         disc(ex, ey, Math.max(1, Math.round(r * 0.11)), P.K);
         rect(ex - 1, ey - 1, 1, 1, P.W);
         glow(ex + 0.5, ey + 0.5, r * 0.5, e.hp < e.maxHp * 0.5 ? '#ff3d3d' : '#b6ff4a', 0.4 + 0.2 * Math.sin(now * 4));
       } else if (e.type === 'shooter') { hpBar(e, x, y, Math.round(26 / S)); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
       else glow(x + 0.5, y + 0.5, 3, '#b6ff4a', 0.18);
-      if (e.flash > 0) glow(x + 0.5, y + 0.5, (e.r + 8) / S, '#ffffff', 0.5);
+      if (e.flash > 0 && e.type !== 'boss') glow(x + 0.5, y + 0.5, (e.r + 8) / S, '#ffffff', 0.5);
       if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
     }
     for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0 && vis(e.x, e.y, 80)) glowRing(fX(e.x), fY(e.y), (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
@@ -4688,7 +4818,7 @@ window.PXSTYLE = {
   const DEB = {   // 파편 색 (어두운 면, 밝은 면) 과 양
     swarm: { c: ['#2a1640', '#7a4cb8'], n: 9 }, shooter: { c: ['#3a1238', '#a04a9a'], n: 12 },
     turret: { c: ['#26262c', '#7c7884'], n: 12 }, sam: { c: ['#203018', '#6a8a3a'], n: 10 },
-    hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, hivebit: { c: ['#2a0e3a', '#8a46c8'], n: 7 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
+    hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, hivebit: { c: ['#2a0e3a', '#8a46c8'], n: 7 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, bosspod: { c: ['#2a0e3a', '#9a56d8'], n: 14 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
     def: { c: ['#2a2830', '#8a8490'], n: 0 }
   };
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -4741,6 +4871,10 @@ window.PXSTYLE = {
       const a = rnd(0, TAU), v = rnd(80, 300) * (R > 100 ? 1.3 : 1), dirt = i % 3 === 2;
       PT.push({ k: 'shard', x: f.x + rnd(-R, R) * 0.2, y: f.y + rnd(-R, R) * 0.2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.4), drag: 2, dl: 0,
         ang: rnd(0, TAU), spin: rnd(-14, 14), sz: Math.random() < 0.4 ? 3 : 2, hot: !dirt && Math.random() < 0.4, c: dirt ? ['#2a2014', '#6a5434'] : D.c, st: 0 });
+    }
+    if (f.deb === 'boss' || f.deb === 'bosspod') {   // 모체도 유기체: 포드·몸통이 터지면 녹색 피가 쏟아짐
+      for (let i = 0; i < 6; i++) bloodSpurt(f.x, f.y, rnd(0, TAU), f.deb === 'boss' ? 22 : 8, R * 1.3, 1.4);
+      for (let i = 0; i < (f.deb === 'boss' ? 40 : 10); i++) { const a = rnd(0, TAU), d = rnd(0, R * 0.6); splat(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, Math.random() < 0.6 ? 2 : 3); }
     }
     if (f.deb === 'hive' || f.deb === 'hivebit') {   // 둥지는 유기체: 터질 때 녹색 피가 사방으로 쏟아짐
       const n = f.deb === 'hive' ? 60 : 18;
