@@ -2020,7 +2020,7 @@ window.CFG = {
   };
 
   // 락온 경보: 지대공 조준(발사 직전) → 발사 경보 → 날아오는 동안 거리에 따라 빨라지는 경보
-  const lockSeen = new WeakSet(), LOCK = { f: 760, period: 0.4, duty: 0.6, v: 0.7 };   // '삐— 삐—' 레이더 락 톤
+  const lockSeen = new WeakSet(), LOCK = { f: 760, period: 0.4, duty: 0.6, v: 0.5 };   // '삐— 삐—' 레이더 락 톤
   setInterval(() => {
     if (G.state !== 'playing' || !G.emissiles || !G.player) { G.lockTone && G.lockTone(null); return; }
     const p = G.player, t = performance.now() / 1000;
@@ -2036,7 +2036,8 @@ window.CFG = {
       const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < dMin) dMin = d;
     }
     if (dMin < Infinity) {
-      G.lockTone(LOCK); return;
+      const k = Math.max(0, Math.min(1, 1 - (dMin - 100) / 700));   // 800 밖: 0 → 100 안: 1
+      G.lockTone({ f: LOCK.f, period: LOCK.period - 0.28 * k, duty: LOCK.duty, v: LOCK.v }); return;
     }
     // 지대공이 나를 조준 중 (발사 1.2초 전부터, 화면 밖이어도): 낮은 레이더 락 톤
     const locking = (G.enemies && G.enemies.some((e) => !e.dead && e.type === 'sam' && e.t < 1.2 && Math.hypot(e.x - p.x, e.y - p.y) < 720)) || G.emissiles.some((m) => !m.dead && m.homing && m.kind !== 'viper' && !lockSeen.has(m));
