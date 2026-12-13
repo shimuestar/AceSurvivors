@@ -1617,6 +1617,7 @@ window.CFG = {
   G.soundOn = () => on;
   const VOL = 0.9;   // 전체 음량
 
+  let alertBus = null;   // 미사일 알림 전용 통로 (압축기를 거치지 않음)
   function init() {
     if (ac || !AC) return;
     try {
@@ -1625,6 +1626,7 @@ window.CFG = {
       comp.threshold.value = -16; comp.ratio.value = 6;
       master = ac.createGain(); master.gain.value = on ? VOL : 0;
       master.connect(comp); comp.connect(ac.destination);
+      alertBus = ac.createGain(); alertBus.gain.value = on ? 1 : 0; alertBus.connect(ac.destination);
       comp.knee.value = 8; comp.attack.value = 0.003; comp.release.value = 0.25;
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -1693,6 +1695,22 @@ window.CFG = {
     s.connect(f); f.connect(g); g.connect(o.dist ? outD : out);
     if (o.rv) { const r = ac.createGain(); r.gain.value = o.rv; g.connect(r); r.connect(outR); }
     s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.05);
+  }
+  // 미사일 알림 음: 사인 + 한 옥타브 위 삼각파 조금, 알림 전용 통로로
+  function aTone(f, delay, dur, vol) {
+    if (!alertBus) return;
+    const t = ac.currentTime + delay;
+    for (const [type, mul, v] of [['sine', 1, vol], ['triangle', 2, vol * 0.12]]) {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f * mul;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.setValueAtTime(v, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(alertBus); o.start(t); o.stop(t + dur + 0.02);
+    }
+  }
+  // 알림이 울리는 동안 나머지 효과음을 잠깐 줄임
+  function alertDuck(len) {
+    if (!master || !on) return;
+    const t = ac.currentTime;
+    master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(VOL * 0.35, t, 0.01); master.gain.setTargetAtTime(VOL, t + len, 0.06);
   }
   // 범용 음 층: { type, f0, f1, dur, vol, delay, att, rv, dist }
   function os(o) {
@@ -1902,13 +1920,8 @@ window.CFG = {
       os({ type: 'triangle', f0: 880, f1: 880, dur: 0.07, vol: 0.06, att: 0.004, rv: 0.15 }); os({ type: 'sine', f0: 440, f1: 440, dur: 0.07, vol: 0.035, att: 0.004 });
       os({ type: 'triangle', f0: 1175, f1: 1175, dur: 0.09, vol: 0.06, att: 0.004, delay: 0.1, rv: 0.15 }); os({ type: 'sine', f0: 587, f1: 587, dur: 0.09, vol: 0.035, att: 0.004, delay: 0.1 });
     } },
-    lockSoft: { gap: 0.6, play() {
-      os({ type: 'sine', f0: 880, f1: 880, dur: 0.07, vol: 0.1, att: 0.006, rv: 0.15 }); os({ type: 'triangle', f0: 1760, f1: 1760, dur: 0.05, vol: 0.0125, att: 0.006 });
-      os({ type: 'sine', f0: 1320, f1: 1320, dur: 0.09, vol: 0.09, att: 0.006, delay: 0.09, rv: 0.15 }); os({ type: 'triangle', f0: 2640, f1: 2640, dur: 0.06, vol: 0.01, att: 0.006, delay: 0.09 });
-    } },
-    dangerSoft: { gap: 0.5, play() {
-      for (let i = 0; i < 2; i++) { os({ type: 'sine', f0: 1480, f1: 1480, dur: 0.05, vol: 0.1, att: 0.004, delay: i * 0.085, rv: 0.12 }); os({ type: 'triangle', f0: 740, f1: 740, dur: 0.05, vol: 0.03, att: 0.004, delay: i * 0.085 }); }
-    } },
+    lockSoft: { gap: 0.6, play() { alertDuck(0.3); aTone(1046, 0, 0.08, 0.22); aTone(1568, 0.1, 0.11, 0.22); } },          // 락: '삐-빅'
+    dangerSoft: { gap: 0.5, play() { alertDuck(0.3); for (let i = 0; i < 2; i++) aTone(1760, i * 0.09, 0.055, 0.26); } },  // 위험 거리: '삐삑'
     lockOn: { gap: 0.35, play() {   // 미사일 발사 경보: 빠른 두 음 떨림 '삐리리리' + 낮은 '둥'
       for (let i = 0; i < 9; i++) { const f = i % 2 ? 1480 : 1100, dl = i * 0.045;
         os({ type: 'square', f0: f, f1: f, dur: 0.042, vol: 0.13, att: 0.002, delay: dl, rv: 0.12 });
@@ -2022,6 +2035,7 @@ window.CFG = {
     on = !on;
     try { localStorage.setItem('ace.sound', on ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
     if (master) master.gain.setTargetAtTime(on ? VOL : 0, ac.currentTime, 0.02);
+    if (alertBus) alertBus.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.02);
     if (on) G.sfx('ui');
     if (G.player && G.say) G.say(on ? '소리 켬' : '소리 끔', 1.2);
   };
