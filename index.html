@@ -1209,7 +1209,7 @@ window.CFG = {
       } }
     const ph = e.hp < e.maxHp * 0.35 ? 3 : e.hp < e.maxHp * 0.7 ? 2 : 1;
     if ((e.phase || 1) < ph) {   // 단계 상승: 포효 + 화면 흔들림 + 사방으로 터지는 고리 + 잠깐 숨 고름
-      e.phase = ph; e.t = 1.6; e.k = 0;
+      e.phase = ph; e.t = 1.6; e.k = 0; e.maw = G.t; e.mawEnd = G.t + 1.7;   // 포효: 턱이 활짝
       G.sfx('boss'); G.shake = Math.max(G.shake, 14);
       G.say(ph === 2 ? '모체가 분노한다' : '모체가 발광한다 — 최후의 공세', 2.5);
       for (let w = 0; w < 2; w++) G.after(w * 0.25, () => { if (e.dead) return; const n = 48; for (let i = 0; i < n; i++) { const a = (i + w * 0.5) * TAU / n; ebullet(e.x + Math.cos(a) * e.r * 0.3, e.y + Math.sin(a) * e.r * 0.3, a, 130, 10, 6); } e.eyeShot = G.t; });
@@ -1242,7 +1242,13 @@ window.CFG = {
         else { const a = full ? a0 + (i * TAU) / n : a0 + (n > 1 ? (i / (n - 1) - 0.5) * arc : 0); e.eyeShot = G.t; const ex2 = e.x + Math.cos(a) * e.r * 0.3, ey2 = e.y + Math.sin(a) * e.r * 0.3;
           if (kind === 'both') { emissile(ex2, ey2, a - 0.3, { kind: 'std', dmg: 14, boss: true }); emissile(ex2, ey2, a + 0.3, { kind: 'viper', dmg: 14, boss: true }); } else emissile(ex2, ey2, a, o); } });
       G.after(0.4, () => { G.shake = Math.max(G.shake, 4); }); };
-    const summon = (n) => { for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-50, 50), e.y + U.rand(-50, 50)); };
+    const summon = (n) => {
+      e.maw = G.t; e.mawEnd = G.t + 0.5 + n * 0.09 + 0.5; G.sfx('bossMaw');
+      const a0 = U.rand(TAU), dir = Math.random() < 0.5 ? 1 : -1;
+      for (let i = 0; i < n; i++) G.after(0.5 + i * 0.09, () => { if (e.dead) return;
+        const a = a0 + dir * i * (TAU / n) * 1.15; mk('swarm', e.x + Math.cos(a) * e.r * 0.2, e.y + Math.sin(a) * e.r * 0.2, { a, born: G.t, emerge: 0.5, emV: 300 });
+        e.spit = G.t; e.spitA = a; G.sfx('bossSpit'); });
+    };
     const flower = () => {   // 꽃잎: 느린 고리 여러 겹을 꽃잎 모양으로 + 가운데 빠른 조준 연사
       for (let w = 0; w < 3; w++) G.after(w * 0.4, () => { if (e.dead) return; const n = 40;
         for (let i = 0; i < n; i++) { const a = e.spin + (i * TAU) / n, sp = 90 + 45 * Math.abs(Math.sin(a * 3 + w)); shoot(a, sp, 10, 6); } e.spin += 0.2; });
@@ -1270,7 +1276,7 @@ window.CFG = {
       switch (e.type) {
         case 'swarm': {
           if (e.emerge && G.t - e.born < e.emerge) {   // 아가리에서 솟아오르는 중: 바깥으로 밀려 나가며 아직 부딪혀도 다치지 않음
-            const k = (G.t - e.born) / e.emerge; e.x += Math.cos(e.a) * 90 * (1 - k) * dt; e.y += Math.sin(e.a) * 90 * (1 - k) * dt; break;
+            const k = (G.t - e.born) / e.emerge, v = e.emV || 90; e.x += Math.cos(e.a) * v * (1 - k) * dt; e.y += Math.sin(e.a) * v * (1 - k) * dt; break;
           }
           e.ph += dt * 3;
           e.a = U.turnToward(e.a, ang + Math.sin(e.ph) * 0.35, d.turn * dt);
@@ -1991,6 +1997,19 @@ window.CFG = {
       nz({ type: 'lowpass', f0: 500, f1: 80, dur: 0.45, vol: 0.28, att: 0.01, delay: d + 0.3, buf: 'brown' });
     } },
     heatTick: { gap: 0.07, play() { const f = 2400 + Math.random() * 2200; os({ type: 'sine', f0: f, f1: f * 0.97, dur: 0.05, vol: 0.1, att: 0.001 }); os({ type: 'sine', f0: f * 1.51, f1: f * 1.5, dur: 0.03, vol: 0.04, att: 0.001 }); } },   // 식는 금속이 틱틱
+    bossMaw: { gap: 0.5, play() {   // 턱이 갈라지는 소리: 뼈가 우드득 + 살 찢기는 소리 + 깊은 으르렁
+      for (let i = 0; i < 5; i++) nz({ type: 'bandpass', f0: 1600 - i * 150, f1: 600, dur: 0.04, vol: 0.2, att: 0.002, q: 4, delay: i * 0.05 });
+      nz({ type: 'lowpass', f0: 300, f1: 1200, dur: 0.45, vol: 0.4, att: 0.06, buf: 'brown', dist: true });
+      os({ type: 'sawtooth', f0: 55, f1: 42, dur: 1.0, vol: 0.14, att: 0.12, dist: true, rv: 0.4 });
+      os({ type: 'sawtooth', f0: 82, f1: 60, dur: 0.9, vol: 0.08, att: 0.12, dist: true });
+      nz({ type: 'bandpass', f0: 500, f1: 260, dur: 0.9, vol: 0.18, att: 0.15, q: 2, buf: 'brown', delay: 0.15 });
+    } },
+    bossSpit: { gap: 0.06, play() {   // 한 마리씩 뱉는 '퉤'
+      const f = 140 + Math.random() * 60;
+      nz({ type: 'lowpass', f0: 1800, f1: 200, dur: 0.12, vol: 0.32, att: 0.002, buf: 'brown' });
+      os({ type: 'sine', f0: f * 1.6, f1: f * 0.5, dur: 0.12, vol: 0.18, att: 0.003 });
+      nz({ type: 'bandpass', f0: 2500, f1: 900, dur: 0.07, vol: 0.08, att: 0.002, q: 2 });
+    } },
     hiveOpen: { gap: 0.4, play() {
       nz({ type: 'lowpass', f0: 260, f1: 900, dur: 0.5, vol: 0.32, att: 0.08, buf: 'brown' });                  // 살이 늘어나는 '끄으'
       os({ type: 'sawtooth', f0: 70, f1: 120, dur: 0.5, vol: 0.06, att: 0.1, dist: true });                         // 낮은 신음
@@ -4668,6 +4687,54 @@ window.PXSTYLE = {
       }
     }
   }
+  // 모체의 턱: 가운데 눈을 네 조각으로 잘라 바깥으로 밀고 비틀어, 이빨 박힌 목구멍을 드러냄
+  const MAWC = new WeakMap();
+  function mawOpen(e) {
+    if (e.maw == null) return 0;
+    const t = G.t - e.maw, end = e.mawEnd - e.maw;
+    if (t < 0 || t > end) return 0;
+    if (t < 0.45) { const k = t / 0.45; return 1 + 0.15 * Math.sin(k * Math.PI) - Math.pow(1 - k, 3); }   // 확 벌어지며 살짝 넘침
+    if (t > end - 0.4) { const k = (end - t) / 0.4; return k * k * (3 - 2 * k); }
+    return 1 + 0.04 * Math.sin(t * 22);   // 벌린 채 떨림
+  }
+  function bossMaw(e, cv, x, y) {
+    const o = mawOpen(e); if (o <= 0.02) return false;
+    const R = Math.ceil(sp.rB * 0.5), ox = Math.round(x - cv.width / 2) + Math.floor(cv.width / 2) - R, oy = Math.round(y - cv.height / 2) + Math.floor(cv.height / 2) - R;
+    let crop = MAWC.get(cv);
+    if (!crop) { crop = mkCanvas(R * 2, R * 2); crop.getContext('2d').drawImage(cv, Math.floor(cv.width / 2) - R, Math.floor(cv.height / 2) - R, R * 2, R * 2, 0, 0, R * 2, R * 2); MAWC.set(cv, crop); }
+    const cx = ox + R, cy = oy + R, rage = e.hp < e.maxHp * 0.5;
+    if (e._mawFx !== e.maw) { e._mawFx = e.maw; bloodSpurt(e.x, e.y, 0, 18, 140, Math.PI); G.shake = Math.max(G.shake || 0, 6); }   // 갈라지는 순간 체액이 사방으로
+    if (e.spit && e._spitFx !== e.spit) { e._spitFx = e.spit; bloodSpurt(e.x + Math.cos(e.spitA) * e.r * 0.25, e.y + Math.sin(e.spitA) * e.r * 0.25, e.spitA, 7, 190, 0.45); }   // 뱉을 때마다 그쪽으로 튐
+    { const t = G.t - e.maw; if (t < 0.5) glowRing(cx + 0.5, cy + 0.5, R * (0.8 + 2.2 * t / 0.5), 1, rage ? '#ff7a5a' : '#c6ff6a', 0.6 * (1 - t / 0.5)); }
+    // 목구멍: 바깥 살 → 점점 깊고 어둡게, 바닥에서 빛, 안쪽으로 향한 이빨 고리가 천천히 돎
+    const tr = R * 0.9 * Math.min(1, o * 1.1);
+    disc(cx, cy, Math.round(tr + 1), '#000000');
+    disc(cx, cy, Math.round(tr), rage ? '#8a1a22' : '#6a1a3a');
+    disc(cx, cy, Math.round(tr * 0.72), rage ? '#4a0a10' : '#3a0a24');
+    disc(cx, cy, Math.round(tr * 0.45), '#120308');
+    glow(cx + 0.5, cy + 0.5, tr * 0.7, rage ? '#ff5a3a' : '#9dff4a', 0.55 * o + (G.t - (e.spit || -9) < 0.08 ? 0.4 : 0));
+    const nT = 12, spin = G.t * 0.8;
+    for (let i = 0; i < nT; i++) {
+      const a = spin + (i / nT) * TAU, r0 = tr * 0.95, r1 = tr * (0.55 + 0.08 * (i % 2));
+      line(Math.round(cx + Math.cos(a) * r0), Math.round(cy + Math.sin(a) * r0), Math.round(cx + Math.cos(a) * r1), Math.round(cy + Math.sin(a) * r1), ST.bone[3], 1);
+      rect(Math.round(cx + Math.cos(a) * r0), Math.round(cy + Math.sin(a) * r0), 1, 1, ST.bone[1]);
+    }
+    // 턱 네 조각: 대각선 바깥으로 밀려나며 비틀림. 잘린 면에 이빨
+    const d = o * R * 0.8, tw = o * 0.42;
+    for (let q = 0; q < 4; q++) {
+      const sx = q % 2 ? 1 : -1, sy = q < 2 ? -1 : 1, dx = Math.round(sx * d * 0.72), dy = Math.round(sy * d * 0.72);
+      ctx.save();
+      ctx.translate(cx + dx, cy + dy); ctx.rotate(tw); ctx.translate(-cx, -cy);
+      ctx.beginPath(); ctx.rect(cx + (sx > 0 ? 0 : -R), cy + (sy > 0 ? 0 : -R), R, R); ctx.clip();
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip();
+      ctx.drawImage(crop, ox, oy);
+      ctx.fillStyle = '#000000'; ctx.fillRect(cx - (sx > 0 ? 0 : 1), cy - R, 1, R * 2); ctx.fillRect(cx - R, cy - (sy > 0 ? 0 : 1), R * 2, 1);   // 잘린 면 테두리
+      ctx.fillStyle = ST.bone[3];
+      for (let k = 1; k <= 3; k++) { const u = (k / 4) * R; ctx.fillRect(cx + sx * u - 1, cy + (sy > 0 ? 1 : -3), 2, 2); ctx.fillRect(cx + (sx > 0 ? 1 : -3), cy + sy * u - 1, 2, 2); }   // 잘린 면을 따라 이빨
+      ctx.restore();
+    }
+    return true;
+  }
   function air() {
     wrecks();
     const P = st.pal, p = G.player;
@@ -4686,6 +4753,7 @@ window.PXSTYLE = {
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
         bossDamage(e, cv, x, y);
+        if (bossMaw(e, cv, x, y)) continue;   // 턱이 열린 동안은 눈 대신 목구멍
         const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB;
         if (G.t - (e.eyeShot || -9) < 0.08) glow(x + 0.5, y + 0.5, r * 0.45, '#ffffff', 0.7);   // 가운데 눈에서 쏠 때 번쩍
         const ex = x + Math.round(Math.cos(a) * r * 0.13), ey = y + Math.round(Math.sin(a) * r * 0.13);
