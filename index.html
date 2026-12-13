@@ -214,7 +214,7 @@ window.CFG = {
     hp: 100,
     shield: 50,
     shieldDelay: 4,       // 피격 후 쉴드 재충전 시작까지 대기
-    shieldRegen: 14,      // 쉴드 초당 회복량
+    shieldRegen: 7,       // 쉴드 초당 회복량 (느리게: 14 → 7)
     hitR: 7,              // 피격 판정 반경 (기체 그림보다 작음)
     hitInvuln: 0.2,       // 피격 직후 짧은 무적 (여러 발 동시 피격 방지)
     grazeR: 22,           // 저스트 회피로 인정하는 근접 반경
@@ -925,6 +925,8 @@ window.CFG = {
     p.moving = il > 0; p.moveX = ix; p.moveY = iy;
     // 부스터: 연료를 쓰는 동안 줄고, 놓고 잠시 뒤 다시 참. 다 비우면 일정량 찰 때까지 못 씀
     if (p.boostOut && p.boost >= P.boostMax * P.boostRestart) { p.boostOut = false; G.sfx('engineReady'); }
+    if (p.boostOut && ((I.boost && !p.boostKeyWas) || G.boostTry)) { G.sfx('forceIgnite'); p.coughT = 1.4; text(p.x, p.y - 34, '점화 실패', '#ff8a99'); }   // 못 쓸 때 누름: 강제 점화 시도
+    p.boostKeyWas = I.boost; G.boostTry = false;
     p.boosting = p.moving && I.boost && !p.boostOut && p.boost > 0;
     if (p.boosting && !p.boostWas) { G.sfx('boostOn'); G.shake = Math.max(G.shake, 4); } else if (!p.boosting && p.boostWas) G.sfx('boostOff');
     p.boostWas = p.boosting;
@@ -1067,7 +1069,8 @@ window.CFG = {
     const M = C.emissile;
     G.sfx('elaunch', x, y);
     const m = Object.assign({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false, kind: 'std', wt: 0 }, o || null);
-    if (m.kind === 'viper') { m.st = 'launch'; m.stT = 0.22; m.speed = 300; m.life = 8; m.lk = 0; }   // launch → turn(조준) → fire(돌진)
+    m.born = G.t;
+    if (m.kind === 'viper') { m.st = 'launch'; m.stT = m.rise ? 0.6 : 0.22; m.speed = 300; m.life = 8; m.lk = 0; }   // launch → turn(조준) → fire(돌진)
     G.emissiles.push(m);
   }
 
@@ -1139,13 +1142,15 @@ window.CFG = {
     const spiral = (arms, dur, every, turn, speed) => { const n = Math.round(dur / every), a0 = U.rand(TAU), dir = Math.random() < 0.5 ? 1 : -1;
       for (let k = 0; k < n; k++) G.after(k * every, () => { if (e.dead) return;
         for (let i = 0; i < arms; i++) { const a = a0 + dir * k * turn + (i * TAU) / arms; shoot(a, speed, 10, 5); } }); };
-    const salvo = (n, arc, gap, kind) => { const a0 = aim(); if (kind === 'viper') G.sfx('viperSalvo');   // 미사일: 포드가 부풀며 차오른 뒤(0.4초) 포드에서 차례로 튀어 나옴
+    const salvo = (n, arc, gap, kind) => { const a0 = aim(); if (kind !== 'std') G.sfx('viperSalvo');   // 미사일: 포드가 부풀며 차오른 뒤(0.4초) 포드에서 차례로 튀어 나옴
       const full = arc >= TAU - 0.01, al = e.pods.filter((q) => q.alive && (full || ad(q.a, a0) < arc / 2 + 0.9)).sort((q1, q2) => ad(q1.a, a0) - ad(q2.a, a0));
       for (const q of al) q.chg = G.t;
       for (let i = 0; i < n; i++) G.after(0.4 + i * gap, () => { if (e.dead) return;
-        const o = kind === 'viper' ? { kind, dmg: 14, boss: true } : { kind: 'std' }, q = al.length ? al[i % al.length] : null;
-        if (q && q.alive) { q.shot = q.lau = G.t; const la = q.a + U.rand(-0.35, 0.35); emissile(e.x + Math.cos(q.a) * e.r * 0.92, e.y + Math.sin(q.a) * e.r * 0.92, la, o); G.sfx('podLaunch'); }
-        else { const a = full ? a0 + (i * TAU) / n : a0 + (n > 1 ? (i / (n - 1) - 0.5) * arc : 0); e.eyeShot = G.t; emissile(e.x + Math.cos(a) * e.r * 0.3, e.y + Math.sin(a) * e.r * 0.3, a, o); } });
+        const kk = kind === 'alt' || kind === 'both' ? (i % 2 ? 'viper' : 'std') : kind, o = kk === 'viper' ? { kind: kk, dmg: 14, boss: true } : { kind: 'std', dmg: kind === 'std' ? 22 : 14, boss: true }, q = al.length ? al[i % al.length] : null;
+        if (q && q.alive) { q.shot = q.lau = G.t; const la = q.a + U.rand(-0.35, 0.35), qx = e.x + Math.cos(q.a) * e.r * 0.92, qy = e.y + Math.sin(q.a) * e.r * 0.92;
+          if (kind === 'both') { emissile(qx, qy, la - 0.3, { kind: 'std', dmg: 14, boss: true }); emissile(qx, qy, la + 0.3, { kind: 'viper', dmg: 14, boss: true }); } else emissile(qx, qy, la, o); G.sfx('podLaunch'); }
+        else { const a = full ? a0 + (i * TAU) / n : a0 + (n > 1 ? (i / (n - 1) - 0.5) * arc : 0); e.eyeShot = G.t; const ex2 = e.x + Math.cos(a) * e.r * 0.3, ey2 = e.y + Math.sin(a) * e.r * 0.3;
+          if (kind === 'both') { emissile(ex2, ey2, a - 0.3, { kind: 'std', dmg: 14, boss: true }); emissile(ex2, ey2, a + 0.3, { kind: 'viper', dmg: 14, boss: true }); } else emissile(ex2, ey2, a, o); } });
       G.after(0.4, () => { G.shake = Math.max(G.shake, 4); }); };
     const summon = (n) => { for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-50, 50), e.y + U.rand(-50, 50)); };
     const flower = () => {   // 꽃잎: 느린 고리 여러 겹을 꽃잎 모양으로 + 가운데 빠른 조준 연사
@@ -1154,10 +1159,10 @@ window.CFG = {
       for (let k = 0; k < 10; k++) G.after(0.3 + k * 0.09, () => { if (e.dead) return; const a = aim(); eyeShot(a + U.rand(-0.05, 0.05), 260, 10, 5); }); };
     const P = {
       1: [() => ring(20, 2, 0.55, d.ringSpeed), () => fan(7, 3, 0.35, 0.13, d.fanSpeed), () => summon(4), () => salvo(3, 1.2, 0.4, 'std')],
-      2: [() => ring(40, 4, 0.4, d.ringSpeed, true), () => spiral(4, 2.4, 0.08, 0.16, 150), () => salvo(10, 2.8, 0.07, 'viper'),
+      2: [() => ring(40, 4, 0.4, d.ringSpeed, true), () => spiral(4, 2.4, 0.08, 0.16, 150), () => salvo(10, 2.8, 0.07, 'alt'),
           () => fan(13, 5, 0.28, 0.1, d.fanSpeed * 1.1), () => { summon(6); ring(28, 2, 0.5, 120); }],
-      3: [() => { spiral(6, 2.6, 0.075, 0.14, 160); fan(9, 4, 0.55, 0.12, 200); }, () => { salvo(14, TAU, 0.05, 'viper'); G.after(0.9, () => ring(36, 2, 0.4, 120)); },
-          () => flower(), () => ring(48, 5, 0.32, d.ringSpeed * 1.15, true), () => { summon(8); salvo(6, 1.6, 0.1, 'std'); fan(15, 4, 0.3, 0.09, 190); }]
+      3: [() => { spiral(6, 2.6, 0.075, 0.14, 160); fan(9, 4, 0.55, 0.12, 200); }, () => { const lt = e.hp < e.maxHp * 0.15; salvo(lt ? 10 : 14, TAU, lt ? 0.08 : 0.05, lt ? 'both' : 'alt'); G.after(0.9, () => ring(36, 2, 0.4, 120)); },
+          () => flower(), () => ring(48, 5, 0.32, d.ringSpeed * 1.15, true), () => { summon(8); salvo(6, 1.6, 0.1, e.hp < e.maxHp * 0.15 ? 'both' : 'alt'); fan(15, 4, 0.3, 0.09, 190); }]
     }[ph];
     e.k = ((e.k || 0) % P.length); P[e.k](); e.k++;
     e.t = ph === 3 ? 2.1 : ph === 2 ? 2.5 : 3.0;
@@ -1206,7 +1211,7 @@ window.CFG = {
         }
         case 'sam': {
           e.t -= dt;
-          if (e.t <= 0 && dist < d.range) { const r = Math.random(); if (r < 0.6) emissile(e.x, e.y, ang, { kind: 'std' }); else emissile(e.x, e.y, ang + (Math.random() < 0.5 ? -1 : 1) * U.rand(0.9, 1.6), { kind: 'viper' }); e.t = d.cd; }
+          if (e.t <= 0 && dist < d.range) { const r = Math.random(); if (r < 0.6) emissile(e.x, e.y, ang, { kind: 'std', rise: 1 }); else emissile(e.x, e.y, ang + (Math.random() < 0.5 ? -1 : 1) * U.rand(0.9, 1.6), { kind: 'viper', rise: 0.6 }); e.t = d.cd; }
           break;
         }
         case 'hive': {
@@ -1375,7 +1380,7 @@ window.CFG = {
           // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
           loseLock(m); m.evaded = true;
           perfect();
-        } else if (dist < 20 && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
+        } else if (dist < 20 && !(m.rise && G.t - m.born < m.rise * 0.8) && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
       } else if (!m.evaded && dist < 16 && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
     }
   }
@@ -1859,6 +1864,20 @@ window.CFG = {
       nz({ type: 'lowpass', f0: 500, f1: 80, dur: 0.45, vol: 0.28, att: 0.01, delay: d + 0.3, buf: 'brown' });
     } },
     heatTick: { gap: 0.07, play() { const f = 2400 + Math.random() * 2200; os({ type: 'sine', f0: f, f1: f * 0.97, dur: 0.05, vol: 0.1, att: 0.001 }); os({ type: 'sine', f0: f * 1.51, f1: f * 1.5, dur: 0.03, vol: 0.04, att: 0.001 }); } },   // 식는 금속이 틱틱
+    forceIgnite: { gap: 0.25, play() {
+      os({ type: 'sawtooth', f0: 120, f1: 900, dur: 0.35, vol: 0.08, att: 0.02 });                         // 스타터 위잉↗
+      os({ type: 'square', f0: 60, f1: 180, dur: 0.35, vol: 0.04, att: 0.02 });
+      for (let i = 0; i < 4; i++) nz({ type: 'highpass', f0: 5000, f1: 3500, dur: 0.012, vol: 0.22, att: 0.001, delay: 0.12 + i * 0.06 });   // 점화 틱틱틱
+      nz({ type: 'lowpass', f0: 1400, f1: 200, dur: 0.22, vol: 0.3, att: 0.002, delay: 0.36, buf: 'brown', dist: true });   // 펑!
+      nz({ type: 'bandpass', f0: 2600, f1: 500, dur: 0.3, vol: 0.2, att: 0.005, q: 1.4, delay: 0.36 });
+      os({ type: 'sawtooth', f0: 380, f1: 70, dur: 0.45, vol: 0.07, att: 0.01, delay: 0.42 });             // 그러다 꺼짐↘
+      nz({ type: 'lowpass', f0: 500, f1: 90, dur: 0.35, vol: 0.25, att: 0.01, delay: 0.5, buf: 'brown' });
+    } },
+    empFizz: { gap: 0.3, play(n = 20) {   // EMP 에 지워지는 탄들: 촘촘한 지지직 + 유리 부서지는 듯한 반짝임
+      for (let i = 0; i < Math.min(28, 6 + n * 0.4); i++) { const f = 2500 + Math.random() * 5000; nz({ type: 'bandpass', f0: f, f1: f * 0.8, dur: 0.015 + Math.random() * 0.02, vol: 0.12, att: 0.001, q: 6, delay: 0.03 + Math.random() * 0.3 }); }
+      for (let i = 0; i < 6; i++) { const f = 2200 + Math.random() * 2600; os({ type: 'sine', f0: f, f1: f * 1.02, dur: 0.12, vol: 0.025, att: 0.003, delay: 0.05 + Math.random() * 0.3, rv: 0.4 }); }
+      nz({ type: 'highpass', f0: 7000, f1: 3000, dur: 0.4, vol: 0.12, att: 0.01, delay: 0.03 });
+    } },
     engineReady: { gap: 0.3, play() {
       nz({ type: 'lowpass', f0: 1200, f1: 200, dur: 0.18, vol: 0.4, att: 0.003, buf: 'brown', dist: true });
       nz({ type: 'highpass', f0: 4000, f1: 2000, dur: 0.06, vol: 0.15, att: 0.002 });
@@ -2042,7 +2061,7 @@ window.CFG = {
     for (const b of G.ebullets) {
       if (b.dead) continue;
       const dx = b.x - p.x, dy = b.y - p.y;
-      if (dx * dx + dy * dy < R2) { b.dead = true; cleared++; if (cleared % 3 === 0) L().spark(b.x, b.y, '#7dfcff'); }
+      if (dx * dx + dy * dy < R2) { b.dead = true; cleared++; if (cleared <= 500) G.fx.push({ k: 'bzap', x: b.x, y: b.y, r: b.r, t: -(0.03 + 0.22 * Math.min(1, Math.sqrt(dx * dx + dy * dy) / R)), T: 0.42 }); }
     }
     const RI = R * E.inner, lag = (d) => 0.03 + 0.22 * Math.min(1, d / R), px0 = p.x, py0 = p.y;   // 충격파가 그 거리에 닿는 때
     for (const mm of G.emissiles) {
@@ -2067,6 +2086,7 @@ window.CFG = {
     G.fx.push({ k: 'emp', x: p.x, y: p.y, r: R, ri: RI, t: 0, T: 0.6 });
     G.shake = Math.min(14, G.shake + 6);
     G.sfx('emp'); G.rumble(0.7, 0.7, 260);
+    if (cleared > 0) G.after(0.04, () => G.sfx('empFizz'));
   }
 
   // ---------------------------------------------------------------- 차지 레이저
@@ -4744,6 +4764,20 @@ window.PXSTYLE = {
       if (!m.homing) base = sp.emissileDead;
       else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) { base = vp ? sp.emslViperBlink : sp.emissileBlink; blink = true; }
       const cv = rot(base, (m.va ?? m.a) + Math.PI / 2, ROT);
+      const ra = m.rise ? (G.t - (m.born || 0)) / m.rise : 1;
+      if (ra < 1) {   // 솟아오르는 중
+        const e2 = ra * ra * (3 - 2 * ra), sc = 0.4 + 0.6 * e2, w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), H = st.shadow;
+        if (PX.shadows) { ctx.globalAlpha = H.airAlpha + (st.shadow.alpha - H.airAlpha) * (1 - e2); const t2 = tint(cv, st.shadow.col), sw = Math.max(1, Math.round(cv.width * (0.9 - 0.3 * e2))), sh = Math.max(1, Math.round(cv.height * (0.9 - 0.3 * e2)));
+          ctx.drawImage(t2, Math.round(x + (H.airDX * 0.7 * e2) / S - sw / 2), Math.round(y + (H.airDY * 0.7 * e2) / S - sh / 2), sw, sh); ctx.globalAlpha = 1; }
+        if (st.rim.a > 0) { ctx.globalAlpha = st.rim.a; ctx.drawImage(tint(cv, st.rim.foe), Math.round(x - w / 2) - 1, Math.round(y - h / 2), w + 2, h); ctx.drawImage(tint(cv, st.rim.foe), Math.round(x - w / 2), Math.round(y - h / 2) - 1, w, h + 2); ctx.globalAlpha = 1; }
+        ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+        glow(x + 0.5, y + 0.5, 3 + 4 * (1 - e2), vp ? '#d8ff7a' : '#ffb04a', 0.7);
+        if (G.state === 'playing' && PT.length < 1300) {
+          if (!m._lp) { m._lp = 1; for (let i = 0; i < 8; i++) { const a = rnd(0, TAU), v = rnd(30, 80); PT.push({ k: 'smoke', x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.8, 1.4), r: rnd(2.5, 4.5), drag: 2.5, dl: 0 }); } }   // 발사대 흙먼지
+          if (Math.random() < 0.85) PT.push({ k: 'smoke', x: m.x + rnd(-2, 2), y: m.y + rnd(-2, 2), vx: rnd(-6, 6), vy: rnd(-6, 6), t: 0, T: rnd(0.9, 1.5), r: 1.5 + 2.5 * (1 - e2) + rnd(0, 1), drag: 1.5, dl: 0 });   // 하얀 연기 기둥
+        }
+        continue;
+      }
       shadow(cv, x, y, 0.7);
       if (m.homing) {
         const ma = m.va ?? m.a, d = (vp ? 12 : 10) / S + 1, tx = x + 0.5 - Math.cos(ma) * d, ty = y + 0.5 - Math.sin(ma) * d;
@@ -5054,6 +5088,27 @@ window.PXSTYLE = {
         if (k < 0.5) line(x, y, X(f.x2), Y(f.y2), '#ffffff', 1);
         glowLine(xf, yf, x2, y2, 1.4 * (1 - k), col, (1 - k));
         glow(x2, y2, 4, col, (1 - k) * 0.9);
+      } else if (f.k === 'bzap') {   // EMP 에 지워지는 탄: 충격파가 닿기 전엔 전기에 붙잡혀 떨고, 닿으면 하얗게 부풀어 터지며 파란 불티로 흩어짐
+        const col = st.friend || '#7dfcff', big = f.r >= 6, r0 = Math.max(2, Math.round(f.r / S + (S === 2 ? 0.5 : 0.3)));
+        if (f.t < 0) {
+          const jx = (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.5 ? 1 : 0), jy = Math.random() < 0.3 ? 1 : 0;
+          blit(ebulletCv(rt, r0, Math.floor(now * 30) & 1, big), x + jx, y + jy);
+          ctx.globalAlpha = 0.7; line(x - r0 - 1, y + rnd(-1, 1) | 0, x + r0 + 1, y + rnd(-1, 1) | 0, Math.random() < 0.5 ? col : '#ffffff', 1); ctx.globalAlpha = 1;
+          continue;
+        }
+        if (!f._p && G.state === 'playing' && PT.length < 1300) { f._p = 1;
+          for (let i = 0; i < 3; i++) { const a = rnd(0, TAU), v = rnd(50, 130); PT.push({ k: 'spark', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.32), drag: 4, dl: 0, col: i ? col : (big ? '#ffb060' : '#ff7ab8') }); } }
+        if (k < 0.22) {   // 하얗게 부풀며 번쩍
+          const kk = k / 0.22, rr2 = r0 + Math.round(kk * 3);
+          disc(x, y, rr2, kk < 0.5 ? '#ffffff' : col);
+          glow(xf, yf, 4 + rr2 * 2, '#ffffff', 0.8 * (1 - kk * 0.5));
+        } else {           // 퍼지는 고리 + 남은 조각이 깜빡이며 사라짐
+          const kk = (k - 0.22) / 0.78;
+          if (kk < 0.6) glowRing(xf, yf, r0 + 2 + kk * 10, 0.7, col, 0.75 * (1 - kk / 0.6));
+          ctx.globalAlpha = 1 - kk;
+          for (let i = 0; i < 4; i++) { const a = i * 1.57 + f.r, d = r0 + kk * 7; if ((Math.floor(now * 20) + i) & 1) rect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d), 1, 1, i & 1 ? '#ffffff' : col); }
+          ctx.globalAlpha = 1;
+        }
       } else if (f.k === 'zap') {   // EMP 에 맞은 적: 몸을 타고 튀는 전기 (충격파가 닿을 때부터)
         if (f.t < 0) continue;
         const rr = (f.r || 10) / S + 2, col = st.friend || '#7dfcff';
@@ -5853,7 +5908,7 @@ window.PXSTYLE = {
         cur = null; aimDir = { x: Math.cos(p.a), y: Math.sin(p.a) };
         G.say('조준 방식: ' + G.padAimName(), 1.5); G.sfx('ui');
       }
-      if (hit(BTN.L3)) l3Boost = !l3Boost;
+      if (hit(BTN.L3)) { if (p && p.boostOut) G.boostTry = true; l3Boost = !l3Boost; }
       if (!ls || (p && p.boostOut)) l3Boost = false;
       I.boost = l3Boost;
       // 수동 스킬 4칸: 누를 때와 뗄 때 (차지 레이저는 떼는 순간 발사)
