@@ -160,6 +160,7 @@
   #testpanel button { background: rgba(20, 34, 54, 0.9); border: 1px solid #2c3d56; border-radius: 3px; box-shadow: none; }
   #testpanel button:hover { border-color: #7fe3ff; }
   #testpanel button.tog.on { background: #1f6f9a; border-color: #7fe3ff; }
+body.padmode, body.padmode * { cursor: none !important; }
 </style>
 </head>
 <body>
@@ -847,10 +848,11 @@ window.CFG = {
 
   function fireGun() {
     const p = G.player, g = C.gun, n = p.mods.barrels, tier = gunTier();
-    const go = G.gunOff || { lat: 15, fwd: 4 }, ca0 = Math.cos(p.a), sa0 = Math.sin(p.a);
-    p.gunSide = -(p.gunSide || 1); p.muzzleT = G.t;
-    const muzzle = (sd) => [p.x + ca0 * go.fwd - sa0 * go.lat * sd, p.y + sa0 * go.fwd + ca0 * go.lat * sd];
-    const ox = p.x + ca0 * go.fwd, oy = p.y + sa0 * go.fwd;
+    const go = G.gunOff || { lat: 15, fwd: 4, cfwd: 20 }, ca0 = Math.cos(p.a), sa0 = Math.sin(p.a);
+    const sides = n <= 1 ? [0] : n === 2 ? [-1, 1] : n === 3 ? [-1, 0, 1] : [-1, 0, 0, 1];   // 0 = 기수, -1/1 = 왼쪽/오른쪽 날개
+    p.muzzles = sides; p.muzzleT = G.t;
+    const muzzle = (sd) => { const fw = sd === 0 ? go.cfwd : go.fwd; return [p.x + ca0 * fw - sa0 * go.lat * sd, p.y + sa0 * fw + ca0 * go.lat * sd]; };
+    const ox = p.x + ca0 * go.cfwd, oy = p.y + sa0 * go.cfwd;
     const t = p.assist && !p.assist.dead ? p.assist : null;
     let base = p.a;
     G.sfx('gun');
@@ -861,7 +863,7 @@ window.CFG = {
     }
     for (let i = 0; i < n; i++) {
       const a = base + (i - (n - 1) / 2) * 0.07 + (t ? 0 : U.rand(-g.spread, g.spread));
-      const [mx, my] = muzzle(n === 1 ? p.gunSide : (i % 2 ? 1 : -1));
+      const [mx, my] = muzzle(sides[i] === undefined ? 0 : sides[i]);
       G.pbullets.push({
         x: mx, y: my, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
         life: g.life, dmg: g.dmg * p.mods.gunDmg, target: t, tier, dead: false
@@ -2686,7 +2688,8 @@ window.PXSTYLE = {
       sg(cx - 0.5, 13, cx - 0.5, 22, onto(g, hullD));                                                // 등뼈 이음매
       sg(10.5, 4, 16.5, 4, onto(g, A[2]));                                                           // 기수 띠
       el(cx, 7.6, 1.6, 3, GL[2], bulge(cx, 7.6, 1.6, 3, 1.3));                                     // 조종석 (볼록)
-      sgM(8.6, 13.4, 8.6, 19, MD[1]); ptM(8.6, 13.4, '#ffe27a');                                    // 날개 기관포 (포구 표시)
+      if (parts.wingGuns) { sgM(8.6, 13.4, 8.6, 19, MD[1]); ptM(8.6, 13.4, '#ffe27a'); }             // 날개 기관포 (강화 후, 포구 표시)
+      sg(cx - 0.5, 2.2, cx - 0.5, 4.6, MD[1]); pt(cx - 0.5, 2.2, '#ffe27a');                      // 기수 기관포
       if (parts.laser) { el(cx, 20, 1.2, 1.2, ST.glow[3]); pt(cx - 0.5, 19.6, ST.glow[4]); }
       if (parts.turret) el(cx, 16, 2.2, 2.2, pick(MD, 0.6), bulge(cx, 16, 2.2, 2.2, 1.6));
       return g;
@@ -2707,7 +2710,8 @@ window.PXSTYLE = {
     sg(10.5, 20.5, 12.4, 20.5, onto(g, A[1])); sg(14.6, 20.5, 16.5, 20.5, onto(g, A[1]));
     sgM(11.4, 16, 11.4, 17.2, MD[1]);                                                                // 흡입구
     el(cx, 10, 2.3, 3.8, GL[2], bulge(cx, 10, 2.3, 3.8, 1.6));                                    // 조종석 (볼록)
-    sgM(6.5, 15, 6.5, 20.6, MD[2]); ptM(6.5, 15, '#ffe27a');                                         // 날개 기관포 (포구 표시)
+    if (parts.wingGuns) { sgM(6.5, 15, 6.5, 20.6, MD[2]); ptM(6.5, 15, '#ffe27a'); }                  // 날개 기관포 (강화 후, 포구 표시)
+    sg(cx - 0.5, 2.2, cx - 0.5, 5, MD[1]); pt(cx - 0.5, 2.2, '#ffe27a');                          // 기수 기관포
     if (parts.laser) { el(cx, 23.5, 1.3, 1.3, ST.glow[3]); pt(cx - 0.5, 23, ST.glow[4]); }
     if (parts.turret) el(cx, 15.5, 2.4, 2.4, pick(MD, 0.6), bulge(cx, 15.5, 2.4, 2.4, 1.8));
     return g;
@@ -3155,7 +3159,7 @@ window.PXSTYLE = {
     return sp;
   }
   function shipCv(rt, ix, parts) {
-    const key = ix + ':' + (parts.turret ? 't' : '') + (parts.pod ? 'p' : '') + (parts.laser ? 'l' : ''), c = rt.sp.shipCache;
+    const key = ix + ':' + (parts.turret ? 't' : '') + (parts.pod ? 'p' : '') + (parts.laser ? 'l' : '') + (parts.wingGuns ? 'w' : ''), c = rt.sp.shipCache;
     if (!c[key]) { const g = shipGrid(rt.st.ships[ix], parts); c[key] = { M: shipModel(g, rt.st.ships[ix].belly || '#b8c2d0'), h: g.h, views: new Map() }; }
     return c[key];
   }
@@ -4172,7 +4176,7 @@ window.PXSTYLE = {
     wasRolling = p.rollT > 0;
     const rs = p.rollT > 0 ? 1 - p.rollT / P.rollTime : 0, ease = rs * rs * (3 - 2 * rs);
     const phi = bankIx * (TAU / ROLL_STEPS) - rollDir * ease * TAU * (p.rollT > 0 ? 1 : 0), cphi = Math.cos(phi), f = cphi > 0.9 ? 1 : 0;
-    const ship = st.ships[skinIx], m = p.mods, S3 = shipCv(rt, skinIx, { turret: m.turret > 0, pod: m.pod > 0, laser: m.laser > 0 });
+    const ship = st.ships[skinIx], m = p.mods, S3 = shipCv(rt, skinIx, { turret: m.turret > 0, pod: m.pod > 0, laser: m.laser > 0, wingGuns: m.barrels >= 2 });
     const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };
     shadow(cv, x, y, 1);
     // 비행운: 날개 끝 두 곳의 지나온 자리를 가는 흰 줄로 (빨리 날 때만 진하게)
@@ -4188,12 +4192,12 @@ window.PXSTYLE = {
       }
       ctx.globalAlpha = 1;
     }
-    // ---- 날개 기관포 위치를 게임 규칙에 알려 줌 (탄이 나가는 자리) + 쏠 때 그 포구에서 번쩍임
+    // ---- 기관포 위치를 게임 규칙에 알려 줌 (기수 · 양 날개) + 쏠 때 쏜 포구마다 번쩍임
     { const gx = ship.id === 'jet' ? 8.6 : 6.5, gy = ship.id === 'jet' ? 13.4 : 15, hh = ship.id === 'jet' ? 33.3 : 31.2;
-      const lat = (13.5 - gx) * SHIP_K, fwd = (hh / 2 - gy) * SHIP_K;
-      G.gunOff = { lat: lat * S, fwd: fwd * S };
-      if (G.t - (p.muzzleT || -9) < 0.045 && f === 1) {
-        const sd = p.gunSide || 1, q = [x + ca * fwd - sa * lat * sd * cphi, y + sa * fwd + ca * lat * sd * cphi];
+      const lat = (13.5 - gx) * SHIP_K, fwd = (hh / 2 - gy) * SHIP_K, cfwd = (hh / 2 - 2.2) * SHIP_K;
+      G.gunOff = { lat: lat * S, fwd: fwd * S, cfwd: cfwd * S };
+      if (G.t - (p.muzzleT || -9) < 0.05 && f === 1) for (const sd of p.muzzles || []) {
+        const fw2 = sd === 0 ? cfwd : fwd, q = [x + ca * fw2 - sa * lat * sd * cphi, y + sa * fw2 + ca * lat * sd * cphi];
         disc(Math.round(q[0] + ca * 1.5), Math.round(q[1] + sa * 1.5), 1, '#ffffff');
         glow(q[0] + 0.5 + ca * 2, q[1] + 0.5 + sa * 2, 4, '#ffe27a', 0.85);
       } }
@@ -4824,7 +4828,11 @@ window.PXSTYLE = {
     { const sg = G.creeps ? G.creeps.length + ':' + G.creeps.map((q) => { const Z = C.world.size; return ((((q.x % Z) + Z) % Z) | 0) + ',' + ((((q.y % Z) + Z) % Z) | 0); }).join(';') : ''; if (sg !== RT.blSig) { RT.blSig = sg; RT.chunks.clear(); } }   // 둥지 자리가 바뀌면 오염을 다시 그림
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
     if (lg) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, lightCv.width, lightCv.height); lg.globalCompositeOperation = 'lighter'; }
-    if (c.canvas.id === 'game') { const cur = G.state === 'playing' && G.player ? 'none' : 'default'; if (c.canvas.style.cursor !== cur) c.canvas.style.cursor = cur; }   // 마우스 커서는 일시정지 때만
+    if (c.canvas.id === 'game') {   // 마우스 커서는 키보드·마우스로 할 때 일시정지·메뉴에서만. 패드로 할 때는 어디서도 안 보임
+      const pad = G.device === 'pad', cur = pad || (G.state === 'playing' && G.player) ? 'none' : 'default';
+      if (c.canvas.style.cursor !== cur) c.canvas.style.cursor = cur;
+      if (document.body.classList.contains('padmode') !== pad) document.body.classList.toggle('padmode', pad);
+    }
     if (!G.player) return;
     const sh = G.shake > 0 ? (G.shake / S) * 0.6 : 0;
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
