@@ -389,7 +389,7 @@ window.CFG = {
     shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
-    leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, missHover: 1.6, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
+    leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, missHover: 1.6, mouthR: 13, healT: 6, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
   },
@@ -1362,8 +1362,20 @@ window.CFG = {
     e.st = 'recoil'; e.t = C.enemy.leech.cd + 0.3; e.miss = was ? { x: p.x, y: p.y, T: e.t, hv: 0, cut: !!snap } : null;
   }
   G.lib.leechLetGo = leechLetGo;
+  G.vulnL = [];
+  function mouthBurst(e) {
+    if (!e.vuln || e.dead) return;
+    const d = C.enemy.leech;
+    e.vuln = false; e.st = 'heal'; e.t = 0.35 + d.healT + 0.8; e.burst = { x: e.mx, y: e.my, t: G.t }; e.miss = null;
+    G.sfx('leechBurst', e.mx, e.my); G.shake = Math.max(G.shake, 5); G.rumble(0.4, 0.5, 140);
+    text(e.mx, e.my - 26, '촉수 입 파열!', '#c6ff6a');
+  }
+  G.lib.mouthBurst = mouthBurst;
+  function mouthHit(x, y, r) { for (const g of G.vulnL) if (g.vuln && !g.dead) { const dx = g.mx - x, dy = g.my - y, rr = C.enemy.leech.mouthR + r; if (dx * dx + dy * dy < rr * rr) return g; } return null; }
+  G.lib.mouthHit = mouthHit;
   function updateEnemies(dt) {
     const p = G.player, E = C.enemy, S = C.world.size;
+    G.vulnL.length = 0;
     for (const e of G.enemies) {
       if (e.dead) continue;
       if (e.flash > 0) e.flash -= dt;
@@ -1393,7 +1405,12 @@ window.CFG = {
           break;
         }
         case 'leech': {
-          e.ph += dt; if (!e.st) e.st = 'idle';
+          e.ph += dt; if (!e.st) e.st = 'idle'; e.sd ??= Math.random() * 6.28; e.vuln = false;
+          if (e.st === 'recoil' && e.miss && e.miss.hv > 0) {   // 공중에서 벌렁거리는 입: 위치를 계산해 두고 공중 무기에 맞을 수 있게
+            const el = e.miss.T - e.t;
+            if (el < e.miss.hv) { const m = Math.min(1, (el / e.miss.hv) * 3); e.mx = e.miss.x + Math.sin(G.t * 2.1 + e.sd) * 24 * m; e.my = e.miss.y + Math.cos(G.t * 1.7 + e.sd) * 18 * m; e.vuln = true; G.vulnL.push(e); }
+          }
+          if (e.st === 'heal') { e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.t = 0.4; } break; }
           if (e.st === 'idle') {
             if (e.t > 0) e.t -= dt;
             if (e.t <= 0 && dist < d.reach && !p.grab && p.crash == null) { e.st = 'windup'; e.stT = 0; e.aim = ang; G.sfx('leechWind', e.x, e.y); }
@@ -1410,7 +1427,7 @@ window.CFG = {
                 hurt(d.grabDmg, 'touch', e.x, e.y); G.sfx('leechGrab', p.x, p.y); G.shake = Math.max(G.shake, 6); G.rumble(0.6, 0.5, 220);
                 text(p.x, p.y - 34, '촉수에 잡힘! 부스터로 뿌리치기', '#ff8ad8');
                 if (!G.leechTold) { G.leechTold = true; G.say('거머리 촉수! 부스터(Shift)로 당겨 끊거나, 촉수·몸통을 쏴서 끊으세요', 3.5); }
-              } else { e.st = 'recoil'; e.t = d.missBack; e.miss = { x: e.tip.x, y: e.tip.y, T: d.missBack }; G.sfx('leechMiss', e.x, e.y); }
+              } else { e.st = 'recoil'; e.t = d.missBack; e.miss = { x: e.tip.x, y: e.tip.y, T: d.missBack, hv: d.missHover }; G.sfx('leechMiss', e.x, e.y); }
             }
           } else if (e.st === 'hold') {
             if (p.grab !== e || p.crash != null) { leechLetGo(e, false); break; }
@@ -1421,7 +1438,7 @@ window.CFG = {
             else if (e.strain > 0.2 && G.t - (e.strainT || -9) > 0.45) { e.strainT = G.t; G.sfx('leechStrain', p.x, p.y); }
           } else if (e.st === 'recoil') {
             e.t -= dt;
-            if (e.miss && e.miss.T - e.t < d.missHover && G.t - (e.smackT || -9) > 0.32) { e.smackT = G.t; G.sfx('leechSmack', e.miss.x, e.miss.y); }   // 공중에서 입을 벌렁거리는 젖은 소리
+            if (e.miss && e.miss.hv > 0 && e.miss.T - e.t < e.miss.hv && G.t - (e.smackT || -9) > 0.32) { e.smackT = G.t; G.sfx('leechSmack', e.miss.x, e.miss.y); }   // 공중에서 입을 벌렁거리는 젖은 소리
             if (e.t <= 0) { e.st = 'idle'; e.t = 0.4; e.miss = null; }
           }
           break;
@@ -1488,6 +1505,7 @@ window.CFG = {
         if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
       }
       if (b.dead) continue;
+      { const g = mouthHit(b.x, b.y, 3); if (g) { mouthBurst(g); spark(b.x, b.y, '#b6ff4a'); b.dead = true; continue; } }
       { const g = p.grab; if (g && !g.dead && g.st === 'hold') {   // 기체를 묶은 촉수: 기체 바로 앞(빨판)부터 몸통까지
         const k0 = 30 / Math.max(30, U.dist(p.x, p.y, g.x, g.y)), sx = p.x + (g.x - p.x) * k0, sy = p.y + (g.y - p.y) * k0;
         if (segDist2(sx, sy, g.x, g.y, b.x, b.y) < 9 * 9) {
@@ -1524,6 +1542,7 @@ window.CFG = {
         const so = m.mini ? 6 : 15;
         G.fx.push({ k: 'smoke', x: m.x - Math.cos(m.a) * so, y: m.y - Math.sin(m.a) * so, r: m.mini ? 2 : 6, t: 0, T: m.mini ? 0.25 : 0.8 });
       }
+      { const g = mouthHit(m.x, m.y, 6); if (g) { mouthBurst(g); boom(m.x, m.y, m.mini ? 14 : 30, m.mini ? '#9ff0ff' : '#ffe066'); m.dead = true; continue; } }
       for (const e of G.enemies) {
         if (e.dead) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
@@ -2189,6 +2208,12 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 900 + Math.random() * 500, f1: 400, dur: 0.07, vol: 0.12, att: 0.004, q: 4, buf: 'brown' });
       os({ type: 'sine', f0: 210 + Math.random() * 60, f1: 120, dur: 0.07, vol: 0.06, att: 0.004 });
     } },
+    leechBurst: { gap: 0.1, play() {   // 입이 터짐: 젖은 '퍽' + 살이 찢기는 소리 + 체액이 후두둑 쏟아짐
+      nz({ type: 'lowpass', f0: 3000, f1: 200, dur: 0.22, vol: 0.5, att: 0.002, buf: 'brown', dist: true });
+      os({ type: 'sine', f0: 140, f1: 45, dur: 0.25, vol: 0.32, att: 0.003 });
+      nz({ type: 'bandpass', f0: 1800, f1: 500, dur: 0.12, vol: 0.28, att: 0.002, q: 2.5 });
+      for (let i = 0; i < 9; i++) nz({ type: 'bandpass', f0: 600 + Math.random() * 900, f1: 300, dur: 0.05, vol: 0.09, att: 0.003, q: 5, buf: 'brown', delay: 0.12 + i * 0.07 + Math.random() * 0.05 });
+    } },
     leechLash: { gap: 0.15, play() {   // 촉수가 휙 뻗음: 젖은 채찍 바람 소리
       nz({ type: 'bandpass', f0: 500, f1: 2200, dur: 0.2, vol: 0.2, att: 0.01, q: 1.4 });
       nz({ type: 'lowpass', f0: 400, f1: 900, dur: 0.15, vol: 0.18, att: 0.01, buf: 'brown' });
@@ -2593,6 +2618,7 @@ window.CFG = {
         if (L().segDist2(x1, y1, x2, y2, e.x, e.y) < rr * rr) { L().damage(e, dmg, false, '차지 레이저'); if (Math.random() < 0.6) L().spark(e.x, e.y, '#ffd6f2'); }
       }
     }
+    for (const g of G.vulnL) if (g.vuln && !g.dead && L().segDist2(x1, y1, x2, y2, g.mx, g.my) < (w / 2 + C.enemy.leech.mouthR) ** 2) L().mouthBurst(g);
     for (const b of G.ebullets) if (!b.dead && L().segDist2(x1, y1, x2, y2, b.x, b.y) < (w / 2 + b.r) * (w / 2 + b.r)) b.dead = true;
     for (const mm of G.emissiles) if (!mm.dead && L().segDist2(x1, y1, x2, y2, mm.x, mm.y) < (w / 2 + 6) * (w / 2 + 6)) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#ff8ad8'); G.sfx('shootDown', mm.x, mm.y); }
     if (G.beamLoop) G.beamLoop(1, f.frac);
@@ -4869,6 +4895,16 @@ window.PXSTYLE = {
     if (T.st === 'strike') glow(sx + 0.5, sy + 0.5, 6, LCH.suck, 0.5);
     if (wk > 0.35 && Math.sin(now * (6 + wk * 26)) > 0) { glow(sx + 0.5, sy + 0.5, 4 + wk * 3, LCH.suck, 0.3 + 0.35 * wk); rect(sx, sy, 1, 1, '#ffffff'); }
   }
+  // 촉수 입 파열: 공중에서 녹색 피가 사방으로 쏟아져 땅에 후두둑 떨어지고, 보라·노랑 살점이 돌며 날아가 땅에 떨어짐
+  function doBurstFx(e) {
+    const B = e.burst; if (!B || e._burstDone === B.t) return; e._burstDone = B.t;
+    const H0 = 60;   // 입이 떠 있던 높이 (그림 위치는 그대로, 땅은 그만큼 아래)
+    for (let i = 0; i < 46 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(40, 200);
+      PT.push({ k: 'blood', x: B.x, y: B.y + H0, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, z: H0 + rnd(-4, 4), vz: rnd(-20, 160), t: 0, T: 4, drag: 1.1, dl: rnd(0, 0.06), sz: Math.random() < 0.45 ? 2 : 1 }); }
+    for (let i = 0; i < 14 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 190), lt = Math.random() < 0.3;
+      PT.push({ k: 'meat', x: B.x, y: B.y + H0, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, z: H0, vz: rnd(30, 170), t: 0, T: rnd(3.5, 5), drag: 0.9, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: Math.random() < 0.4 ? 3 : 2, c: lt ? ['#a07018', '#f0be36'] : ['#3c1858', '#a868d0'] }); }
+    for (let i = 0; i < 8; i++) PT.push({ k: 'spark', x: B.x, y: B.y, vx: rnd(-120, 120), vy: rnd(-120, 120), t: 0, T: 0.35, drag: 3, dl: 0, col: '#b6ff4a' });
+  }
   // 촉수의 높은 부분: 안개 위에 그려 하늘로 솟은 느낌 (밑동은 안개에 흐려지고 위쪽은 또렷)
   function leechTop() {
     for (const e of G.enemies) {
@@ -4903,13 +4939,26 @@ window.PXSTYLE = {
     } else if (e.st === 'recoil' && e.miss) {
       // 빗나감: 촉수는 공중에 머문 채 빨판 입을 벌렁거리며 두리번 (missHover) → 그다음 하늘에서 천천히 거둬들이며 끝 무렵에야 땅으로 내려앉음
       const HV = e.miss.hv ?? L.missHover, el = e.miss.T - Math.max(0, e.t);
-      if (el < HV) { const k = el / HV, sx = Math.sin(now * 2.1 + seed) * 24 * Math.min(1, k * 3), sy = Math.cos(now * 1.7 + seed) * 18 * Math.min(1, k * 3);
-        tipX = e.miss.x + sx; tipY = e.miss.y + sy; lift = 0.96 + 0.04 * Math.sin(now * 3); flap = 1; }
-      else { const k = Math.min(1, (el - HV) / (e.miss.T - HV)), q = k * k * (3 - 2 * k), ex = e.miss.x + Math.sin(now * 2.1 + seed) * 24 * (1 - q), ey = e.miss.y + Math.cos(now * 1.7 + seed) * 18 * (1 - q);
+      if (el < HV) { tipX = e.mx ?? e.miss.x; tipY = e.my ?? e.miss.y; lift = 0.96 + 0.04 * Math.sin(now * 3); flap = 1; }
+      else { const k = Math.min(1, (el - HV) / (e.miss.T - HV)), q = k * k * (3 - 2 * k), ex = HV > 0 ? (e.mx ?? e.miss.x) : e.miss.x, ey = HV > 0 ? (e.my ?? e.miss.y) : e.miss.y;
         tipX = ex + (ix - ex) * q; tipY = ey + (iy - ey) * q; lift = 1 - Math.pow(q, 3); flap = HV > 0 ? Math.max(0, 1 - k * 4) : 0; }
+    } else if (e.st === 'heal' && e.burst) {
+      const el = (0.35 + L.healT + 0.8) - Math.max(0, e.t);
+      if (el < 0.35) { const q = el / 0.35, ee = q * q; tipX = e.burst.x + (e.x - e.burst.x) * ee; tipY = e.burst.y + (e.y - e.burst.y) * ee; lift = 1 - ee; }   // 찢긴 채 쭉 빨려 들어감
+      else { const g = Math.min(1, (el - 0.35 - L.healT) / 0.8); tipX = e.x + (ix - e.x) * g; tipY = e.y + (iy - e.y) * g; }   // 다시 자라남
     } else if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; tipX = rearX + (e.tip.x - rearX) * q; tipY = rearY + (e.tip.y - rearY) * q; lift = 0.7 + 0.3 * Math.min(1, k * 1.6); }   // 천천히 출발해 휘감아 오르고 끝에 감속하며 붙음
     else if (e.st === 'hold' && p.grab === e) { tipX = p.x; tipY = p.y; lift = 1; }
     else { tipX = ix; tipY = iy; }
+    if (e.st === 'heal' && e.burst) {
+      const el = (0.35 + L.healT + 0.8) - Math.max(0, e.t);
+      if (el >= 0.35 && el < 0.35 + L.healT) {
+        const hk = (el - 0.35) / L.healT, pr = Math.round(3 - hk * 2), pulse = Math.sin(now * (3 + hk * 4)) > 0;
+        disc(x, y, pr + 1, LCH.ol); disc(x, y, pr, pulse ? '#3aa020' : '#2a7018'); if (pr > 1) rect(x, y, 1, 1, hk > 0.7 ? '#b874e0' : '#b6ff4a');   // 상처 구멍: 점점 오므라들며 보랏빛 살로 아묾
+        if (Math.random() < 0.05 * (1 - hk) && G.state === 'playing') bloodSpurt(e.x, e.y, Math.random() * 6.28, 1, 30, 3);
+        e._tent = null; doBurstFx(e); return;
+      }
+    }
+    doBurstFx(e);
     const strain = e.st === 'hold' ? Math.min(1, e.strain || 0) : 0, hit = G.t - (e.tentHitT || -9) < 0.06;
     const dxw = tipX - e.x, dyw = tipY - e.y, len = Math.hypot(dxw, dyw) || 1, px = -dyw / len, py = dxw / len;
     const bend = (wk > 0 ? 9 + 8 * (1 - wk) : flap > 0 ? 14 + 12 * flap : lift ? 14 : 12) * (1 - strain), wig = (wk > 0 ? 2 + wk * 3 : flap > 0 ? 3 + 5 * flap : lift ? 3 : 5) * (1 - strain), N = Math.max(10, Math.min(30, Math.round(len / 9)));
@@ -4925,7 +4974,7 @@ window.PXSTYLE = {
       pts.push({ x: e.x + dxw * u + px * (sw + jit), y: e.y + dyw * u + py * (sw + jit), t, z, w });
     }
     const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, LCH.strain, strain * 0.6) : wk > 0.35 ? mix(LCH.ten, LCH.wind, (wk - 0.35) * 0.7 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.4)) : LCH.ten;
-    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: now, flap, seed, cut: !!(e.st === 'recoil' && e.miss && e.miss.cut) };
+    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: now, flap, seed, cut: !!((e.st === 'recoil' && e.miss && e.miss.cut) || e.st === 'heal') };
     const H = st.shadow;
     // 땅에 드리운 촉수 그림자: 높이만큼 비스듬히 밀려나고(기체 그림자와 같은 방향·거리), 굵기는 땅 기준 그대로
     ctx.globalAlpha = 0.55;
@@ -5781,6 +5830,11 @@ window.PXSTYLE = {
         if (q.z <= 0) { if (Math.random() < 0.55) splat(q.x, q.y, q.sz + (Math.random() < 0.15 ? 1 : 0)); PT[i] = PT[PT.length - 1]; PT.pop(); }
         continue;
       }
+      if (q.k === 'meat') {   // 살점: 떨어지며 돌고, 땅에 닿으면 체액 자국을 남기고 멈춤
+        if (q.z > 0) { q.vz -= 420 * dt; q.z += q.vz * dt; q.ang += q.spin * dt; if (q.z <= 0) { q.z = 0; q.vx = q.vy = 0; splat(q.x, q.y, 2); } }
+        else { q.vx = q.vy = 0; }
+        continue;
+      }
       if (q.k === 'shard') {
         q.ang += q.spin * dt; q.spin *= Math.exp(-0.8 * dt);
         if (q.hot && q.t < q.T * 0.75 && PT.length < 1400 && (q.st -= dt) <= 0) { q.st = 0.035; PT.push({ k: 'trail', x: q.x, y: q.y, vx: 0, vy: 0, t: 0, T: 0.45, r: 1.6 + q.sz, drag: 0, dl: 0 }); }
@@ -5818,6 +5872,15 @@ window.PXSTYLE = {
         continue;
       }
       if (q.k === 'dust') continue;
+      if (q.k === 'meat') {
+        const x = X(q.x), y = Y(q.y), hz = Math.round(q.z / S), fade = k > 0.85 ? (1 - k) / 0.15 : 1, ca = Math.cos(q.ang), sa = Math.sin(q.ang);
+        ctx.globalAlpha = 0.35 * fade; rect(x, y, 2, 1, '#06140a'); ctx.globalAlpha = fade;
+        const hl = q.sz / 2;
+        for (let u = -hl; u <= hl; u += 0.5) for (let v = -0.5; v <= 0.5; v += 0.5) rect(Math.round(x + ca * u - sa * v), Math.round(y - hz + sa * u + ca * v), 1, 1, v * (ca - sa) < 0 ? q.c[1] : q.c[0]);
+        rect(Math.round(x + ca * hl), Math.round(y - hz + sa * hl), 1, 1, '#3aa020');   // 찢긴 면의 체액
+        ctx.globalAlpha = 1;
+        continue;
+      }
       if (q.k === 'blood') {   // 떠 있는 높이만큼 위로 그림 (땅의 그림자 점 + 방울)
         const x = X(q.x), y = Y(q.y), hz = Math.round(q.z / S);
         ctx.globalAlpha = 0.35; rect(x, y, 1, 1, '#06140a'); ctx.globalAlpha = 1;
