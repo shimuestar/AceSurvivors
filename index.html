@@ -283,6 +283,7 @@ window.CFG = {
     // 이동은 화면 기준 WASD (W 위, S 아래, A 왼쪽, D 오른쪽). 기수 방향과 상관없음. 가속·관성 있음
     // 방향(기수)은 마우스: 기수가 커서 쪽으로 돎 (화면 가운데에서 커서를 향하는 방향). 멈춰 있어도 돎
     speed: 250,           // 이동 최고 속도
+    fwdBonus: 0.15,       // 기수 쪽으로 움직일 때 더해지는 속도 (정면 +15%, 옆·뒤 0)
     boostMul: 1.6,        // 부스터(Shift) 속도 배율
     boostTurn: 0.7,       // 부스터 중 선회력 배율
     boostMax: 2,          // 부스터 연료: 연속으로 쓸 수 있는 시간(초)
@@ -1029,7 +1030,8 @@ window.CFG = {
       p.boostT += dt;
       if (p.boostT >= P.boostRegenDelay) p.boost = Math.min(P.boostMax, p.boost + P.boostRegen * dt);
     }
-    const top = P.speed * (p.boosting ? P.boostMul : 1);
+    const fwd = p.moving ? Math.max(0, (ix * Math.cos(p.a) + iy * Math.sin(p.a)) / (Math.hypot(ix, iy) || 1)) : 0;
+    const top = P.speed * (p.boosting ? P.boostMul : 1) * (1 + P.fwdBonus * fwd * fwd);   // 정면으로 갈수록 살짝 빠름
     // 목표 속도: 누른 방향 × 최고 속도. 아무것도 안 누르면 기수 쪽으로 아주 느리게 (idleSpeed)
     const tvx = p.moving ? ix * top : Math.cos(p.a) * P.idleSpeed;
     const tvy = p.moving ? iy * top : Math.sin(p.a) * P.idleSpeed;
