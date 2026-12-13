@@ -2032,10 +2032,11 @@ window.CFG = {
     const pairs = Math.ceil((n + 8) / 2);   // 실제 미끼 n 개 + 날개를 채우는 장식 섬광 8 개, 좌우 한 쌍씩
     let idx = 0;
     const pop = (k) => { const pp = G.player; if (!pp || G.state !== 'playing') return;
+      const mv = Math.hypot(pp.vx, pp.vy), bd = mv > 40 ? Math.atan2(-pp.vy, -pp.vx) : pp.a + Math.PI;   // 뿌리는 기준 방향
       for (const sd of [-1, 1]) {
         const deco = idx >= n; idx++;
-        const a = pp.a + Math.PI + sd * (1.05 + k * 0.1 + U.rand(-0.08, 0.08)), s = U.rand(200, 270), L = deco ? life * U.rand(0.55, 0.8) : life;   // 옆으로 튀어 나가 뒤로 휘어지며 날개 모양
-        G.flares.push({ x: pp.x - Math.cos(pp.a) * 14, y: pp.y - Math.sin(pp.a) * 14, vx: 0, vy: 0, ex: Math.cos(a) * s, ey: Math.sin(a) * s, ix: pp.vx * 0.85, iy: pp.vy * 0.85, life: L, T: L, dead: false, smokeT: 0, deco });
+        const a = bd + sd * (0.75 + k * 0.1 + U.rand(-0.08, 0.08)), s = U.rand(200, 270), L = deco ? life * U.rand(0.55, 0.8) : life;   // 옆으로 튀어 나가 뒤로 휘어지며 날개 모양
+        G.flares.push({ x: pp.x, y: pp.y, vx: 0, vy: 0, ex: Math.cos(a) * s, ey: Math.sin(a) * s, ix: pp.vx * 0.3, iy: pp.vy * 0.3, life: L, T: L, dead: false, smokeT: 0, deco });
       }
       G.sfx('flarePop', pp.x, pp.y); };
     pop(0);
