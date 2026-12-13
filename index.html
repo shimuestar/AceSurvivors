@@ -389,7 +389,7 @@ window.CFG = {
     shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
-    leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, missHover: 1.6, mouthR: 13, healT: 6, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
+    leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, missHover: 1.6, mouthR: 13, mouthHp: 36, writhe: 1.5, healT: 6, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
   },
@@ -1366,11 +1366,20 @@ window.CFG = {
   function mouthBurst(e) {
     if (!e.vuln || e.dead) return;
     const d = C.enemy.leech;
-    e.vuln = false; e.st = 'heal'; e.t = 0.35 + d.healT + 0.8; e.burst = { x: e.mx, y: e.my, t: G.t }; e.miss = null;
-    G.sfx('leechBurst', e.mx, e.my); G.shake = Math.max(G.shake, 5); G.rumble(0.4, 0.5, 140);
+    e.vuln = false; e.st = 'heal'; e.t = d.writhe + 0.5 + d.healT + 0.8; e.burst = { x: e.mx, y: e.my, t: G.t }; e.miss = null;
+    G.sfx('leechBurst', e.mx, e.my); G.sfx('leechScream', e.mx, e.my); G.shake = Math.max(G.shake, 5); G.rumble(0.4, 0.5, 140);
     text(e.mx, e.my - 26, '촉수 입 파열!', '#c6ff6a');
   }
   G.lib.mouthBurst = mouthBurst;
+  function mouthDmg(e, dmg, hx, hy) {   // 입이 맞음: 움찔하며 버팀. 맞는 동안은 공중에 더 머묾
+    if (!e.vuln || e.dead) return;
+    const d = C.enemy.leech;
+    e.mhp = (e.mhp ?? d.mouthHp) - dmg; e.tentHitT = G.t; e.flinchT = G.t; e.flinchA = Math.atan2(e.my - hy, e.mx - hx);
+    if (e.miss) { const el = e.miss.T - e.t, need = el + 0.6 - e.miss.hv; if (need > 0) { e.miss.hv += need; e.miss.T += need; e.t += need; } }
+    G.sfx('leechHurt', e.mx, e.my);
+    if (e.mhp <= 0) mouthBurst(e);
+  }
+  G.lib.mouthDmg = mouthDmg;
   function mouthHit(x, y, r) { for (const g of G.vulnL) if (g.vuln && !g.dead) { const dx = g.mx - x, dy = g.my - y, rr = C.enemy.leech.mouthR + r; if (dx * dx + dy * dy < rr * rr) return g; } return null; }
   G.lib.mouthHit = mouthHit;
   function updateEnemies(dt) {
@@ -1427,7 +1436,7 @@ window.CFG = {
                 hurt(d.grabDmg, 'touch', e.x, e.y); G.sfx('leechGrab', p.x, p.y); G.shake = Math.max(G.shake, 6); G.rumble(0.6, 0.5, 220);
                 text(p.x, p.y - 34, '촉수에 잡힘! 부스터로 뿌리치기', '#ff8ad8');
                 if (!G.leechTold) { G.leechTold = true; G.say('거머리 촉수! 부스터(Shift)로 당겨 끊거나, 촉수·몸통을 쏴서 끊으세요', 3.5); }
-              } else { e.st = 'recoil'; e.t = d.missBack; e.miss = { x: e.tip.x, y: e.tip.y, T: d.missBack, hv: d.missHover }; G.sfx('leechMiss', e.x, e.y); }
+              } else { e.st = 'recoil'; e.t = d.missBack; e.miss = { x: e.tip.x, y: e.tip.y, T: d.missBack, hv: d.missHover }; e.mhp = d.mouthHp; G.sfx('leechMiss', e.x, e.y); }
             }
           } else if (e.st === 'hold') {
             if (p.grab !== e || p.crash != null) { leechLetGo(e, false); break; }
@@ -1505,7 +1514,7 @@ window.CFG = {
         if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
       }
       if (b.dead) continue;
-      { const g = mouthHit(b.x, b.y, 3); if (g) { mouthBurst(g); spark(b.x, b.y, '#b6ff4a'); b.dead = true; continue; } }
+      { const g = mouthHit(b.x, b.y, 3); if (g) { mouthDmg(g, b.dmg, b.x - b.vx * 0.02, b.y - b.vy * 0.02); spark(b.x, b.y, '#b6ff4a'); b.dead = true; continue; } }
       { const g = p.grab; if (g && !g.dead && g.st === 'hold') {   // 기체를 묶은 촉수: 기체 바로 앞(빨판)부터 몸통까지
         const k0 = 30 / Math.max(30, U.dist(p.x, p.y, g.x, g.y)), sx = p.x + (g.x - p.x) * k0, sy = p.y + (g.y - p.y) * k0;
         if (segDist2(sx, sy, g.x, g.y, b.x, b.y) < 9 * 9) {
@@ -1542,7 +1551,7 @@ window.CFG = {
         const so = m.mini ? 6 : 15;
         G.fx.push({ k: 'smoke', x: m.x - Math.cos(m.a) * so, y: m.y - Math.sin(m.a) * so, r: m.mini ? 2 : 6, t: 0, T: m.mini ? 0.25 : 0.8 });
       }
-      { const g = mouthHit(m.x, m.y, 6); if (g) { mouthBurst(g); boom(m.x, m.y, m.mini ? 14 : 30, m.mini ? '#9ff0ff' : '#ffe066'); m.dead = true; continue; } }
+      { const g = mouthHit(m.x, m.y, 6); if (g) { mouthDmg(g, m.dmg, m.x - Math.cos(m.a) * 10, m.y - Math.sin(m.a) * 10); boom(m.x, m.y, m.mini ? 14 : 30, m.mini ? '#9ff0ff' : '#ffe066'); m.dead = true; continue; } }
       for (const e of G.enemies) {
         if (e.dead) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
@@ -2214,6 +2223,14 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 1800, f1: 500, dur: 0.12, vol: 0.28, att: 0.002, q: 2.5 });
       for (let i = 0; i < 9; i++) nz({ type: 'bandpass', f0: 600 + Math.random() * 900, f1: 300, dur: 0.05, vol: 0.09, att: 0.003, q: 5, buf: 'brown', delay: 0.12 + i * 0.07 + Math.random() * 0.05 });
     } },
+    leechHurt: { gap: 0.07, play() {   // 입이 맞음: 젖은 '찍' + 짧게 떠는 비명
+      nz({ type: 'bandpass', f0: 1400 + Math.random() * 600, f1: 600, dur: 0.06, vol: 0.16, att: 0.002, q: 3, buf: 'brown' });
+      os({ type: 'sawtooth', f0: 700 + Math.random() * 200, f1: 380, dur: 0.12, vol: 0.05, att: 0.005, delay: 0.01 });
+    } },
+    leechScream: { gap: 0.3, play() {   // 터진 뒤 몸부림: 떨리며 높낮이가 요동치는 젖은 비명이 1.4초 동안 잦아듦
+      for (let i = 0; i < 7; i++) os({ type: 'sawtooth', f0: 520 + Math.sin(i * 2.3) * 160, f1: 300 + Math.cos(i * 1.7) * 120, dur: 0.22, vol: 0.07 * (1 - i / 9), att: 0.01, delay: i * 0.19 });
+      nz({ type: 'bandpass', f0: 900, f1: 400, dur: 1.4, vol: 0.06, att: 0.05, q: 2, buf: 'brown' });
+    } },
     leechLash: { gap: 0.15, play() {   // 촉수가 휙 뻗음: 젖은 채찍 바람 소리
       nz({ type: 'bandpass', f0: 500, f1: 2200, dur: 0.2, vol: 0.2, att: 0.01, q: 1.4 });
       nz({ type: 'lowpass', f0: 400, f1: 900, dur: 0.15, vol: 0.18, att: 0.01, buf: 'brown' });
@@ -2612,13 +2629,13 @@ window.CFG = {
     if (f.tick <= 0) {
       f.tick += 0.1;
       const dmg = B.dmg * B.dps * m.beamDmg * 0.1;
+      for (const g of G.vulnL) if (g.vuln && !g.dead && L().segDist2(x1, y1, x2, y2, g.mx, g.my) < (w / 2 + C.enemy.leech.mouthR) ** 2) L().mouthDmg(g, dmg, p.x, p.y);
       for (const e of G.enemies) {
         if (e.dead || (e.ground && m.beamGround <= 0)) continue;
         const rr = w / 2 + e.r;
         if (L().segDist2(x1, y1, x2, y2, e.x, e.y) < rr * rr) { L().damage(e, dmg, false, '차지 레이저'); if (Math.random() < 0.6) L().spark(e.x, e.y, '#ffd6f2'); }
       }
     }
-    for (const g of G.vulnL) if (g.vuln && !g.dead && L().segDist2(x1, y1, x2, y2, g.mx, g.my) < (w / 2 + C.enemy.leech.mouthR) ** 2) L().mouthBurst(g);
     for (const b of G.ebullets) if (!b.dead && L().segDist2(x1, y1, x2, y2, b.x, b.y) < (w / 2 + b.r) * (w / 2 + b.r)) b.dead = true;
     for (const mm of G.emissiles) if (!mm.dead && L().segDist2(x1, y1, x2, y2, mm.x, mm.y) < (w / 2 + 6) * (w / 2 + 6)) { mm.dead = true; L().boom(mm.x, mm.y, 24, '#ff8ad8'); G.sfx('shootDown', mm.x, mm.y); }
     if (G.beamLoop) G.beamLoop(1, f.frac);
@@ -4924,7 +4941,7 @@ window.PXSTYLE = {
     disc(x - 2, y - 2, Math.max(1, br - 3), fl ? '#ffffff' : LCH.body[2]); disc(x - 3, y - 3, Math.max(1, br - 6), fl ? '#ffffff' : LCH.body[3]);
     for (let i = 0; i < 6; i++) { const a = seed + i * 1.05, rr = br - 2 - (i & 1) * 2; rect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 2, 1, fl ? '#ffffff' : LCH.spot); }   // 노란 반점
     // 촉수 끝 자리
-    let tipX, tipY, lift = 0, flap = 0;
+    let tipX, tipY, lift = 0, flap = 0, thrash = 0;
     const idleA = seed + Math.sin(now * 0.7 + seed) * 1.2 + now * 0.25, idleL = 38 + 6 * Math.sin(now * 1.7 + seed);   // 평소엔 촉수가 반쯤 들어가 있음
     const restK = e.st === 'recoil' && !e.miss ? 1 - Math.max(0, e.t) / L.cd : 1, ix = e.x + Math.cos(idleA) * idleL * (0.25 + 0.75 * restK), iy = e.y + Math.sin(idleA) * idleL * (0.25 + 0.75 * restK);
     // 예비 동작 끝 자세: 기체 쪽으로 짧게 치켜든 촉수 (뻗기의 출발점)
@@ -4939,20 +4956,28 @@ window.PXSTYLE = {
     } else if (e.st === 'recoil' && e.miss) {
       // 빗나감: 촉수는 공중에 머문 채 빨판 입을 벌렁거리며 두리번 (missHover) → 그다음 하늘에서 천천히 거둬들이며 끝 무렵에야 땅으로 내려앉음
       const HV = e.miss.hv ?? L.missHover, el = e.miss.T - Math.max(0, e.t);
-      if (el < HV) { tipX = e.mx ?? e.miss.x; tipY = e.my ?? e.miss.y; lift = 0.96 + 0.04 * Math.sin(now * 3); flap = 1; }
+      if (el < HV) { tipX = e.mx ?? e.miss.x; tipY = e.my ?? e.miss.y; lift = 0.96 + 0.04 * Math.sin(now * 3); flap = 1;
+        const fk = (G.t - (e.flinchT ?? -9)) / 0.2;   // 맞으면 움찔: 맞은 쪽 반대로 튕기고 입을 꽉 다묾
+        if (fk < 1) { const o = 14 * (1 - fk) * (1 - fk); tipX += Math.cos(e.flinchA) * o + (Math.random() - 0.5) * 3; tipY += Math.sin(e.flinchA) * o + (Math.random() - 0.5) * 3; flap = 0.1; thrash = 0.5 * (1 - fk); }
+        if (e.flinchT && e._flinchDone !== e.flinchT && G.state === 'playing') { e._flinchDone = e.flinchT; bloodSpurt(tipX, tipY, e.flinchA, 5, 110, 0.7); }
+        const dk = 1 - Math.max(0, e.mhp ?? L.mouthHp) / L.mouthHp; if (Math.random() < dk * 0.25 && G.state === 'playing') bloodSpurt(tipX, tipY, Math.random() * 6.28, 1, 30, 3); }   // 다칠수록 피가 뚝뚝
       else { const k = Math.min(1, (el - HV) / (e.miss.T - HV)), q = k * k * (3 - 2 * k), ex = HV > 0 ? (e.mx ?? e.miss.x) : e.miss.x, ey = HV > 0 ? (e.my ?? e.miss.y) : e.miss.y;
         tipX = ex + (ix - ex) * q; tipY = ey + (iy - ey) * q; lift = 1 - Math.pow(q, 3); flap = HV > 0 ? Math.max(0, 1 - k * 4) : 0; }
     } else if (e.st === 'heal' && e.burst) {
-      const el = (0.35 + L.healT + 0.8) - Math.max(0, e.t);
-      if (el < 0.35) { const q = el / 0.35, ee = q * q; tipX = e.burst.x + (e.x - e.burst.x) * ee; tipY = e.burst.y + (e.y - e.burst.y) * ee; lift = 1 - ee; }   // 찢긴 채 쭉 빨려 들어감
-      else { const g = Math.min(1, (el - 0.35 - L.healT) / 0.8); tipX = e.x + (ix - e.x) * g; tipY = e.y + (iy - e.y) * g; }   // 다시 자라남
+      const W = L.writhe, el = (W + 0.5 + L.healT + 0.8) - Math.max(0, e.t);
+      if (el < W) {   // 터진 뒤 아파서 공중에서 몸부림: 찢긴 끝에서 피를 뿜으며 마구 휘청 (점점 기운이 빠짐)
+        const k = el / W, a = 1 - k * 0.6;
+        tipX = e.burst.x + (Math.sin(now * 13 + seed) * 20 + Math.sin(now * 23) * 9) * a; tipY = e.burst.y + (Math.cos(now * 11 + seed) * 16 + Math.cos(now * 19) * 8) * a; lift = 0.95 - 0.15 * k; thrash = a;
+        if (G.state === 'playing' && Math.random() < 0.7 * a) bloodSpurt(tipX, tipY, Math.random() * 6.28, 2, 90, 3.2);
+      } else if (el < W + 0.5) { const q = (el - W) / 0.5, ee = q * q; const bx = e.burst.x, by = e.burst.y; tipX = bx + (e.x - bx) * ee; tipY = by + (e.y - by) * ee; lift = 0.8 * (1 - ee); }   // 기운 빠져 빨려 들어감
+      else { const g = Math.min(1, (el - W - 0.5 - L.healT) / 0.8); tipX = e.x + (ix - e.x) * g; tipY = e.y + (iy - e.y) * g; }   // 다시 자라남
     } else if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; tipX = rearX + (e.tip.x - rearX) * q; tipY = rearY + (e.tip.y - rearY) * q; lift = 0.7 + 0.3 * Math.min(1, k * 1.6); }   // 천천히 출발해 휘감아 오르고 끝에 감속하며 붙음
     else if (e.st === 'hold' && p.grab === e) { tipX = p.x; tipY = p.y; lift = 1; }
     else { tipX = ix; tipY = iy; }
     if (e.st === 'heal' && e.burst) {
-      const el = (0.35 + L.healT + 0.8) - Math.max(0, e.t);
-      if (el >= 0.35 && el < 0.35 + L.healT) {
-        const hk = (el - 0.35) / L.healT, pr = Math.round(3 - hk * 2), pulse = Math.sin(now * (3 + hk * 4)) > 0;
+      const W0 = L.writhe + 0.5, el = (W0 + L.healT + 0.8) - Math.max(0, e.t);
+      if (el >= W0 && el < W0 + L.healT) {
+        const hk = (el - W0) / L.healT, pr = Math.round(3 - hk * 2), pulse = Math.sin(now * (3 + hk * 4)) > 0;
         disc(x, y, pr + 1, LCH.ol); disc(x, y, pr, pulse ? '#3aa020' : '#2a7018'); if (pr > 1) rect(x, y, 1, 1, hk > 0.7 ? '#b874e0' : '#b6ff4a');   // 상처 구멍: 점점 오므라들며 보랏빛 살로 아묾
         if (Math.random() < 0.05 * (1 - hk) && G.state === 'playing') bloodSpurt(e.x, e.y, Math.random() * 6.28, 1, 30, 3);
         e._tent = null; doBurstFx(e); return;
@@ -4961,14 +4986,14 @@ window.PXSTYLE = {
     doBurstFx(e);
     const strain = e.st === 'hold' ? Math.min(1, e.strain || 0) : 0, hit = G.t - (e.tentHitT || -9) < 0.06;
     const dxw = tipX - e.x, dyw = tipY - e.y, len = Math.hypot(dxw, dyw) || 1, px = -dyw / len, py = dxw / len;
-    const bend = (wk > 0 ? 9 + 8 * (1 - wk) : flap > 0 ? 14 + 12 * flap : lift ? 14 : 12) * (1 - strain), wig = (wk > 0 ? 2 + wk * 3 : flap > 0 ? 3 + 5 * flap : lift ? 3 : 5) * (1 - strain), N = Math.max(10, Math.min(30, Math.round(len / 9)));
+    const bend = (thrash > 0 ? 18 + 18 * thrash : wk > 0 ? 9 + 8 * (1 - wk) : flap > 0 ? 14 + 12 * flap : lift ? 14 : 12) * (1 - strain), wig = (thrash > 0 ? 4 + 9 * thrash : wk > 0 ? 2 + wk * 3 : flap > 0 ? 3 + 5 * flap : lift ? 3 : 5) * (1 - strain), N = Math.max(10, Math.min(30, Math.round(len / 9)));
     // 촉수는 땅(z=0)에서 솟아 공중의 기체(z=1)까지 이어지는 3D 곡선: 밑동은 거의 수직으로 솟고(땅 위 위치는 천천히 나아가고 높이는 빨리 오름)
     // 위로 갈수록 카메라에 가까워 굵어지며, 그림자는 높이만큼 비스듬히 밀려나 촉수와 갈라짐 → 땅과 하늘 사이의 깊이
     const bul = (e.st === 'hold' || e.st === 'strike') ? (now * 1.4 + seed) % 1.3 : -9;   // 꿀렁이며 위로 밀려 올라가는 혹 (꿈틀 운동)
     const pts = [];
     for (let i = 0; i <= N; i++) {
       const t = i / N, u = Math.pow(t, 1 + 0.9 * lift), z = lift * (1 - Math.pow(1 - t, 2.4));
-      const sw = Math.sin(t * Math.PI) * bend * Math.sin(seed + now * 0.9) + Math.sin(t * Math.PI * 3 - now * 6 + seed) * wig * Math.sin(t * Math.PI);
+      const sw = Math.sin(t * Math.PI) * bend * Math.sin(seed + now * (0.9 + thrash * 9)) + Math.sin(t * Math.PI * 3 - now * (6 + thrash * 12) + seed) * wig * Math.sin(t * Math.PI);
       const jit = strain > 0.3 ? (Math.random() - 0.5) * strain * 3 : 0;
       const w = (2.6 - 0.9 * t) * (1 + 1.7 * z) * (1 - 0.3 * strain) + 1.6 * Math.exp(-((t - bul) * (t - bul)) / 0.004);
       pts.push({ x: e.x + dxw * u + px * (sw + jit), y: e.y + dyw * u + py * (sw + jit), t, z, w });
