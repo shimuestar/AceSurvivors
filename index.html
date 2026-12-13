@@ -1358,7 +1358,8 @@ window.CFG = {
     const p = G.player;
     if (p.grab === e) p.grab = null;
     if (e.st === 'hold' && snap) { G.sfx('leechSnap', p.x, p.y); G.shake = Math.max(G.shake, 5); G.rumble(0.5, 0.6, 160); e.snapT = G.t; e.snapX = p.x; e.snapY = p.y; }
-    e.st = 'recoil'; e.t = C.enemy.leech.cd; e.miss = null;
+    const was = e.st === 'hold';
+    e.st = 'recoil'; e.t = C.enemy.leech.cd + 0.3; e.miss = was ? { x: p.x, y: p.y, T: e.t, hv: 0, cut: !!snap } : null;
   }
   G.lib.leechLetGo = leechLetGo;
   function updateEnemies(dt) {
@@ -4843,6 +4844,13 @@ window.PXSTYLE = {
   }
   function tentSucker(T) {
     const sx = X(T.tipX), sy = Y(T.tipY), wk = T.wk;
+    if (T.cut) {   // 끊긴 끝: 찢긴 살과 녹색 체액이 뚝뚝
+      const r = Math.round(1.5 + T.lift * 2);
+      disc(sx, sy, r + 1, LCH.ol); disc(sx, sy, r, '#7a2a4a'); disc(sx, sy, Math.max(1, r - 1), '#3aa020'); rect(sx, sy, 1, 1, '#b6ff4a');
+      for (let k = 0; k < 4; k++) { const a = k * 1.57 + T.seed; rect(Math.round(sx + Math.cos(a) * (r + 1)), Math.round(sy + Math.sin(a) * (r + 1)), 1, 1, LCH.ten); }
+      if (Math.random() < 0.12 && G.state === 'playing') bloodSpurt(T.tipX, T.tipY, Math.random() * 6.28, 1, 25, 2.5);
+      return;
+    }
     // 입 벌림: 빗나간 뒤엔 불규칙하게 벌렁 (쩍 벌어졌다 오므라듦)
     const op = T.flap > 0 ? T.flap * Math.max(0, Math.sin(now * 9.5 + T.seed) * 0.6 + Math.sin(now * 23 + T.seed * 2) * 0.4) : 0;
     const sr = Math.round(2 + T.lift * 3 + op * 2.5);
@@ -4894,11 +4902,11 @@ window.PXSTYLE = {
         tipX = e.x + Math.cos(a) * l + tr; tipY = e.y + Math.sin(a) * l + tr; lift = 0.15 + 0.55 * ee; }
     } else if (e.st === 'recoil' && e.miss) {
       // 빗나감: 촉수는 공중에 머문 채 빨판 입을 벌렁거리며 두리번 (missHover) → 그다음 하늘에서 천천히 거둬들이며 끝 무렵에야 땅으로 내려앉음
-      const HV = L.missHover, el = e.miss.T - Math.max(0, e.t);
+      const HV = e.miss.hv ?? L.missHover, el = e.miss.T - Math.max(0, e.t);
       if (el < HV) { const k = el / HV, sx = Math.sin(now * 2.1 + seed) * 24 * Math.min(1, k * 3), sy = Math.cos(now * 1.7 + seed) * 18 * Math.min(1, k * 3);
         tipX = e.miss.x + sx; tipY = e.miss.y + sy; lift = 0.96 + 0.04 * Math.sin(now * 3); flap = 1; }
       else { const k = Math.min(1, (el - HV) / (e.miss.T - HV)), q = k * k * (3 - 2 * k), ex = e.miss.x + Math.sin(now * 2.1 + seed) * 24 * (1 - q), ey = e.miss.y + Math.cos(now * 1.7 + seed) * 18 * (1 - q);
-        tipX = ex + (ix - ex) * q; tipY = ey + (iy - ey) * q; lift = 1 - Math.pow(q, 3); flap = Math.max(0, 1 - k * 4); }
+        tipX = ex + (ix - ex) * q; tipY = ey + (iy - ey) * q; lift = 1 - Math.pow(q, 3); flap = HV > 0 ? Math.max(0, 1 - k * 4) : 0; }
     } else if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; tipX = rearX + (e.tip.x - rearX) * q; tipY = rearY + (e.tip.y - rearY) * q; lift = 0.7 + 0.3 * Math.min(1, k * 1.6); }   // 천천히 출발해 휘감아 오르고 끝에 감속하며 붙음
     else if (e.st === 'hold' && p.grab === e) { tipX = p.x; tipY = p.y; lift = 1; }
     else { tipX = ix; tipY = iy; }
@@ -4917,7 +4925,7 @@ window.PXSTYLE = {
       pts.push({ x: e.x + dxw * u + px * (sw + jit), y: e.y + dyw * u + py * (sw + jit), t, z, w });
     }
     const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, LCH.strain, strain * 0.6) : wk > 0.35 ? mix(LCH.ten, LCH.wind, (wk - 0.35) * 0.7 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.4)) : LCH.ten;
-    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: now, flap, seed };
+    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: now, flap, seed, cut: !!(e.st === 'recoil' && e.miss && e.miss.cut) };
     const H = st.shadow;
     // 땅에 드리운 촉수 그림자: 높이만큼 비스듬히 밀려나고(기체 그림자와 같은 방향·거리), 굵기는 땅 기준 그대로
     ctx.globalAlpha = 0.55;
