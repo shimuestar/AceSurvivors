@@ -295,7 +295,7 @@ window.CFG = {
   // blinkTime: 추적이 끝나기 이 시간(초) 전부터 깜빡임
   // shootR: 기관포 탄이 이 거리 안을 지나가면 미사일이 터짐
   // 추적 거리 = speed × life (340 × 4.8 = 약 1630)
-  emissile: { speed: 340, turn: 2.1, life: 4.8, dmg: 22, evadeR: 45, fallTime: 0.35, blinkTime: 1, shootR: 12, diveR: 50 },   // diveR: 급강하 미사일 폭발 반경
+  emissile: { speed: 340, turn: 2.1, life: 4.8, dmg: 22, evadeR: 45, fallTime: 0.35, blinkTime: 1, shootR: 12 },
 
   // 주변에서 계속 몰려오는 공중 적
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
@@ -1066,7 +1066,6 @@ window.CFG = {
     const m = Object.assign({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false, kind: 'std', wt: 0 }, o || null);
     if (m.kind === 'viper') { if (m.off == null) m.off = U.rand(1.22, 5.06); m.ph = U.rand(TAU); }   // off: 기수 기준 들어올 방향(정면 ±70° 제외)
     else m.off = null;
-    if (m.kind === 'dive') { m.h = 0; m.st = 'climb'; m.stT = 0.75; m.life = 9; if (!(o && o.dmg)) m.dmg = 26; }
     G.emissiles.push(m);
   }
 
@@ -1130,7 +1129,6 @@ window.CFG = {
         const a = arc >= TAU - 0.01 ? a0 + (i * TAU) / n : a0 + (n > 1 ? (i / (n - 1) - 0.5) * arc : 0);
         emissile(mx(a), my(a), a, kind === 'viper' ? { kind, speed: 300, turn: 1.9, life: 4.6, dmg: 14, off: 1.22 + ((i + 0.5) / n) * 3.84 } : { kind: 'std' }); });   // 일제 사격은 옆·뒤로 고르게 나눠 협공
       G.shake = Math.max(G.shake, 4); };
-    const diveRain = (n, gap) => { for (let i = 0; i < n; i++) G.after(i * gap, () => { if (e.dead) return; const a = U.rand(TAU); emissile(mx(a), my(a), a, { kind: 'dive', dmg: 18 }); }); };   // 급강하 미사일 비
     const summon = (n) => { for (let i = 0; i < n; i++) mk('swarm', e.x + U.rand(-50, 50), e.y + U.rand(-50, 50)); };
     const flower = () => {   // 꽃잎: 느린 고리 여러 겹을 꽃잎 모양으로 + 가운데 빠른 조준 연사
       for (let w = 0; w < 3; w++) G.after(w * 0.4, () => { if (e.dead) return; const n = 40;
@@ -1138,9 +1136,9 @@ window.CFG = {
       for (let k = 0; k < 10; k++) G.after(0.3 + k * 0.09, () => { if (e.dead) return; const a = aim(); ebullet(mx(a), my(a), a + U.rand(-0.05, 0.05), 260, 10, 5); }); };
     const P = {
       1: [() => ring(20, 2, 0.55, d.ringSpeed), () => fan(7, 3, 0.35, 0.13, d.fanSpeed), () => summon(4), () => salvo(3, 1.2, 0.4, 'std')],
-      2: [() => ring(40, 4, 0.4, d.ringSpeed, true), () => spiral(4, 2.4, 0.08, 0.16, 150), () => salvo(10, 2.8, 0.07, 'viper'), () => { diveRain(4, 0.3); fan(9, 3, 0.4, 0.12, d.fanSpeed); },
+      2: [() => ring(40, 4, 0.4, d.ringSpeed, true), () => spiral(4, 2.4, 0.08, 0.16, 150), () => salvo(10, 2.8, 0.07, 'viper'),
           () => fan(13, 5, 0.28, 0.1, d.fanSpeed * 1.1), () => { summon(6); ring(28, 2, 0.5, 120); }],
-      3: [() => { spiral(6, 2.6, 0.075, 0.14, 160); fan(9, 4, 0.55, 0.12, 200); }, () => { salvo(14, TAU, 0.05, 'viper'); G.after(0.9, () => ring(36, 2, 0.4, 120)); }, () => { diveRain(7, 0.22); spiral(4, 2, 0.09, 0.18, 150); },
+      3: [() => { spiral(6, 2.6, 0.075, 0.14, 160); fan(9, 4, 0.55, 0.12, 200); }, () => { salvo(14, TAU, 0.05, 'viper'); G.after(0.9, () => ring(36, 2, 0.4, 120)); },
           () => flower(), () => ring(48, 5, 0.32, d.ringSpeed * 1.15, true), () => { summon(8); salvo(6, 1.6, 0.1, 'std'); fan(15, 4, 0.3, 0.09, 190); }]
     }[ph];
     e.k = ((e.k || 0) % P.length); P[e.k](); e.k++;
@@ -1190,7 +1188,7 @@ window.CFG = {
         }
         case 'sam': {
           e.t -= dt;
-          if (e.t <= 0 && dist < d.range) { const r = Math.random(); emissile(e.x, e.y, ang, { kind: r < 0.5 ? 'std' : r < 0.8 ? 'viper' : 'dive' }); e.t = d.cd; }
+          if (e.t <= 0 && dist < d.range) { const r = Math.random(); emissile(e.x, e.y, ang, { kind: r < 0.6 ? 'std' : 'viper' }); e.t = d.cd; }
           break;
         }
         case 'hive': {
@@ -1232,7 +1230,7 @@ window.CFG = {
       if (b.dead) continue;
       // 적 유도 미사일도 탄에 맞으면 터짐. 탄이 빨라 한 프레임에 지나쳐 버리지 않게 이동한 선분 전체로 판정
       for (const m of G.emissiles) {
-        if (m.dead || (m.kind === 'dive' && (m.h || 0) > 0.35)) continue;
+        if (m.dead) continue;
         if (segDist2(ox, oy, b.x, b.y, m.x, m.y) < C.emissile.shootR * C.emissile.shootR) {
           m.dead = true; b.dead = true;
           boom(m.x, m.y, 30, '#ffb36b'); spark(m.x, m.y, '#fff'); G.sfx('shootDown', m.x, m.y);
@@ -1281,35 +1279,12 @@ window.CFG = {
       if (!b.grazed && d2 < C.emp.grazeR * C.emp.grazeR) { b.grazed = true; G.grazeGain(C.emp.graze, b.x, b.y); }
     }
 
-    // 급강하 미사일: climb(0.75초 솟아오름) → high(구름 위, 조준점이 기체를 따라다님) → dive(0.6초, 조준점에 고정되어 수직 낙하)
-    function updateDive(m, dt) {
-      m.stT -= dt;
-      if (m.st === 'climb') {
-        m.h = Math.min(1, m.h + dt / 0.75);
-        m.x += Math.cos(m.a) * m.speed * 0.55 * dt; m.y += Math.sin(m.a) * m.speed * 0.55 * dt;
-        if (m.stT <= 0) { m.st = 'high'; m.stT = U.rand(0.9, 1.3); m.tx = p.x; m.ty = p.y; }
-      } else if (m.st === 'high') {
-        const k = Math.min(1, 2.4 * dt);
-        m.x += (p.x - m.x) * k; m.y += (p.y - m.y) * k;
-        m.tx += (p.x + p.vx * 0.3 - m.tx) * Math.min(1, 5 * dt); m.ty += (p.y + p.vy * 0.3 - m.ty) * Math.min(1, 5 * dt);
-        if (m.stT <= 0) { m.st = 'dive'; m.stT = m.T0 = 0.6; m.sx = m.x; m.sy = m.y; m.tx = p.x + p.vx * 0.35; m.ty = p.y + p.vy * 0.35; G.sfx('diveWarn', m.tx, m.ty); }
-      } else {
-        const k = 1 - Math.max(0, m.stT) / m.T0, e = k * k;
-        m.x = m.sx + (m.tx - m.sx) * e; m.y = m.sy + (m.ty - m.sy) * e; m.h = 1 - e;
-        if (m.stT <= 0) {
-          m.dead = true;
-          G.fx.push({ k: 'boom', x: m.tx, y: m.ty, r: 52, t: 0, T: 0.35, col: '#ffb04a', grnd: true }); G.sfx('boomGround', m.tx, m.ty); G.shake = Math.max(G.shake, 7);
-          if (U.dist(p.x, p.y, m.tx, m.ty) < C.emissile.diveR) { if (p.rollT > 0) perfect(); else hurt(m.dmg, 'missile', m.tx, m.ty); }
-        }
-      }
-    }
     // 추적을 잃은 유도탄: 옆으로 빗나가 잠시 뒤 혼자 터집니다 (회피 성공과 추적 시간 종료가 같은 연출)
     const loseLock = (m) => {
       m.homing = false; m.life = C.emissile.fallTime;
       m.a += (Math.random() < 0.5 ? -1 : 1) * U.rand(0.6, 1.0);
     };
     for (const m of G.emissiles) {
-      if (m.kind === 'dive' && m.homing && !m.decoy) { updateDive(m, dt); continue; }
       m.life -= dt;
       if (m.life <= 0) {
         if (m.homing) loseLock(m);
@@ -1762,11 +1737,6 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 5200, f1: 3000, dur: 0.9, vol: 0.1, att: 0.05, q: 1.5 });
       crackle(14, 0.05, 0.9, 0.05);
     } },
-    diveWarn: { gap: 0.08, play() {
-      os({ type: 'sine', f0: 2400, f1: 620, dur: 0.6, vol: 0.13, att: 0.02 });
-      os({ type: 'triangle', f0: 1200, f1: 310, dur: 0.6, vol: 0.06, att: 0.02 });
-      nz({ type: 'bandpass', f0: 2600, f1: 700, dur: 0.6, vol: 0.06, att: 0.05, q: 3 });
-    } },
     flarePop: { gap: 0.03, play() {   // 투하기에서 한 쌍씩 튀어 나가는 퐁
       os({ type: 'sine', f0: 210, f1: 70, dur: 0.09, vol: 0.4, att: 0.002 });
       nz({ type: 'highpass', f0: 5000, f1: 2500, dur: 0.03, vol: 0.14, att: 0.001 });
@@ -2072,7 +2042,7 @@ window.CFG = {
     if (any) {
       const R2 = C.flare.lureR * C.flare.lureR;
       for (const mm of G.emissiles) {
-        if (mm.dead || !mm.homing || mm.decoy || mm.kind === 'dive') continue;
+        if (mm.dead || !mm.homing || mm.decoy) continue;
         const dx = mm.x - p.x, dy = mm.y - p.y;
         if (dx * dx + dy * dy > R2) continue;
         let best = null, bd = Infinity;
@@ -3146,17 +3116,6 @@ window.PXSTYLE = {
     paint(g, 3, 0.5, '#ffffff');
     return g;
   }
-  // 급강하 미사일: 뭉툭하고 굵은 몸통(짙은 보라), 주황 탄두, 넓은 날개 4장
-  function diveGrid() {
-    const g = grid(13, 17), B = ['#1a0b2a', '#3d1d5e', '#6a3a9a', '#a87ad6', '#d6b8f4'], N = ['#5a1a04', '#c24a0a', '#ff8a2a', '#ffd08a'];
-    polyM(g, [[4.4, 10], [0, 14.4], [0.4, 16.2], [4.6, 14]], B[1]);
-    polyM(g, [[4.6, 5.5], [2.2, 8], [4.6, 8.4]], B[2]);
-    poly(g, [[6.5, 0.4], [8.6, 3], [8.8, 14], [6.5, 16], [4.2, 14], [4.4, 3]], cyl(B, 6.5, 2.4));
-    poly(g, [[6.5, 0.4], [8.3, 2.6], [8.4, 4.6], [4.6, 4.6], [4.7, 2.6]], cyl(N, 6.5, 2));
-    seg(g, 4.4, 10.5, 8.6, 10.5, onto(g, '#ffb04a'));
-    paint(g, 6, 1.2, '#fff6d8');
-    return g;
-  }
   function droneGrid() {
     const g = grid(9, 9), P = ST.pal;
     ell(g, 4.5, 4.5, 3.6, 3.6, sphere([P.l, P.k, P.j, P.i], 4.5, 4.5, 3.6));
@@ -3267,7 +3226,6 @@ window.PXSTYLE = {
     sp.emissileDead = toCanvas(emissileGrid(st.emslDead));
     sp.emslViper = toCanvas(viperGrid(['#1d3a08', '#4f8a12', '#a6e22a', '#e8ff9a']));
     sp.emslViperBlink = toCanvas(viperGrid(['#5a5a10', '#b0b020', '#ffff6a', '#ffffd0']));
-    sp.emslDive = toCanvas(diveGrid());
     sp.gem = finish(toCanvas(fromRows(DATA.hi.gem, P)), { outline: '#0b2a36', light: 0.15 });
     const rH = Math.round(C.enemy.hive.r / S), rB = Math.round(C.enemy.boss.r / S), rT = C.enemy.turret.r / S, rS = C.enemy.sam.r / S;
     sp.rB = rB;
@@ -4496,37 +4454,6 @@ window.PXSTYLE = {
   }
   function shots() {
     const p = G.player, M = C.emissile;
-    // 급강하 미사일: 높을수록 크게(카메라에 가까움), 솟아오를 땐 흐려져 사라지고, 떨어질 땐 크게 나타나 작아지며 조준점에 꽂힘
-    const blitS = (cv, x, y, sc, a) => { const w = Math.round(cv.width * sc), h = Math.round(cv.height * sc); ctx.globalAlpha = a; ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h); ctx.globalAlpha = 1; };
-    const drawDive = (m) => {
-      const h = m.h || 0, cv = rot(sp.emslDive, m.a + Math.PI / 2, ROT), sc = 1 + 0.9 * h;
-      if (m.st !== 'climb') {   // 땅의 조준점: 붉은 고리 + 십자. 높이 있을 땐 천천히 맥박, 떨어질 땐 좁혀지며 빠르게 깜빡임
-        const tx = fX(m.tx), ty = fY(m.ty), dive = m.st === 'dive', k = dive ? 1 - Math.max(0, m.stT) / m.T0 : 0;
-        const R = (C.emissile.diveR / S) * (dive ? 1.15 - 0.45 * k : 1.15 + 0.08 * Math.sin(now * 6));
-        const on = !dive || Math.floor(now * (10 + 20 * k)) % 2 === 0;
-        ctx.globalAlpha = dive ? 0.18 + 0.25 * k : 0.1; disc(Math.round(tx), Math.round(ty), Math.round(R), '#ff2a3a'); ctx.globalAlpha = 1;
-        if (on) {
-          glowRing(tx, ty, R, 0.8, '#ff3a4a', 0.85);
-          const c = Math.round(R * 0.45), ix = Math.round(tx), iy = Math.round(ty);
-          line(ix - c, iy, ix - 2, iy, '#ff5a5a', 1); line(ix + 2, iy, ix + c, iy, '#ff5a5a', 1);
-          line(ix, iy - c, ix, iy - 2, '#ff5a5a', 1); line(ix, iy + 2, ix, iy + c, '#ff5a5a', 1);
-        }
-      }
-      if (!vis(m.x, m.y, 60)) return;
-      const x = X(m.x), y = Y(m.y);
-      if (m.st === 'climb') {   // 솟아오름: 그림자가 멀어지고, 미사일은 커지며 흐려짐. 주황 분사 + 굵은 연기
-        shadow(cv, x + Math.round(h * 10), y + Math.round(h * 12), 0.6 * (1 - h));
-        const a = h < 0.55 ? 1 : 1 - (h - 0.55) / 0.45;
-        glow(x + 0.5, y + 0.5, 6 + 4 * h, '#ff8a2a', 0.8 * a);
-        blitS(cv, x, y, sc, a);
-        if (G.state === 'playing' && Math.random() < 0.7) PT.push({ k: 'smoke', x: m.x + rnd(-3, 3), y: m.y + rnd(-3, 3), vx: rnd(-8, 8), vy: rnd(-8, 8), t: 0, T: rnd(0.6, 1.0), r: rnd(2.5, 4), drag: 2, dl: 0 });
-      } else if (m.st === 'dive') {   // 낙하: 위에서 크게 나타나 작아지며 떨어짐, 둘레에 바람 가르는 빛
-        const k = 1 - Math.max(0, m.stT) / m.T0;
-        shadow(cv, x + Math.round(h * 6), y + Math.round(h * 7), 0.25 + 0.4 * k);
-        glow(x + 0.5, y + 0.5, 8 + 6 * h, '#ff6a2a', 0.5 + 0.4 * k);
-        blitS(cv, x, y, sc, Math.min(1, k * 3));
-      }
-    };
     for (const b of G.bombs) {
       if (b.t < 0 || !vis(b.tx, b.ty, 150)) continue;
       const k = b.t / b.T, tx = X(b.tx), ty = Y(b.ty), col = st.friend || '#ffa050';
@@ -4571,7 +4498,6 @@ window.PXSTYLE = {
       blit(cv, x, y);
     }
     for (const m of G.emissiles) {
-      if (m.kind === 'dive' && m.homing && !m.dead) { drawDive(m); continue; }
       if (!vis(m.x, m.y, 40)) continue;
       const x = X(m.x), y = Y(m.y), vp = m.kind === 'viper';
       let base = vp ? sp.emslViper : sp.emissile, blink = false;
