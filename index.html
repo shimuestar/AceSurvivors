@@ -1659,10 +1659,11 @@ window.CFG = {
     explode: { gap: 0.04, play() { blast(1.1); } },
     laser: { gap: 0.1, play() {
       nz({ type: 'highpass', f0: 7000, f1: 4000, dur: 0.04, vol: 0.2, att: 0.001 });
-      os({ type: 'sawtooth', f0: 540, f1: 360, dur: 0.34, vol: 0.1, att: 0.006, rv: 0.25 });
-      os({ type: 'square', f0: 1080, f1: 760, dur: 0.3, vol: 0.04, att: 0.006 });
-      nz({ type: 'bandpass', f0: 3800, f1: 2200, dur: 0.36, vol: 0.22, att: 0.01, q: 2.5 });
-      nz({ type: 'lowpass', f0: 1500, f1: 200, dur: 0.45, vol: 0.3, att: 0.01, delay: 0.03, dist: true, rv: 0.3 });
+      os({ type: 'sine', f0: 5200, f1: 1600, dur: 0.16, vol: 0.12, att: 0.002, rv: 0.2 });
+      os({ type: 'sawtooth', f0: 2400, f1: 900, dur: 0.22, vol: 0.07, att: 0.002, rv: 0.2 });
+      os({ type: 'square', f0: 1320, f1: 1180, dur: 0.3, vol: 0.035, att: 0.004 });
+      nz({ type: 'bandpass', f0: 6500, f1: 3500, dur: 0.3, vol: 0.2, att: 0.003, q: 4 });
+      nz({ type: 'lowpass', f0: 1800, f1: 300, dur: 0.25, vol: 0.14, att: 0.005, delay: 0.03, dist: true });
     } },
     // 맞힘·격파
     mslHit: { gap: 0.04, play() { blast(0.85); } },
@@ -2805,10 +2806,10 @@ window.PXSTYLE = {
   const SHIP_DIRS = 64, ROLL_STEPS = 24;
   // 등에 얹는 자동 포탑 (따로 돎)
   function miniTurretGrid() {
-    const g = grid(7, 11), LT = ['#4a5866', '#7c8ea2', '#aebdcc', '#dfe8f0', '#ffffff'];   // 밝은 은색: 어두운 기체 위에서 눈에 띄게
-    poly(g, [[2.6, 0.5], [4.4, 0.5], [4.4, 5.5], [2.6, 5.5]], cyl(LT, 3.5, 1.2));
+    const g = grid(7, 11), BR = ['#262e38', '#4c5a66', '#7f909c', '#b8c6d0'], DM = ['#4a1c06', '#93400e', '#e0701f', '#ffac4e', '#ffe0a0'];   // 강철 포신 + 주황 돔
+    poly(g, [[2.6, 0.5], [4.4, 0.5], [4.4, 5.5], [2.6, 5.5]], cyl(BR, 3.5, 1.2));
     paint(g, 3, 0.5, '#7ff4ff');
-    ell(g, 3.5, 5.5, 2.4, 2.4, sphere(LT, 3.5, 5.5, 2.4));
+    ell(g, 3.5, 5.5, 2.4, 2.4, sphere(DM, 3.5, 5.5, 2.4));
     paint(g, 3, 6, '#3fe0ff');
     return g;
   }
@@ -4337,7 +4338,7 @@ window.PXSTYLE = {
     if (hk.tint) { ctx.globalAlpha = hk.ta; blit(tint(cv, hk.tint), x, y); ctx.globalAlpha = 1; }   // 맞은 순간: 붉은·흰 번쩍임을 반투명으로 덮음
     if (hk.glow > 0) glow(x + 0.5 - Math.cos(hk.a) * 4, y + 0.5 - Math.sin(hk.a) * 4, 10 + 8 * hk.glow, '#ff8a3c', 0.6 * hk.glow);
     // 등의 자동 포탑: 가까운 공중 적을 향해 따로 돎
-    if (m.turret > 0 && f === 1) {
+    if (m.turret > 0 && cphi > 0.35) {
       let ta = p.a, best = C.parts.turret.range * C.parts.turret.range;
       for (const e of G.enemies) {
         if (e.ground || e.dead) continue;
@@ -4669,8 +4670,8 @@ window.PXSTYLE = {
           SCORCH.push({ x: f.x2, y: f.y2, r: 7, t0: now, seed: Math.random() * 1000 });
         }
         const w = (1 - k * 0.7) * (0.8 + Math.random() * 0.4);
-        glowLine(sx, sy, x2, y2, 3.2 * w, col, 0.55 * (1 - k));
-        glowLine(sx, sy, x2, y2, 1.2 * w, '#ffffff', 0.9 * (1 - k));
+        glowLine(sx, sy, x2, y2, 2.2 * w, col, 0.5 * (1 - k));
+        glowLine(sx, sy, x2, y2, 0.7 * w, '#ffffff', 1 - k);
         if (k < 0.75) { ctx.globalAlpha = 1 - k; line(Math.round(sx), Math.round(sy), Math.round(x2), Math.round(y2), '#e8fff2', 1); ctx.globalAlpha = 1; }
         glow(sx, sy, 4 * w, col, 0.8 * (1 - k));                       // 배의 발사구
         glow(x2, y2, 7 * w, col, 0.9 * (1 - k)); glow(x2, y2, 3.5, '#ffffff', 1 - k);   // 맞은 자리
