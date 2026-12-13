@@ -3210,6 +3210,29 @@ window.PXSTYLE = {
   }
 
   // ---------------------------------------------------------------- 파츠 조립: 외계 지상 적 (받침 + 따로 도는 포탑)
+  // 지상 포대·지대공 아래 살덩이 받침: 녹색 숲·모래와 대비되는 분홍빛 살, 울퉁불퉁한 가장자리, 굵은 핏줄, 고름 점. 숨 쉬듯 두 장
+  function fleshPadCv(R, swell, seed) {
+    const n = R * 2 + 3, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
+    const P = { ol: '#14040e', dk: '#5a1036', bd: '#9c2c64', md: '#c84a84', hi: '#ef86b2', ve: '#4a0a2c', pu: '#ffd6ea', core: '#b6ff4a' };
+    const lump = (a) => 1 + 0.14 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 5 + seed * 2.3) + 0.06 * Math.sin(a * 9 + seed * 0.7);
+    const veins = [0, 1, 2, 3, 4, 5].map((i) => (i / 6) * Math.PI * 2 + seed * 0.37 + Math.sin(i * 7.1) * 0.3);
+    const ctr = n / 2;
+    const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const inside = (x, y) => { const dx = x + 0.5 - ctr, dy = (y + 0.5 - ctr) * 1.12, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx); return d / (R * swell * lump(a)); };
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const k = inside(x, y); if (k > 1) continue;
+      const edge = inside(x - 1, y) > 1 || inside(x + 1, y) > 1 || inside(x, y - 1) > 1 || inside(x, y + 1) > 1;
+      if (edge) { px(x, y, P.ol); continue; }
+      const dx = x + 0.5 - ctr, dy = y + 0.5 - ctr, a = Math.atan2(dy, dx);
+      const lit = (-dx - dy) / (R * 1.4) + (1 - k) * 0.5;   // 왼쪽 위에서 빛, 가운데가 볼록
+      const dz = ((x + y) & 1) ? 0.08 : -0.08;                  // 점 섞기
+      let col = k > 0.82 ? P.dk : k < 0.42 ? (k < 0.36 ? P.ol : P.ve) : lit + dz > 0.55 ? P.hi : lit + dz > 0.15 ? P.md : P.bd;   // 가운데는 어두운 구덩이 → 포대가 또렷하게
+      for (const va of veins) { let da = Math.abs(((a - va + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (da < 0.12 / Math.max(0.3, k) * 0.35 && k > 0.35 && k < 0.92) col = P.ve; }
+      if (hash2(x + seed * 13, y, 71) > 0.955 && k > 0.5 && k < 0.85) col = P.pu;
+      px(x, y, col);
+    }
+    return c;
+  }
   function moundGrid(r, ramp, plates) {
     const sz = Math.ceil(r) * 2 + 1, c = sz / 2, g = grid(sz, sz), BN = ST.bone;
     ell(g, c, c, r, (x, y) => {
@@ -3552,9 +3575,10 @@ window.PXSTYLE = {
     sp.hive = [0, 1, 2].map((i) => fin(hiveGrid(rH, 0.93 + i * 0.07)));
     sp.boss = [0, 1, 2].map((i) => fin(bossGrid(rB, 0.95 + i * 0.05, false)));
     sp.bossRage = [0, 1, 2].map((i) => fin(bossGrid(rB, 0.95 + i * 0.05, true)));
-    sp.turret = fin(moundGrid(rT, st.alien.slice(1), 8));
-    sp.turretHead = toCanvas(turretHeadGrid(Math.round(rT * 0.95)));
-    sp.sam = [false, true].map((armed) => fin(samGrid(rS, armed)));
+    sp.turret = fin(moundGrid(rT * 1.2, st.alien.slice(1), 8));
+    sp.turretHead = toCanvas(turretHeadGrid(Math.round(rT * 1.15)));
+    sp.sam = [false, true].map((armed) => fin(samGrid(rS * 1.2, armed)));
+    sp.pad = [0, 1, 2].map((v) => [1, 1.06].map((sw) => fleshPadCv(Math.round(rT * 1.9), sw, 1.3 + v * 2.1)));   // 살덩이 받침 (모양 3종 × 숨 2장)
     sp.drone = fin(droneGrid());
     sp.ebullet = {}; sp.icons = {}; sp.chev = {}; sp.creep = {};
     return sp;
@@ -4237,6 +4261,12 @@ window.PXSTYLE = {
     ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) - 1); ctx.drawImage(t, Math.round(x - cv.width / 2), Math.round(y - cv.height / 2) + 1);
     ctx.globalAlpha = 1;
   }
+  function fleshPad(e, x, y) {
+    const v = (e.padV ??= Math.floor(Math.random() * 3)), ph = (e.padP ??= Math.random() * 6);
+    const cv = sp.pad[v][Math.sin(now * 2.4 + ph) > 0.2 ? 1 : 0];
+    blit(cv, x, y + 1);
+    if (e.flash > 0) { ctx.globalAlpha = 0.35; blit(tint(cv, '#ffffff'), x, y + 1); ctx.globalAlpha = 1; }
+  }
   function hitBlit(cv, e, x, y) { if (!e.ground && st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a); blit(cv, x, y); if (e.flash > 0) { ctx.globalAlpha = e.type === 'boss' ? 0.14 : 0.4; blit(tint(cv, '#ffffff'), x, y); ctx.globalAlpha = 1; } }
 
   function splats() {   // 녹색 피 얼룩: 20초에 걸쳐 옅어짐
@@ -4456,7 +4486,7 @@ window.PXSTYLE = {
       }
       if (e.sea) { const wv = (now * 0.8 + e.x * 0.01) % 1; glowRing(x + 0.5, y + 1.5, (e.r + 5) / S + wv * 6, 0.5, '#ffffff', 0.35 * (1 - wv)); glowRing(x + 0.5, y + 1.5, (e.r + 4) / S, 0.6, '#cfefff', 0.25); }
       if (e.type === 'turret') {
-        if (e.sea) octo(e, x, y); else { shadow(sp.turret, x, y, 0.2); hitBlit(sp.turret, e, x, y); }
+        if (e.sea) octo(e, x, y); else { fleshPad(e, x, y); shadow(sp.turret, x, y, 0.2); hitBlit(sp.turret, e, x, y); }
         const head = rot(sp.turretHead, e.a + Math.PI / 2, ROT);   // 포탑은 받침과 따로 돎
         { const L = sp.turretHead.height / 2 - 3, sx0 = x + 2, sy0 = y + 3, ex = x + Math.cos(e.a) * L + 2 + L * 0.5, ey = y + Math.sin(e.a) * L + 3 + L * 0.7;   // 치켜든 포신의 그림자: 땅에 길게 떨어짐
           ctx.globalAlpha = st.shadow.alpha * 0.8; line(Math.round(sx0), Math.round(sy0), Math.round(ex), Math.round(ey), st.shadow.col, 2); ctx.globalAlpha = 1; }
@@ -4465,7 +4495,7 @@ window.PXSTYLE = {
         if (e.flash > 0) { const L = (e.r + 6) / S; glow(x + 0.5 + Math.cos(e.a) * L, y + 0.5 + Math.sin(e.a) * L, 4, '#ffd27a', 0.8); }
       } else {
         const armed = e.t < 1, cv = sp.sam[armed && Math.sin(G.t * 25) > 0 ? 1 : 0];
-        if (e.sea) octo(e, x, y); else shadow(cv, x, y, 0.2);
+        if (e.sea) octo(e, x, y); else { fleshPad(e, x, y); shadow(cv, x, y, 0.2); }
         hitBlit(cv, e, x, y);
         if (armed) glow(x + 0.5, y + 0.5, e.r / S * 1.4, '#ff4a3a', 0.3 + 0.3 * Math.sin(G.t * 25));
       }
