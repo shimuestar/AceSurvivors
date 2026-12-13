@@ -4920,7 +4920,7 @@ window.PXSTYLE = {
     }
     // 입 벌림: 빗나간 뒤엔 불규칙하게 벌렁 (쩍 벌어졌다 오므라듦)
     const op = T.flap > 0 ? T.flap * Math.max(0, Math.sin(now * 9.5 + T.seed) * 0.6 + Math.sin(now * 23 + T.seed * 2) * 0.4) : 0;
-    const sr = Math.round(2 + T.lift * 4 + op * 2.5 + (T.kb || 0) * 1.5), sc = (T.dk || 0) > 0 ? mix(LCH.suck, '#c02a48', T.dk * 0.8) : LCH.suck;   // 다칠수록 붉게 짓무름
+    const sr = Math.round((2 + T.lift * 4 + op * 2.5 + (T.kb || 0) * 1.5) * (0.45 + 0.55 * (T.thin ?? 1))), sc = (T.dk || 0) > 0 ? mix(LCH.suck, '#c02a48', T.dk * 0.8) : LCH.suck;   // 다칠수록 붉게 짓무름
     disc(sx, sy, sr + 1, LCH.ol); disc(sx, sy, sr, sc);
     for (let k = 0; k < (T.torn || 0) * 2; k++) { const a = T.seed + k * 2.4; rect(Math.round(sx + Math.cos(a) * sr), Math.round(sy + Math.sin(a) * sr), 2, 2, LCH.ol); rect(Math.round(sx + Math.cos(a) * (sr - 1)), Math.round(sy + Math.sin(a) * (sr - 1)), 1, 1, '#3aa020'); }   // 찢겨 나간 자리
     if (op > 0.25) {   // 벌어진 입: 꽃잎 같은 입술 5장이 젖혀지고 안쪽 목구멍이 보임
@@ -4992,7 +4992,7 @@ window.PXSTYLE = {
     if (hb > 0.15) glowRing(x + 0.5, y + 0.5, br + 2 + hb * 3, 0.8, '#ffd050', hb * 0.5);   // 뛸 때마다 노란 핏줄 빛이 퍼짐
     for (let i = 0; i < 6; i++) { const a = seed + i * 1.05, rr = br - 2 - (i & 1) * 2; rect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 2, 1, fl ? '#ffffff' : LCH.spot); }   // 노란 반점
     // 촉수 끝 자리
-    let tipX, tipY, lift = 0, flap = 0, thrash = 0;
+    let tipX, tipY, lift = 0, flap = 0, thrash = 0, thin = 1;   // thin: 회수 중 20% 넘게 들어오면 촉수가 점점 가늘어짐
     const idleA = seed + Math.sin(now * 0.7 + seed) * 1.2 + now * 0.25, idleL = 38 + 6 * Math.sin(now * 1.7 + seed);   // 평소엔 촉수가 반쯤 들어가 있음
     const restK = e.st === 'recoil' && !e.miss ? 1 - Math.max(0, e.t) / L.cd : 1, ix = e.x + Math.cos(idleA) * idleL * (0.25 + 0.75 * restK), iy = e.y + Math.sin(idleA) * idleL * (0.25 + 0.75 * restK);
     // 예비 동작 끝 자세: 기체 쪽으로 짧게 치켜든 촉수 (뻗기의 출발점)
@@ -5017,14 +5017,14 @@ window.PXSTYLE = {
           for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(80, 170); PT.push({ k: 'meat', x: tipX, y: tipY + 40, vx: Math.cos(a) * v, vy: Math.sin(a) * v, z: 40, vz: rnd(40, 140), t: 0, T: rnd(3, 4.5), drag: 0.9, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 3, c: ['#a07018', '#ffcc40'] }); } }
         const dk = 1 - Math.max(0, e.mhp ?? L.mouthHp) / L.mouthHp; if (Math.random() < dk * 0.25 && G.state === 'playing') bloodSpurt(tipX, tipY, Math.random() * 6.28, 1, 30, 3); }   // 다칠수록 피가 뚝뚝
       else { const k = Math.min(1, (el - HV) / (e.miss.T - HV)), q = k * k * (3 - 2 * k), ex = HV > 0 ? (e.mx ?? e.miss.x) : e.miss.x, ey = HV > 0 ? (e.my ?? e.miss.y) : e.miss.y;
-        tipX = ex + (ix - ex) * q; tipY = ey + (iy - ey) * q; lift = 1 - Math.pow(q, 3); flap = HV > 0 ? Math.max(0, 1 - k * 4) : 0; }
+        tipX = ex + (ix - ex) * q; tipY = ey + (iy - ey) * q; lift = 1 - Math.pow(q, 3); flap = HV > 0 ? Math.max(0, 1 - k * 4) : 0; thin = q < 0.2 ? 1 : 1 - 0.65 * (q - 0.2) / 0.8; }
     } else if (e.st === 'heal' && e.burst) {
       const W = L.writhe, el = (W + 0.5 + L.healT + 0.8) - Math.max(0, e.t);
       if (el < W) {   // 터진 뒤 아파서 공중에서 몸부림: 찢긴 끝에서 피를 뿜으며 마구 휘청 (점점 기운이 빠짐)
         const k = el / W, a = 1 - k * 0.6;
         tipX = e.burst.x + (Math.sin(now * 13 + seed) * 20 + Math.sin(now * 23) * 9) * a; tipY = e.burst.y + (Math.cos(now * 11 + seed) * 16 + Math.cos(now * 19) * 8) * a; lift = 0.95 - 0.15 * k; thrash = a;
         if (G.state === 'playing' && Math.random() < 0.7 * a) bloodSpurt(tipX, tipY, Math.random() * 6.28, 2, 90, 3.2);
-      } else if (el < W + 0.5) { const q = (el - W) / 0.5, ee = q * q; const bx = e.burst.x, by = e.burst.y; tipX = bx + (e.x - bx) * ee; tipY = by + (e.y - by) * ee; lift = 0.8 * (1 - ee); }   // 기운 빠져 빨려 들어감
+      } else if (el < W + 0.5) { const q = (el - W) / 0.5, ee = q * q; const bx = e.burst.x, by = e.burst.y; tipX = bx + (e.x - bx) * ee; tipY = by + (e.y - by) * ee; lift = 0.8 * (1 - ee); thin = ee < 0.2 ? 1 : 1 - 0.65 * (ee - 0.2) / 0.8; }   // 기운 빠져 빨려 들어감
       else { const g = Math.min(1, (el - W - 0.5 - L.healT) / 0.8); tipX = e.x + (ix - e.x) * g; tipY = e.y + (iy - e.y) * g; }   // 다시 자라남
     } else if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; tipX = rearX + (e.tip.x - rearX) * q; tipY = rearY + (e.tip.y - rearY) * q; lift = 0.7 + 0.3 * Math.min(1, k * 1.6); }   // 천천히 출발해 휘감아 오르고 끝에 감속하며 붙음
     else if (e.st === 'hold' && p.grab === e) { tipX = p.x; tipY = p.y; lift = 1; }
@@ -5052,12 +5052,12 @@ window.PXSTYLE = {
       const jit = strain > 0.3 ? (Math.random() - 0.5) * strain * 3 : 0;
       const hw = G.t - (e.flinchT ?? -9), kw = Math.min(1, Math.max(0, hw - 0.045) / 0.35), tb = 1 - kw;   // 맞은 끝에서 몸통 쪽으로 출렁이는 파동
       const wave = hw < 0.4 ? 2.4 * (1 - kw) * Math.exp(-((t - tb) * (t - tb)) / 0.006) : 0, swell = hw < 0.15 ? 1 + 0.35 * (1 - hw / 0.15) : 1;
-      const w = ((1.7 - 0.4 * t) * (1 + 2.8 * z * z) * (1 - 0.3 * strain) + 1.6 * Math.exp(-((t - bul) * (t - bul)) / 0.004) + wave) * swell;
+      const w = ((1.7 - 0.4 * t) * (1 + 2.8 * z * z) * (1 - 0.3 * strain) * thin + 1.6 * Math.exp(-((t - bul) * (t - bul)) / 0.004) + wave) * swell;
       const wv = wave > 0.05 ? Math.sin((t - tb) * 40) * wave * 1.6 : 0;
       pts.push({ x: e.x + dxw * u + px * (sw + jit + wv), y: e.y + dyw * u + py * (sw + jit + wv), t, z, w });
     }
     const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, LCH.strain, strain * 0.6) : wk > 0.35 ? mix(LCH.ten, LCH.wind, (wk - 0.35) * 0.7 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.4)) : LCH.ten;
-    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: FRAMENO, flap, seed, imp: G.t - (e.flinchT ?? -9) < 0.06, dk: 1 - Math.max(0, e.mhp ?? L.mouthHp) / L.mouthHp, torn: e.torn || 0, kb: G.t - (e.flinchT ?? -9) < 0.3 ? (e.kb || 0) * (1 - (G.t - e.flinchT) / 0.3) : 0, cut: !!((e.st === 'recoil' && e.miss && e.miss.cut) || e.st === 'heal') };
+    e._tent = { pts, N, col, hit, lift, thin, wk, tipX, tipY, st: e.st, frame: FRAMENO, flap, seed, imp: G.t - (e.flinchT ?? -9) < 0.06, dk: 1 - Math.max(0, e.mhp ?? L.mouthHp) / L.mouthHp, torn: e.torn || 0, kb: G.t - (e.flinchT ?? -9) < 0.3 ? (e.kb || 0) * (1 - (G.t - e.flinchT) / 0.3) : 0, cut: !!((e.st === 'recoil' && e.miss && e.miss.cut) || e.st === 'heal') };
     const H = st.shadow;
     // 땅에 드리운 촉수 그림자: 높이만큼 비스듬히 밀려나고(기체 그림자와 같은 방향·거리), 굵기는 땅 기준 그대로
     // 높이 오를수록 그림자는 옅고 가늘어짐(기체 그림자처럼) — 땅 가까운 뿌리만 진하고, 높이 뜬 끝은 흐릿한 줄
