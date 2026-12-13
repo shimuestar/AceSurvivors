@@ -1064,7 +1064,7 @@ window.CFG = {
     const M = C.emissile;
     G.sfx('elaunch', x, y);
     const m = Object.assign({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false, kind: 'std', wt: 0 }, o || null);
-    if (m.kind === 'viper') { if (m.off == null) m.off = U.rand(1.22, 5.06); m.ph = U.rand(TAU); }   // off: 기수 기준 들어올 방향(정면 ±70° 제외)
+    if (m.kind === 'viper') { if (m.off == null) m.off = U.rand(1.22, 5.06); m.ph = U.rand(TAU); m.speed *= 1.3; m.turn *= 1.3; }   // off: 기수 기준 들어올 방향(정면 ±70° 제외)
     else m.off = null;
     G.emissiles.push(m);
   }
@@ -1286,6 +1286,11 @@ window.CFG = {
     };
     for (const m of G.emissiles) {
       m.life -= dt;
+      if (m.straight) {   // 지나친 바이퍼: 직진하다 조용히 사라짐
+        m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
+        if (m.life <= 0) m.dead = true;
+        continue;
+      }
       if (m.life <= 0) {
         if (m.homing) loseLock(m);
         else { m.dead = true; boom(m.x, m.y, 20, '#aaa'); G.sfx('pop', m.x, m.y); continue; }
@@ -1310,7 +1315,11 @@ window.CFG = {
           const R = Math.max(110, Math.min(dist * 0.8, 260)), th = p.a + m.off;
           tx = p.x + Math.cos(th) * R; ty = p.y + Math.sin(th) * R; tr *= 1.35;
         }
-        if (m.dash) tr *= 3;   // 가속 뒤엔 날카롭게 꺾어 기체로 꽂힘
+        if (m.dash) {
+          tr *= 3;   // 가속 뒤엔 날카롭게 꺾어 기체로 꽂힘
+          m.minD = Math.min(m.minD ?? dist, dist);
+          if (dist > m.minD + 10) { m.straight = true; m.homing = false; m.evaded = true; m.va = m.a; m.life = 1.2; continue; }   // 빗나감: 그대로 직진
+        }
         m.a = U.turnToward(m.a, Math.atan2(ty - m.y, tx - m.x), tr * dt);
       }
       m.wt = (m.wt || 0) + dt;
@@ -4501,11 +4510,11 @@ window.PXSTYLE = {
       if (!vis(m.x, m.y, 40)) continue;
       const x = X(m.x), y = Y(m.y), vp = m.kind === 'viper';
       let base = vp ? sp.emslViper : sp.emissile, blink = false;
-      if (!m.homing) base = sp.emissileDead;
+      if (!m.homing && !m.straight) base = sp.emissileDead;
       else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) { base = vp ? sp.emslViperBlink : sp.emissileBlink; blink = true; }
       const cv = rot(base, (m.va ?? m.a) + Math.PI / 2, ROT);
       shadow(cv, x, y, 0.7);
-      if (m.homing) {
+      if (m.homing || m.straight) {
         const ma = m.va ?? m.a, d = (vp ? 12 : 10) / S + 1, tx = x + 0.5 - Math.cos(ma) * d, ty = y + 0.5 - Math.sin(ma) * d;
         if (vp) {   // 바이퍼: 연두 분사, 가속하면 길고 하얗게 + 잔상
           const L = m.dash ? 16 : 6;
