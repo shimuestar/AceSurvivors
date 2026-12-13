@@ -389,6 +389,7 @@ window.CFG = {
     shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
+    leech:   { ground: true, hp: 70, r: 15, reach: 250, strike: 0.22, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
   },
@@ -403,11 +404,11 @@ window.CFG = {
   // 주변에서 계속 몰려오는 공중 적
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
 
-  // 스테이지 (임시 3개). seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
+  // 스테이지 (임시 3개). leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
-    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
-    { name: '안개 군도', desc: '둥지 4개 · 적 체력 +30% · 더 자주 나옴', seed: 7130419, hives: 4, sea: 12, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
-    { name: '모체의 땅', desc: '둥지 5개 · 적 체력 +60% · 피해 +30%', seed: 4402917, hives: 5, sea: 14, hp: 1.6, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 }
+    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
+    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
+    { name: '모체의 땅', desc: '둥지 5개 · 적 체력 +60% · 피해 +30%', seed: 4402917, hives: 5, sea: 14, leech: [2, 14], hp: 1.6, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -658,6 +659,7 @@ window.CFG = {
   };
   function applyStage() {
     const st = G.stage();
+    C.world.leech = st.leech || [0, 0];
     C.world.seed = st.seed; C.world.hives = st.hives; C.world.seaTurrets = st.sea; C.world.timeLimit = st.time;
     G.diff = G.test ? { hp: 1, dmg: 1, spawn: 1, boss: 1 } : { hp: st.hp, dmg: st.dmg, spawn: st.spawn, boss: st.boss };
   }
@@ -722,6 +724,20 @@ window.CFG = {
         const x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d;
         mk(i < 2 ? 'turret' : 'sam', x, y, { sea: !W.isLand(x, y) });
       }
+    }
+    const LC = C.world.leech || [0, 0];
+    if (LC[0] > 0) for (const h of hives) {
+      const n = 1 + Math.floor(rnd() * LC[0]);
+      for (let i = 0, tries = 0; i < n && tries < 60; tries++) {
+        const a = rnd() * TAU, dd = 200 + rnd() * 220, x = h.x + Math.cos(a) * dd, y = h.y + Math.sin(a) * dd;
+        if (!W.isLand(x, y)) continue;
+        mk('leech', x, y, { st: 'idle' }); i++;
+      }
+    }
+    for (let i = 0, tries = 0; i < LC[1] && tries < 4000; tries++) {
+      const x = 300 + rnd() * (S - 600), y = 300 + rnd() * (S - 600);
+      if (!W.isLand(x, y) || U.dist(x, y, cx, cy) < 800) continue;
+      mk('leech', x, y, { st: 'idle' }); i++;
     }
     let placed = 0;
     for (let tries = 0; placed < C.world.seaTurrets && tries < 4000; tries++) {
@@ -819,6 +835,7 @@ window.CFG = {
   function kill(e) {
     if (e.dead) return;
     e.dead = true;
+    if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
     boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
@@ -1046,7 +1063,7 @@ window.CFG = {
   function startCrash() {
     const p = G.player;
     p.crash = 0; p.crashSpin = (Math.random() < 0.5 ? -1 : 1) * U.rand(2.2, 3.2); p.crashRoll = 0; p.crashRollV = p.crashSpin * 1.6;
-    p.boosting = false; p.rollT = 0; G.slowT = 0; p.beamFire = null; p.beamGeo = null; p.beamOn = false; if (G.chargeLoop) G.chargeLoop(null); if (G.boostLoop) G.boostLoop(0);
+    p.boosting = false; p.rollT = 0; G.slowT = 0; p.beamFire = null; p.beamGeo = null; p.beamOn = false; p.grab = null; if (G.chargeLoop) G.chargeLoop(null); if (G.boostLoop) G.boostLoop(0);
     G.deathWhy = 'time'; G.crashAt = G.t; G.say('시간 초과 — 연료 고갈!', 3);
     G.sfx('crashDive'); G.sfx('engineCough'); G.after(0.8, () => G.sfx('engineCough')); G.after(1.5, () => G.sfx('engineCough'));
     G.shake = Math.max(G.shake, 6); G.rumble && G.rumble(0.6, 0.4, 300);
@@ -1096,7 +1113,7 @@ window.CFG = {
       if (p.boostT >= P.boostRegenDelay) p.boost = Math.min(P.boostMax, p.boost + P.boostRegen * dt);
     }
     const fwd = p.moving ? Math.max(0, (ix * Math.cos(p.a) + iy * Math.sin(p.a)) / (Math.hypot(ix, iy) || 1)) : 0;
-    const top = P.speed * (p.boosting ? P.boostMul : 1) * (1 + P.fwdBonus * fwd * fwd);   // 정면으로 갈수록 살짝 빠름
+    const top = P.speed * (p.boosting ? P.boostMul : 1) * (1 + P.fwdBonus * fwd * fwd) * (p.grab ? (p.boosting ? 0.8 : C.enemy.leech.slow) : 1);   // 정면으로 갈수록 살짝 빠름 · 촉수에 묶이면 느림 (부스터 중엔 덜)
     // 목표 속도: 누른 방향 × 최고 속도. 아무것도 안 누르면 기수 쪽으로 아주 느리게 (idleSpeed)
     const tvx = p.moving ? ix * top : Math.cos(p.a) * P.idleSpeed;
     const tvy = p.moving ? iy * top : Math.sin(p.a) * P.idleSpeed;
@@ -1126,6 +1143,13 @@ window.CFG = {
     else if (dir) p.a += dir * Math.min(turn * dt, Math.abs(off));   // 커서 방향을 넘어서 돌지 않음 (떨림 방지)
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    if (p.grab) {   // 촉수 줄: 부스터 없이 tether 밖으로 나가면 되당겨짐. 부스터를 쓰면 늘어나지만 바깥으로 가는 속도가 줄어듦
+      const g = p.grab, L = C.enemy.leech, dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d, out = p.vx * ux + p.vy * uy;
+      if (d > L.tether) {
+        if (p.boosting) { const sk = (d - L.tether) / (L.tether * (L.breakK - 1)), cap = 175 * (1 - 0.45 * Math.min(1, sk)); if (out > cap) { p.vx -= ux * (out - cap); p.vy -= uy * (out - cap); } }
+        else { const back = Math.min(d - L.tether, 260 * dt); p.x -= ux * back; p.y -= uy * back; if (out > 0) { p.vx -= ux * out; p.vy -= uy * out; } }
+      }
+    }
 
     if (p.rollT > 0) { p.rollT -= dt; p.rollAge += dt; }
     if (p.rollCd > 0) p.rollCd -= dt;
@@ -1329,6 +1353,14 @@ window.CFG = {
     e.t = ph === 3 ? 2.1 : ph === 2 ? 2.5 : 3.0;
   }
 
+  // 거머리 촉수가 놓아줌: snap 이면 촉수가 끊기는 연출·소리
+  function leechLetGo(e, snap) {
+    const p = G.player;
+    if (p.grab === e) p.grab = null;
+    if (e.st === 'hold' && snap) { G.sfx('leechSnap', p.x, p.y); G.shake = Math.max(G.shake, 5); G.rumble(0.5, 0.6, 160); e.snapT = G.t; e.snapX = p.x; e.snapY = p.y; }
+    e.st = 'recoil'; e.t = C.enemy.leech.cd;
+  }
+  G.lib.leechLetGo = leechLetGo;
   function updateEnemies(dt) {
     const p = G.player, E = C.enemy, S = C.world.size;
     for (const e of G.enemies) {
@@ -1356,6 +1388,33 @@ window.CFG = {
           if (e.t <= 0 && dist < 540) {
             for (let i = -1; i <= 1; i++) ebullet(e.x, e.y, ang + i * 0.2, d.bulletSpeed, d.dmg, 5);
             e.t = d.cd;
+          }
+          break;
+        }
+        case 'leech': {
+          e.ph += dt; if (!e.st) e.st = 'idle';
+          if (e.st === 'idle') {
+            if (e.t > 0) e.t -= dt;
+            if (e.t <= 0 && dist < d.reach && !p.grab && p.crash == null && p.rollT <= 0) { e.st = 'strike'; e.stT = 0; e.tip = { x: p.x, y: p.y }; G.sfx('leechLash', e.x, e.y); }
+          } else if (e.st === 'strike') {
+            e.stT += dt; e.tip = { x: p.x, y: p.y };
+            if (e.stT >= d.strike) {
+              if (dist < d.reach * 1.15 && !p.grab && p.crash == null && p.rollT <= 0) {
+                e.st = 'hold'; e.tentHp = d.tentHp; e.strain = 0; p.grab = e;
+                hurt(d.grabDmg, 'touch', e.x, e.y); G.sfx('leechGrab', p.x, p.y); G.shake = Math.max(G.shake, 6); G.rumble(0.6, 0.5, 220);
+                text(p.x, p.y - 34, '촉수에 잡힘! 부스터로 뿌리치기', '#ff8ad8');
+                if (!G.leechTold) { G.leechTold = true; G.say('거머리 촉수! 부스터(Shift)로 당겨 끊거나, 촉수·몸통을 쏴서 끊으세요', 3.5); }
+              } else { e.st = 'recoil'; e.t = d.cd * 0.5; G.sfx('leechMiss', e.x, e.y); }
+            }
+          } else if (e.st === 'hold') {
+            if (p.grab !== e || p.crash != null) { leechLetGo(e, false); break; }
+            e.tip = { x: p.x, y: p.y };
+            const lim = d.tether * d.breakK;
+            e.strain = Math.max(0, (dist - d.tether) / (lim - d.tether));
+            if (dist >= lim || dist > lim * 2) { leechLetGo(e, true); text(p.x, p.y - 34, '탈출!', '#c6ff6a'); }
+            else if (e.strain > 0.2 && G.t - (e.strainT || -9) > 0.45) { e.strainT = G.t; G.sfx('leechStrain', p.x, p.y); }
+          } else if (e.st === 'recoil') {
+            e.t -= dt; if (e.t <= 0) { e.st = 'idle'; e.t = 0.4; }
           }
           break;
         }
@@ -1421,6 +1480,13 @@ window.CFG = {
         if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
       }
       if (b.dead) continue;
+      { const g = p.grab; if (g && !g.dead && g.st === 'hold') {   // 기체를 묶은 촉수: 기체 바로 앞(빨판)부터 몸통까지
+        const k0 = 30 / Math.max(30, U.dist(p.x, p.y, g.x, g.y)), sx = p.x + (g.x - p.x) * k0, sy = p.y + (g.y - p.y) * k0;
+        if (segDist2(sx, sy, g.x, g.y, b.x, b.y) < 9 * 9) {
+          g.tentHp -= b.dmg; b.dead = true; spark(b.x, b.y, '#ffb0e6'); g.tentHitT = G.t;
+          if (g.tentHp <= 0) { leechLetGo(g, true); text(p.x, p.y - 34, '촉수 절단!', '#c6ff6a'); }
+          continue;
+        } } }
       // 적 유도 미사일도 탄에 맞으면 터짐. 탄이 빨라 한 프레임에 지나쳐 버리지 않게 이동한 선분 전체로 판정
       for (const m of G.emissiles) {
         if (m.dead) continue;
@@ -2105,6 +2171,28 @@ window.CFG = {
       for (let i = 0; i < 5; i++) { const f = 500 + Math.random() * 700; os({ type: 'sine', f0: f, f1: f * 1.8, dur: 0.06, vol: 0.08, att: 0.004, delay: 0.05 + i * 0.045 }); }   // 체액 방울
       nz({ type: 'bandpass', f0: 2200, f1: 700, dur: 0.18, vol: 0.12, att: 0.005, q: 1.2, delay: 0.02 });
     } },
+    leechLash: { gap: 0.15, play() {   // 촉수가 휙 뻗음: 젖은 채찍 바람 소리
+      nz({ type: 'bandpass', f0: 500, f1: 2200, dur: 0.2, vol: 0.2, att: 0.01, q: 1.4 });
+      nz({ type: 'lowpass', f0: 400, f1: 900, dur: 0.15, vol: 0.18, att: 0.01, buf: 'brown' });
+    } },
+    leechGrab: { gap: 0.3, play() {   // 빨판이 '철썩' 붙고 '쭈웁' 빨아들임
+      nz({ type: 'lowpass', f0: 2600, f1: 300, dur: 0.09, vol: 0.4, att: 0.002, buf: 'brown', dist: true });
+      nz({ type: 'bandpass', f0: 1600, f1: 700, dur: 0.06, vol: 0.25, att: 0.002, q: 3 });
+      os({ type: 'sine', f0: 150, f1: 70, dur: 0.18, vol: 0.22, att: 0.004 });
+      nz({ type: 'bandpass', f0: 600, f1: 1400, dur: 0.35, vol: 0.14, att: 0.06, q: 5, delay: 0.08 });
+      os({ type: 'triangle', f0: 260, f1: 420, dur: 0.3, vol: 0.05, att: 0.04, delay: 0.08 });
+    } },
+    leechStrain: { gap: 0.4, play() {   // 촉수가 팽팽하게 늘어나는 '끄으윽'
+      os({ type: 'sawtooth', f0: 70, f1: 110, dur: 0.35, vol: 0.07, att: 0.05, dist: true });
+      nz({ type: 'bandpass', f0: 400, f1: 900, dur: 0.3, vol: 0.1, att: 0.05, q: 6 });
+    } },
+    leechSnap: { gap: 0.2, play() {   // 촉수가 '뚝' 끊기고 '뽁'
+      nz({ type: 'highpass', f0: 2500, f1: 1200, dur: 0.04, vol: 0.3, att: 0.001 });
+      os({ type: 'sine', f0: 600, f1: 140, dur: 0.12, vol: 0.2, att: 0.002 });
+      nz({ type: 'lowpass', f0: 1800, f1: 200, dur: 0.25, vol: 0.3, att: 0.003, buf: 'brown', dist: true, delay: 0.02 });
+      for (let i = 0; i < 3; i++) nz({ type: 'bandpass', f0: 900 + i * 300, f1: 400, dur: 0.05, vol: 0.12, att: 0.002, q: 4, delay: 0.08 + i * 0.06 });
+    } },
+    leechMiss: { gap: 0.2, play() { nz({ type: 'lowpass', f0: 900, f1: 200, dur: 0.12, vol: 0.15, att: 0.004, buf: 'brown' }); } },
     beamEnd: { gap: 0.2, play() {   // 광선이 끊기며 잦아듦
       os({ type: 'sawtooth', f0: 220, f1: 55, dur: 0.35, vol: 0.12, att: 0.005, dist: true });
       nz({ type: 'bandpass', f0: 3000, f1: 600, dur: 0.3, vol: 0.14, att: 0.005, q: 1.5 });
@@ -4717,6 +4805,53 @@ window.PXSTYLE = {
       ctx.drawImage(cv, -Math.floor(cv.width / 2), -L); ctx.restore();
     }
   }
+  // 거머리 촉수: 살덩이 몸통에서 긴 촉수 하나. 평소엔 땅 위에서 꿈틀, 잡으면 기체 배까지 솟아올라 빨판으로 붙음
+  //  솟아오른 쪽(기체 쪽)은 카메라에 가까워 굵게, 땅에는 촉수 그림자. 팽팽해질수록 곧게 펴지고 가늘어지며 밝아지고 떨림
+  const LCH = { ol: '#160410', body: ['#4a1640', '#6a2456', '#8e3a72', '#b85c94'], ten: '#9a3a7a', hi: '#d47ab0', ring: '#5a1a48', suck: '#ff8ad8' };
+  function leech(e, x, y) {
+    const L = C.enemy.leech, p = G.player, R = Math.max(4, Math.round(e.r / S)), seed = (e.lseed ??= Math.random() * 6.28);
+    fleshPad(e, x, y);
+    // 몸통: 위에서 본 둥근 살덩이 (왼쪽 위 빛) + 주름 + 촉수가 나오는 구멍
+    const br = R + (Math.sin(now * 2.2 + seed) > 0.3 ? 1 : 0), fl = e.flash > 0;
+    disc(x, y, br + 1, LCH.ol); disc(x, y, br, fl ? '#ffffff' : LCH.body[0]); disc(x - 1, y - 1, br - 1, fl ? '#ffffff' : LCH.body[1]);
+    disc(x - 2, y - 2, Math.max(1, br - 3), fl ? '#ffffff' : LCH.body[2]); disc(x - 3, y - 3, Math.max(1, br - 6), fl ? '#ffffff' : LCH.body[3]);
+    for (let i = 0; i < 5; i++) { const a = seed + i * 1.3; rect(Math.round(x + Math.cos(a) * (br - 2)), Math.round(y + Math.sin(a) * (br - 2)), 1, 1, LCH.ol); }
+    // 촉수 끝 자리
+    let tipX, tipY, lift = 0;
+    const idleA = seed + Math.sin(now * 0.7 + seed) * 1.2 + now * 0.25, idleL = 75 + 10 * Math.sin(now * 1.7 + seed);
+    const restK = e.st === 'recoil' ? 1 - Math.max(0, e.t) / L.cd : 1, ix = e.x + Math.cos(idleA) * idleL * (0.25 + 0.75 * restK), iy = e.y + Math.sin(idleA) * idleL * (0.25 + 0.75 * restK);
+    if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = 1 - (1 - k) * (1 - k); tipX = ix + (e.tip.x - ix) * q; tipY = iy + (e.tip.y - iy) * q; lift = q; }
+    else if (e.st === 'hold' && p.grab === e) { tipX = p.x; tipY = p.y; lift = 1; }
+    else { tipX = ix; tipY = iy; }
+    const strain = e.st === 'hold' ? Math.min(1, e.strain || 0) : 0, hit = G.t - (e.tentHitT || -9) < 0.06;
+    const dxw = tipX - e.x, dyw = tipY - e.y, len = Math.hypot(dxw, dyw) || 1, px = -dyw / len, py = dxw / len;
+    const bend = (lift ? 16 : 12) * (1 - strain), wig = (lift ? 3 : 5) * (1 - strain), N = Math.max(8, Math.min(22, Math.round(len / 14)));
+    const pts = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, sw = Math.sin(t * Math.PI) * bend * Math.sin(seed + now * 0.9) + Math.sin(t * Math.PI * 3 - now * 6 + seed) * wig * Math.sin(t * Math.PI);
+      const jit = strain > 0.3 ? (Math.random() - 0.5) * strain * 3 : 0;
+      pts.push([e.x + dxw * t + px * (sw + jit), e.y + dyw * t + py * (sw + jit), t]);
+    }
+    const H = st.shadow;
+    // 땅에 드리운 촉수 그림자 (솟아오른 만큼 비스듬히 밀려남)
+    ctx.globalAlpha = H.airAlpha + 0.08;
+    for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1], o0 = a[2] * lift, o1 = b[2] * lift;
+      line(X(a[0] + H.airDX * o0), Y(a[1] + H.airDY * o0), X(b[0] + H.airDX * o1), Y(b[1] + H.airDY * o1), H.col, 2); }
+    ctx.globalAlpha = 1;
+    const wAt = (t) => Math.max(1, Math.round((3 - 1.5 * t) * (1 + lift * t * 1.1) * (1 - 0.35 * strain)));
+    const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, '#ffc0e0', strain * 0.7) : LCH.ten;
+    for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1]; line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), LCH.ol, wAt(a[2]) + 2); }
+    for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1]; line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), i % 3 === 1 ? (hit ? '#ffffff' : LCH.ring) : col, wAt(a[2])); }
+    for (let i = 0; i < N; i += 2) { const a = pts[i], b = pts[i + 1]; if (wAt(a[2]) >= 2) line(X(a[0]) - 1, Y(a[1]) - 1, X(b[0]) - 1, Y(b[1]) - 1, LCH.hi, 1); }
+    // 빨판
+    const sr = Math.round(2 + lift * 2.5), sx = X(tipX), sy = Y(tipY);
+    disc(sx, sy, sr + 1, LCH.ol); disc(sx, sy, sr, LCH.suck); disc(sx, sy, Math.max(1, sr - 1), '#2a0a20');
+    if (e.st === 'strike') glow(sx + 0.5, sy + 0.5, 5, LCH.suck, 0.5);
+    disc(x + Math.round(Math.cos(Math.atan2(dyw, dxw)) * (br - 2)), y + Math.round(Math.sin(Math.atan2(dyw, dxw)) * (br - 2)), 2, LCH.ol);   // 촉수가 나오는 구멍
+    if (strain > 0.5 && Math.random() < strain * 0.5 && G.state === 'playing') { const m = pts[Math.floor(N * (0.3 + Math.random() * 0.5))]; bloodSpurt(m[0], m[1], Math.random() * 6.28, 1, 40, 3); }   // 팽팽하면 체액이 배어 나옴
+    // 끊긴 순간: 녹색 체액이 터지고, 몸통 쪽 남은 촉수가 휘청
+    if (e.snapT && e._snapDone !== e.snapT) { e._snapDone = e.snapT; bloodSpurt(e.snapX, e.snapY, Math.random() * 6.28, 14, 120, 3.2); bloodSpurt(e.x + dxw * 0.5, e.y + dyw * 0.5, Math.random() * 6.28, 8, 90, 3.2); }
+  }
   function ground() {
     scorch();
     for (const e of G.enemies) {
@@ -4734,6 +4869,7 @@ window.PXSTYLE = {
         hpBar(e, x, y, Math.round(80 / S));
         continue;
       }
+      if (e.type === 'leech') { leech(e, x, y); hpBar(e, x, y, Math.round(34 / S)); continue; }
       if (e.sea) { const wv = (now * 0.8 + e.x * 0.01) % 1; glowRing(x + 0.5, y + 1.5, (e.r + 5) / S + wv * 6, 0.5, '#ffffff', 0.35 * (1 - wv)); glowRing(x + 0.5, y + 1.5, (e.r + 4) / S, 0.6, '#cfefff', 0.25); }
       if (e.type === 'turret') {
         if (e.sea) octo(e, x, y); else { fleshPad(e, x, y); shadow(sp.turret, x, y, 0.2); hitBlit(sp.turret, e, x, y); }
@@ -5479,7 +5615,7 @@ window.PXSTYLE = {
     }
   }
   function splat(x, y, r) { if (SPLAT.length > 420) SPLAT.splice(0, 40); SPLAT.push({ x, y, r, t0: now, h: Math.random() }); }
-  const GROUND_DEB = { turret: 1, sam: 1, hive: 1, hivebit: 1 };
+  const GROUND_DEB = { turret: 1, sam: 1, hive: 1, hivebit: 1, leech: 1 };
   const SCORCH = [];   // 지상 폭발이 남긴 그을음 자국 (잠시 불씨가 타다 서서히 사라짐)
   function groundParts(f) {   // 지상 폭발: 섬광 원 대신 잘게 부서진 불길, 흙먼지, 흙덩이, 그을음 자국
     const R = f.r, D = DEB[f.deb] || DEB.def;
@@ -5509,7 +5645,7 @@ window.PXSTYLE = {
       for (let i = 0; i < 6; i++) bloodSpurt(f.x, f.y, rnd(0, TAU), f.deb === 'boss' ? 22 : 8, R * 1.3, 1.4);
       for (let i = 0; i < (f.deb === 'boss' ? 40 : 10); i++) { const a = rnd(0, TAU), d = rnd(0, R * 0.6); splat(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, Math.random() < 0.6 ? 2 : 3); }
     }
-    if (f.deb === 'hive' || f.deb === 'hivebit') {   // 둥지는 유기체: 터질 때 녹색 피가 사방으로 쏟아짐
+    if (f.deb === 'hive' || f.deb === 'hivebit' || f.deb === 'leech') {   // 둥지·거머리는 유기체: 터질 때 녹색 피가 사방으로 쏟아짐
       const n = f.deb === 'hive' ? 60 : 18;
       for (let i = 0; i < 4; i++) bloodSpurt(f.x, f.y, rnd(0, TAU), Math.round(n / 4), R * 1.4, 1.6);
       for (let i = 0; i < (f.deb === 'hive' ? 26 : 8); i++) { const a = rnd(0, TAU), d = rnd(0, R * 0.5); splat(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d, Math.random() < 0.6 ? 2 : 3); }
@@ -6362,7 +6498,7 @@ window.PXSTYLE = {
   const SPAWNS = [
     ['swarm', 1, '돌진형'], ['swarm', 5, '돌진형 ×5'],
     ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'],
-    ['turret', 1, '포대'], ['turret', 3, '포대 ×3'],
+    ['turret', 1, '포대'], ['turret', 3, '포대 ×3'], ['leech', 1, '거머리 촉수'], ['leech', 3, '거머리 ×3'],
     ['sam', 1, '지대공'], ['hive', 1, '둥지'],
     ['boss', 1, '보스 (모체)']
   ];
