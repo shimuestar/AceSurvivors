@@ -1902,14 +1902,11 @@ window.CFG = {
       os({ type: 'triangle', f0: 880, f1: 880, dur: 0.07, vol: 0.06, att: 0.004, rv: 0.15 }); os({ type: 'sine', f0: 440, f1: 440, dur: 0.07, vol: 0.035, att: 0.004 });
       os({ type: 'triangle', f0: 1175, f1: 1175, dur: 0.09, vol: 0.06, att: 0.004, delay: 0.1, rv: 0.15 }); os({ type: 'sine', f0: 587, f1: 587, dur: 0.09, vol: 0.035, att: 0.004, delay: 0.1 });
     } },
-    lockOn: { gap: 0.35, play() {
-      os({ type: 'sawtooth', f0: 300, f1: 1400, dur: 0.16, vol: 0.05, att: 0.01 });                       // 레이더가 잡아채는 상승음
-      os({ type: 'sine', f0: 600, f1: 1400, dur: 0.16, vol: 0.1, att: 0.01 });
-      for (let i = 0; i < 6; i++) { const f = i % 2 ? 1560 : 1170, dl = 0.15 + i * 0.055;                     // 삐릭삐릭
-        os({ type: 'triangle', f0: f, f1: f, dur: 0.05, vol: 0.14, att: 0.003, delay: dl, rv: 0.2 });
-        os({ type: 'square', f0: f / 2, f1: f / 2, dur: 0.05, vol: 0.025, att: 0.003, delay: dl }); }
-      os({ type: 'sine', f0: 140, f1: 90, dur: 0.22, vol: 0.12, att: 0.005, delay: 0.15 });                   // 몸에 울리는 낮은 '둥'
-      nz({ type: 'bandpass', f0: 3000, f1: 2200, dur: 0.3, vol: 0.04, att: 0.01, q: 3, delay: 0.15 });        // 전자음 지글거림
+    lockOn: { gap: 0.35, play() {   // 미사일 발사 경보: 빠른 두 음 떨림 '삐리리리' + 낮은 '둥'
+      for (let i = 0; i < 9; i++) { const f = i % 2 ? 1480 : 1100, dl = i * 0.045;
+        os({ type: 'square', f0: f, f1: f, dur: 0.042, vol: 0.13, att: 0.002, delay: dl, rv: 0.12 });
+        os({ type: 'sine', f0: f / 2, f1: f / 2, dur: 0.042, vol: 0.14, att: 0.002, delay: dl }); }
+      os({ type: 'sine', f0: 150, f1: 90, dur: 0.25, vol: 0.2, att: 0.004 });
     } },
     boss: { gap: 1, play() { tone('sawtooth', 50, 70, 1.6, 0.22); tone('sawtooth', 53, 75, 1.6, 0.18); noise('lowpass', 300, 100, 1.4, 0.3); } },
     // 진행·메뉴
@@ -1967,6 +1964,31 @@ window.CFG = {
     boostL.g.gain.cancelScheduledValues(t); boostL.g.gain.setTargetAtTime(k ? 0.17 : 0, t, k ? 0.07 : 0.14);
     boostL.f1.frequency.cancelScheduledValues(t); boostL.f1.frequency.setTargetAtTime(k ? 1150 : 500, t, 0.12);
   };
+  // 락온 경보 톤: 사각파(부드럽게 걸러냄) + 한 옥타브 아래 사인. rate가 null이면 끔
+  let rwr = null;
+  G.lockTone = function (st) {
+    if (!ac || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    if (!st) { if (rwr && rwr.act) { rwr.act = false; rwr.g.gain.cancelScheduledValues(now); rwr.g.gain.setTargetAtTime(0, now, 0.01); } return; }
+    if (!rwr) {
+      const o1 = ac.createOscillator(), o2 = ac.createOscillator(), lp = ac.createBiquadFilter(), g1 = ac.createGain(), g2 = ac.createGain(), g = ac.createGain();
+      o1.type = 'square'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.7;
+      g1.gain.value = 0.3; g2.gain.value = 0.22; g.gain.value = 0;
+      o1.connect(lp); lp.connect(g1); g1.connect(g); o2.connect(g2); g2.connect(g); g.connect(master);
+      if (outR) { const sg = ac.createGain(); sg.gain.value = 0.12; g.connect(sg); sg.connect(outR); }   // 조종석 안에 울리는 잔향 조금
+      o1.start(); o2.start(); rwr = { o1, o2, g, act: false, next: 0, alt: 0 };
+    }
+    if (!rwr.act) { rwr.act = true; rwr.next = now + 0.01; }
+    const V = st.v || 1;
+    while (rwr.next < now + 0.12) {
+      const t0 = rwr.next;
+      let f = st.f; if (st.warble) { rwr.alt ^= 1; f = rwr.alt ? st.f * 1.22 : st.f; }
+      rwr.o1.frequency.setValueAtTime(f, t0); rwr.o2.frequency.setValueAtTime(f / 2, t0);
+      rwr.g.gain.setTargetAtTime(V, t0, 0.003);
+      if (st.duty < 1) rwr.g.gain.setTargetAtTime(0, t0 + st.period * st.duty, 0.004);
+      rwr.next += st.period;
+    }
+  };
   G.sfx = function (name, x, y) {
     if (!on || !ac || ac.state !== 'running') return;
     const s = SOUNDS[name];
@@ -1997,25 +2019,32 @@ window.CFG = {
     if (G.player && G.say) G.say(on ? '소리 켬' : '소리 끔', 1.2);
   };
 
-  // 적 유도 미사일이 쫓아오는 동안 경고음
-  let warnNext = 0, lockNext = 0; const lockSeen = new WeakSet();
+  // 락온 경보: 지대공 조준(발사 직전) → 발사 경보 → 날아오는 동안 거리에 따라 빨라지는 경보
+  let lockNext = 0, holdT = 0; const lockSeen = new WeakSet();
   setInterval(() => {
-    if (G.state !== 'playing' || !G.emissiles || !G.player) return;
-    const p = G.player; let dMin = Infinity, any = false;
-    for (const m of G.emissiles) { if (m.dead) continue; any = true; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < dMin) dMin = d; }
-    const t = performance.now() / 1000;
-    for (const m of G.emissiles) {
+    if (G.state !== 'playing' || !G.emissiles || !G.player) { G.lockTone && G.lockTone(null); return; }
+    const p = G.player, t = performance.now() / 1000;
+    for (const m of G.emissiles) {   // 새로 락이 걸린 적색 미사일 → 발사 경보 한 번
       if (m.dead || !m.homing || m.kind === 'viper' || lockSeen.has(m)) continue;
-      if (m.rise && G.t - (m.born || 0) < m.rise * 0.8) continue;   // 솟아오른 뒤 락온
-      lockSeen.add(m); if (t > lockNext) { G.sfx('lockOn'); lockNext = t + 0.35; warnNext = Math.max(warnNext, t + 0.5); return; }
+      if (m.rise && G.t - (m.born || 0) < m.rise * 0.8) continue;
+      lockSeen.add(m); if (t > lockNext) { G.sfx('lockOn'); lockNext = t + 0.35; holdT = t + 0.42; }
     }
-    if (t < warnNext) return;
-    const NEAR = 360;
-    if (dMin < NEAR) {   // 근접: 0~1 (가까울수록 1). 간격 0.45초 → 0.08초
-      const k = 1 - dMin / NEAR;
-      G.sfx(k > 0.7 ? 'mslClose' : 'mslNear');
-      warnNext = t + 0.22 - 0.17 * k;   // 0.22초 → 0.05초
-    } else if (any && G.emissiles.some((m) => !m.dead && m.homing && (m.kind === 'viper' ? m.st !== 'launch' : lockSeen.has(m)))) { G.sfx('lockWarn'); warnNext = t + 0.45; }
+    if (t < holdT) { G.lockTone(null); return; }   // 발사 경보가 끝날 때까지 잠깐 비움
+    let dMin = Infinity;
+    for (const m of G.emissiles) {
+      if (m.dead || !m.homing) continue;
+      if (m.kind === 'viper' ? m.st !== 'fire' : !lockSeen.has(m)) continue;   // 녹색은 조준하는 동안 자기 조준음, 돌진부터 경보
+      const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < dMin) dMin = d;
+    }
+    if (dMin < Infinity) {
+      if (dMin < 120) G.lockTone({ f: 1250, period: 0.045, duty: 1, warble: true, v: 1.1 });   // 아주 가까움: 끊김 없는 삐리리리—
+      else { const k = Math.max(0, Math.min(1, 1 - (dMin - 120) / 900)); G.lockTone({ f: 1000 + 200 * k, period: 0.3 - 0.23 * k, duty: 0.5 + 0.25 * k, v: 0.85 + 0.25 * k }); }
+      return;
+    }
+    // 지대공이 나를 조준 중 (발사 1.2초 전부터, 화면 밖이어도): 낮은 레이더 락 톤
+    const locking = (G.enemies && G.enemies.some((e) => !e.dead && e.type === 'sam' && e.t < 1.2 && Math.hypot(e.x - p.x, e.y - p.y) < 720)) || G.emissiles.some((m) => !m.dead && m.homing && m.kind !== 'viper' && !lockSeen.has(m));
+    if (locking) G.lockTone({ f: 760, period: 0.4, duty: 0.6, v: 0.7 });
+    else G.lockTone(null);
   }, 25);
 })();
 
