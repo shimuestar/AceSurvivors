@@ -1714,6 +1714,8 @@ window.CFG = {
     // 적
     eshot: { gap: 0.07, play() { os({ type: 'sine', f0: vary(560, 0.1), f1: 260, dur: 0.09, vol: 0.08 }); nz({ type: 'bandpass', f0: 1400, f1: 600, dur: 0.06, vol: 0.06, q: 1.5 }); } },
     elaunch: { gap: 0.15, play() { tone('sawtooth', 260, 900, 0.3, 0.08); noise('bandpass', 400, 1500, 0.3, 0.12, 0, 1.2); } },
+    mslNear: { gap: 0.06, play() { tone('square', 1480, 1480, 0.05, 0.11); tone('square', 1480, 1480, 0.03, 0.05, 0.055); } },   // 근접 경고: 날카로운 삐삑
+    mslClose: { gap: 0.05, play() { tone('square', 1960, 1960, 0.045, 0.14); tone('sine', 980, 980, 0.045, 0.06); } },        // 아주 가까움: 더 높고 다급하게
     lockWarn: { gap: 0.3, play() { tone('square', 1250, 1250, 0.06, 0.05); } },
     boss: { gap: 1, play() { tone('sawtooth', 50, 70, 1.6, 0.22); tone('sawtooth', 53, 75, 1.6, 0.18); noise('lowpass', 300, 100, 1.4, 0.3); } },
     // 진행·메뉴
@@ -1780,9 +1782,20 @@ window.CFG = {
   };
 
   // 적 유도 미사일이 쫓아오는 동안 경고음
+  let warnNext = 0;
   setInterval(() => {
-    if (G.state === 'playing' && G.emissiles && G.emissiles.some((m) => !m.dead && m.homing)) G.sfx('lockWarn');
-  }, 450);
+    if (G.state !== 'playing' || !G.emissiles || !G.player) return;
+    const p = G.player; let dMin = Infinity, any = false;
+    for (const m of G.emissiles) { if (m.dead) continue; any = true; const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < dMin) dMin = d; }
+    const t = performance.now() / 1000;
+    if (t < warnNext) return;
+    const NEAR = 360;
+    if (dMin < NEAR) {   // 근접: 0~1 (가까울수록 1). 간격 0.45초 → 0.08초
+      const k = 1 - dMin / NEAR;
+      G.sfx(k > 0.7 ? 'mslClose' : 'mslNear');
+      warnNext = t + 0.45 - 0.37 * k;
+    } else if (any && G.emissiles.some((m) => !m.dead && m.homing)) { G.sfx('lockWarn'); warnNext = t + 0.45; }
+  }, 25);
 })();
 
 </script>
