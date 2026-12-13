@@ -2846,6 +2846,106 @@ window.PXSTYLE = {
     ell(g, c, c, r * 0.3, r * 0.3, sphere(rage ? ['#a01f4f', '#ff8fb0', '#ffe0ea', '#ffffff'] : [GW[1], GW[3], GW[4], '#ffffff'], c, c, r * 0.3));
     return g;
   }
+  const BOSS_L = [-0.55, -0.62, 0.56];
+  const pxv = (c) => ((255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0])) >>> 0;
+  const rp = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length)))];
+  const HM = { m: 0 };
+  // 높이 지도로 칠한 그림: sample(x, y) → 높이(0 이하는 빈칸, HM.m 에 재질), pick(m, 빛, 오목함) → 색
+  function hfSprite(w, h, sample, pick, wet) {
+    const cv = mkCanvas(w, h), cx2 = cv.getContext('2d'), img = cx2.createImageData(w, h), d = new Uint32Array(img.data.buffer);
+    const H = new Float32Array(w * h), M = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { HM.m = 0; H[y * w + x] = sample(x + 0.5, y + 0.5); M[y * w + x] = HM.m; }
+    const g = (xx, yy) => (xx < 0 || yy < 0 || xx >= w || yy >= h) ? 0 : Math.max(0, H[yy * w + xx]);
+    const ink = pxv([0, 0, 0]);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, hv = H[i];
+      if (hv <= 0) { if (g(x - 1, y) > 0 || g(x + 1, y) > 0 || g(x, y - 1) > 0 || g(x, y + 1) > 0) d[i] = ink; continue; }
+      const nx = (g(x - 1, y) - g(x + 1, y)) * 0.5, ny = (g(x, y - 1) - g(x, y + 1)) * 0.5, nl = Math.hypot(nx, ny, 1);
+      const dot = (nx * BOSS_L[0] + ny * BOSS_L[1] + BOSS_L[2]) / nl;
+      const lap = g(x - 1, y) + g(x + 1, y) + g(x, y - 1) + g(x, y + 1) - 4 * hv;
+      let col = pick(M[i], (dot - 0.05) / 0.95, lap, x, y);
+      if (wet && dot > 0.9 && lap < 0) col = lerpC(col, C3('#eef4e8'), Math.min(0.45, (dot - 0.9) * 5));
+      d[i] = pxv(col);
+    }
+    cx2.putImageData(img, 0, 0);
+    return cv;
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    const vx = bx - ax, vy = by - ay, L = vx * vx + vy * vy || 1, t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L));
+    return [Math.hypot(px - ax - vx * t, py - ay - vy * t), t];
+  }
+  function inPoly(P, x, y) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; }
+  // 둥근 마디(촉수·팔 조각): 공 모양 명암, 검은 테두리용 공
+  const ballCache = new Map();
+  function ballSpr(ramp, rad, dark, tag) {
+    const key = tag + '|' + rad + '|' + dark; let cv = ballCache.get(key); if (cv) return cv;
+    const n = Math.ceil(rad) + 1, sz = n * 2 + 1; cv = mkCanvas(sz, sz);
+    const c2 = cv.getContext('2d'), img = c2.createImageData(sz, sz), d = new Uint32Array(img.data.buffer);
+    for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+      const dx = x - n, dy = y - n, q = (dx * dx + dy * dy) / (rad * rad); if (q > 1) continue;
+      if (!ramp) { d[y * sz + x] = pxv([0, 0, 0]); continue; }
+      const nz = Math.sqrt(1 - q), dot = (dx / rad) * BOSS_L[0] + (dy / rad) * BOSS_L[1] + nz * BOSS_L[2];
+      d[y * sz + x] = pxv(rp(ramp, (dot + 0.1) / 1.05 - dark));
+    }
+    c2.putImageData(img, 0, 0); ballCache.set(key, cv); return cv;
+  }
+  // 촉수·팔: 마디 공을 촘촘히 이어 그림 (먼저 검은 테두리, 다음에 살). band 마디마다 살짝 어두운 고리
+  function chain(bx, pts, ramp, tag, band) {
+    for (const [x, y, r] of pts) { const rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(null, rq + 1, 0, 'ink'); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
+    for (let i = 0; i < pts.length; i++) { const [x, y, r] = pts[i], rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(ramp, rq, band && i % band === band - 1 ? 0.14 : 0, tag); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
+  }
+  function tentPts(x0, y0, a0, len, r0, r1, t, ph, amp, bend, curl) {
+    const pts = [], n = Math.max(4, Math.round(len / 1.1));
+    let x = x0, y = y0;
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1), a = a0 + amp * Math.sin(t - u * 4.2 + ph) * (0.25 + u) + bend * u + curl * u * u * u;
+      pts.push([x, y, r0 + (r1 - r0) * Math.pow(u, 0.85)]);
+      x += Math.cos(a) * 1.1; y += Math.sin(a) * 1.1;
+    }
+    return pts;
+  }
+
+  // 바다 포대: 물에 떠 있는 문어. 다리 8개가 물 위에서 꿈틀대고(끝은 물속으로 잠겨 흐려짐), 머리 위에 포탑이 박혀 있음
+  const OCTO = ['#0a0612', '#1c1030', '#2e1a4a', '#46286a', '#62408a', '#8460a8', '#aa8ac8'].map(C3);
+  const OCTO_FR = 3;
+  function octoMantle(r, f) {
+    sp.octoM = sp.octoM || {};
+    const key = r + '|' + f; if (sp.octoM[key]) return sp.octoM[key];
+    const R = r * (1 + 0.05 * Math.sin((f / OCTO_FR) * TAU)), sz = Math.ceil(R * 2.3) + 4, c = sz / 2;
+    return (sp.octoM[key] = hfSprite(sz, sz, (x, y) => {
+      const dx = x - c, dy = y - c, q = (dx * dx) / (R * R * 1.05) + (dy * dy) / (R * R) + (vnoise(x / 3, y / 3, 511) - 0.5) * 0.15;
+      if (q >= 1) return 0;
+      return Math.sqrt(1 - q) * R * 0.9 + vnoise(x / 2, y / 2, 512) * 0.5;
+    }, (m, lv, lap, x, y) => {
+      let col = rp(OCTO, lv - Math.max(0, lap) * 0.1);
+      const sp2 = vnoise(x / 2.2, y / 2.2, 513);
+      if (sp2 > 0.66) col = lerpC(col, OCTO[1], 0.45);            // 짙은 반점
+      else if (sp2 < 0.16) col = lerpC(col, OCTO[6], 0.35);       // 옅은 점
+      return col;
+    }, true));
+  }
+  function octoLegs(x, y, r, t, below) {
+    for (let i = 0; i < 8; i++) {
+      const a0 = (i / 8) * TAU + 0.2 + Math.sin(t * 0.7 + i) * 0.18;
+      const pts = tentPts(x + Math.cos(a0) * r * 0.55, y + Math.sin(a0) * r * 0.55, a0, r * 2.3, r * 0.4, 0.55, t * 2.3, i * 1.9, 0.38, 0, Math.sin(t * 1.1 + i * 2.3) * 1.8);
+      const n = pts.length;
+      for (let j = 0; j < n; j++) { const [px, py, pr] = pts[j], rq = Math.max(0.5, Math.round(pr * 2) / 2), b = ballSpr(null, rq + 1, 0, 'ink'); ctx.globalAlpha = 1 - 0.75 * (j / n); ctx.drawImage(b, Math.round(px) - (b.width >> 1), Math.round(py) - (b.height >> 1)); }
+      for (let j = 0; j < n; j++) { const [px, py, pr] = pts[j], rq = Math.max(0.5, Math.round(pr * 2) / 2), b = ballSpr(OCTO, rq, j % 3 === 2 ? 0.14 : 0, 'oc'); ctx.globalAlpha = 1 - 0.7 * (j / n); ctx.drawImage(b, Math.round(px) - (b.width >> 1), Math.round(py) - (b.height >> 1)); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function octo(e, x, y) {
+    const r = e.r / S, t = now + e.x * 0.013 + e.y * 0.007;
+    ctx.globalAlpha = 0.35; disc(Math.round(x + 1), Math.round(y + 2), r * 1.5, '#06142a'); ctx.globalAlpha = 1;   // 물속에 비치는 몸 그늘
+    octoLegs(x, y, r, t);
+    const m = octoMantle(Math.round(r * 2) / 2, Math.floor(t * 2.5) % OCTO_FR);
+    hitBlit(m, e, x, y);
+    // 눈: 머리 양옆, 겨누는 쪽을 향해 가늘게 빛남. 가끔 깜빡임
+    if ((t % 3.7) > 0.12) for (const s of [-1, 1]) {
+      const a = (e.type === 'turret' ? e.a : Math.atan2(G.player.y - e.y, G.player.x - e.x)) + s * 1.15, ex = Math.round(x + Math.cos(a) * r * 0.78), ey = Math.round(y + Math.sin(a) * r * 0.78);
+      rect(ex - 1, ey, 3, 1, '#000000'); rect(ex, ey, 1, 1, '#ffd23a');
+    }
+  }
   function missileGrid(mini, ramp, tipRamp) {
     if (mini) {   // 유도탄 포드: 가늘고 짧은 소형 다트, 청록 탄두
       const g = grid(3, 7);
@@ -3788,8 +3888,7 @@ window.PXSTYLE = {
       }
       if (e.sea) { const wv = (now * 0.8 + e.x * 0.01) % 1; glowRing(x + 0.5, y + 1.5, (e.r + 5) / S + wv * 6, 0.5, '#ffffff', 0.35 * (1 - wv)); glowRing(x + 0.5, y + 1.5, (e.r + 4) / S, 0.6, '#cfefff', 0.25); }
       if (e.type === 'turret') {
-        shadow(sp.turret, x, y, 0.2);
-        hitBlit(sp.turret, e, x, y);
+        if (e.sea) octo(e, x, y); else { shadow(sp.turret, x, y, 0.2); hitBlit(sp.turret, e, x, y); }
         const head = rot(sp.turretHead, e.a + Math.PI / 2, ROT);   // 포탑은 받침과 따로 돎
         { const L = sp.turretHead.height / 2 - 3, sx0 = x + 2, sy0 = y + 3, ex = x + Math.cos(e.a) * L + 2 + L * 0.5, ey = y + Math.sin(e.a) * L + 3 + L * 0.7;   // 치켜든 포신의 그림자: 땅에 길게 떨어짐
           ctx.globalAlpha = st.shadow.alpha * 0.8; line(Math.round(sx0), Math.round(sy0), Math.round(ex), Math.round(ey), st.shadow.col, 2); ctx.globalAlpha = 1; }
@@ -3798,7 +3897,7 @@ window.PXSTYLE = {
         if (e.flash > 0) { const L = (e.r + 6) / S; glow(x + 0.5 + Math.cos(e.a) * L, y + 0.5 + Math.sin(e.a) * L, 4, '#ffd27a', 0.8); }
       } else {
         const armed = e.t < 1, cv = sp.sam[armed && Math.sin(G.t * 25) > 0 ? 1 : 0];
-        shadow(cv, x, y, 0.2);
+        if (e.sea) octo(e, x, y); else shadow(cv, x, y, 0.2);
         hitBlit(cv, e, x, y);
         if (armed) glow(x + 0.5, y + 0.5, e.r / S * 1.4, '#ff4a3a', 0.3 + 0.3 * Math.sin(G.t * 25));
       }
