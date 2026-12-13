@@ -389,7 +389,7 @@ window.CFG = {
     shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
-    leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.0, strike: 0.22, missBack: 5, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
+    leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
   },
@@ -2177,10 +2177,10 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 2200, f1: 700, dur: 0.18, vol: 0.12, att: 0.005, q: 1.2, delay: 0.02 });
     } },
     leechWind: { gap: 0.3, play() {   // 예비 동작 1초: 살이 '끄르르륵' 조여들며 감기고, 점점 높아지는 젖은 떨림 끝에 '흡' 하고 숨을 들이켬
-      for (let i = 0; i < 9; i++) nz({ type: 'bandpass', f0: 260 + i * 70, f1: 380 + i * 90, dur: 0.07, vol: 0.07 + i * 0.012, att: 0.008, q: 6, buf: 'brown', delay: i * (0.105 - i * 0.004) });
-      os({ type: 'sawtooth', f0: 55, f1: 120, dur: 0.95, vol: 0.09, att: 0.25 });
-      os({ type: 'sine', f0: 90, f1: 210, dur: 0.95, vol: 0.12, att: 0.3 });
-      nz({ type: 'bandpass', f0: 700, f1: 2400, dur: 0.22, vol: 0.12, att: 0.15, q: 2, delay: 0.75 });
+      for (let i = 0; i < 13; i++) nz({ type: 'bandpass', f0: 240 + i * 50, f1: 360 + i * 65, dur: 0.08, vol: 0.07 + i * 0.009, att: 0.008, q: 6, buf: 'brown', delay: i * (0.125 - i * 0.0035) });
+      os({ type: 'sawtooth', f0: 50, f1: 125, dur: 1.55, vol: 0.09, att: 0.4 });
+      os({ type: 'sine', f0: 80, f1: 215, dur: 1.55, vol: 0.12, att: 0.5 });
+      nz({ type: 'bandpass', f0: 700, f1: 2400, dur: 0.24, vol: 0.12, att: 0.16, q: 2, delay: 1.33 });
     } },
     leechLash: { gap: 0.15, play() {   // 촉수가 휙 뻗음: 젖은 채찍 바람 소리
       nz({ type: 'bandpass', f0: 500, f1: 2200, dur: 0.2, vol: 0.2, att: 0.01, q: 1.4 });
@@ -3904,7 +3904,7 @@ window.PXSTYLE = {
     sp.turretHead = toCanvas(turretHeadGrid(Math.round(rT * 1.15)));
     sp.sam = [false, true].map((armed) => fin(samGrid(rS * 1.2, armed)));
     sp.pad = [0, 1, 2].map((v) => [1, 1.06].map((sw) => fleshPadCv(Math.round(rT * 1.9), sw, 1.3 + v * 2.1)));   // 살덩이 받침 (모양 3종 × 숨 2장)
-    { const AMB = { ol: '#1a0a02', dk: '#5a2e08', bd: '#9a5a12', md: '#c88420', hi: '#f2bc52', ve: '#2e1404', pu: '#fff0c0', core: '#b6ff4a' };   // 거머리 전용: 황토·호박색 (분홍 적들과 구별)
+    { const AMB = { ol: '#0a0410', dk: '#180a24', bd: '#26123a', md: '#341c4e', hi: '#4a2c6c', ve: '#c89a28', pu: '#fff0a0', core: '#b6ff4a' };   // 거머리 전용: 짙은 보라 살에 노란 핏줄 (분홍 적들과 구별)
       sp.padL = [0, 1, 2].map((v) => [1, 1.06].map((sw) => fleshPadCv(Math.round(rT * 1.9), sw, 1.3 + v * 2.1, AMB))); }
     sp.drone = fin(droneGrid());
     sp.ebullet = {}; sp.icons = {}; sp.chev = {}; sp.creep = {};
@@ -4821,7 +4821,36 @@ window.PXSTYLE = {
   // 거머리 촉수: 살덩이 몸통에서 긴 촉수 하나. 평소엔 땅 위에서 꿈틀, 잡으면 기체 배까지 솟아올라 빨판으로 붙음
   //  솟아오른 쪽(기체 쪽)은 카메라에 가까워 굵게, 땅에는 촉수 그림자. 팽팽해질수록 곧게 펴지고 가늘어지며 밝아지고 떨림
   // 거머리: 황토·호박색 몸에 검은 마디 띠, 붉은 빨판 — 분홍·보라인 다른 유기체 적과 한눈에 구별되고 녹색 땅 위에서 또렷함
-  const LCH = { ol: '#1a0a02', body: ['#5a2a08', '#8a4a10', '#c27a1c', '#f0b040'], ten: '#d08a22', hi: '#ffd890', ring: '#2e1404', suck: '#ff4a2a', strain: '#fff0b0', wind: '#ffe060' };
+  // 거머리 촉수 마디 그리기: z 범위의 마디만 (낮은 부분은 땅 층, 높은 부분은 안개 위 층)
+  const TENT_Z = 0.4;
+  function tentSegs(T, z0, z1) {
+    const P = T.pts, sel = [];
+    for (let i = 0; i < T.N; i++) { const z = P[i].z; if (z >= z0 && z < z1) sel.push(i); }
+    if (!sel.length) return;
+    const seg = (i, off, col, wk) => { const a = P[i], b = P[i + 1]; let nx = -(b.y - a.y), ny = b.x - a.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; if (nx + ny > 0) { nx = -nx; ny = -ny; }
+      const o = off * a.w; line(Math.round(fX(a.x) + nx * o), Math.round(fY(a.y) + ny * o), Math.round(fX(b.x) + nx * o), Math.round(fY(b.y) + ny * o), col, Math.max(1, Math.round(a.w * wk))); };
+    for (const i of sel) seg(i, 0, LCH.ol, 1.0001 + 2 / Math.max(1, P[i].w));                                // 검은 테
+    for (const i of sel) { const z = P[i].z, band = i % 4 === 2 && !T.hit;                                  // 몸빛: 낮을수록 어둡고(땅 쪽 그늘) 높을수록 밝음, 노란 마디 띠
+      seg(i, 0, band ? mix(LCH.ring, '#5a3a10', 0.35 * (1 - z)) : mix(mix(T.col, LCH.dk, 0.5 * (1 - z)), LCH.hi, 0.12 * z), 1); }
+    for (const i of sel) if (P[i].w >= 2.5) seg(i, -0.3, i % 4 === 2 ? '#8a5a10' : LCH.dk, 0.35);       // 아래·오른쪽 그늘
+    for (const i of sel) if (P[i].w >= 2) seg(i, 0.28, i % 4 === 2 ? '#fff0a0' : LCH.hi, 0.22);          // 왼쪽 위 빛
+  }
+  function tentSucker(T) {
+    const sr = Math.round(2 + T.lift * 3), sx = X(T.tipX), sy = Y(T.tipY), wk = T.wk;
+    disc(sx, sy, sr + 1, LCH.ol); disc(sx, sy, sr, LCH.suck); disc(sx, sy, Math.max(1, sr - 1), LCH.suckIn);
+    for (let k = 0; k < 6; k++) { const a = k * 1.047 + now * 0.5; rect(Math.round(sx + Math.cos(a) * (sr - 0.5)), Math.round(sy + Math.sin(a) * (sr - 0.5)), 1, 1, '#fff6c0'); }   // 빨판 이빨 고리
+    if (T.st === 'strike') glow(sx + 0.5, sy + 0.5, 6, LCH.suck, 0.5);
+    if (wk > 0.35 && Math.sin(now * (6 + wk * 26)) > 0) { glow(sx + 0.5, sy + 0.5, 4 + wk * 3, LCH.suck, 0.3 + 0.35 * wk); rect(sx, sy, 1, 1, '#ffffff'); }
+  }
+  // 촉수의 높은 부분: 안개 위에 그려 하늘로 솟은 느낌 (밑동은 안개에 흐려지고 위쪽은 또렷)
+  function leechTop() {
+    for (const e of G.enemies) {
+      const T = e._tent; if (e.type !== 'leech' || e.dead || !T || T.frame !== now) continue;
+      tentSegs(T, TENT_Z, 9);
+      if (T.lift >= TENT_Z) tentSucker(T);
+    }
+  }
+  const LCH = { ol: '#12061e', body: ['#4a1a70', '#6a2c96', '#9048c0', '#b874e0'], spot: '#f2c23a', ten: '#7e42aa', dk: '#33154e', hi: '#d0a6f0', ring: '#f0be36', suck: '#ffcc40', suckIn: '#3a0a24', strain: '#ffe6a0', wind: '#ffd050' };   // 거머리: 짙은 보라 몸에 노란 반점·마디 띠, 노란 빨판
   function leech(e, x, y) {
     const L = C.enemy.leech, p = G.player, R = Math.max(4, Math.round(e.r / S)), seed = (e.lseed ??= Math.random() * 6.28);
     fleshPad(e, x, y);
@@ -4830,7 +4859,7 @@ window.PXSTYLE = {
     const br = R + (Math.sin(now * (2.2 + wk * 14) + seed) > 0.3 ? 1 : 0) + Math.round(wk * 2), fl = e.flash > 0;
     disc(x, y, br + 1, LCH.ol); disc(x, y, br, fl ? '#ffffff' : LCH.body[0]); disc(x - 1, y - 1, br - 1, fl ? '#ffffff' : LCH.body[1]);
     disc(x - 2, y - 2, Math.max(1, br - 3), fl ? '#ffffff' : LCH.body[2]); disc(x - 3, y - 3, Math.max(1, br - 6), fl ? '#ffffff' : LCH.body[3]);
-    for (let i = 0; i < 5; i++) { const a = seed + i * 1.3; rect(Math.round(x + Math.cos(a) * (br - 2)), Math.round(y + Math.sin(a) * (br - 2)), 1, 1, LCH.ol); }
+    for (let i = 0; i < 6; i++) { const a = seed + i * 1.05, rr = br - 2 - (i & 1) * 2; rect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 2, 1, fl ? '#ffffff' : LCH.spot); }   // 노란 반점
     // 촉수 끝 자리
     let tipX, tipY, lift = 0;
     const idleA = seed + Math.sin(now * 0.7 + seed) * 1.2 + now * 0.25, idleL = 38 + 6 * Math.sin(now * 1.7 + seed);   // 평소엔 촉수가 반쯤 들어가 있음
@@ -4848,35 +4877,34 @@ window.PXSTYLE = {
       // 빗나감: 끝까지 뻗은 촉수가 땅에 털썩 떨어진 뒤, 5초에 걸쳐 천천히 질질 끌려 들어감
       const el = e.miss.T - Math.max(0, e.t), k = Math.min(1, el / e.miss.T), q = k * k * (3 - 2 * k), cr = Math.sin(now * 3 + seed) * 4 * (1 - k);
       tipX = e.miss.x + (ix - e.miss.x) * q + cr; tipY = e.miss.y + (iy - e.miss.y) * q + cr; lift = Math.max(0, 1 - el / 0.35);
-    } else if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = 1 - (1 - k) * (1 - k); tipX = rearX + (e.tip.x - rearX) * q; tipY = rearY + (e.tip.y - rearY) * q; lift = 0.7 + 0.3 * q; }
+    } else if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; tipX = rearX + (e.tip.x - rearX) * q; tipY = rearY + (e.tip.y - rearY) * q; lift = 0.7 + 0.3 * Math.min(1, k * 1.6); }   // 천천히 출발해 휘감아 오르고 끝에 감속하며 붙음
     else if (e.st === 'hold' && p.grab === e) { tipX = p.x; tipY = p.y; lift = 1; }
     else { tipX = ix; tipY = iy; }
     const strain = e.st === 'hold' ? Math.min(1, e.strain || 0) : 0, hit = G.t - (e.tentHitT || -9) < 0.06;
     const dxw = tipX - e.x, dyw = tipY - e.y, len = Math.hypot(dxw, dyw) || 1, px = -dyw / len, py = dxw / len;
-    const bend = (wk > 0 ? 9 + 8 * (1 - wk) : lift ? 16 : 12) * (1 - strain), wig = (wk > 0 ? 2 + wk * 3 : lift ? 3 : 5) * (1 - strain), N = Math.max(8, Math.min(22, Math.round(len / 14)));
+    const bend = (wk > 0 ? 9 + 8 * (1 - wk) : lift ? 14 : 12) * (1 - strain), wig = (wk > 0 ? 2 + wk * 3 : lift ? 3 : 5) * (1 - strain), N = Math.max(10, Math.min(30, Math.round(len / 9)));
+    // 촉수는 땅(z=0)에서 솟아 공중의 기체(z=1)까지 이어지는 3D 곡선: 밑동은 거의 수직으로 솟고(땅 위 위치는 천천히 나아가고 높이는 빨리 오름)
+    // 위로 갈수록 카메라에 가까워 굵어지며, 그림자는 높이만큼 비스듬히 밀려나 촉수와 갈라짐 → 땅과 하늘 사이의 깊이
+    const bul = (e.st === 'hold' || e.st === 'strike') ? (now * 1.4 + seed) % 1.3 : -9;   // 꿀렁이며 위로 밀려 올라가는 혹 (꿈틀 운동)
     const pts = [];
     for (let i = 0; i <= N; i++) {
-      const t = i / N, sw = Math.sin(t * Math.PI) * bend * Math.sin(seed + now * 0.9) + Math.sin(t * Math.PI * 3 - now * 6 + seed) * wig * Math.sin(t * Math.PI);
+      const t = i / N, u = Math.pow(t, 1 + 0.9 * lift), z = lift * (1 - Math.pow(1 - t, 2.4));
+      const sw = Math.sin(t * Math.PI) * bend * Math.sin(seed + now * 0.9) + Math.sin(t * Math.PI * 3 - now * 6 + seed) * wig * Math.sin(t * Math.PI);
       const jit = strain > 0.3 ? (Math.random() - 0.5) * strain * 3 : 0;
-      pts.push([e.x + dxw * t + px * (sw + jit), e.y + dyw * t + py * (sw + jit), t]);
+      const w = (2.6 - 0.9 * t) * (1 + 1.7 * z) * (1 - 0.3 * strain) + 1.6 * Math.exp(-((t - bul) * (t - bul)) / 0.004);
+      pts.push({ x: e.x + dxw * u + px * (sw + jit), y: e.y + dyw * u + py * (sw + jit), t, z, w });
     }
+    const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, LCH.strain, strain * 0.6) : wk > 0.35 ? mix(LCH.ten, LCH.wind, (wk - 0.35) * 0.7 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.4)) : LCH.ten;
+    e._tent = { pts, N, col, hit, lift, wk, tipX, tipY, st: e.st, frame: now };
     const H = st.shadow;
-    // 땅에 드리운 촉수 그림자 (솟아오른 만큼 비스듬히 밀려남)
-    ctx.globalAlpha = H.airAlpha + 0.08;
-    for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1], o0 = a[2] * lift, o1 = b[2] * lift;
-      line(X(a[0] + H.airDX * o0), Y(a[1] + H.airDY * o0), X(b[0] + H.airDX * o1), Y(b[1] + H.airDY * o1), H.col, 2); }
+    // 땅에 드리운 촉수 그림자: 높이만큼 비스듬히 밀려나고(기체 그림자와 같은 방향·거리), 굵기는 땅 기준 그대로
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1];
+      line(X(a.x + H.airDX * a.z), Y(a.y + H.airDY * a.z), X(b.x + H.airDX * b.z), Y(b.y + H.airDY * b.z), H.col, Math.max(1, Math.round(a.w * 0.85))); }
     ctx.globalAlpha = 1;
-    const wAt = (t) => Math.max(1, Math.round((3 - 1.5 * t) * (1 + lift * t * 1.1) * (1 - 0.35 * strain)));
-    const col = hit ? '#ffffff' : strain > 0 ? mix(LCH.ten, LCH.strain, strain * 0.7) : wk > 0.35 ? mix(LCH.ten, LCH.wind, (wk - 0.35) * 0.9 * (Math.sin(now * (10 + wk * 30)) > 0 ? 1 : 0.5)) : LCH.ten;
-    for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1]; line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), LCH.ol, wAt(a[2]) + 2); }
-    for (let i = 0; i < N; i++) { const a = pts[i], b = pts[i + 1]; line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), i % 3 === 1 ? (hit ? '#ffffff' : LCH.ring) : col, wAt(a[2])); }
-    for (let i = 0; i < N; i += 2) { const a = pts[i], b = pts[i + 1]; if (wAt(a[2]) >= 2) line(X(a[0]) - 1, Y(a[1]) - 1, X(b[0]) - 1, Y(b[1]) - 1, LCH.hi, 1); }
-    // 빨판
-    const sr = Math.round(2 + lift * 2.5), sx = X(tipX), sy = Y(tipY);
-    disc(sx, sy, sr + 1, LCH.ol); disc(sx, sy, sr, LCH.suck); disc(sx, sy, Math.max(1, sr - 1), '#2a0a20');
-    if (e.st === 'strike') glow(sx + 0.5, sy + 0.5, 5, LCH.suck, 0.5);
-    if (wk > 0.35 && Math.sin(now * (8 + wk * 34)) > 0) { glow(sx + 0.5, sy + 0.5, 4 + wk * 3, LCH.suck, 0.35 + 0.4 * wk); rect(sx, sy, 1, 1, '#ffffff'); }   // 빨판이 점점 빨리 깜빡임
-    disc(x + Math.round(Math.cos(Math.atan2(dyw, dxw)) * (br - 2)), y + Math.round(Math.sin(Math.atan2(dyw, dxw)) * (br - 2)), 2, LCH.ol);   // 촉수가 나오는 구멍
+    disc(x + Math.round(Math.cos(Math.atan2(dyw, dxw)) * (br - 2)), y + Math.round(Math.sin(Math.atan2(dyw, dxw)) * (br - 2)), 3, LCH.ol);   // 촉수가 나오는 구멍
+    tentSegs(e._tent, -1, TENT_Z);   // 낮은 부분은 땅 층(안개 아래)
+    if (lift < TENT_Z) tentSucker(e._tent);
     if (strain > 0.5 && Math.random() < strain * 0.5 && G.state === 'playing') { const m = pts[Math.floor(N * (0.3 + Math.random() * 0.5))]; bloodSpurt(m[0], m[1], Math.random() * 6.28, 1, 40, 3); }   // 팽팽하면 체액이 배어 나옴
     // 끊긴 순간: 녹색 체액이 터지고, 몸통 쪽 남은 촉수가 휘청
     if (e.snapT && e._snapDone !== e.snapT) { e._snapDone = e.snapT; bloodSpurt(e.snapX, e.snapY, Math.random() * 6.28, 14, 120, 3.2); bloodSpurt(e.x + dxw * 0.5, e.y + dyw * 0.5, Math.random() * 6.28, 8, 90, 3.2); }
@@ -6187,7 +6215,7 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    terrain(); ground(); fog(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
+    terrain(); ground(); fog(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     shots(); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
