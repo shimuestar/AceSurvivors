@@ -1008,7 +1008,18 @@ window.CFG = {
   // ---------------------------------------------------------------- 플레이어 행동
   G.roll = function () {
     const p = G.player;
-    if (G.state !== 'playing' || p.rollCd > 0) return;
+    if (G.state !== 'playing') return;
+    if (p.grab && !p.grab.dead) {   // 붙잡힌 동안: 롤 대신 버둥거림
+      if (G.t - (p.struggleT ?? -9) > 0.22) {
+        p.struggleT = G.t; p.struggleDir = -(p.struggleDir || 1);
+        G.sfx('grabStruggle'); G.rumble(0.6, 0.5, 160);
+        if (!p.struggleTold || G.t - p.struggleTold > 4) { p.struggleTold = G.t; text(p.x, p.y + 44, '빨판에 붙잡힘 — 롤 불가', '#ffb35c'); }
+        const g = p.grab; for (let i = 0; i < 4; i++) spark(p.x + U.rand(-8, 8), p.y + U.rand(-8, 8), '#9cff5a');   // 빨판 체액이 튐
+        g.strain = Math.min(1, (g.strain || 0) + 0.15);
+      }
+      return;
+    }
+    if (p.rollCd > 0) return;
     p.rollT = C.player.rollTime; p.rollAge = 0; p.rollPerfect = false;
     p.rollCd = C.player.rollCd * p.mods.rollCd;
     G.sfx('roll');
@@ -2135,6 +2146,12 @@ window.CFG = {
     counter: { gap: 0.2, play() { noise('bandpass', 400, 2400, 0.5, 0.32, 0, 1); tone('sine', 140, 60, 0.25, 0.3); } },   // 반격 발사: 묵직한 '쉬익-둥'
     cntTick: { gap: 0.02, play() { const k = G._cntK || 0; tone('sine', 1250 + k * 140, 1250 + k * 140, 0.035, 0.11); tone('sine', 2500 + k * 280, 2500 + k * 280, 0.02, 0.03); } },   // 조준음: 점점 높아지는 '띠'
     cntLock: { gap: 0.1, play() { tone('triangle', 1700, 1700, 0.06, 0.14); tone('triangle', 2270, 2270, 0.16, 0.14, 0.055); tone('sine', 3400, 3400, 0.14, 0.04, 0.055); } },   // 락온 '삐릭'
+    grabStruggle: { gap: 0.15, play() {   // 버둥거림: 기체가 비틀리며 '끼이익' + 빨판이 '쩍' 버팀
+      os({ type: 'sawtooth', f0: 150, f1: 230, dur: 0.22, vol: 0.12, att: 0.01, dist: true });
+      os({ type: 'sawtooth', f0: 230, f1: 150, dur: 0.18, vol: 0.08, att: 0.01, delay: 0.12 });
+      nz({ type: 'bandpass', f0: 900, f1: 500, dur: 0.12, vol: 0.28, att: 0.003, q: 3, buf: 'brown' });
+      nz({ type: 'bandpass', f0: 2600, f1: 1800, dur: 0.08, vol: 0.12, att: 0.002, q: 6, delay: 0.1 });
+    } },
     empty: { gap: 0.3, play() { tone('square', 240, 200, 0.05, 0.08); tone('square', 180, 150, 0.05, 0.08, 0.07); } },
     bombDrop: { gap: 0.1, play() { tone('sine', 1100, 380, 0.5, 0.06); } },
     explode: { gap: 0.04, play() { blast(1.1); } },
@@ -5589,6 +5606,9 @@ window.PXSTYLE = {
     let y = (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;
     x += hk.ox; y += hk.oy;
     const ca = Math.cos(p.a), sa = Math.sin(p.a);
+    const sgA = G.t - (p.struggleT ?? -9), sgK = sgA < 0.6 ? 1 - sgA / 0.6 : 0;
+    const sg = p.grab && sgK > 0 ? (p.struggleDir || 1) * Math.sin(Math.min(sgA, 0.08) / 0.08 * Math.PI / 2 + Math.max(0, sgA - 0.08) * TAU * 5) * 1.05 * sgK * sgK : 0;
+    if (sg) { x += Math.round(-sa * sg * 2.4); y += Math.round(ca * sg * 2.4); }   // 비틀리는 쪽으로 몸이 살짝 쏠렸다 되당겨짐
     // 롤 각도: 회피 기동이면 기수 축으로 한 바퀴(움직이는 쪽으로), 선회 중이면 도는 쪽으로 기울임
     const tNow = performance.now() / 1000, dt = Math.min(0.1, Math.max(0.001, tNow - bankT)); bankT = tNow;
     // 선회 기울기는 게임의 선회 입력(turnDir · turnPow)으로 정함. 프레임마다 방향 차이로 재면 계산 주기와 그리기 주기가 어긋나 값이 출렁여 기체가 떨림
@@ -5605,7 +5625,9 @@ window.PXSTYLE = {
     if (p.rollT > 0 && !wasRolling) { const lat = p.moving ? p.moveX * -sa + p.moveY * ca : 0; rollDir = lat >= 0 ? 1 : -1; }
     wasRolling = p.rollT > 0;
     const rs = p.rollT > 0 ? 1 - p.rollT / P.rollTime : 0, ease = rs * rs * (3 - 2 * rs);
-    const phi = bankIx * (TAU / ROLL_STEPS) - rollDir * ease * TAU * (p.rollT > 0 ? 1 : 0), cphi = Math.cos(phi), f = cphi > 0.9 ? 1 : 0;
+    // 빨판에 붙잡혀 롤을 누르면: 한쪽으로 비틀려다 되당겨지며 좌우로 흔들림 (0.5초 동안 줄어듦)
+
+    const phi = bankIx * (TAU / ROLL_STEPS) - rollDir * ease * TAU * (p.rollT > 0 ? 1 : 0) + sg, cphi = Math.cos(phi), f = cphi > 0.9 ? 1 : 0;
     const ship = st.ships[skinIx], m = p.mods, S3 = shipCv(rt, skinIx, { turret: m.turret > 0, pod: m.pod > 0, laser: m.laser > 0, wingGuns: m.barrels >= 2 });
     if (p.crash != null) { crashShip(p, S3, x, y); return; }
     const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };
