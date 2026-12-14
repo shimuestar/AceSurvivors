@@ -6321,10 +6321,38 @@ window.PXSTYLE = {
         }
       } else if (cd.max !== undefined) TO(String(cd.count), x + Z - 3, sy + Z - lh - 2, { font: Fs, align: 'right', color: cd.count > 0 ? H.ink : st.pal.X });
       else if (!cd.ready && cd.pct) TO(cd.pct, ccx, sy + ((Z - lh) >> 1) + 1, { font: Fs, align: 'center' });
+      { let lv = 0, mxl = 0; for (const d of Cards.defs) if (d.skill === id) { lv += p.cards[d.id] || 0; mxl += d.max; }   // 이 스킬의 강화 단계
+        if (lv > 0) {   // 소켓 안 왼쪽 가장자리의 세로 게이지: 아래서부터 차오름, 다 차면 금색으로 깜빡
+          const full = lv >= mxl, gy0 = sy + 10, gh = Z - 14, fh = Math.max(1, Math.round(gh * lv / mxl));
+          rect(x + 3, gy0 - 1, 4, gh + 2, '#000000'); rect(x + 4, gy0, 2, gh, UIC.empty);
+          rect(x + 4, gy0 + gh - fh, 2, fh, full ? (Math.floor(now * 2) % 2 ? '#ffe27a' : '#ffffff') : '#ffd43b');
+          for (let q = 1; q < mxl; q++) { const ty = gy0 + gh - Math.round(gh * q / mxl); if (ty > gy0 && ty < gy0 + gh) rect(x + 4, ty, 2, 1, '#000000'); } } }   // 단계 칸 구분
       // 키 글자: 왼쪽 위 작은 키캡
       const kw = textW(keys[i], Fs) + 5;
       plate(x - 3, sy - 4, kw, lh, { top: '#4a5872', bot: '#2a3446' });
       T(keys[i], x - 1, sy - 4, { color: cd.ready ? '#ffffff' : H.dim });
+    }
+
+    // 소켓 오른쪽: 기관포 · 자동 파츠의 강화 단계 — 얻은 것만 칸으로, 칸 아래 눈금이 단계(가득 차면 금색으로 깜빡)
+    { const items = [];
+      { let lv = 0, mxl = 0; for (const d of Cards.defs) if (!d.skill && d.tag === '수동') { lv += p.cards[d.id] || 0; mxl += d.max; } if (lv > 0) items.push({ ic: 'gun', col: '#ffd43b', lv, max: mxl, sum: true }); }
+      for (const d of Cards.defs) if (d.tag === '자동' && (p.cards[d.id] || 0) > 0) items.push({ ic: CARD_ICON[d.id], col: '#5ef2ff', lv: p.cards[d.id], max: d.max });
+      if (items.length) {
+        const Z2 = 22, g2 = 5, rw = items.length * Z2 + (items.length - 1) * g2, radL = bw - 58 - 9 - 5;
+        let ax = x0 + n * Z + (n - 1) * gap + 14, ay = sy + Z - Z2;
+        if (ax + rw > radL - 8) { ax = cx - (rw >> 1); ay = sy - Z2 - 16; }   // 좁은 화면: 소켓 위로
+        items.forEach((it, j) => {
+          const x = ax + j * (Z2 + g2), full = it.lv >= it.max, blink = full && Math.floor(now * 2 + j) % 2;
+          plate(x, ay, Z2, Z2, { edge: blink ? '#ffe27a' : undefined, top: mix(it.col, UIC.top, 0.82) });
+          well(x + 2, ay + 2, Z2 - 4, Z2 - 4);
+          ctx.drawImage(iconCv(rt, it.ic, it.col), x + 4, ay + 4);
+          if (it.sum || it.max > 6) TO(full ? 'M' : String(it.lv), x + Z2 - 2, ay + Z2 - lh, { font: Fs, align: 'right', color: full ? '#ffe27a' : '#ffffff' });
+          else {   // 단계 눈금
+            const pw2 = 3, pg = 1, tw2 = it.max * pw2 + (it.max - 1) * pg, px2 = Math.round(x + Z2 / 2 - tw2 / 2), py2 = ay + Z2 + 3;
+            for (let q = 0; q < it.max; q++) { const qx = px2 + q * (pw2 + pg); rect(qx - 1, py2 - 1, pw2 + 2, 4, '#000000'); rect(qx, py2, pw2, 2, q < it.lv ? (full ? '#ffe27a' : it.col) : UIC.empty); if (q < it.lv) rect(qx, py2, pw2, 1, '#ffffff'); }
+          }
+        });
+      }
     }
 
     // 오른쪽 아래: 레이더 (금속 테 · 격자 · 지금 보이는 범위 · 둥지/모체 · 내 기체 방향)
