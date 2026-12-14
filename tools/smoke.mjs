@@ -41,7 +41,7 @@ await page.waitForTimeout(1500);
 await page.keyboard.up('KeyW');
 await shot('02-start');
 
-// 봇: 가장 가까운 둥지(없으면 보스)로 날아가 폭격하고, 탄이 가까우면 롤, 반격 기회엔 미사일.
+// 봇: 가장 가까운 둥지(없으면 보스)로 날아가 폭격하고, 탄이 가까우면 롤 (저스트 회피 반격은 자동으로 나감).
 const result = await page.evaluate(async ({ god }) => {
   const G = window.G, U = window.U, I = G.input, log = [];
   let lastHives = G.hivesLeft, bossSeen = false, snaps = [];
@@ -60,7 +60,7 @@ const result = await page.evaluate(async ({ god }) => {
     I.aim = tgt ? { x: tgt.x, y: tgt.y } : null;   // 마우스 커서 대신 목표를 겨눔
     if (tgt) { const d = Math.hypot(tgt.x - p.x, tgt.y - p.y) || 1; I.move = { x: (tgt.x - p.x) / d, y: (tgt.y - p.y) / d }; } else I.move = null;
     I.gun = true; I.bomb = true;
-    if (f % 45 === 0 || p.counterT > 0) G.fireMissile();
+    if (f % 45 === 0) G.fireMissile();
     for (const b of G.ebullets) if (U.dist(b.x, b.y, p.x, p.y) < 26) { G.roll(); break; }
     for (const m of G.emissiles) if (m.homing && U.dist(m.x, m.y, p.x, p.y) < 40) { G.roll(); break; }
     G.step(1, dt);
