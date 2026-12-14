@@ -272,6 +272,15 @@ body.padmode, body.padmode * { cursor: none !important; }
   .kbind.wait { background: #ffe27a; color: #12141c; animation: kbblink 0.6s steps(2) infinite; }
   @keyframes kbblink { 50% { background: #c8a838; } }
   .bindmsg { min-height: 1.4em; margin: 2px 0 0; color: #c8dafc; }
+
+  .sens { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 12px 0 2px; }
+  .sens .lb { color: #9be9ff; font-weight: 700; }
+  .sens input[type=range] { width: 260px; accent-color: #ffe27a; cursor: pointer; }
+  .sens .sv { min-width: 52px; color: #ffe27a; font-size: 18px; text-align: right; }
+  .kbind.sm { min-width: 0; padding: 4px 10px; font-size: 12px; }
+  .sub2 { margin: 14px 0 0; font-size: 16px; color: #ffffff; }
+  .tp-sens { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
+  .tp-sens input { flex: 1; accent-color: #7fe3ff; } .tp-sens b { min-width: 40px; text-align: right; color: #7fe3ff; }
 </style>
 </head>
 <body>
@@ -1149,7 +1158,7 @@ window.CFG = {
 
     // 선회력: 멈춰 있으면 standTurn 배, 빠를수록 1 배까지
     const k = U.clamp(p.spd / P.speed, 0, 1);
-    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (p.beamFire ? C.beam.fireTurn : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow;
+    const turn = P.turnRate * p.mods.turn * (p.boosting ? P.boostTurn : 1) * (p.beamFire ? C.beam.fireTurn : 1) * (P.standTurn + (1 - P.standTurn) * k) * pow * (I.aim ? 1 : G.mouseSens);   // 마우스 감도 (조작 설정)
     if (G.outside) p.a = U.turnToward(p.a, Math.atan2(S / 2 - p.y, S / 2 - p.x), P.turnRate * dt);
     else if (dir) p.a += dir * Math.min(turn * dt, Math.abs(off));   // 커서 방향을 넘어서 돌지 않음 (떨림 방지)
     p.x += p.vx * dt;
@@ -2584,6 +2593,9 @@ window.CFG = {
     G.refreshSlotKeys();
     try { localStorage.setItem('ace.binds', JSON.stringify(G.binds)); } catch (e) { /* 저장 안 되는 환경 */ }
   };
+  G.mouseSens = 1;
+  try { const v = parseFloat(localStorage.getItem('ace.mouseSens')); if (v >= 0.5 && v <= 3) G.mouseSens = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.setMouseSens = function (v) { G.mouseSens = Math.max(0.5, Math.min(3, Math.round(v * 10) / 10)); try { localStorage.setItem('ace.mouseSens', String(G.mouseSens)); } catch (e) { /* 저장 안 되는 환경 */ } };
   G.resetBinds = function () { G.binds = G.BIND_DEF.map((b) => b.slice()); G.setBind(0, 0, G.binds[0][0]); };
   G.refreshSlotKeys();
 
@@ -6665,7 +6677,11 @@ window.PXSTYLE = {
 
   G.openKeys = function () { G.keysBack = G.state; G.bindCap = null; G.bindMsg = ''; G.state = 'keys'; G.choiceVer++; };
   const screens = {
-    keys: () => '<div class="panel wide"><h2>키 설정 · 수동 스킬</h2>' +
+    keys: () => '<div class="panel wide"><h2>조작 설정</h2>' +
+      '<div class="sens"><span class="lb">마우스 감도</span><input type="range" min="50" max="300" step="10" value="' + Math.round(G.mouseSens * 100) + '" data-sens>' +
+      '<b class="sv">' + Math.round(G.mouseSens * 100) + '%</b><button class="kbind sm" data-act="sens-reset">100%</button></div>' +
+      '<p class="hint">기수가 마우스 커서 쪽으로 도는 빠르기입니다. 높일수록 빨리 돌아요. 게임 중에도 일시정지 → 조작 설정에서 바꿀 수 있습니다.</p>' +
+      '<h3 class="sub2">수동 스킬 키</h3>' +
       '<p class="goal">바꿀 칸을 누른 뒤, 쓰고 싶은 <b>키보드 키</b>나 <b>마우스 버튼</b>(좌·우·휠·옆 버튼)을 누르세요.<br>칸마다 두 개까지 지정할 수 있고, 다른 칸에 있던 키를 고르면 그 칸에서는 빠집니다.</p>' +
       '<table class="binds"><tr><th>칸</th><th>장착 스킬</th><th>키 1</th><th>키 2</th></tr>' + G.loadout.map((id, i) => {
         const S = G.SKILLS[id];
@@ -6676,7 +6692,7 @@ window.PXSTYLE = {
       }).join('') + '</table>' +
       '<p class="bindmsg">' + (G.bindMsg ? '<b class="bad">' + G.bindMsg + '</b>' : G.bindCap ? 'Esc 취소 · Delete 지우기' : '　') + '</p>' +
       '<p class="hint">지정할 수 없는 키: W A S D · 방향키 · Shift(부스터) · Space(롤) · P · Esc · Enter · 1~4 · J(기관포)' + (C.gun.auto ? '' : '<br>기관포를 수동 발사로 바꾼 상태라 좌클릭은 기관포가 먼저입니다.') + '</p>' +
-      '<div class="btns"><button class="btn ghost" data-act="bind-reset">기본값으로</button><button class="btn" data-act="bind-back">돌아가기 (Esc)</button></div></div>',
+      '<div class="btns"><button class="btn ghost" data-act="bind-reset">키 기본값으로</button><button class="btn" data-act="bind-back">돌아가기 (Esc)</button></div></div>',
     title: () =>
       '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 픽셀 화면</p>' +
       '<div class="stages">' + C.stages.map((s, i) => '<button class="stage' + (i === G.stageIx ? ' sel' : '') + '" data-stage="' + i + '">' +
@@ -6687,7 +6703,7 @@ window.PXSTYLE = {
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
-      '<tr><th>수동 스킬 4칸</th><td>' + G.SLOT_KEYS.kbm.join(' / ') + ' (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움 · 키는 [키 설정]에서 바꿈</td></tr>' +
+      '<tr><th>수동 스킬 4칸</th><td>' + G.SLOT_KEYS.kbm.join(' / ') + ' (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움 · 키는 [조작 설정]에서 바꿈</td></tr>' +
       '<tr><th>폭탄</th><td>기본 무기. 기수 앞 + 조준점이 지상 적 위에 오면 자동 투하 · B 키로 조준 보조(조준점 근처 적까지 잡음) 켜기/끄기</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 미사일 버튼으로 무료 미사일 반격 (처음 1발, 반격 증폭 카드로 늘어남)</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
@@ -6696,7 +6712,7 @@ window.PXSTYLE = {
       '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐) · Y 조준 방식 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
       padNote() + '</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="loadout">출격 (Enter · A)</button>' +
-      '<button class="btn alt" data-act="test">테스트 모드 (T)</button><button class="btn ghost" data-act="keys">키 설정</button></div>' +
+      '<button class="btn alt" data-act="test">테스트 모드 (T)</button><button class="btn ghost" data-act="keys">조작 설정</button></div>' +
       '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
     loadout: () => {
       const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'], sel = G.loadoutSel;
@@ -6714,7 +6730,7 @@ window.PXSTYLE = {
             G.iconImg(id, S.color) + '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
             '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
         }).join('') + '</div>' +
-        '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="keys">키 설정</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
+        '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="keys">조작 설정</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
         '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
     },
     levelup: () => {
@@ -6739,7 +6755,7 @@ window.PXSTYLE = {
         (!G.test ? '<p class="cardsum">' + (cards ? '지금 카드: ' + cards : '아직 고른 카드가 없습니다') + '</p>' : '') +
         '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button>' +
         (!G.test ? '<button class="btn alt" data-act="test-carry">테스트 모드로 — 지금 카드 그대로 (T)</button>' : '') +
-        '<button class="btn ghost" data-act="keys">키 설정</button>' +
+        '<button class="btn ghost" data-act="keys">조작 설정</button>' +
         '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
     },
     dead: () => G.test
@@ -6769,6 +6785,7 @@ window.PXSTYLE = {
     if (t && t.dataset.bind) { const [s, k] = t.dataset.bind.split(':').map(Number); G.bindCap = { s, k }; G.bindMsg = ''; G.bindIgnore = performance.now() + 250; G.choiceVer++; return; }
     if (act === 'keys') { G.openKeys(); return; }
     if (act === 'bind-reset') { G.resetBinds(); G.choiceVer++; return; }
+    if (act === 'sens-reset') { G.setMouseSens(1); G.choiceVer++; return; }
     if (act === 'bind-back') { G.state = G.keysBack || 'title'; G.choiceVer++; return; }
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
@@ -6784,6 +6801,11 @@ window.PXSTYLE = {
     else if (G.state === 'paused') G.state = 'playing';   // 일시정지 화면은 빈 곳을 눌러도 계속
   });
 
+  ov.addEventListener('input', (e) => {   // 감도 막대: 끄는 동안 화면을 다시 그리지 않고 숫자만 바꿈
+    if (!e.target.matches('[data-sens]')) return;
+    G.setMouseSens(Number(e.target.value) / 100);
+    const sv = ov.querySelector('.sens .sv'); if (sv) sv.textContent = Math.round(G.mouseSens * 100) + '%';
+  });
   let shown = '';
   function syncOverlay() {
     const key = G.state + ':' + G.choiceVer + ':' + (G.state === 'paused' ? G.pauseWhy : '');
@@ -6852,7 +6874,7 @@ window.PXSTYLE = {
     for (const [k, name, tip] of TOGGLES) h += '<button class="tog" data-tog="' + k + '" title="' + tip + '">' + name + '</button>';
     h += '<button class="tog" data-opt="gunAssist" title="기수 좌우 10도 안의 공중 적을 기관포가 자동으로 겨냥 (G 키)">기관포 자동 조준</button>';
     h += '<button class="tog" data-opt="bombAssist" title="조준점 반경 130 안의 지상 적 위로 폭탄이 자동으로 떨어짐 (B 키)">폭탄 자동 조준</button>';
-    h += '</div></section>';
+    h += '</div><div class="tp-sens"><span>마우스 감도</span><input type="range" min="50" max="300" step="10" data-tpsens><b></b></div></section>';
 
     h += '<section><h4>장착 스킬 <small>누를 때마다 바뀜</small></h4><div class="tp-grid">';
     for (let i = 0; i < 4; i++) h += '<button data-slot="' + i + '"></button>';
@@ -6879,6 +6901,10 @@ window.PXSTYLE = {
     panel.innerHTML = h;
   }
 
+  panel.addEventListener('input', (e) => {
+    if (!e.target.matches('[data-tpsens]')) return;
+    G.setMouseSens(Number(e.target.value) / 100); e.target.nextElementSibling.textContent = Math.round(G.mouseSens * 100) + '%';
+  });
   panel.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || !G.test) return;
@@ -6921,6 +6947,7 @@ window.PXSTYLE = {
     if (!on) return;
     for (const b of panel.querySelectorAll('[data-tog]')) b.classList.toggle('on', !!G.test[b.dataset.tog]);
     for (const b of panel.querySelectorAll('[data-opt]')) b.classList.toggle('on', !!G.opt[b.dataset.opt]);
+    { const r = panel.querySelector('[data-tpsens]'); if (r && document.activeElement !== r) { const v = String(Math.round(G.mouseSens * 100)); if (r.value !== v) r.value = v; r.nextElementSibling.textContent = v + '%'; } }
     const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
     for (const b of panel.querySelectorAll('[data-slot]')) {
       const i = Number(b.dataset.slot), txt = keys[i] + ' · ' + G.SKILLS[G.loadout[i]].short;
