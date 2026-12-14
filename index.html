@@ -261,6 +261,17 @@ body.padmode, body.padmode * { cursor: none !important; }
   .stage:hover, #overlay .stage.padsel { transform: translateY(-2px); border-image-source: var(--fr-card-hi); }
   .stage.sel { border-image-source: var(--fr-card-sel) !important; transform: translateY(-3px); }
   .stage.sel .no { color: #ffd43b; } .stage.sel .no::before { content: '▶ '; animation: pxblink 0.5s steps(1) infinite; }
+
+  .binds { margin: 10px auto 4px; border-collapse: separate; border-spacing: 8px 6px; }
+  .binds th { color: #9be9ff; font-weight: 700; text-align: left; padding: 0 4px; }
+  .binds td.no { color: #ffe27a; font-weight: 700; text-align: center; width: 24px; }
+  .binds td.sk { min-width: 170px; white-space: nowrap; } .binds td.sk > * { display: inline-block; vertical-align: middle; } .binds td.sk .pxi { width: 28px; height: 28px; margin: 0 8px 0 0; } .binds td.sk b { color: var(--c); }
+  .kbind { font: 14px/1.2 Galmuri11, Galmuri14, sans-serif; min-width: 128px; padding: 8px 10px; color: #ffffff; background: #1c2840; border: 2px solid #12141c; box-shadow: inset 0 -3px 0 #0c1220, 2px 2px 0 #000; border-radius: 0; cursor: pointer; }
+  .kbind:hover, .kbind.padsel { background: #2a3a5c; outline: 2px solid #7fe3ff; outline-offset: 0; }
+  .kbind.none { color: #6b7a94; }
+  .kbind.wait { background: #ffe27a; color: #12141c; animation: kbblink 0.6s steps(2) infinite; }
+  @keyframes kbblink { 50% { background: #c8a838; } }
+  .bindmsg { min-height: 1.4em; margin: 2px 0 0; color: #c8dafc; }
 </style>
 </head>
 <body>
@@ -2545,6 +2556,36 @@ window.CFG = {
   };
   G.SKILLS = SKILLS;
   G.SLOT_KEYS = { kbm: ['Q / 좌클릭', 'E / 우클릭', 'F', 'C'], pad: ['LT', 'RT', 'LB', 'RB'] };
+  G.BIND_DEF = [['KeyQ', 'M0'], ['KeyE', 'M2'], ['KeyF', ''], ['KeyC', '']];
+  // 이동·회피·부스터·일시정지 등 게임이 쓰는 키는 지정할 수 없음
+  G.BIND_RESERVED = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'Escape', 'KeyP', 'Enter', 'NumpadEnter',
+    'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyJ', 'MetaLeft', 'MetaRight'];
+  G.binds = G.BIND_DEF.map((b) => b.slice());
+  try { const v = JSON.parse(localStorage.getItem('ace.binds') || 'null'); if (Array.isArray(v) && v.length === 4 && v.every((r) => Array.isArray(r) && r.length === 2)) G.binds = v.map((r) => r.map((c) => (typeof c === 'string' && !G.BIND_RESERVED.includes(c)) ? c : '')); } catch (e) { /* 저장 안 되는 환경 */ }
+  const MOUSE_NAME = { M0: '좌클릭', M1: '휠 클릭', M2: '우클릭', M3: '마우스 뒤로', M4: '마우스 앞으로' }, MOUSE_SHORT = { M0: 'LMB', M1: 'MMB', M2: 'RMB', M3: 'M4', M4: 'M5' };
+  const KEY_NAME = { ControlLeft: '왼 Ctrl', ControlRight: '오른 Ctrl', AltLeft: '왼 Alt', AltRight: '오른 Alt', Tab: 'Tab', CapsLock: 'Caps Lock', Backquote: '`', Minus: '-', Equal: '=',
+    BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backspace: 'Backspace', Delete: 'Delete', Insert: 'Insert',
+    Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', ContextMenu: 'Menu', IntlBackslash: '\\', Lang1: '한/영', Lang2: '한자', HangulMode: '한/영', HanjaMode: '한자' };
+  G.bindName = function (c) {
+    if (!c) return '';
+    if (MOUSE_NAME[c]) return MOUSE_NAME[c];
+    if (KEY_NAME[c]) return KEY_NAME[c];
+    let m = c.match(/^Key([A-Z])$/) || c.match(/^Digit(\d)$/) || c.match(/^(F\d+)$/); if (m) return m[1];
+    m = c.match(/^Numpad(.+)$/); if (m) return '숫자판 ' + ({ Add: '+', Subtract: '-', Multiply: '*', Divide: '/', Decimal: '.' }[m[1]] || m[1]);
+    return c;
+  };
+  G.bindShort = function (c) { if (!c) return ''; if (MOUSE_SHORT[c]) return MOUSE_SHORT[c]; const n = G.bindName(c); return n.length > 4 ? n.replace(/^(왼|오른) /, '').slice(0, 4) : n; };
+  G.slotOfCode = function (c) { for (let i = 0; i < 4; i++) if (G.binds[i][0] === c || G.binds[i][1] === c) return i; return -1; };
+  G.refreshSlotKeys = function () { for (let i = 0; i < 4; i++) { const n = G.binds[i].filter(Boolean).map(G.bindName); G.SLOT_KEYS.kbm[i] = n.length ? n.join(' / ') : '키 없음'; } };
+  G.slotKeyShort = function (i) { const b = G.binds[i]; return G.bindShort(b[0] || b[1]) || '—'; };
+  G.setBind = function (slot, k, code) {
+    if (code) for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) if (G.binds[i][j] === code) G.binds[i][j] = '';   // 같은 키는 한 칸에만
+    G.binds[slot][k] = code || '';
+    G.refreshSlotKeys();
+    try { localStorage.setItem('ace.binds', JSON.stringify(G.binds)); } catch (e) { /* 저장 안 되는 환경 */ }
+  };
+  G.resetBinds = function () { G.binds = G.BIND_DEF.map((b) => b.slice()); G.setBind(0, 0, G.binds[0][0]); };
+  G.refreshSlotKeys();
 
   // ---------------------------------------------------------------- 칸 입력
   const held = [false, false, false, false];
@@ -6296,7 +6337,7 @@ window.PXSTYLE = {
     if (G.device === 'pad' && G.padAimName) note('조준 Y: ' + G.padAimName(), H.dim);
 
     // 가운데 아래: 스킬 소켓 4칸 — 쿨타임은 시계 방향으로 걷히는 그늘, 준비되면 스킬 색 테두리와 은은한 빛, 충전 수는 아래 점
-    const Z = 28, gap = 8, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 10, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : ['Q', 'E', 'F', 'C'];
+    const Z = 28, gap = 8, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 10, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : [0, 1, 2, 3].map((i) => G.slotKeyShort ? G.slotKeyShort(i) : 'QEFC'[i]);   // 키 설정에 따름
     const ms = G.loadout.indexOf('missile');
     for (let i = 0; i < n; i++) {
       const id = G.loadout[i], cd = G.skillCd(id), col = G.SKILLS[id].color, x = x0 + i * (Z + gap), ccx = x + Z / 2, ccy = sy + Z / 2;
@@ -6516,14 +6557,24 @@ window.PXSTYLE = {
   G.focusGame = focusGame;
   cv.addEventListener('mousedown', (e) => {
     focusGame();
-    // 좌클릭 = 1번 칸(Q), 우클릭 = 2번 칸(E). 기관포가 자동이 아니면 좌클릭은 기관포
-    if (e.button === 0) { if (C.gun.auto) G.skillDown(0); else I.gun = true; }
-    if (e.button === 2) G.skillDown(1);
+    // 마우스 버튼 = 키 설정에서 지정한 칸 (기본: 좌클릭 1번 칸, 우클릭 2번 칸). 기관포가 자동이 아니면 좌클릭은 기관포
+    if (e.button !== 0) e.preventDefault();   // 휠 클릭 스크롤·뒤로/앞으로 버튼의 페이지 이동 막기
+    if (e.button === 0 && !C.gun.auto) { I.gun = true; return; }
+    const s = G.slotOfCode('M' + e.button); if (s >= 0) G.skillDown(s);
   });
   window.addEventListener('mouseup', (e) => {
-    if (e.button === 0) { I.gun = false; G.skillUp(0); }
-    if (e.button === 2) G.skillUp(1);
+    if (e.button === 0) I.gun = false;
+    if (e.button === 3 || e.button === 4) e.preventDefault();
+    const s = G.slotOfCode('M' + e.button); if (s >= 0) G.skillUp(s);
   });
+  window.addEventListener('auxclick', (e) => { if (e.button !== 2) e.preventDefault(); });
+  // 키 설정 화면에서 '입력 대기' 중이면 다음 마우스 버튼을 그 칸에 지정
+  window.addEventListener('mousedown', (e) => {
+    if (!G.bindCap) return;
+    e.preventDefault(); e.stopPropagation();
+    G.setBind(G.bindCap.s, G.bindCap.k, 'M' + e.button); G.sfx('ui');
+    G.bindCap = null; G.bindMsg = ''; if (e.button === 0) G.bindIgnore = performance.now() + 400; G.choiceVer++;   // 좌클릭만 뒤따르는 click 이 있음
+  }, true);
   window.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('blur', () => { I.gun = I.bomb = I.boost = I.up = I.down = I.left = I.right = false; G.skillReleaseAll(); });
 
@@ -6538,14 +6589,22 @@ window.PXSTYLE = {
     }
     return false;
   }
-  // 수동 스킬 4칸: Q(L) / E(K) / F / C
-  const SLOT_OF = { KeyQ: 0, KeyL: 0, KeyE: 1, KeyK: 1, KeyF: 2, KeyC: 3 };
+  // 수동 스킬 4칸: 키 설정(G.binds)에 따름. 기본 Q·좌클릭 / E·우클릭 / F / C
 
   window.addEventListener('keydown', (e) => {
+    if (G.bindCap) {   // 키 설정: 다음 키를 그 칸에 지정 (Esc 취소, Delete·Backspace 지우기)
+      e.preventDefault(); if (e.repeat) return;
+      if (e.code === 'Escape') { G.bindCap = null; G.bindMsg = ''; }
+      else if (e.code === 'Delete' || e.code === 'Backspace') { G.setBind(G.bindCap.s, G.bindCap.k, ''); G.bindCap = null; G.bindMsg = ''; }
+      else if (G.BIND_RESERVED.includes(e.code)) { G.bindMsg = G.bindName(e.code) + ' 키는 이동·롤·부스터·메뉴에 쓰여서 지정할 수 없습니다'; }
+      else { G.setBind(G.bindCap.s, G.bindCap.k, e.code); G.sfx('ui'); G.bindCap = null; G.bindMsg = ''; }
+      G.choiceVer++; return;
+    }
+    if (G.state === 'keys') { if (e.code === 'Escape') { G.state = G.keysBack || 'title'; G.choiceVer++; } return; }
+    if (G.slotOfCode(e.code) >= 0 && !e.repeat && G.state !== 'loadout') { e.preventDefault(); G.skillDown(G.slotOfCode(e.code)); return; }   // 지정한 키가 다른 기능 키보다 먼저
     if (setKey(e.code, true)) { e.preventDefault(); return; }
     if (e.repeat) return;
     if (G.state === 'loadout') { loadoutKey(e.code); return; }
-    if (SLOT_OF[e.code] !== undefined) { G.skillDown(SLOT_OF[e.code]); return; }
     switch (e.code) {
       case 'Space': e.preventDefault(); G.roll(); break;
       case 'KeyG': G.toggleOpt('gunAssist'); break;
@@ -6573,7 +6632,7 @@ window.PXSTYLE = {
         break;
     }
   });
-  window.addEventListener('keyup', (e) => { setKey(e.code, false); if (SLOT_OF[e.code] !== undefined) G.skillUp(SLOT_OF[e.code]); });
+  window.addEventListener('keyup', (e) => { setKey(e.code, false); const s = G.slotOfCode(e.code); if (s >= 0) G.skillUp(s); });
 
   // 출격 전 장착 화면 키: 1~4 로 칸 바꾸기, Enter 출격, Esc 뒤로
   function loadoutKey(code) {
@@ -6604,7 +6663,20 @@ window.PXSTYLE = {
     return '<br><span class="hint">패드가 안 잡히면 이 화면을 한 번 클릭한 뒤 패드 버튼을 아무거나 눌러 주세요.</span>';
   }
 
+  G.openKeys = function () { G.keysBack = G.state; G.bindCap = null; G.bindMsg = ''; G.state = 'keys'; G.choiceVer++; };
   const screens = {
+    keys: () => '<div class="panel wide"><h2>키 설정 · 수동 스킬</h2>' +
+      '<p class="goal">바꿀 칸을 누른 뒤, 쓰고 싶은 <b>키보드 키</b>나 <b>마우스 버튼</b>(좌·우·휠·옆 버튼)을 누르세요.<br>칸마다 두 개까지 지정할 수 있고, 다른 칸에 있던 키를 고르면 그 칸에서는 빠집니다.</p>' +
+      '<table class="binds"><tr><th>칸</th><th>장착 스킬</th><th>키 1</th><th>키 2</th></tr>' + G.loadout.map((id, i) => {
+        const S = G.SKILLS[id];
+        return '<tr><td class="no">' + (i + 1) + '</td><td class="sk" style="--c:' + S.color + '">' + G.iconImg(id, S.color) + '<b>' + S.name + '</b></td>' + [0, 1].map((k) => {
+          const w = G.bindCap && G.bindCap.s === i && G.bindCap.k === k, c = G.binds[i][k];
+          return '<td><button class="kbind' + (w ? ' wait' : '') + (c ? '' : ' none') + '" data-bind="' + i + ':' + k + '">' + (w ? '키·버튼을 누르세요' : c ? G.bindName(c) : '없음') + '</button></td>';
+        }).join('') + '</tr>';
+      }).join('') + '</table>' +
+      '<p class="bindmsg">' + (G.bindMsg ? '<b class="bad">' + G.bindMsg + '</b>' : G.bindCap ? 'Esc 취소 · Delete 지우기' : '　') + '</p>' +
+      '<p class="hint">지정할 수 없는 키: W A S D · 방향키 · Shift(부스터) · Space(롤) · P · Esc · Enter · 1~4 · J(기관포)' + (C.gun.auto ? '' : '<br>기관포를 수동 발사로 바꾼 상태라 좌클릭은 기관포가 먼저입니다.') + '</p>' +
+      '<div class="btns"><button class="btn ghost" data-act="bind-reset">기본값으로</button><button class="btn" data-act="bind-back">돌아가기 (Esc)</button></div></div>',
     title: () =>
       '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 픽셀 화면</p>' +
       '<div class="stages">' + C.stages.map((s, i) => '<button class="stage' + (i === G.stageIx ? ' sel' : '') + '" data-stage="' + i + '">' +
@@ -6615,7 +6687,7 @@ window.PXSTYLE = {
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
       '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
-      '<tr><th>수동 스킬 4칸</th><td>Q·좌클릭 / E·우클릭 / F / C (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움</td></tr>' +
+      '<tr><th>수동 스킬 4칸</th><td>' + G.SLOT_KEYS.kbm.join(' / ') + ' (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움 · 키는 [키 설정]에서 바꿈</td></tr>' +
       '<tr><th>폭탄</th><td>기본 무기. 기수 앞 + 조준점이 지상 적 위에 오면 자동 투하 · B 키로 조준 보조(조준점 근처 적까지 잡음) 켜기/끄기</td></tr>' +
       '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 미사일 버튼으로 무료 미사일 반격 (처음 1발, 반격 증폭 카드로 늘어남)</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
@@ -6624,7 +6696,7 @@ window.PXSTYLE = {
       '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐) · Y 조준 방식 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
       padNote() + '</td></tr></table>' +
       '<div class="btns"><button class="btn" data-act="loadout">출격 (Enter · A)</button>' +
-      '<button class="btn alt" data-act="test">테스트 모드 (T)</button></div>' +
+      '<button class="btn alt" data-act="test">테스트 모드 (T)</button><button class="btn ghost" data-act="keys">키 설정</button></div>' +
       '<p class="hint">테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p></div>',
     loadout: () => {
       const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'], sel = G.loadoutSel;
@@ -6642,7 +6714,7 @@ window.PXSTYLE = {
             G.iconImg(id, S.color) + '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
             '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
         }).join('') + '</div>' +
-        '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
+        '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="keys">키 설정</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
         '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
     },
     levelup: () => {
@@ -6667,6 +6739,7 @@ window.PXSTYLE = {
         (!G.test ? '<p class="cardsum">' + (cards ? '지금 카드: ' + cards : '아직 고른 카드가 없습니다') + '</p>' : '') +
         '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button>' +
         (!G.test ? '<button class="btn alt" data-act="test-carry">테스트 모드로 — 지금 카드 그대로 (T)</button>' : '') +
+        '<button class="btn ghost" data-act="keys">키 설정</button>' +
         '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
     },
     dead: () => G.test
@@ -6689,9 +6762,14 @@ window.PXSTYLE = {
 
   ov.addEventListener('click', (e) => {
     focusGame();
+    if (G.bindCap || performance.now() < (G.bindIgnore || 0)) return;   // 키 설정 입력 대기 중이거나 방금 지정한 클릭
     if (e.target.closest('button')) G.sfx('ui');
-    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-stage]');
+    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-stage],[data-bind]');
     const act = t && t.dataset.act;
+    if (t && t.dataset.bind) { const [s, k] = t.dataset.bind.split(':').map(Number); G.bindCap = { s, k }; G.bindMsg = ''; G.bindIgnore = performance.now() + 250; G.choiceVer++; return; }
+    if (act === 'keys') { G.openKeys(); return; }
+    if (act === 'bind-reset') { G.resetBinds(); G.choiceVer++; return; }
+    if (act === 'bind-back') { G.state = G.keysBack || 'title'; G.choiceVer++; return; }
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
     else if (t && t.dataset.stage !== undefined) G.setStage(Number(t.dataset.stage));
