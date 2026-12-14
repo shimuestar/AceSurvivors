@@ -1149,7 +1149,7 @@ window.CFG = {
   function startCrash() {
     const p = G.player;
     p.crash = 0; p.crashSpin = (Math.random() < 0.5 ? -1 : 1) * U.rand(2.2, 3.2); p.crashRoll = 0; p.crashRollV = p.crashSpin * 1.6;
-    p.boosting = false; p.rollT = 0; G.slowT = 0; p.cLock = null; p.beamFire = null; p.beamGeo = null; p.beamOn = false; p.grab = null; if (G.chargeLoop) G.chargeLoop(null); if (G.boostLoop) G.boostLoop(0);
+    p.boosting = false; p.rollT = 0; G.slowT = 0; p.cLock = null; if (G.viperLoop) G.viperLoop(null); p.beamFire = null; p.beamGeo = null; p.beamOn = false; p.grab = null; if (G.chargeLoop) G.chargeLoop(null); if (G.boostLoop) G.boostLoop(0);
     G.deathWhy = 'time'; G.crashAt = G.t; G.say('시간 초과 — 연료 고갈!', 3);
     G.sfx('crashDive'); G.sfx('engineCough'); G.after(0.8, () => G.sfx('engineCough')); G.after(1.5, () => G.sfx('engineCough'));
     G.shake = Math.max(G.shake, 6); G.rumble && G.rumble(0.6, 0.4, 300);
@@ -1848,11 +1848,20 @@ window.CFG = {
   }
 
   G.update = function (realDt) {
-    if (G.state !== 'playing') return;
+    if (G.state !== 'playing') { if (G.viperLoop) G.viperLoop(null); return; }
     if (G.hitStop > 0) { G.hitStop -= realDt; return; }   // 히트스톱: 아주 잠깐 세상이 멈춤
     let scale = 1;
     if (G.slowT > 0) { G.slowT -= realDt; const sm = C.player.slowmoScale; scale = G.slowT > 0.2 ? sm : sm + (1 - sm) * (1 - Math.max(0, G.slowT) / 0.2); }
     if (G.player.cLock) G.counterTick(realDt);
+    if (G.viperLoop) {
+      const pl = G.player; let best = null, bd = 1e9;
+      for (const m of G.emissiles) if (!m.dead && m.kind === 'viper' && m.st === 'fire') { const d = Math.hypot(m.x - pl.x, m.y - pl.y); if (d < bd) { bd = d; best = m; } }
+      if (best && bd < 1000) {
+        const ux = (best.x - pl.x) / (bd || 1), uy = (best.y - pl.y) / (bd || 1), rad = best.speed * (Math.cos(best.a) * ux + Math.sin(best.a) * uy) - (pl.vx * ux + pl.vy * uy);   // +: 멀어짐
+        const near = 1 - bd / 1000;
+        G.viperLoop({ v: 0.42 * near * near * (best.boss ? 1 : 0.9), k: Math.max(0.75, Math.min(1.3, 1 - rad / 1600)) });
+      } else G.viperLoop(null);
+    }
     const dt = realDt * scale;
     G.t += dt;
     // 제한 시간: 남은 1분 경고, 마지막 10초 초읽기, 0이 되면 추락 시작
@@ -2245,19 +2254,12 @@ window.CFG = {
       os({ type: 'sawtooth', f0: 90, f1: 260, dur: 0.6, vol: 0.07, att: 0.05, delay: 0.1, dist: true });
       nz({ type: 'lowpass', f0: 400, f1: 900, dur: 0.6, vol: 0.12, att: 0.05, delay: 0.1, buf: 'brown' });
     } },
-    viperFire: { gap: 0.04, play() {
-      nz({ type: 'highpass', f0: 6000, f1: 3000, dur: 0.035, vol: 0.55, att: 0.001 });                       // 딱
-      { // 밴시: 떨면서 확 높아졌다가 길게 떨어짐
-        const t = ac.currentTime, o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain();
-        o.type = 'sawtooth'; o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(3100, t + 0.09); o.frequency.exponentialRampToValueAtTime(800, t + 0.65);
-        l.frequency.value = 34; lg.gain.value = 140; l.connect(lg); lg.connect(o.frequency);
-        f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.9;
-        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
-        o.connect(f); f.connect(g); g.connect(out); const r = ac.createGain(); r.gain.value = 0.35; g.connect(r); r.connect(outR);
-        o.start(t); l.start(t); o.stop(t + 0.7); l.stop(t + 0.7);
-      }
-      nz({ type: 'bandpass', f0: 3600, f1: 900, dur: 0.45, vol: 0.42, att: 0.005, q: 1.2, rv: 0.25 });          // 찢는 분사
-      nz({ type: 'lowpass', f0: 900, f1: 150, dur: 0.3, vol: 0.26, att: 0.004, dist: true });                  // 쿵
+    viperFire: { gap: 0.04, play() {   // 점화: '딱' + 낮은 '콰앙' + 찢는 분사가 굵게 터져 나옴
+      nz({ type: 'highpass', f0: 5000, f1: 2500, dur: 0.03, vol: 0.45, att: 0.001 });                         // 딱
+      nz({ type: 'lowpass', f0: 1400, f1: 120, dur: 0.45, vol: 0.62, att: 0.003, dist: true, buf: 'brown' });   // 콰앙
+      os({ type: 'sine', f0: 120, f1: 42, dur: 0.38, vol: 0.5, att: 0.002 });                                  // 몸에 울리는 저음
+      os({ type: 'sawtooth', f0: 210, f1: 95, dur: 0.5, vol: 0.12, att: 0.006, dist: true });                   // 으르렁
+      nz({ type: 'bandpass', f0: 1800, f1: 700, dur: 0.55, vol: 0.4, att: 0.006, q: 0.8, rv: 0.3 });            // 찢는 분사
     } },
     flarePop: { gap: 0.03, play() {   // 투하기에서 한 쌍씩 튀어 나가는 퐁
       os({ type: 'sine', f0: 210, f1: 70, dur: 0.09, vol: 0.4, att: 0.002 });
@@ -2550,6 +2552,40 @@ window.CFG = {
     const t = ac.currentTime;
     boostL.g.gain.cancelScheduledValues(t); boostL.g.gain.setTargetAtTime(k ? 0.17 : 0, t, k ? 0.07 : 0.14);
     boostL.f1.frequency.cancelScheduledValues(t); boostL.f1.frequency.setTargetAtTime(k ? 1150 : 500, t, 0.12);
+  };
+  // 바이퍼 비행음: 가장 가까운 돌진 중 바이퍼 하나에 맞춰 계속 울림. st = { v: 크기, k: 도플러 배율 } 또는 null
+  let vipL = null;
+  G.viperLoop = function (st) {
+    if (!on || !ac || ac.state !== 'running') { if (vipL) vipL.g.gain.setTargetAtTime(0, ac ? ac.currentTime : 0, 0.05); return; }
+    const t = ac.currentTime;
+    if (!vipL) {
+      const s1 = ac.createBufferSource(); s1.buffer = brownBuf; s1.loop = true;          // 굵은 굉음
+      const f1 = ac.createBiquadFilter(); f1.type = 'lowpass'; f1.frequency.value = 420;
+      const g1 = ac.createGain(); g1.gain.value = 1.6;
+      const s2 = ac.createBufferSource(); s2.buffer = noiseBuf; s2.loop = true;          // 분사 '쉬이익'
+      const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1300; f2.Q.value = 0.7;
+      const g2 = ac.createGain(); g2.gain.value = 0.55;
+      const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 78;      // 으르렁거리는 엔진 톤
+      const f3 = ac.createBiquadFilter(); f3.type = 'lowpass'; f3.frequency.value = 360;
+      const g3 = ac.createGain(); g3.gain.value = 0.22;
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 23; lg.gain.value = 0.25;   // 불꽃 떨림
+      const g = ac.createGain(); g.gain.value = 0;
+      const fl = ac.createGain(); fl.gain.value = 1; lfo.connect(lg); lg.connect(fl.gain);
+      s1.connect(f1); f1.connect(g1); g1.connect(fl);
+      s2.connect(f2); f2.connect(g2); g2.connect(fl);
+      o.connect(f3); f3.connect(g3); g3.connect(fl);
+      fl.connect(g); g.connect(master);
+      if (reverb) { const r = ac.createGain(); r.gain.value = 0.25; g.connect(r); r.connect(reverb); }
+      s1.start(); s2.start(); o.start(); lfo.start();
+      vipL = { g, f1, f2, o, v: 0 };
+    }
+    const v = st ? st.v : 0, k = st ? st.k : 1;
+    if (Math.abs(v - vipL.v) > 0.004 || v === 0) { vipL.g.gain.setTargetAtTime(v, t, v > vipL.v ? 0.04 : 0.12); vipL.v = v; }
+    if (st) {
+      vipL.f2.frequency.setTargetAtTime(1300 * k, t, 0.05);
+      vipL.f1.frequency.setTargetAtTime(420 * k, t, 0.05);
+      vipL.o.frequency.setTargetAtTime(78 * k, t, 0.05);
+    }
   };
   // 락온 경보 톤: 사각파(부드럽게 걸러냄) + 한 옥타브 아래 사인. rate가 null이면 끔
   let rwr = null;
@@ -5852,6 +5888,10 @@ window.PXSTYLE = {
       if (!vis(m.x, m.y, 40)) continue;
       const x = X(m.x), y = Y(m.y), vp = m.kind === 'viper';
       let base = vp ? sp.emslViper : sp.emissile, blink = false;
+      if (vp && m.st === 'fire' && m.homing !== false && G.state === 'playing' && PT.length < 1300 && Math.random() < 0.65) {   // 돌진 중 녹색 미사일: 가늘고 짧은 연기 꼬리 (플레이어 미사일보다 훨씬 작게)
+        const fa = m.va ?? m.a, fc = Math.cos(fa), fs = Math.sin(fa);
+        PT.push({ k: 'smoke', x: m.x - fc * 9 + rnd(-1, 1), y: m.y - fs * 9 + rnd(-1, 1), vx: -fc * 12 + rnd(-5, 5), vy: -fs * 12 + rnd(-5, 5), t: 0, T: rnd(0.45, 0.8), r: rnd(1.1, 1.8), drag: 2, dl: 0 });
+      }
       if (!m.homing) base = sp.emissileDead;
       else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) { base = vp ? sp.emslViperBlink : sp.emissileBlink; blink = true; }
       const cv = rot(base, (m.va ?? m.a) + Math.PI / 2, ROT);
