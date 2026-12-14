@@ -281,6 +281,10 @@ body.padmode, body.padmode * { cursor: none !important; }
   .sub2 { margin: 14px 0 0; font-size: 16px; color: #ffffff; }
   .tp-sens { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; }
   .tp-sens input { flex: 1; accent-color: #7fe3ff; } .tp-sens b { min-width: 40px; text-align: right; color: #7fe3ff; }
+
+  .carry { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 8px auto 2px; padding: 6px 10px; max-width: 720px; border: 2px dashed #3a4a62; color: #9fb0c8; font-size: 13px; }
+  .carry.on { border-color: #ffd43b; color: #fff3c4; background: rgba(255, 212, 59, 0.07); }
+  .carry b { color: #ffe27a; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -708,7 +712,32 @@ window.CFG = {
     place();
   };
 
-  G.start = function () { G.test = null; G.reset(); G.state = 'playing'; G.say('스테이지 ' + (G.stageIx + 1) + ' · ' + G.stage().name + ' — 둥지 ' + C.world.hives + '개를 모두 파괴하라', 3.5); };
+  // 기록: ace.runs = { '<클리어한 스테이지 번호>': { level, xp, xpNeed, pending, cards, hp, shield, kills, time, at } }
+  G.runs = {};
+  try { G.runs = JSON.parse(localStorage.getItem('ace.runs') || '{}') || {}; } catch (e) { G.runs = {}; }
+  G.carryOn = true;
+  try { G.carryOn = localStorage.getItem('ace.carryOn') !== '0'; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.setCarry = function (on) { G.carryOn = !!on; try { localStorage.setItem('ace.carryOn', on ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ } G.choiceVer++; };
+  G.carryRec = function () { return G.stageIx > 0 ? G.runs[G.stageIx - 1] || null : null; };   // 이 스테이지에 쓸 수 있는 기록 (바로 앞 스테이지를 클리어한 상태)
+  G.saveRun = function () {
+    const p = G.player;
+    G.runs[G.stageIx] = { level: p.level, xp: p.xp, xpNeed: p.xpNeed, pending: G.pending, cards: Object.assign({}, p.cards), hp: Math.round(p.hp), maxHp: p.maxHp, shield: Math.round(p.shield),
+      kills: p.kills, time: Math.round(G.clearTime || G.t), at: Date.now(), from: (G.carried != null ? G.carried + 1 : 0) };
+    try { localStorage.setItem('ace.runs', JSON.stringify(G.runs)); } catch (e) { /* 저장 안 되는 환경 */ }
+  };
+  G.runNote = function (r) { const n = Object.keys(r.cards).reduce((a, k) => a + (k === 'heal' ? 0 : r.cards[k] || 0), 0); return 'Lv ' + r.level + ' · 카드 ' + n + '장 · HP ' + r.hp + ' / ' + r.maxHp + (r.pending > 0 ? ' · 남은 레벨업 ' + r.pending : ''); };
+  G.start = function () {
+    G.test = null; G.reset(); G.state = 'playing'; G.carried = null;
+    const r = G.carryOn ? G.carryRec() : null;
+    if (r) {   // 앞 스테이지를 클리어한 상태 그대로
+      const p = G.player;
+      rebuild(r.cards);
+      p.level = r.level; p.xp = r.xp; p.xpNeed = r.xpNeed; G.pending = r.pending || 0;
+      p.hp = Math.max(1, Math.min(p.maxHp, r.hp)); p.shield = Math.min(p.maxShield, r.shield);
+      G.carried = G.stageIx - 1;
+    }
+    G.say('스테이지 ' + (G.stageIx + 1) + ' · ' + G.stage().name + (r ? ' — 스테이지 ' + G.stageIx + ' 클리어 상태로 이어서 (Lv ' + r.level + ')' : ' — 둥지 ' + C.world.hives + '개를 모두 파괴하라'), 3.5);
+  };
 
   function mk(type, x, y, extra) {
     const d = C.enemy[type];
@@ -897,7 +926,7 @@ window.CFG = {
       G.shake = 18;
       G.clearTime = G.t;
       G.cleared[G.stageIx] = Math.min(G.cleared[G.stageIx] || 1e9, Math.round(G.t)); try { localStorage.setItem('ace.cleared', JSON.stringify(G.cleared)); } catch (e2) { /* 저장 안 되는 환경 */ }
-      G.after(1.6, () => { G.state = 'clear'; G.sfx('clear'); });
+      G.after(1.6, () => { G.saveRun(); G.state = 'clear'; G.sfx('clear'); });   // 클리어한 순간 상태를 기록 (다음 스테이지 이어하기)
     }
   }
 
@@ -6634,7 +6663,7 @@ window.PXSTYLE = {
         if (G.state === 'title') G.startTest();
         else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
         break;
-      case 'KeyN': if (G.state === 'clear' && G.stageIx < C.stages.length - 1) { G.setStage(G.stageIx + 1); G.openLoadout(); } break;
+      case 'KeyN': if (G.state === 'clear' && G.stageIx < C.stages.length - 1) { G.setCarry(true); G.setStage(G.stageIx + 1); G.openLoadout(); } break;
       case 'KeyR':
         if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.openLoadout(); }
         break;
@@ -6698,6 +6727,7 @@ window.PXSTYLE = {
       '<div class="stages">' + C.stages.map((s, i) => '<button class="stage' + (i === G.stageIx ? ' sel' : '') + '" data-stage="' + i + '">' +
         '<span class="no">STAGE ' + (i + 1) + '</span><b>' + s.name + '</b><em>' + s.desc + '</em>' +
         '<span class="clr">' + (G.cleared[i] ? '★ 클리어 ' + mmss(G.cleared[i]) : '　') + '</span></button>').join('') + '</div>' +
+      carryBox() +
       '<p class="goal">스테이지를 고르세요 (1 · 2 · 3 키, ← → 키). 둥지 ' + G.stage().hives + '개를 모두 파괴하면 모체가 나타납니다. 모체를 격추하면 클리어. 제한 시간 ' + Math.round(G.stage().time / 60) + '분.</p>' +
       '<table class="keys">' +
       '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
@@ -6730,6 +6760,7 @@ window.PXSTYLE = {
             G.iconImg(id, S.color) + '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
             '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
         }).join('') + '</div>' +
+        carryBox() +
         '<div class="btns"><button class="btn" data-act="start">출격 (Enter)</button><button class="btn ghost" data-act="keys">조작 설정</button><button class="btn ghost" data-act="title">뒤로 (Esc)</button></div>' +
         '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
     },
@@ -6764,9 +6795,17 @@ window.PXSTYLE = {
       : '<div class="panel"><h2 class="bad">' + (G.deathWhy === 'time' ? '시간 초과' : '격추됨') + '</h2>' +
         (G.deathWhy === 'time' ? '<p class="goal">' + Math.round(C.world.timeLimit / 60) + '분 안에 모체를 쓰러뜨리지 못해 연료가 바닥났습니다.</p>' : '') + stats() + resultButtons('다시 출격'),
     clear: () => '<div class="panel"><h2 class="good">스테이지 ' + (G.stageIx + 1) + ' 클리어</h2><p class="goal">' + G.stage().name + '</p>' + stats() +
-      (G.stageIx < C.stages.length - 1 ? '<div class="btns"><button class="btn" data-act="next">다음 스테이지 — ' + C.stages[G.stageIx + 1].name + ' (N)</button></div>' : '<p class="goal">마지막 스테이지까지 모두 클리어했습니다!</p>') + resultButtons('다시 하기')
+      (G.runs[G.stageIx] ? '<p class="cardsum">지금 상태를 기록했습니다 · ' + G.runNote(G.runs[G.stageIx]) + '</p>' : '') +
+      (G.stageIx < C.stages.length - 1 ? '<div class="btns"><button class="btn" data-act="next">다음 스테이지 — 지금 상태 그대로 (N)</button><button class="btn ghost" data-act="next-fresh">다음 스테이지 — 처음 상태로</button></div>' : '<p class="goal">마지막 스테이지까지 모두 클리어했습니다!</p>') + resultButtons('다시 하기')
   };
 
+  // 이어하기 상자: 이 스테이지에 쓸 기록이 있을 때만 (켜기/끄기 · 기록 지우기)
+  function carryBox() {
+    const r = G.carryRec(); if (!r) return '';
+    return '<div class="carry' + (G.carryOn ? ' on' : '') + '"><button class="kbind sm" data-act="carry-toggle">' + (G.carryOn ? '■ 이어하기 켬' : '□ 이어하기 끔') + '</button>' +
+      '<span>스테이지 ' + G.stageIx + ' 클리어 기록' + (G.carryOn ? '으로 시작' : ' 안 씀 — 처음 상태로 시작') + ' · <b>' + G.runNote(r) + '</b></span>' +
+      '<button class="kbind sm" data-act="carry-del" title="이 기록을 지웁니다">기록 지우기</button></div>';
+  }
   // 결과 화면 버튼: 다시 하기 + 이 카드로 테스트 + 시작 화면
   function resultButtons(again) {
     const cards = G.cardSummary();
@@ -6790,7 +6829,10 @@ window.PXSTYLE = {
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
     else if (t && t.dataset.stage !== undefined) G.setStage(Number(t.dataset.stage));
-    else if (act === 'next') { G.setStage(G.stageIx + 1); G.openLoadout(); }
+    else if (act === 'next') { G.setCarry(true); G.setStage(G.stageIx + 1); G.openLoadout(); }
+    else if (act === 'next-fresh') { G.setCarry(false); G.setStage(G.stageIx + 1); G.openLoadout(); }
+    else if (act === 'carry-toggle') G.setCarry(!G.carryOn);
+    else if (act === 'carry-del') { delete G.runs[G.stageIx - 1]; try { localStorage.setItem('ace.runs', JSON.stringify(G.runs)); } catch (e2) { /* 저장 안 되는 환경 */ } G.choiceVer++; }
     else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
     else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
     else if (act === 'test') G.startTest();
