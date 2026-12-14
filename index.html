@@ -957,16 +957,27 @@ window.CFG = {
   }
 
   // 저스트 회피: 슬로모션 + 무료 반격 기회
-  function perfect() {
+  function perfect(src) {
     const p = G.player, P = C.player;
     if (p.counterT > 0 || p.rollPerfect) return;   // 롤 한 번에 한 번만
     p.rollPerfect = true;
-    p.counterT = P.counterWindow;
     p.perfects++;
     G.slowT = P.slowmoTime;
     text(p.x, p.y - 34, 'EVADED', '#7dfcff');
     G.rumble(1, 0.2, 240);
     G.sfx('perfect');
+    counterFire(src && !src.dead ? src : null);   // 버튼 없이 바로 반격
+  }
+  // 반격 미사일: 회피한 탄·미사일을 쏜 적에게 모두 날아감. 그 적이 없으면(이미 죽었거나 못 찾음) 가까운 적
+  function counterFire(src) {
+    const p = G.player, M = C.missile, n = M.counterCount + p.mods.counterBonus, dmg = M.dmg * p.mods.mslDmg;
+    const ts = src ? [src] : pickTargets(n, { range: M.lockRange * 1.2, cone: M.lockCone });
+    for (let i = 0; i < n; i++) { launch(ts.length ? ts[i % ts.length] : null, (i - (n - 1) / 2) * 0.35, dmg, false); const mm = G.missiles[G.missiles.length - 1]; if (src) mm.counter = true; }
+    p.counterT = 0;   // 이번 롤에서 또 반격하지 않는 것은 rollPerfect 가 막음
+    G.slowT = Math.min(G.slowT, 0.3);
+    text(p.x, p.y - 50, 'COUNTER ×' + n, '#ffe066');
+    if (src) { text(src.x, src.y - (src.r || 20) - 18, '반격!', '#ffe066'); spark(src.x, src.y, '#ffe066'); p.counterMark = { e: src, t: G.t }; }
+    G.sfx('counter');
   }
 
   // ---------------------------------------------------------------- 플레이어 행동
@@ -995,18 +1006,8 @@ window.CFG = {
   G.fireMissile = function () {
     const p = G.player, M = C.missile;
     if (G.state !== 'playing') return;
-    if (p.counterT <= 0 && !G.equipped('missile')) return;
+    if (!G.equipped('missile')) return;
     const dmg = M.dmg * p.mods.mslDmg;
-    if (p.counterT > 0) {
-      const n = M.counterCount + p.mods.counterBonus;
-      const ts = pickTargets(n, { range: M.lockRange * 1.2, cone: M.lockCone });
-      for (let i = 0; i < n; i++) launch(ts.length ? ts[i % ts.length] : null, (i - (n - 1) / 2) * 0.35, dmg, false);
-      p.counterT = 0;
-      G.slowT = Math.min(G.slowT, 0.12);
-      text(p.x, p.y - 34, 'COUNTER ×' + n, '#ffe066');
-      G.sfx('counter');
-      return;
-    }
     if (p.msl <= 0) {
       if (G.t - (p.emptyMsgT || -9) > 0.6) { text(p.x, p.y - 34, '미사일 재장전 중', '#9fb3d9'); p.emptyMsgT = G.t; }
       G.sfx('mslEmpty');
@@ -1288,15 +1289,23 @@ window.CFG = {
 
   // ---------------------------------------------------------------- 적
   // range 를 주면 그 거리만큼 날아간 뒤 사라집니다 (지상 포대의 탄). 없으면 7초 동안 유지.
+  let srcX = NaN, srcY = NaN, srcE = null, srcF = -1;
+  function srcAt(x, y) {
+    if (x === srcX && y === srcY && srcF === G.t) return srcE;   // 한 자리에서 여러 발(고리 탄막)이면 한 번만 찾음
+    let best = null, bd = 60;
+    for (const e of G.enemies) { if (e.dead) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r; if (d < bd) { bd = d; best = e; } }
+    srcX = x; srcY = y; srcF = G.t; srcE = best;
+    return best;
+  }
   function ebullet(x, y, a, speed, dmg, r, range) {
     if (G.ebullets.length > 900) return;
     G.sfx('eshot', x, y);
-    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false });
+    G.ebullets.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false, src: srcAt(x, y) });
   }
   function emissile(x, y, a, o) {
     const M = C.emissile;
     G.sfx('elaunch', x, y);
-    const m = Object.assign({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false, kind: 'std', wt: 0 }, o || null);
+    const m = Object.assign({ x, y, a, speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, homing: true, dead: false, kind: 'std', wt: 0, src: srcAt(x, y) }, o || null);
     m.born = G.t;
     if (m.kind === 'viper') { m.st = 'launch'; m.stT = m.rise ? m.rise + 0.25 : 0.22; m.speed = 300; m.life = 8; m.lk = 0; }   // launch → turn(조준) → fire(돌진)
     G.emissiles.push(m);
@@ -1598,8 +1607,8 @@ window.CFG = {
     for (const m of G.missiles) {
       m.life -= dt;
       if (m.life <= 0) { m.dead = true; boom(m.x, m.y, m.mini ? 9 : 22, '#d8d8d8'); G.sfx('pop', m.x, m.y); continue; }   // 연료가 다하면 공중 폭발
-      if (!m.target || m.target.dead) m.target = nearestEnemy(m.x, m.y, 520);
-      if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * dt);
+      if (!m.target || m.target.dead) { m.target = nearestEnemy(m.x, m.y, 520); m.counter = false; }
+      if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * (m.counter ? 1.6 : 1) * dt);
       m.speed = Math.min(m.max, m.speed + C.missile.accel * dt);
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
       m.smokeT -= dt;
@@ -1610,7 +1619,7 @@ window.CFG = {
       }
       { const g = mouthHit(m.x, m.y, 6); if (g) { mouthDmg(g, m.dmg, m.x - Math.cos(m.a) * 10, m.y - Math.sin(m.a) * 10); boom(m.x, m.y, m.mini ? 14 : 30, m.mini ? '#9ff0ff' : '#ffe066'); m.dead = true; continue; } }
       for (const e of G.enemies) {
-        if (e.dead) continue;
+        if (e.dead || (m.counter && e !== m.target)) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
         if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 14 : 42, m.mini ? '#9ff0ff' : '#ffe066'); if (m.mini) spark(m.x, m.y, '#9ff0ff'); G.sfx(m.mini ? 'podHit' : 'mslHit', m.x, m.y); m.dead = true; break; }
       }
@@ -1622,7 +1631,7 @@ window.CFG = {
       if (b.life <= 0) { b.dead = true; continue; }
       const dx = p.x - b.x, dy = p.y - b.y, d2 = dx * dx + dy * dy;
       if (rolling) {
-        if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect();
+        if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect(b.src);
       } else {
         const rr = b.r + P.hitR;
         if (d2 < rr * rr && hurt(b.dmg, 'bullet', b.x, b.y)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
@@ -1668,7 +1677,7 @@ window.CFG = {
         if (fs) m.a = U.turnToward(m.a, Math.atan2(fs.y - m.y, fs.x - m.x), 7 * dt);   // 앞쪽 플레어로 꺾임
         if (!m.grazed && dist < 60) { m.grazed = true; G.grazeGain(C.emp.grazeMissile, m.x, m.y); }
         if (!m.evaded) {
-          if (p.rollT > 0 && dist < C.emissile.evadeR) { m.evaded = true; perfect(); }
+          if (p.rollT > 0 && dist < C.emissile.evadeR) { m.evaded = true; perfect(m.src); }
           else if (dist < 18 && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#b6ff3a'); return; }
         }
         if (dist > 1400) { m.dead = true; return; }   // 화면 밖으로 나가면 사라짐
@@ -1709,7 +1718,7 @@ window.CFG = {
         if (rolling && dist < C.emissile.evadeR) {
           // 롤 회피 성공: 유도탄은 추적을 잃고 옆으로 빗나가 곧 터집니다. 다시 쫓아오지 않습니다.
           loseLock(m); m.evaded = true;
-          perfect();
+          perfect(m.src);
         } else if (dist < 20 && !(m.rise && G.t - m.born < m.rise * 0.8) && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
       } else if (!m.evaded && dist < 16 && hurt(m.dmg, 'missile', m.x, m.y)) { m.dead = true; boom(m.x, m.y, 40, '#ff7ab8'); }
     }
@@ -2635,7 +2644,7 @@ window.CFG = {
     held[slot] = true;
     const p = G.player, id = G.loadout[slot];
     // 저스트 회피 반격: 미사일을 장착하지 않았으면 아무 스킬 버튼으로나 반격 미사일이 나감
-    if (p.counterT > 0 && id !== 'missile' && !G.equipped('missile')) { G.fireMissile(); return; }
+
     if (id === 'missile') G.fireMissile();
     else if (id === 'bomb') { G.input.bomb = true; G.input.bombTap = true; }
     else if (id === 'emp') fireEmp();
@@ -6735,7 +6744,7 @@ window.PXSTYLE = {
       '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
       '<tr><th>수동 스킬 4칸</th><td>' + G.SLOT_KEYS.kbm.join(' / ') + ' (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움 · 키는 [조작 설정]에서 바꿈</td></tr>' +
       '<tr><th>폭탄</th><td>기본 무기. 기수 앞 + 조준점이 지상 적 위에 오면 자동 투하 · B 키로 조준 보조(조준점 근처 적까지 잡음) 켜기/끄기</td></tr>' +
-      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 미사일 버튼으로 무료 미사일 반격 (처음 1발, 반격 증폭 카드로 늘어남)</td></tr>' +
+      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 그 탄을 쏜 적에게 미사일이 자동 반격 (처음 1발, 반격 증폭 카드로 늘어남)</td></tr>' +
       '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
       '<tr><th>기체 모양</th><td>[ 또는 ] — 쐐기형 우주정 / 쌍발 전투기 (성능은 같음)</td></tr>' +
       '<tr><th>일시정지 · 소리</th><td>P 일시정지 · M 소리 켜기/끄기 (임시 합성음)</td></tr>' +
