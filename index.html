@@ -347,7 +347,8 @@ window.CFG = {
     rollTime: 0.45,       // 롤 지속 = 무적 시간
     rollCd: 1.3,          // 롤 재사용 대기
     perfectWindow: 0.28,  // 롤 시작 후 이 시간 안에 탄이 스치면 저스트 회피
-    slowmoTime: 0.9,      // 저스트 회피 슬로모션 길이 (실시간)
+    slowmoTime: 0.75,     // 저스트 회피 슬로모션 길이 (실시간)
+    counterLock: 0.55,    // 회피 뒤 반격 미사일이 락온해 나가기까지 (실시간)
     slowmoScale: 0.3,     // 슬로모션 배속
     counterWindow: 2.5,   // 반격(무료 미사일, 처음 1발) 가능 시간
     magnet: 110           // 경험치 수집 반경
@@ -958,26 +959,50 @@ window.CFG = {
 
   // 저스트 회피: 슬로모션 + 무료 반격 기회
   function perfect(src) {
-    const p = G.player, P = C.player;
-    if (p.counterT > 0 || p.rollPerfect) return;   // 롤 한 번에 한 번만
+    const p = G.player, P = C.player, M = C.missile;
+    if (p.counterT > 0 || p.rollPerfect || p.cLock) return;   // 롤 한 번에 한 번만
     p.rollPerfect = true;
     p.perfects++;
     G.slowT = P.slowmoTime;
     text(p.x, p.y - 34, 'EVADED', '#7dfcff');
     G.rumble(1, 0.2, 240);
     G.sfx('perfect');
-    counterFire(src && !src.dead ? src : null);   // 버튼 없이 바로 반격
+    // 목표: 쏜 적. 없으면(이미 죽었거나 못 찾음) 앞쪽의 가까운 적
+    let tgt = src && !src.dead ? src : null, fromSrc = !!tgt;
+    if (!tgt) tgt = pickTargets(1, { range: M.lockRange * 1.2, cone: M.lockCone })[0] || null;
+    p.cLock = { e: tgt, src: fromSrc, age: 0, dur: P.counterLock, ticks: 0, locked: false };
   }
-  // 반격 미사일: 회피한 탄·미사일을 쏜 적에게 모두 날아감. 그 적이 없으면(이미 죽었거나 못 찾음) 가까운 적
-  function counterFire(src) {
+  const CL_TICKS = G.CL_TICKS = [0.1, 0.22, 0.32, 0.4, 0.46, 0.51];   // 점점 빨라지는 조준음
+  // 실시간으로 흐름 (슬로모션과 상관없이 같은 길이)
+  G.counterTick = function (realDt) {
+    const p = G.player, cl = p.cLock; if (!cl) return;
+    cl.age += realDt;
+    if (cl.e && cl.e.dead) {   // 조준하던 적이 먼저 죽으면 가까운 적으로 옮김
+      const M = C.missile; cl.e = pickTargets(1, { range: M.lockRange * 1.2, cone: TAU })[0] || null; cl.src = false;
+    }
+    while (!cl.locked && cl.ticks < CL_TICKS.length && cl.age >= CL_TICKS[cl.ticks] * cl.dur / 0.55) { G._cntK = cl.ticks++; G.sfx('cntTick'); }
+    if (!cl.locked && cl.age >= cl.dur) {
+      cl.locked = true; cl.lockT = cl.age;
+      G.sfx('cntLock'); G.rumble(0.5, 0.35, 90);
+      if (cl.e) text(cl.e.x, cl.e.y - (cl.e.r || 20) - 18, 'LOCK', '#ffe066');
+      counterFire(cl);
+    }
+    if (cl.locked && cl.age >= cl.lockT + 0.5) p.cLock = null;   // 락 표시가 사라질 때까지 남겨 둠
+  };
+  // 반격 미사일: 락온한 적에게 한 발씩 차례로 (날개에서 번갈아)
+  function counterFire(cl) {
     const p = G.player, M = C.missile, n = M.counterCount + p.mods.counterBonus, dmg = M.dmg * p.mods.mslDmg;
-    const ts = src ? [src] : pickTargets(n, { range: M.lockRange * 1.2, cone: M.lockCone });
-    for (let i = 0; i < n; i++) { launch(ts.length ? ts[i % ts.length] : null, (i - (n - 1) / 2) * 0.35, dmg, false); const mm = G.missiles[G.missiles.length - 1]; if (src) mm.counter = true; }
-    p.counterT = 0;   // 이번 롤에서 또 반격하지 않는 것은 rollPerfect 가 막음
-    G.slowT = Math.min(G.slowT, 0.3);
-    text(p.x, p.y - 50, 'COUNTER ×' + n, '#ffe066');
-    if (src) { text(src.x, src.y - (src.r || 20) - 18, '반격!', '#ffe066'); spark(src.x, src.y, '#ffe066'); p.counterMark = { e: src, t: G.t }; }
-    G.sfx('counter');
+    for (let i = 0; i < n; i++) G.after(0.05 + i * 0.07, () => {
+      if (G.player !== p || p.dead) return;
+      let t = cl.e && !cl.e.dead ? cl.e : null;
+      if (!t) { t = pickTargets(1, { range: M.lockRange * 1.2, cone: TAU })[0] || null; }
+      launch(t, (i % 2 ? 1 : -1) * (0.25 + 0.12 * Math.floor(i / 2)) * (n > 1 ? 1 : 0), dmg, false);
+      const mm = G.missiles[G.missiles.length - 1];
+      if (t && t === cl.e && cl.src) mm.counter = true;
+      mm.cnt = true;
+      if (i === 0) { text(p.x, p.y - 50, 'COUNTER ×' + n, '#ffe066'); G.sfx('counter'); }
+    });
+    p.counterT = 0;
   }
 
   // ---------------------------------------------------------------- 플레이어 행동
@@ -1113,7 +1138,7 @@ window.CFG = {
   function startCrash() {
     const p = G.player;
     p.crash = 0; p.crashSpin = (Math.random() < 0.5 ? -1 : 1) * U.rand(2.2, 3.2); p.crashRoll = 0; p.crashRollV = p.crashSpin * 1.6;
-    p.boosting = false; p.rollT = 0; G.slowT = 0; p.beamFire = null; p.beamGeo = null; p.beamOn = false; p.grab = null; if (G.chargeLoop) G.chargeLoop(null); if (G.boostLoop) G.boostLoop(0);
+    p.boosting = false; p.rollT = 0; G.slowT = 0; p.cLock = null; p.beamFire = null; p.beamGeo = null; p.beamOn = false; p.grab = null; if (G.chargeLoop) G.chargeLoop(null); if (G.boostLoop) G.boostLoop(0);
     G.deathWhy = 'time'; G.crashAt = G.t; G.say('시간 초과 — 연료 고갈!', 3);
     G.sfx('crashDive'); G.sfx('engineCough'); G.after(0.8, () => G.sfx('engineCough')); G.after(1.5, () => G.sfx('engineCough'));
     G.shake = Math.max(G.shake, 6); G.rumble && G.rumble(0.6, 0.4, 300);
@@ -1815,7 +1840,8 @@ window.CFG = {
     if (G.state !== 'playing') return;
     if (G.hitStop > 0) { G.hitStop -= realDt; return; }   // 히트스톱: 아주 잠깐 세상이 멈춤
     let scale = 1;
-    if (G.slowT > 0) { G.slowT -= realDt; scale = C.player.slowmoScale; }
+    if (G.slowT > 0) { G.slowT -= realDt; const sm = C.player.slowmoScale; scale = G.slowT > 0.2 ? sm : sm + (1 - sm) * (1 - Math.max(0, G.slowT) / 0.2); }
+    if (G.player.cLock) G.counterTick(realDt);
     const dt = realDt * scale;
     G.t += dt;
     // 제한 시간: 남은 1분 경고, 마지막 10초 초읽기, 0이 되면 추락 시작
@@ -2106,7 +2132,9 @@ window.CFG = {
     turret: { gap: 0.08, play() { nz({ type: 'highpass', f0: 6000, f1: 3500, dur: 0.01, vol: 0.18, att: 0.0008 }); os({ type: 'sine', f0: vary(260, 0.08), f1: 90, dur: 0.05, vol: 0.2, att: 0.001 }); nz({ type: 'bandpass', f0: vary(3000, 0.12), f1: 1200, dur: 0.05, vol: 0.18, q: 1, rv: 0.15 }); } },
     missile: { gap: 0.04, play() { noise('bandpass', 500, 2600, 0.38, 0.3, 0, 1.2); tone('sawtooth', 200, 520, 0.28, 0.05); } },
     pod: { gap: 0.06, play() { noise('bandpass', 800, 3000, 0.22, 0.14, 0, 1.2); } },
-    counter: { gap: 0.2, play() { tone('triangle', 660, 660, 0.09, 0.14); tone('triangle', 990, 990, 0.12, 0.14, 0.07); noise('bandpass', 500, 3000, 0.45, 0.3, 0, 1); } },
+    counter: { gap: 0.2, play() { noise('bandpass', 400, 2400, 0.5, 0.32, 0, 1); tone('sine', 140, 60, 0.25, 0.3); } },   // 반격 발사: 묵직한 '쉬익-둥'
+    cntTick: { gap: 0.02, play() { const k = G._cntK || 0; tone('sine', 1250 + k * 140, 1250 + k * 140, 0.035, 0.11); tone('sine', 2500 + k * 280, 2500 + k * 280, 0.02, 0.03); } },   // 조준음: 점점 높아지는 '띠'
+    cntLock: { gap: 0.1, play() { tone('triangle', 1700, 1700, 0.06, 0.14); tone('triangle', 2270, 2270, 0.16, 0.14, 0.055); tone('sine', 3400, 3400, 0.14, 0.04, 0.055); } },   // 락온 '삐릭'
     empty: { gap: 0.3, play() { tone('square', 240, 200, 0.05, 0.08); tone('square', 180, 150, 0.05, 0.08, 0.07); } },
     bombDrop: { gap: 0.1, play() { tone('sine', 1100, 380, 0.5, 0.06); } },
     explode: { gap: 0.04, play() { blast(1.1); } },
@@ -5387,7 +5415,37 @@ window.PXSTYLE = {
   function markers() {
     const p = G.player, ml = p.mslLock, at = p.assist;
     // 패드 '커서 이동' 조준 방식의 커서는 보이지 않게 둠 (기수가 따라가므로 따로 표시하지 않음)
-    if (ml && !ml.dead) brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
+    if (ml && !ml.dead && !(p.cLock && p.cLock.e)) brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
+    // 저스트 회피 반격 조준: 큰 틀이 돌며 쏜 적에게 좁혀지고, 기체→적 점선이 그어짐 → 락온되면 하얗게 번쩍 후 금색으로 꽉 조임
+    const cl = p.cLock;
+    if (cl && cl.e && !cl.e.dead) {
+      const e = cl.e, tx = X(e.x), ty = Y(e.y), r0 = Math.round((e.r + 10) / S);
+      if (!cl.locked) {
+        const k = Math.min(1, cl.age / cl.dur), ek = 1 - (1 - k) * (1 - k) * (1 - k);
+        const r = r0 + Math.round((1 - ek) * 34);
+        const tickOn = cl.ticks > 0 && cl.age - G.CL_TICKS[cl.ticks - 1] * cl.dur / 0.55 < 0.05;
+        const col = tickOn ? '#ffffff' : '#ffe066';
+        // 돌아가는 네 모서리 (45°에서 0°로 돌며 좁혀짐)
+        const rot = (1 - ek) * Math.PI / 4, l = Math.max(2, Math.round(r * 0.4));
+        ctx.fillStyle = col;
+        for (let q = 0; q < 4; q++) {
+          const a0 = rot + q * Math.PI / 2 + Math.PI / 4, cx = tx + Math.round(Math.cos(a0) * r * 1.41), cy = ty + Math.round(Math.sin(a0) * r * 1.41);
+          const ax = Math.cos(a0 + Math.PI * 0.75), ay = Math.sin(a0 + Math.PI * 0.75), bx = Math.cos(a0 - Math.PI * 0.75), by = Math.sin(a0 - Math.PI * 0.75);
+          for (let j = 0; j < l; j++) { ctx.fillRect(Math.round(cx + ax * j), Math.round(cy + ay * j), 1, 1); ctx.fillRect(Math.round(cx + bx * j), Math.round(cy + by * j), 1, 1); }
+        }
+        // 기체→적 점선: 기체 쪽에서부터 그어 나감
+        const sx = X(p.x), sy = Y(p.y), dx = tx - sx, dy = ty - sy, L = Math.hypot(dx, dy), n = Math.floor(L / 4);
+        ctx.globalAlpha = 0.55;
+        for (let j = 2; j < n * Math.min(1, k * 1.6) && j < n - 2; j++) if (((j + Math.floor(now * 30)) & 1) === 0) ctx.fillRect(Math.round(sx + dx * j / n), Math.round(sy + dy * j / n), 1, 1);
+        ctx.globalAlpha = 1;
+      } else {
+        const t = cl.age - cl.lockT, a = Math.max(0, 1 - t / 0.5);
+        ctx.globalAlpha = a;
+        brackets(tx, ty, r0 - (t < 0.06 ? 0 : 1), t < 0.08 ? '#ffffff' : '#ffe066');
+        if (t < 0.12) glowRing(tx + 0.5, ty + 0.5, r0 + t * 60, 0.5, '#ffe066', 0.7 * (1 - t / 0.12));
+        ctx.globalAlpha = 1;
+      }
+    }
     if (at && !at.dead) {
       const x = X(at.x), y = Y(at.y), r = Math.round((at.r + 8) / S), col = st.friend || '#fff3b0';
       rect(x - r, y, 2, 1, col); rect(x + r - 1, y, 2, 1, col); rect(x, y - r, 1, 2, col); rect(x, y + r - 1, 1, 2, col);
