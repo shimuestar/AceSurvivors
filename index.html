@@ -730,7 +730,7 @@ window.CFG = {
       kills: p.kills, time: Math.round(G.clearTime || G.t), at: Date.now(), from: (G.carried != null ? G.carried + 1 : 0) };
     try { localStorage.setItem('ace.runs', JSON.stringify(G.runs)); } catch (e) { /* 저장 안 되는 환경 */ }
   };
-  G.runNote = function (r) { const n = Object.keys(r.cards).reduce((a, k) => a + (k === 'heal' ? 0 : r.cards[k] || 0), 0); return 'Lv ' + r.level + ' · 카드 ' + n + '장 · HP ' + r.hp + ' / ' + r.maxHp + (r.pending > 0 ? ' · 남은 레벨업 ' + r.pending : ''); };
+  G.runNote = function (r) { const n = Object.keys(r.cards).reduce((a, k) => a + (k === 'heal' ? 0 : r.cards[k] || 0), 0); return 'Lv ' + r.level + ' · 카드 ' + n + '장 · 최대 HP ' + r.maxHp + ' (시작 시 HP·쉴드 가득)' + (r.pending > 0 ? ' · 남은 레벨업 ' + r.pending : ''); };
   G.start = function () {
     G.test = null; G.reset(); G.state = 'playing'; G.carried = null;
     const r = G.carryOn ? G.carryRec() : null;
@@ -738,9 +738,10 @@ window.CFG = {
       const p = G.player;
       rebuild(r.cards);
       p.level = r.level; p.xp = r.xp; p.xpNeed = r.xpNeed; G.pending = r.pending || 0;
-      p.hp = Math.max(1, Math.min(p.maxHp, r.hp)); p.shield = Math.min(p.maxShield, r.shield);
+      p.hp = p.maxHp; p.shield = p.maxShield;
       G.carried = G.stageIx - 1;
     }
+    { const p = G.player; p.hp = p.maxHp; p.shield = p.maxShield; }
     G.say('스테이지 ' + (G.stageIx + 1) + ' · ' + G.stage().name + (r ? ' — 스테이지 ' + G.stageIx + ' 클리어 상태로 이어서 (Lv ' + r.level + ')' : ' — 둥지 ' + C.world.hives + '개를 모두 파괴하라'), 3.5);
   };
 
