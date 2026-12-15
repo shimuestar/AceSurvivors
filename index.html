@@ -1496,7 +1496,7 @@ window.CFG = {
   function leechTear(e) {
     const p = G.player, d = C.enemy.leech;
     if (p.grab === e) p.grab = null;
-    e.vuln = false; e.st = 'heal'; e.t = d.writhe + 0.5 + d.healT + 0.8; e.burst = { x: p.x, y: p.y, t: G.t, tear: true }; e.miss = null; e.torn = 0; e.kb = 0; e.mhp = d.mouthHp;
+    e.vuln = false; e.st = 'heal'; e.t = d.writhe + 0.5 + d.healT + 0.8; e.burst = { x: e.x + (p.x - e.x) * 0.5, y: e.y + (p.y - e.y) * 0.5, t: G.t, tear: true, sx: p.x, sy: p.y }; e.miss = null; e.torn = 0; e.kb = 0; e.mhp = d.mouthHp;
     e.snapT = G.t; e.snapX = p.x; e.snapY = p.y;
     G.sfx('leechSnap', p.x, p.y); G.sfx('leechBurst', p.x, p.y); G.sfx('leechScream', e.x, e.y);
     G.shake = Math.max(G.shake, 7); G.rumble(0.8, 0.8, 240); G.hitStop = 0.06;
@@ -5228,6 +5228,35 @@ window.PXSTYLE = {
     if (!fz) e._lastNow = now;
     leechDraw(e, x, y, fz ? (e._lastNow ?? now) : now);
   }
+  // 잘려 나간 촉수 조각: 끊긴 자리(높이 0.8)와 빨판 쪽(높이 1)에서 떨어져 땅에 '철퍽' → 꿈틀대다 잦아들며 사라짐
+  function severed(e, now) {
+    const B = e.burst, t = G.t - B.t; if (t > 4.6 || B.sx === undefined) return;
+    const H = st.shadow, FALL = 0.6, fk = Math.min(1, t / FALL), zk = 1 - fk * fk;   // 떨어지는 동안 높이가 빠르게 줄어듦
+    const out = Math.atan2(B.sy - e.y, B.sx - e.x), sk = Math.min(1, t / 0.25), drift = 44 * (1 - (1 - sk) * (1 - sk)) + 14 * Math.min(1, t / FALL);     // 몸통 반대쪽으로 튕겨 나감
+    let ax = B.x + Math.cos(out) * drift * 1.2, ay = B.y + Math.sin(out) * drift * 1.2, bx = B.sx + Math.cos(out) * drift * 0.6, by = B.sy + Math.sin(out) * drift * 0.6;   // 끊긴 쪽이 더 크게 튕김 (줄이 끊겨 감기듯)
+    const landed = fk >= 1, gk = landed ? Math.min(1, (t - FALL) / 3) : 0, wig = landed ? 7 * (1 - gk) * (1 - gk) : 10, fade = t > 3.6 ? 1 - (t - 3.6) : 1;
+    if (landed && !B._landed && G.state === 'playing') { B._landed = true; for (let i = 0; i < 8; i++) bloodSpurt(ax + (bx - ax) * (i / 7), ay + (by - ay) * (i / 7), rnd(0, TAU), 1, 50, 3.2); }
+    const tw = (e.lseed > 3.14 ? 1 : -1) * 0.55 * (1 - (1 - fk) * (1 - fk)), mx0 = (ax + bx) / 2, my0 = (ay + by) / 2, ct = Math.cos(tw), stw = Math.sin(tw);
+    const rotP = (x, y) => [mx0 + (x - mx0) * ct - (y - my0) * stw, my0 + (x - mx0) * stw + (y - my0) * ct];
+    [ax, ay] = rotP(ax, ay); [bx, by] = rotP(bx, by);   // 떨어지며 가운데를 축으로 옆으로 비틀려 돎
+    const dx = bx - ax, dy = by - ay, L0 = Math.hypot(dx, dy) || 1, nx = -dy / L0, ny = dx / L0, N = 12, pts = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, w = Math.sin(u * Math.PI * 2.2 - now * (landed ? 7 : 12) + e.lseed) * wig * Math.sin(Math.min(1, u * 3) * Math.PI / 2);
+      const z = (0.8 + 0.2 * u) * zk;
+      pts.push({ x: ax + dx * u + nx * w, y: ay + dy * u + ny * w, z, w: Math.max(1, Math.round((1.7 + 3.2 * z) * (0.75 + 0.35 * u))) });
+    }
+    ctx.globalAlpha = fade * (H.airAlpha + (0.36 - H.airAlpha) * (1 - zk));   // 그림자: 떨어질수록 조각 밑으로 모여 진해짐
+    for (let i = 1; i <= N; i++) { const a = pts[i - 1], b2 = pts[i]; line(X(a.x + H.airDX * a.z), Y(a.y + H.airDY * a.z), X(b2.x + H.airDX * b2.z), Y(b2.y + H.airDY * b2.z), H.col, Math.max(1, a.w - 1)); }
+    ctx.globalAlpha = fade;
+    for (let i = 1; i <= N; i++) { const a = pts[i - 1], b2 = pts[i]; line(X(a.x), Y(a.y), X(b2.x), Y(b2.y), LCH.ol, a.w + 2); }
+    for (let i = 1; i <= N; i++) { const a = pts[i - 1], b2 = pts[i]; line(X(a.x), Y(a.y), X(b2.x), Y(b2.y), i % 3 === 0 ? LCH.dk : LCH.ten, a.w); }
+    for (let i = 1; i <= N; i++) { const a = pts[i - 1], b2 = pts[i]; if (a.w > 2) line(X(a.x) - 1, Y(a.y) - 1, X(b2.x) - 1, Y(b2.y) - 1, LCH.hi, 1); }
+    const A = pts[0], Z = pts[N];
+    disc(X(A.x), Y(A.y), Math.max(1, (A.w >> 1) + 1), '#5a0e1e'); rect(X(A.x), Y(A.y), 1, 1, '#b6ff4a');           // 끊긴 끝: 찢긴 살 + 녹색 체액
+    const sr = Math.max(2, Math.round(2 + 2 * Z.z)); disc(X(Z.x), Y(Z.y), sr + 1, LCH.ol); disc(X(Z.x), Y(Z.y), sr, LCH.suck); disc(X(Z.x), Y(Z.y), Math.max(1, sr - 1 - (landed ? 0 : 1)), LCH.suckIn);   // 빨판: 벌렁이다 오므라듦
+    ctx.globalAlpha = 1;
+    if (G.state === 'playing' && fade > 0.5 && Math.random() < (landed ? 0.12 * (1 - gk) : 0.6)) bloodSpurt(A.x, A.y, rnd(0, TAU), 1, landed ? 25 : 70, 3.2);
+  }
   function leechDraw(e, x, y, now) {
     const L = C.enemy.leech, p = G.player, R = Math.max(4, Math.round(e.r / S)), seed = (e.lseed ??= Math.random() * 6.28);
     // 회복 중 심장 박동: '쿵-쿵' (두 번 뛰고 쉼). 뛸 때마다 몸통·받침이 부풀고 노란 핏줄이 빛나며 체액이 사방으로 뿜어짐
@@ -5288,13 +5317,15 @@ window.PXSTYLE = {
       const W = L.writhe, el = (W + 0.5 + L.healT + 0.8) - Math.max(0, e.t);
       if (el < W) {   // 터진 뒤 아파서 공중에서 몸부림: 찢긴 끝에서 피를 뿜으며 마구 휘청 (점점 기운이 빠짐)
         const k = el / W, a = 1 - k * 0.6;
-        tipX = e.burst.x + (Math.sin(now * 13 + seed) * 20 + Math.sin(now * 23) * 9) * a; tipY = e.burst.y + (Math.cos(now * 11 + seed) * 16 + Math.cos(now * 19) * 8) * a; lift = 0.95 - 0.15 * k; thrash = a;
+        const rb = e.burst.tear ? 0.25 + 0.3 * Math.min(1, el / 0.18) : 0, cxb = e.burst.x + (e.x - e.burst.x) * rb, cyb = e.burst.y + (e.y - e.burst.y) * rb;   // 찢김: 밑동이 몸통 쪽으로 움찔 물러남
+        tipX = cxb + (Math.sin(now * 13 + seed) * 20 + Math.sin(now * 23) * 9) * a * (e.burst.tear ? 0.7 : 1); tipY = cyb + (Math.cos(now * 11 + seed) * 16 + Math.cos(now * 19) * 8) * a * (e.burst.tear ? 0.7 : 1); lift = (e.burst.tear ? 0.62 : 0.95) - 0.15 * k; thrash = a * (e.burst.tear ? 0.75 : 1);
         if (G.state === 'playing' && Math.random() < 0.7 * a) bloodSpurt(tipX, tipY, Math.random() * 6.28, 2, 90, 3.2);
       } else if (el < W + 0.5) { const q = (el - W) / 0.5, ee = q * q; const bx = e.burst.x, by = e.burst.y; tipX = bx + (e.x - bx) * ee; tipY = by + (e.y - by) * ee; lift = 0.8 * (1 - ee); thin = ee < 0.2 ? 1 : 1 - 0.65 * (ee - 0.2) / 0.8; }   // 기운 빠져 빨려 들어감
       else { const g = Math.min(1, (el - W - 0.5 - L.healT) / 0.8); tipX = e.x + (ix - e.x) * g; tipY = e.y + (iy - e.y) * g; }   // 다시 자라남
     } else if (e.st === 'strike' && e.tip) { const k = Math.min(1, e.stT / L.strike), q = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; tipX = rearX + (e.tip.x - rearX) * q; tipY = rearY + (e.tip.y - rearY) * q; lift = 0.7 + 0.3 * Math.min(1, k * 1.6); }   // 천천히 출발해 휘감아 오르고 끝에 감속하며 붙음
     else if (e.st === 'hold' && p.grab === e) { tipX = p.x; tipY = p.y; lift = 1; }
     else { tipX = ix; tipY = iy; }
+    if (e.burst && e.burst.tear) severed(e, now);
     if (e.st === 'heal' && e.burst) {
       const W0 = L.writhe + 0.5, el = (W0 + L.healT + 0.8) - Math.max(0, e.t);
       if (el >= W0 && el < W0 + L.healT) {
