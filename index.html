@@ -1410,19 +1410,21 @@ window.CFG = {
   function waspAI(e, d, dt, dist, ang) {
     const p = G.player;
     e.lt -= dt;
+    if (e.vx == null) { e.vx = 0; e.vy = 0; }
+    if (e.lst !== 'fly') { const dmp = Math.exp(-dt * 2.2); e.vx *= dmp; e.vy *= dmp; e.x += e.vx * dt; e.y += e.vy * dt; }   // 미끄러지듯 멈춤
     if (e.lst === 'fly') {
-      // 가려는 방향: 멀면 다가가고, 가까우면 물러나고, 알맞으면 옆으로 맴돎. 가끔 방향을 틀어 짧게 돌진
+      // 가려는 방향: 멀면 다가가고, 가까우면 물러나고, 알맞으면 옆으로 맴돎. 가끔 크게 방향을 틀어 묵직하게 돌진
       if (e.side == null) e.side = Math.random() < 0.5 ? 1 : -1;
       let want = dist > d.orbit + 60 ? ang : dist < d.orbit - 60 ? ang + Math.PI : ang + e.side * Math.PI / 2;
       e.dart -= dt;
-      if (e.dart <= 0) { e.dart = U.rand(1.6, 2.8); e.dashA = want + U.rand(-0.7, 0.7); e.dashT = 0.9; if (Math.random() < 0.3) e.side = -e.side; }
+      if (e.dart <= 0) { e.dart = U.rand(2.2, 3.6); e.dashA = want + U.rand(-0.6, 0.6); e.dashT = 1.3; if (Math.random() < 0.3) e.side = -e.side; }
       if (e.dashT > 0) { e.dashT -= dt; want = e.dashA; }
-      e.face = U.turnToward(e.face, want, 3 * dt);                                   // 몸을 돌려 방향을 정하고
+      e.face = U.turnToward(e.face, want, 1.7 * dt);                                 // 큰 몸이라 천천히 돎
       const df = Math.atan2(Math.sin(want - e.face), Math.cos(want - e.face)), al = Math.max(0, Math.cos(df));
-      e.gp = (e.gp ?? Math.random() * 6) + dt * 5.5;
-      const gait = 0.38 + 0.62 * Math.pow(Math.max(0, Math.sin(e.gp)), 0.7);            // 짧게 휙 나갔다 멈칫
-      const v = d.speed * 1.55 * gait * (e.dashT > 0 ? 1.45 : 0.85) * al * al;           // 몸이 향한 쪽으로만 전진 (다 돌아야 속도가 붙음)
-      e.x += Math.cos(e.face) * v * dt; e.y += Math.sin(e.face) * v * dt; e.a = e.face;
+      const tv = d.speed * (e.dashT > 0 ? 1.35 : 0.8) * (0.3 + 0.7 * al);           // 도는 중에도 앞으로 밀고 나감
+      const k = Math.min(1, dt * 1.5);                                               // 관성
+      e.vx += (Math.cos(e.face) * tv - e.vx) * k; e.vy += (Math.sin(e.face) * tv - e.vy) * k;
+      e.x += e.vx * dt; e.y += e.vy * dt; e.a = e.face;
       if (e.lt <= 0 && dist < d.range && G.state === 'playing') { e.lst = 'aim'; e.lt = d.aim; e.la = e.face; G.sfx('waspCharge', e.x, e.y); }
     } else if (e.lst === 'aim') {
       // 멈춰 떠서 몸을 돌려 꼬리를 플레이어 쪽으로. 마지막 lock 초는 조준을 멈춤
@@ -3942,81 +3944,87 @@ window.PXSTYLE = {
     }
   }
   function flipH(cv) { const c = mkCanvas(cv.width, cv.height), o = c.getContext('2d'); o.translate(cv.width, 0); o.scale(-1, 1); o.drawImage(cv, 0, 0); return c; }
-  // 머리: 둥근 투구 + 앞쪽 노란 겹눈 다섯 + 정수리 뼈 돌기
+  // 높이 모형 격자: 바탕색만 칠하고(명암은 그릴 때 빛으로 계산) 점마다 윗면 zt · 아랫면 zb 높이를 둠
+  const zgrid = (w, h) => { const q = grid(w, h); q.zt = new Float32Array(w * h); q.zb = new Float32Array(w * h); return q; };
+  const withZ = (fn, draw) => { ZCUR = fn; draw(); ZCUR = null; };
+  // 둥근 지붕: 가운데가 h 만큼 솟고 가장자리로 내려감 (pow 로 둥근 정도)
+  const domeZ = (cx, cy, rx, ry, h, base, pw) => (x, y) => { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, q = Math.max(0, 1 - dx * dx - dy * dy); const z = (base || 0) + h * Math.pow(q, pw || 0.5); return [z, (base || 0) - h * 0.5 * Math.pow(q, 0.5)]; };
+  const addZ = (dz) => (x, y, i, g) => [g.zt[i] + dz, g.zb[i]];
+  const EYE = '#ffb347';   // 빛나는 눈 (빛 계산 안 받음)
+  // 머리: 둥근 투구 + 앞쪽 빛나는 겹눈 + 정수리 홈
   function bHeadGrid() {
-    const g = grid(11, 10), cx = 5.5, cy = 5.6;
-    ell(g, cx, cy, 4, 3.4, (x, y) => { const dx = (x + 0.5 - cx) / 4, dy = (y + 0.5 - cy) / 3.4; return pick(SHELL, 0.95 - Math.hypot(dx + 0.35, dy + 0.45) * 0.55); });
-    for (const [ex, ey] of [[-2.2, -1.3], [2.2, -1.3], [-1.1, -2.4], [1.1, -2.4], [0, -1.4]]) { paint(g, Math.floor(cx + ex), Math.floor(cy + ey), '#f4f080'); }
-    paint(g, Math.floor(cx - 2.2), Math.floor(cy - 0.3), '#9a8a30'); paint(g, Math.floor(cx + 2.2), Math.floor(cy - 0.3), '#9a8a30');
-    seg(g, cx - 0.01, cy + 0.2, cx - 0.01, cy + 2.6, SHELL[1]);                                   // 정수리 홈
-    paint(g, Math.floor(cx - 1.5), Math.floor(cy + 1.2), ST.bone[3]); paint(g, Math.floor(cx + 1.5), Math.floor(cy + 1.2), ST.bone[3]);
+    const g = zgrid(11, 10), cx = 5.5, cy = 5.6;
+    withZ(domeZ(cx, cy, 4, 3.4, 3.2), () => ell(g, cx, cy, 4, 3.4, SHELL[3]));
+    withZ(addZ(0.3), () => { for (const [ex, ey] of [[-2.2, -1.3], [2.2, -1.3], [-1.1, -2.4], [1.1, -2.4]]) paint(g, Math.floor(cx + ex), Math.floor(cy + ey), EYE); });
+    withZ(addZ(-0.8), () => seg(g, cx - 0.01, cy + 0.4, cx - 0.01, cy + 2.6, SHELL[2]));
     return g;
   }
-  // 가슴 등판: 넓은 방패, 앞 모서리에 뼈 가시, 가운데 이음매, 점점이 박힌 구멍
+  // 가슴 등판: 방패처럼 솟은 등, 앞 테두리 융기, 앞 모서리 뼈 가시, 움푹한 구멍들
   function bThoraxGrid() {
-    const g = grid(15, 11), cx = 7.5, cy = 6, BN = ST.bone;
-    segM(g, 3, 3.6, 1.4, 1, BN[2]); paint(g, 1, 0, BN[3]); paint(g, 13, 0, BN[3]);
-    ell(g, cx, cy, 5.3, 4, (x, y) => { const dx = (x + 0.5 - cx) / 5.3, dy = (y + 0.5 - cy) / 4;
-      if (((x * 7 + y * 5) % 11) === 0 && Math.hypot(dx, dy) < 0.75) return SHELL[1];
-      return pick(SHELL, 0.78 - Math.hypot(dx + 0.3, dy + 0.5) * 0.55); });
-    for (let x = 4; x <= 10; x++) if (gget(g, x, 2)) paint(g, x, 2, SHELL[3]);                     // 앞 가장자리 테
+    const g = zgrid(15, 11), cx = 7.5, cy = 6, BN = ST.bone;
+    withZ(() => [1.2, -0.5], () => segM(g, 3, 3.6, 1.4, 1, BN[2]));
+    withZ(domeZ(cx, cy, 5.3, 4, 3.8, 0, 0.6), () => ell(g, cx, cy, 5.3, 4, (x, y) => (((x * 7 + y * 5) % 11) === 0 && Math.hypot((x + 0.5 - cx) / 5.3, (y + 0.5 - cy) / 4) < 0.75 ? SHELL[2] : SHELL[3])));
+    withZ(addZ(0.7), () => { for (let x = 4; x <= 10; x++) if (gget(g, x, 2)) paint(g, x, 2, SHELL[4]); });
+    withZ(addZ(-0.6), () => { for (let y = 0; y < 11; y++) for (let x = 0; x < 15; x++) if (gget(g, x, y) === SHELL[2]) paint(g, x, y, SHELL[2]); });
     return g;
   }
-  // 배: 마디진 분홍 살. sw(0~2) 광선을 모을수록 부풀고 마디 틈으로 녹색 빛, br 숨쉬기(0/1)
+  // 배: 마디마다 볼록하고 마디 사이는 파인 홈. sw(0~2) 모을수록 부풀고 홈이 녹색으로 빛남, br 숨쉬기
   function bAbdGrid(sw, br) {
-    const g = grid(19, 20), cx = 9.5, cy = 9.5, rx = 5 + sw * 0.8 + br * 0.45, ry = 7.8 + sw * 0.3;
-    ell(g, cx, cy + 0.3, rx, ry, (x, y) => {
-      const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, band = ((y + 0.5 - cy + ry) / 2.4) % 1;
-      if (band > 0.74 && Math.abs(dx) < 0.92) return sw ? pick(ST.glow, 0.25 + sw * 0.28 - Math.abs(dx) * 0.2) : FLESH[0];
-      return pick(FLESH, 0.88 - Math.hypot(dx + 0.35, dy + 0.3) * 0.55 + sw * 0.04);
-    });
-    ell(g, cx, cy + ry + 0.2, 1.4, 1.4, FLESH[1]);                                                  // 꽁무니
+    const g = zgrid(19, 20), cx = 9.5, cy = 9.5, rx = 5 + sw * 0.8 + br * 0.45, ry = 7.8 + sw * 0.3;
+    withZ(domeZ(cx, cy + 0.3, rx, ry, 3.4 + sw * 0.6), () => ell(g, cx, cy + 0.3, rx, ry, FLESH[3]));
+    withZ(addZ(-0.9), () => { for (let y = 0; y < 20; y++) { const band = ((y + 0.5 - cy + ry) / 2.4) % 1; if (band > 0.74) for (let x = 0; x < 19; x++) if (gget(g, x, y) && Math.abs((x + 0.5 - cx) / rx) < 0.92) paint(g, x, y, sw ? ST.glow[sw + 1] : FLESH[1]); } });
+    withZ(() => [0.8, -0.8], () => ell(g, cx, cy + ry + 0.2, 1.4, 1.4, FLESH[2]));
     return g;
   }
-  // 딱지날개 (오른쪽, 경첩이 아래 · 끝이 위). 볼록한 등껍질 + 바깥쪽 세로 융기 + 끝 톱니. 왼쪽은 좌우를 뒤집어 씀
+  // 딱지날개 (오른쪽, 경첩 아래 · 끝 위): 단면이 둥근 단단한 껍질 + 바깥쪽 솟은 융기 + 끝 톱니
   function bElytronGrid() {
-    const g = grid(10, 16), cx = 5, cy = 8;
-    rellG(g, cx, cy, 7.2, 3.7, Math.PI / 2, (x, y, u, v) => {
-      if (Math.abs(v - 0.42) < 0.13 && u > -0.75 && u < 0.8) return SHELL[1];                      // 바깥쪽 융기 그늘
-      if (Math.abs(v - 0.25) < 0.1 && u > -0.7 && u < 0.75) return SHELL[5];                       // 융기 윗면
-      if (u < -0.82 && ((x + y) & 1)) return SHELL[1];                                               // 끝 톱니
-      return pick(SHELL, 1.05 - Math.hypot(v + 0.15, u * 0.55 + 0.3) * 0.75);
-    });
+    const g = zgrid(10, 16), cx = 5, cy = 8;
+    withZ((x, y) => { const dx = (x + 0.5 - cx) / 3.7, dy = (y + 0.5 - cy) / 7.2, q = Math.max(0, 1 - dx * dx - dy * dy); const z = 2.8 * Math.sqrt(q) + (Math.abs(dx + 0.42) < 0.2 ? 0.6 : 0); return [z, -0.6]; },
+      () => rellG(g, cx, cy, 7.2, 3.7, Math.PI / 2, (x, y, u, v) => (u < -0.82 && ((x + y) & 1) ? SHELL[2] : Math.abs(v - 0.42) < 0.14 ? SHELL[4] : SHELL[3])));
     return g;
   }
-  // 속날개 (오른쪽, 경첩 아래 · 끝 위): 반투명 막, 앞쪽 굵은 날개맥. L 은 보이는 길이(원근으로 짧아짐)
+  // 속날개 (반투명 막, 빛 계산 없이 그대로): 경첩 아래 · 끝 위, 앞쪽 굵은 날개맥
   function bWingGrid(L) {
     const g = grid(7, L + 2), cx = 3.5, cy = (L + 2) / 2;
     rellG(g, cx, cy, L / 2, 2.9, Math.PI / 2, (x, y, u, v) => {
       if (u * u + v * v > 0.72) return '#4a6094';
-      if (Math.abs(v - 0.55) < 0.16) return '#9cb6dc';                                                // 앞 날개맥
-      if (Math.abs(v - 0.1 + u * 0.35) < 0.08) return '#7e98c4';                                      // 가는 맥
+      if (Math.abs(v - 0.55) < 0.16) return '#9cb6dc';
+      if (Math.abs(v - 0.1 + u * 0.35) < 0.08) return '#7e98c4';
       return (x + y) % 3 === 0 ? '#e8f4ff' : '#b8d2f0';
     });
     return g;
   }
-  // 꽃잎 발광 기관 (꼬리 끝, 앞 = 위): sw 0 오므린 봉오리 · 1 반쯤 · 2 활짝
+  // 꽃잎 발광 기관 (앞 = 위): 꽃잎은 끝으로 갈수록 솟아 오목한 잔 모양, 가운데는 빛 (빛 계산 안 받음)
   function bPetalGrid(sw) {
-    const W = 17, H = 15, g = grid(W, H), FX = 8.5, FY = 9, GW = ST.glow;
+    const W = 17, H = 15, g = zgrid(W, H), FX = 8.5, FY = 9, GW = ST.glow;
     if (sw === 0) {
-      ell(g, FX, FY, 2.6, 3.1, B_OUT); ell(g, FX, FY + 0.2, 1.9, 2.4, (x, y) => pick(FLESH, 0.92 - (y - FY + 2) * 0.12));
-      seg(g, FX - 0.5, FY - 1.8, FX - 0.5, FY + 1.8, FLESH[1]); paint(g, Math.floor(FX), Math.floor(FY - 2.4), GW[3]);
+      withZ(domeZ(FX, FY + 0.2, 2.4, 2.9, 2.6, 0, 0.7), () => ell(g, FX, FY + 0.2, 2.4, 2.9, FLESH[3]));
+      withZ(addZ(-0.5), () => seg(g, FX - 0.5, FY - 1.8, FX - 0.5, FY + 1.8, FLESH[2]));
+      withZ(addZ(0.2), () => paint(g, Math.floor(FX), Math.floor(FY - 2.4), GW[3]));
       return g;
     }
     const PL = sw === 1 ? 4.2 : 5.8, SP = sw === 1 ? 0.6 : 0.95;
     const pa = (k) => -Math.PI / 2 + (k - 2) * SP * 0.62 + (k === 0 ? -0.2 * sw : k === 4 ? 0.2 * sw : 0);
-    for (let k = 0; k < 5; k++) { const a = pa(k); rellG(g, FX + Math.cos(a) * PL * 0.55, FY + 0.6 + Math.sin(a) * PL * 0.55, PL * 0.62 + 0.7, 1.6, a, B_OUT); }
-    for (let k = 0; k < 5; k++) { const a = pa(k); rellG(g, FX + Math.cos(a) * PL * 0.55, FY + 0.6 + Math.sin(a) * PL * 0.55, PL * 0.62, 1, a, (x, y, u) => pick(FLESH, 0.95 - Math.abs(u) * 0.35 - (u < -0.3 ? 0.2 : 0))); }
-    ell(g, FX, FY + 0.6, 1.2 + sw * 0.5, 1.2 + sw * 0.5, (x, y) => pick(GW, 0.55 + sw * 0.18 - Math.hypot(x + 0.5 - FX, y + 0.5 - FY - 0.6) * 0.15));
-    paint(g, Math.floor(FX), Math.floor(FY + 0.6), GW[4]);
+    for (let k = 0; k < 5; k++) { const a = pa(k), px = FX + Math.cos(a) * PL * 0.55, py = FY + 0.6 + Math.sin(a) * PL * 0.55;
+      withZ((x, y) => { const d = Math.hypot(x + 0.5 - FX, y + 0.5 - FY - 0.6) / (PL * 1.1); return [0.6 + 2.2 * d * (sw === 1 ? 1.2 : 0.8), -0.4]; },
+        () => rellG(g, px, py, PL * 0.62, 1.1, a, (x, y, u) => (u < -0.55 ? FLESH[2] : FLESH[3]))); }
+    withZ(() => [1, -0.5], () => ell(g, FX, FY + 0.6, 1.2 + sw * 0.5, 1.2 + sw * 0.5, GW[sw > 1 ? 4 : 3]));
     return g;
   }
-  // 꼬리 마디 (둥근 살 고리): 굵기별, 두 가지 무늬(주름 어둡게/밝게)를 번갈아
+  // 꼬리 마디: 둥근 살 고리 (공 모양), 두 가지 색을 번갈아
   function bOrbGrid(r, alt) {
-    const n = Math.ceil(r * 2) + 1, g = grid(n, n), c = n / 2;
-    ell(g, c, c, r, r, (x, y) => { const dx = (x + 0.5 - c) / r, dy = (y + 0.5 - c) / r, d = Math.hypot(dx + 0.35, dy + 0.4);
-      return pick(FLESH, (alt ? 0.62 : 0.85) - d * 0.45); });
+    const n = Math.ceil(r * 2) + 1, g = zgrid(n, n), c = n / 2;
+    withZ(domeZ(c, c, r, r, r * 0.95), () => ell(g, c, c, r, r, alt ? FLESH[2] : FLESH[3]));
     return g;
+  }
+  // 높이 모형 → 방향 · 롤별 그림 (처음 쓸 때 한 번)
+  function voxPart(g) { return { M: shipModel(g, FLESH[1]), views: new Map() }; }
+  const VOX_DIRS = 64, VOX_ROLL = 48;
+  function voxView(P3, a, phi) {
+    const hi = ((Math.round((a / TAU) * VOX_DIRS) % VOX_DIRS) + VOX_DIRS) % VOX_DIRS, ri = ((Math.round(((phi || 0) / TAU) * VOX_ROLL) % VOX_ROLL) + VOX_ROLL) % VOX_ROLL, key = hi * 100 + ri;
+    let v = P3.views.get(key);
+    if (!v) { v = ship3d(P3.M, (hi / VOX_DIRS) * TAU, (ri / VOX_ROLL) * TAU); P3.views.set(key, v); }
+    return v;
   }
   // 꼬리 경로 (몸 기준 u 앞 · v 오른쪽, 점 단위): 날 때는 몸 옆으로 크게 말린 S, 겨누고 쏠 때는 끝이 정면 가운데(u 15)로 곧게 뻗음
   const B_TAIL_CURL = [[-8, 1.5], [-6, 15], [15, 13.5], [15.5, 3]], B_TAIL_STR = [[-8, 1.5], [-4, 13], [8, 0], [15, 0]];
@@ -4029,21 +4037,23 @@ window.PXSTYLE = {
   const B_EL_TH = 2.72, B_EL_HINGE = [-1.6, 2.3], B_EL_L = 6.6;
   function buildBeetle(sp) {
     const B = sp.beetle = {};
-    B.head = toCanvas(bHeadGrid()); B.thorax = toCanvas(bThoraxGrid());
-    B.abd = [0, 1, 2].map((sw) => [0, 1].map((br) => toCanvas(bAbdGrid(sw, br))));
-    B.elR = toCanvas(bElytronGrid()); B.elL = flipH(B.elR);
+    B.head = voxPart(bHeadGrid()); B.thorax = voxPart(bThoraxGrid());
+    B.abd = [0, 1, 2].map((sw) => [0, 1].map((br) => voxPart(bAbdGrid(sw, br))));
+    const er = bElytronGrid(), el = zgrid(er.w, er.h);           // 왼쪽 딱지날개: 좌우 뒤집은 모형
+    for (let y = 0; y < er.h; y++) for (let x = 0; x < er.w; x++) { const a = y * er.w + x, b = y * er.w + (er.w - 1 - x); el.p[b] = er.p[a]; el.zt[b] = er.zt[a]; el.zb[b] = er.zb[a]; }
+    B.elR = voxPart(er); B.elL = voxPart(el);
     B.wingLen = [16, 13, 10]; B.wingR = B.wingLen.map((L) => toCanvas(bWingGrid(L))); B.wingL = B.wingR.map(flipH);
-    B.petal = [0, 1, 2].map((sw) => toCanvas(bPetalGrid(sw)));
-    B.orb = B_ORB_R.map((r) => [0, 1].map((alt) => finish(toCanvas(bOrbGrid(r, alt)))));
-    // 그림자 · 추락용 한 장짜리 실루엣 (쉬는 자세)
+    B.petal = [0, 1, 2].map((sw) => voxPart(bPetalGrid(sw)));
+    B.orb = B_ORB_R.map((r) => [0, 1].map((alt) => voxView(voxPart(bOrbGrid(r, alt)), 0, 0)));   // 공은 어느 방향이든 같음
+    // 그림자 · 추락용 한 장짜리 실루엣 (쉬는 자세, 위를 향함)
     const n = 60, c = mkCanvas(n, n), o = c.getContext('2d'), C0 = n / 2; o.imageSmoothingEnabled = false;
-    const at = (cv, u, v, th) => { o.save(); o.translate(C0 + v, C0 - u); o.rotate(th || 0); o.drawImage(cv, -cv.width / 2, -cv.height / 2); o.restore(); };
+    const at = (cv, u, v) => { o.drawImage(cv, Math.round(C0 + v - cv.width / 2), Math.round(C0 - u - cv.height / 2)); };
     const tl = bTail(0);
     B_ORB_R.forEach((r, i) => { const q = tl(i / (B_ORB_R.length - 1)); at(B.orb[i][i & 1], q[0], q[1]); });
-    at(B.petal[0], 16, 2.5, 0.3);
-    for (const sg of [-1, 1]) { const th = sg * B_EL_TH; at(sg > 0 ? B.elR : B.elL, B_EL_HINGE[0] + Math.cos(th) * B_EL_L, sg * B_EL_HINGE[1] + Math.sin(th) * B_EL_L, th); }
-    at(B.abd[0][0], -6.5, 0); at(B.thorax, 1.5, 0); at(B.head, 7.5, 0);
+    for (const sg of [-1, 1]) { const th = sg * B_EL_TH; at(voxView(sg > 0 ? B.elR : B.elL, th, 0), B_EL_HINGE[0] + Math.cos(th) * B_EL_L, sg * B_EL_HINGE[1] + Math.sin(th) * B_EL_L); }
+    at(voxView(B.abd[0][0], 0, 0), -6.5, 0); at(voxView(B.thorax, 0, 0), 1.8, 0); at(voxView(B.head, 0, 0), 7.5, 0);
     B.sil = c;
+    B.buf = mkCanvas(120, 120); B.bctx = B.buf.getContext('2d'); B.fl = mkCanvas(120, 120); B.flctx = B.fl.getContext('2d');
   }
   // ---------------------------------------------------------------- 파츠 조립: 외계 지상 적 (받침 + 따로 도는 포탑)
   // 지상 포대·지대공 아래 살덩이 받침: 녹색 숲·모래와 대비되는 분홍빛 살, 울퉁불퉁한 가장자리, 굵은 핏줄, 고름 점. 숨 쉬듯 두 장
@@ -5703,88 +5713,96 @@ window.PXSTYLE = {
   // 광선 말벌: 겨누는 동안 꼬리 끝에 녹색 빛이 모이고(빨려 드는 빛 알갱이·차오르는 배), 꼬리에서 조준선. 마지막 고정 구간은 조준선이 번쩍임
   const WASP_COL = '#7dff3a';
   // 배 부풂 단계: 모으는 동안 0 → 1 → 2, 쏘는 동안 2, 다 쏜 뒤 쉬는 동안 1 → 다시 0
-  // 광선 갑충 조립 그리기: 다리 → 꼬리 · 꽃잎 → 속날개(반투명, 잔상) → 배 → 딱지날개 → 가슴 → 머리 · 턱 · 더듬이
+  // 광선 갑충 조립 그리기 (입체): 파츠마다 높이 모형을 기체와 같은 빛으로 계산해 그림. 한 장의 작업 화면에 겹쳐 그리면서
+  //  위 파츠가 아래 파츠에 그림자를 드리움(딱지날개 → 배·꼬리, 가슴 → 딱지날개, 머리 → 가슴). 돌 때는 몸이 기울어짐(롤)
+  //  순서: 다리 → 꼬리 · 꽃잎 → 속날개 → 배 → 딱지날개 → 가슴 → 머리 · 턱 · 더듬이
   function waspDraw(e, x, y) {
     const B = sp.beetle, sd = e.sd || 0, BN = ST.bone;
     const dt = Math.min(0.1, Math.max(0, now - (e._rt ?? now))); e._rt = now;
     const stiffT = e.lst === 'aim' || e.lst === 'fire' ? 1 : 0;
-    e._stiff = (e._stiff ?? 0) + (stiffT - (e._stiff ?? 0)) * Math.min(1, dt * (stiffT ? 7 : 2.2));
+    e._stiff = (e._stiff ?? 0) + (stiffT - (e._stiff ?? 0)) * Math.min(1, dt * (stiffT ? 6 : 1.6));
     const sf = e._stiff, sw = waspSwell(e), flash = e.flash > 0;
-    const A = (e.face ?? e.a) + 0.1 * Math.sin(now * 4.7 + sd * 7) * (1 - sf);       // 날 때 몸이 살짝 좌우로 흔들림
+    const A = e.face ?? e.a;
+    // 기울기: 도는 속도만큼 몸이 옆으로 기울고, 천천히 따라감 (묵직함)
+    const dA = Math.atan2(Math.sin(A - (e._pf ?? A)), Math.cos(A - (e._pf ?? A))); e._pf = A;
+    const rT = dt > 0 ? Math.max(-0.42, Math.min(0.42, (dA / dt) * 0.4)) : 0;
+    e._roll = (e._roll ?? 0) + (rT - (e._roll ?? 0)) * Math.min(1, dt * 2.5);
+    const roll = e._roll, cr = Math.cos(roll);
+    // 날갯짓: 크고 느린 박자 (날 때 7번/초, 겨눌 때 조금 빠르게)
+    e._wp = ((e._wp ?? sd * 10) + dt * TAU * (e.lst === 'aim' ? 9 : 7)) % (TAU * 1000);
+    const ph = e._wp, s8 = Math.sin(ph);
+    const BW = B.buf.width, c0 = BW / 2, bx = B.bctx, main = ctx;
+    bx.clearRect(0, 0, BW, BW); ctx = bx;
     const fx = Math.cos(A), fy = Math.sin(A), rx = -fy, ry = fx;
-    const P = (u, v) => [x + 0.5 + fx * u + rx * v, y + 0.5 + fy * u + ry * v];
-    const put = (cv, u, v, th, raw, al) => {
-      const q = P(u, v), r = rot(cv, A + th + Math.PI / 2, 64, raw);
-      ctx.globalAlpha = al ?? 1; blit(r, q[0], q[1]);
-      if (flash && !raw) { ctx.globalAlpha = 0.45; blit(tint(r, '#ffffff'), q[0], q[1]); }
-      ctx.globalAlpha = 1;
-    };
+    const P = (u, v) => [c0 + fx * u + rx * v * cr, c0 + fy * u + ry * v * cr];
+    const shade = (cv, q, k) => { bx.globalCompositeOperation = 'source-atop'; bx.globalAlpha = 0.42; bx.drawImage(tint(cv, '#0a0414'), Math.round(q[0] + k - cv.width / 2), Math.round(q[1] + k * 1.25 - cv.height / 2)); bx.globalCompositeOperation = 'source-over'; bx.globalAlpha = 1; };
+    const putV = (P3, u, v, th, phi, k) => { const q = P(u, v), cv = voxView(P3, A + th + Math.PI / 2, phi || 0); if (k) shade(cv, q, k); blit(cv, q[0], q[1]); };
     const ln = (u0, v0, u1, v1, col) => { const a = P(u0, v0), b = P(u1, v1); line(Math.round(a[0] - 0.5), Math.round(a[1] - 0.5), Math.round(b[0] - 0.5), Math.round(b[1] - 0.5), col, 1); };
     const dot = (u, v, col) => { const a = P(u, v); rect(Math.round(a[0] - 0.5), Math.round(a[1] - 0.5), 1, 1, col); };
-    // 고개: 플레이어 쪽으로 홱홱 (곤충처럼 끊어서) · 겨누고 쏠 땐 정면
+    // 고개: 플레이어 쪽으로 천천히 돌림 (겨누고 쏠 땐 정면)
     e._hT = (e._hT ?? 0) - dt;
     if (e._hT <= 0) {
       const pl = G.player; let rel = Math.atan2(pl.y - e.y, pl.x - e.x) - A; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-      e._ht = Math.max(-0.5, Math.min(0.5, rel)) + (Math.random() - 0.5) * 0.35; e._hT = 0.25 + Math.random() * 0.65;
+      e._ht = Math.max(-0.4, Math.min(0.4, rel)); e._hT = 0.8 + Math.random();
     }
-    e._hd = (e._hd ?? 0) + ((e._ht ?? 0) * (1 - sf) - (e._hd ?? 0)) * Math.min(1, dt * 22);
+    e._hd = (e._hd ?? 0) + ((e._ht ?? 0) * (1 - sf) - (e._hd ?? 0)) * Math.min(1, dt * 4);
     const hd = e._hd;
-    // 1) 다리 여섯: 가슴 밑에서 나와 비행 중엔 뒤로 접혀 대롱대롱, 따로따로 꼼지락
+    // 1) 다리: 비행 중엔 뒤로 접혀 늘어지고, 천천히 흔들림
     const LEGS = [[3, 0.8, 4.5, -0.35], [0.8, 1.6, 4.8, 0.45], [-1.5, 2.35, 5, 0.35]];
     for (const sg of [-1, 1]) LEGS.forEach(([u0, a0, L1, bend], i) => {
-      const tw = 0.18 * Math.sin(now * (4.2 + i * 1.3) + sd * 9 + i * 2.1 + sg * 1.7) + (e.lst === 'fly' ? 0.18 : -0.05);
-      const a1 = a0 + tw, a2 = a1 + bend + 0.15 * Math.sin(now * 3.1 + i + sg);
+      const tw = 0.09 * Math.sin(now * (1.6 + i * 0.3) + sd * 9 + i * 1.3 + sg) + (e.lst === 'fly' ? 0.22 : 0);
+      const a1 = a0 + tw, a2 = a1 + bend;
       const kU = u0 + Math.cos(a1) * L1, kV = sg * (2.4 + Math.sin(a1) * L1), tU = kU + Math.cos(a2) * 4, tV = kV + sg * Math.sin(a2) * 4;
-      ln(u0, sg * 2.4, kU, kV, '#1c0e26'); ln(kU, kV, tU, tV, '#2a1636'); dot(kU, kV, SHELL[3]); dot(tU, tV, BN[2]);
+      ln(u0, sg * 2.4, kU, kV, '#1c0e26'); ln(kU, kV, tU, tV, '#2a1636'); dot(kU, kV, SHELL[3]); dot(tU, tV, BN[1]);
     });
-    // 2) 꼬리 마디: 몸 밑에서 나와 옆으로 말려 앞으로. 날 때는 물결치고, 겨누면 곧게 펴져 끝이 정면
+    // 2) 꼬리 마디: 날 때는 몸 옆으로 크게 말린 채 느리게 출렁, 겨누면 곧게 펴져 끝이 정면
     const tl = bTail(sf), N = B_ORB_R.length;
     let last = null, prev = null;
     for (let i = 0; i < N; i++) {
       const t = i / (N - 1); let [u, v] = tl(t); const q = tl(Math.max(0, t - 0.03)), q2 = tl(Math.min(1, t + 0.03));
       let tu = q2[0] - q[0], tv = q2[1] - q[1]; const tlen = Math.hypot(tu, tv) || 1; tu /= tlen; tv /= tlen;
-      const wv = Math.sin(now * 6.5 - t * 6 + sd * 4) * 1.4 * t * (1 - sf);
+      const wv = Math.sin(now * 2.8 - t * 4.2 + sd * 4) * 1.7 * t * (1 - sf);
       u += -tv * wv; v += tu * wv;
-      const r = B.orb[i][i & 1]; const pp = P(u, v); blit(r, pp[0], pp[1]);
-      if (flash) { ctx.globalAlpha = 0.45; blit(tint(r, '#ffffff'), pp[0], pp[1]); ctx.globalAlpha = 1; }
+      const pp = P(u, v); blit(B.orb[i][i & 1], pp[0], pp[1]);
       prev = last; last = [u, v];
     }
     { const tu = last[0] - prev[0], tv = last[1] - prev[1], th = Math.atan2(tv, tu), L = Math.hypot(tu, tv) || 1;
-      put(B.petal[sw], last[0] + (tu / L) * 1.5, last[1] + (tv / L) * 1.5, th); }
-    // 3) 속날개: 아주 빠른 날갯짓 (양 끝 잔상 + 지금 위치), 반투명
-    const ph = now * 23 * TAU + sd * 10, s8 = Math.sin(ph), li = [0, 1, 2, 1][Math.floor(((ph / TAU) * 4) % 4 + 4) % 4];
+      putV(B.petal[sw], last[0] + (tu / L) * 1.5, last[1] + (tv / L) * 1.5, th, 0, 0); }
+    // 3) 속날개: 크게 휘저음. 한가운데(수평)일 때 길고, 위·아래 끝에선 짧아 보임 + 직전 위치의 옅은 잔상
     for (const sg of [-1, 1]) {
       const W = sg > 0 ? B.wingR : B.wingL;
-      for (const [amp, al, idx] of [[-1, 0.16, 0], [1, 0.16, 0], [s8, 0.5, li]]) {
-        const th = sg * (1.85 + 0.45 * amp), L = B.wingLen[idx];
-        put(W[idx], -0.5 + Math.cos(th) * (L / 2 + 1), sg * 2.2 + Math.sin(th) * (L / 2 + 1), th, true, al);
+      for (const [pq, al] of [[ph - 0.8, 0.2], [ph, 0.6]]) {
+        const ss = Math.sin(pq), idx = Math.abs(Math.cos(pq)) > 0.75 ? 0 : Math.abs(Math.cos(pq)) > 0.35 ? 1 : 2, L = B.wingLen[idx], th = sg * (1.8 + 0.5 * ss);
+        const q = P(-0.5 + Math.cos(th) * (L / 2 + 1), sg * 2.2 + Math.sin(th) * (L / 2 + 1)), cv = rot(W[idx], A + th + Math.PI / 2, 64, true);
+        bx.globalAlpha = al; blit(cv, q[0], q[1]); bx.globalAlpha = 1;
       }
     }
-    // 4) 배: 숨쉬기(살짝 부풀었다 줄었다) + 모을수록 부풂
-    put(B.abd[sw][Math.sin(now * 2.6 + sd * 5) > 0 ? 1 : 0], -6.5, 0, 0);
-    // 5) 딱지날개: 들어 올려 옆뒤로 활짝, 날갯짓에 맞춰 파르르
+    // 4) 배 (숨쉬기 · 모을수록 부풂)
+    putV(B.abd[sw][Math.sin(now * 1.6 + sd * 5) > 0 ? 1 : 0], -6.5, 0, 0, roll, 0);
+    // 5) 딱지날개: 들어 올려 뒤로 벌린 채 날갯짓에 맞춰 살짝 들썩 → 아래 배·꼬리·날개에 그림자
     for (const sg of [-1, 1]) {
-      const th = sg * (B_EL_TH + 0.09 * Math.sin(ph + 0.6));
-      put(sg > 0 ? B.elR : B.elL, B_EL_HINGE[0] + Math.cos(th) * B_EL_L, sg * B_EL_HINGE[1] + Math.sin(th) * B_EL_L, th);
+      const th = sg * (B_EL_TH + 0.05 * Math.sin(ph + 0.6));
+      putV(sg > 0 ? B.elR : B.elL, B_EL_HINGE[0] + Math.cos(th) * B_EL_L, sg * B_EL_HINGE[1] + Math.sin(th) * B_EL_L, th, roll * 0.6, 2.2);
     }
-    // 6) 가슴 등판
-    put(B.thorax, 1.8, 0, 0);
-    // 7) 머리 (목 u 4.8 을 축으로 돌림) · 턱 · 더듬이
-    const hu = 4.8 + Math.cos(hd) * 2.7, hv = Math.sin(hd) * 2.7;
-    const open = e.lst === 'aim' ? 1 : e.lst === 'fire' ? (Math.floor(now * 18) & 1 ? 1 : 0.4) : Math.sin(now * 5.2 + sd * 3) > 0.55 ? 1 : 0.2;   // 턱 딸깍딸깍
-    const hfx = Math.cos(hd), hfy = Math.sin(hd);
-    for (const sg of [-1, 1]) {   // 턱: 머리 앞에서 안쪽으로 굽은 뼈 갈고리
+    // 6) 가슴 등판 → 딱지날개 경첩에 그림자
+    putV(B.thorax, 1.8, 0, 0, roll, 1.6);
+    // 7) 머리 (목 u 4.8 축) → 가슴에 그림자 · 턱 · 더듬이
+    const hu = 4.8 + Math.cos(hd) * 2.7, hv = Math.sin(hd) * 2.7, hfx = Math.cos(hd), hfy = Math.sin(hd);
+    const open = e.lst === 'aim' ? 1 : e.lst === 'fire' ? 0.75 + 0.25 * Math.sin(now * 14) : 0.35 + 0.3 * Math.sin(now * 1.7 + sd * 3);
+    for (const sg of [-1, 1]) {
       const bu = hu + hfx * 3 - hfy * sg * 1.4, bv = hv + hfy * 3 + hfx * sg * 1.4, ma = hd + sg * (0.25 + 0.6 * open);
-      const mu = bu + Math.cos(ma) * 3, mv = bv + Math.sin(ma) * 3;
-      ln(bu, bv, mu, mv, BN[2]); dot(mu + Math.cos(hd) * 0.8 - Math.cos(ma) * 0.3, mv + Math.sin(hd) * 0.8 - Math.sin(ma) * 0.3, BN[4] || BN[3]);
+      ln(bu, bv, bu + Math.cos(ma) * 3, bv + Math.sin(ma) * 3, BN[2]);
     }
-    put(B.head, hu, hv, hd);
-    for (const sg of [-1, 1]) {   // 더듬이: 두 마디, 따로따로 까딱까딱
+    putV(B.head, hu, hv, hd, roll, 1.2);
+    for (const sg of [-1, 1]) {
       const bu = hu + hfx * 2.2 - hfy * sg * 1.8, bv = hv + hfy * 2.2 + hfx * sg * 1.8;
-      const a1 = hd + sg * (0.55 + 0.18 * Math.sin(now * 4.3 + sg * 1.9 + sd * 5)), a2 = a1 + sg * (0.45 + 0.25 * Math.sin(now * 6.1 + sg + sd));
+      const a1 = hd + sg * (0.55 + 0.1 * Math.sin(now * 1.9 + sg * 1.9 + sd * 5)), a2 = a1 + sg * (0.45 + 0.12 * Math.sin(now * 2.3 + sg + sd));
       const ku = bu + Math.cos(a1) * 3, kv = bv + Math.sin(a1) * 3, tu = ku + Math.cos(a2) * 2.5, tv = kv + Math.sin(a2) * 2.5;
-      ln(bu, bv, ku, kv, SHELL[3]); ln(ku, kv, tu, tv, SHELL[4]); dot(tu, tv, '#f4f080');
+      ln(bu, bv, ku, kv, SHELL[2]); ln(ku, kv, tu, tv, SHELL[3]); dot(tu, tv, EYE);
     }
+    ctx = main;
+    ctx.drawImage(B.buf, x - c0, y - c0);
+    if (flash) { const fc = B.flctx; fc.clearRect(0, 0, BW, BW); fc.globalCompositeOperation = 'source-over'; fc.drawImage(B.buf, 0, 0); fc.globalCompositeOperation = 'source-in'; fc.fillStyle = '#ffffff'; fc.fillRect(0, 0, BW, BW); fc.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.45; ctx.drawImage(B.fl, x - c0, y - c0); ctx.globalAlpha = 1; }
     if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
   }
   function waspSwell(e) {
@@ -5921,7 +5939,7 @@ window.PXSTYLE = {
     for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) list.push([e, airCv(e), X(e.x), Y(e.y)]);
     const emk = (e) => (e.emerge && G.t - e.born < e.emerge ? (G.t - e.born) / e.emerge : 1);
     waspBeams();
-    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) shadow(cv, x, y, e.type === 'boss' ? 1.6 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : 1);
+    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) shadow(cv, x, y, e.type === 'boss' ? 1.6 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : e.type === 'wasp' ? 1.15 + 0.12 * Math.sin((e._wp || 0) - 1) : 1);
     for (const [e, cv, x, y] of list) {
       const ek = emk(e);
       if (ek < 1) {   // 아가리에서 솟아오름: 35% → 100% 크기, 살짝 끈적한 녹색 빛
