@@ -416,7 +416,7 @@ window.CFG = {
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
     leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, missHover: 1.6, mouthR: 14, mouthHp: 36, writhe: 1.5, healT: 6, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
     jelly:   { elite: true, hp: 150, r: 30, speed: 62, turn: 0.7, orbit: 290, touch: 14, bulletSpeed: 118, dmg: 8, charge: 0.75, rest: 2, first: 75, every: 70, xp: 24 },   // 미니 보스: 75초부터 70초마다 한 마리 (한 번에 하나)
-    wasp:    { hp: 70, r: 22, speed: 125, turn: 2.4, orbit: 340, touch: 12, dmg: 5, tick: 0.2, aim: 1.2, lock: 0.3, fire: 1.3, cd: 3.4, len: 720, width: 14, range: 600, first: 50, max: 3, xp: 8 },   // 광선 갑충: 앞으로 말린 꼬리 끝 꽃잎 기관에서 레이저 (50초부터, 한 번에 최대 3마리)
+    wasp:    { hp: 70, r: 22, speed: 125, turn: 2.4, orbit: 340, touch: 12, dmg: 5, tick: 0.2, aim: 1.2, lock: 0.3, fire: 1.3, cd: 3.4, len: 1100, detect: 760, width: 14, range: 600, first: 50, max: 3, xp: 8 },   // 광선 갑충: 앞으로 말린 꼬리 끝 꽃잎 기관에서 레이저 (50초부터, 한 번에 최대 3마리)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
   },
@@ -1411,8 +1411,21 @@ window.CFG = {
     const p = G.player;
     e.lt -= dt;
     if (e.vx == null) { e.vx = 0; e.vy = 0; }
-    if (e.lst !== 'fly') { const dmp = Math.exp(-dt * 2.2); e.vx *= dmp; e.vy *= dmp; e.x += e.vx * dt; e.y += e.vy * dt; }   // 미끄러지듯 멈춤
-    if (e.lst === 'fly') {
+    if (e.lst !== 'fly') { const dmp = Math.exp(-dt * (e.lst === 'aim' ? 4 : 2.2)); e.vx *= dmp; e.vy *= dmp; e.x += e.vx * dt; e.y += e.vy * dt; }   // 미끄러지듯 멈춤
+    if (e.lst === 'fly' && dist < d.detect) {
+      // 발견: 플레이어를 마주 본 채(등을 보이지 않음) 좌우로 묵직하게 옮겨 다니며 방향을 맞춤. 너무 가까우면 마주 본 채 뒤로 물러남
+      if (e.side == null) e.side = Math.random() < 0.5 ? 1 : -1;
+      e.face = U.turnToward(e.face, ang, 2.2 * dt);
+      e.sw8 = (e.sw8 ?? U.rand(0.6, 1.4)) - dt;
+      if (e.sw8 <= 0) { e.sw8 = U.rand(0.9, 1.8); e.side = -e.side; }
+      const lat = ang + e.side * Math.PI / 2, rad = dist > d.orbit + 60 ? 0.7 : dist < d.orbit - 60 ? -0.8 : 0;
+      const tvx = Math.cos(lat) * d.speed * 0.8 + Math.cos(ang) * rad * d.speed, tvy = Math.sin(lat) * d.speed * 0.8 + Math.sin(ang) * rad * d.speed;
+      const k = Math.min(1, dt * 1.7);
+      e.vx += (tvx - e.vx) * k; e.vy += (tvy - e.vy) * k;
+      e.x += e.vx * dt; e.y += e.vy * dt; e.a = e.face;
+      const fd = Math.abs(Math.atan2(Math.sin(ang - e.face), Math.cos(ang - e.face)));
+      if (e.lt <= 0 && dist < d.range && fd < 0.6 && G.state === 'playing') { e.lst = 'aim'; e.lt = d.aim; e.la = e.face; G.sfx('waspCharge', e.x, e.y); }
+    } else if (e.lst === 'fly') {
       // 가려는 방향: 멀면 다가가고, 가까우면 물러나고, 알맞으면 옆으로 맴돎. 가끔 크게 방향을 틀어 묵직하게 돌진
       if (e.side == null) e.side = Math.random() < 0.5 ? 1 : -1;
       let want = dist > d.orbit + 60 ? ang : dist < d.orbit - 60 ? ang + Math.PI : ang + e.side * Math.PI / 2;
@@ -1430,9 +1443,9 @@ window.CFG = {
       // 멈춰 떠서 몸을 돌려 꼬리를 플레이어 쪽으로. 마지막 lock 초는 조준을 멈춤
       if (e.lt > d.lock) e.la = U.turnToward(e.la, ang, 5 * dt);
       e.face = U.turnToward(e.face, e.la, 8 * dt); e.a = e.face;
-      if (e.lt <= d.lock && !e.locked) { e.locked = true; e.la = Math.round(e.la / (TAU / 64)) * (TAU / 64); G.sfx('waspLock', e.x, e.y); }
+      if (e.lt <= d.lock && !e.locked) { e.locked = true; e.la = Math.atan2(p.y - e.y, p.x - e.x); e.vx *= 0.2; e.vy *= 0.2; G.sfx('waspLock', e.x, e.y); }
       if (e.locked) e.face = e.la;
-      if (e.lt <= 0) { e.lst = 'fire'; e.lt = d.fire; e.locked = false; e.tk = 0; e.fireT = G.t; G.sfx('waspFire', e.x, e.y); }
+      if (e.lt <= 0) { e.lst = 'fire'; e.lt = d.fire; e.locked = false; e.tk = 0; e.fireT = G.t; G.sfx('waspFire', e.x, e.y); e.vx -= Math.cos(e.la) * 150; e.vy -= Math.sin(e.la) * 150; if (dist < 700) G.shake = Math.max(G.shake, 3); }
     } else if (e.lst === 'fire') {
       // 꼬리에서 광선: 반동으로 살짝 밀리며, 플레이어 쪽으로 천천히 쓸어옴
       e.face = e.la;   // 고정 구간에 정한 각도 그대로 끝까지 쏨
@@ -2275,12 +2288,16 @@ window.CFG = {
       os({ type: 'sawtooth', f0: 116, f1: 158, dur: 1.2, vol: 0.05, att: 0.2 });
       os({ type: 'square', f0: 500, f1: 1700, dur: 1.2, vol: 0.035, att: 0.5, rv: 0.3 });
       nz({ type: 'bandpass', f0: 1500, f1: 4500, dur: 1.2, vol: 0.06, att: 0.6, q: 6 });
+      for (let i = 0; i < 9; i++) { const t = 1.2 * (1 - Math.pow(1 - i / 9, 1.6)); os({ type: 'sine', f0: 70 + i * 14, f1: 50 + i * 10, dur: 0.09, vol: 0.12 + i * 0.012, att: 0.005, delay: t }); }
     } },
     waspLock: { gap: 0.1, play() {   // 고정: 짧고 높은 '찡' 두 번
       os({ type: 'square', f0: 2200, f1: 2200, dur: 0.05, vol: 0.06 }); os({ type: 'square', f0: 2600, f1: 2600, dur: 0.06, vol: 0.06, delay: 0.09 });
     } },
     waspFire: { gap: 0.1, play() {   // 발사: '치익—' 터지고 지지직거리는 광선 울림이 1.3초 이어지다 끊김
       nz({ type: 'highpass', f0: 3000, f1: 1200, dur: 0.12, vol: 0.3, att: 0.001 });
+      os({ type: 'sine', f0: 150, f1: 38, dur: 0.4, vol: 0.42, att: 0.002 });
+      nz({ type: 'lowpass', f0: 1800, f1: 200, dur: 0.3, vol: 0.3, att: 0.002, buf: 'brown' });
+      os({ type: 'square', f0: 1800, f1: 600, dur: 0.15, vol: 0.06, att: 0.001 });
       os({ type: 'sawtooth', f0: 330, f1: 260, dur: 1.3, vol: 0.12, att: 0.01 });
       os({ type: 'sawtooth', f0: 336, f1: 268, dur: 1.3, vol: 0.09, att: 0.01 });
       os({ type: 'sine', f0: 90, f1: 70, dur: 1.3, vol: 0.2, att: 0.01 });
@@ -5722,14 +5739,15 @@ window.PXSTYLE = {
     const stiffT = e.lst === 'aim' || e.lst === 'fire' ? 1 : 0;
     e._stiff = (e._stiff ?? 0) + (stiffT - (e._stiff ?? 0)) * Math.min(1, dt * (stiffT ? 6 : 1.6));
     const sf = e._stiff, sw = waspSwell(e), flash = e.flash > 0;
+    const dW = C.enemy.wasp, chg = e.lst === 'aim' ? Math.max(0, Math.min(1, 1 - e.lt / dW.aim)) : 0, firing = e.lst === 'fire' ? 1 : 0;
     const A = e.face ?? e.a;
     // 기울기: 도는 속도만큼 몸이 옆으로 기울고, 천천히 따라감 (묵직함)
     const dA = Math.atan2(Math.sin(A - (e._pf ?? A)), Math.cos(A - (e._pf ?? A))); e._pf = A;
-    const rT = dt > 0 ? Math.max(-0.42, Math.min(0.42, (dA / dt) * 0.4)) : 0;
+    const lat = (-Math.sin(A) * (e.vx || 0) + Math.cos(A) * (e.vy || 0)) * 0.0035, rT = dt > 0 ? Math.max(-0.45, Math.min(0.45, (dA / dt) * 0.4 + lat)) : 0;
     e._roll = (e._roll ?? 0) + (rT - (e._roll ?? 0)) * Math.min(1, dt * 2.5);
     const roll = e._roll, cr = Math.cos(roll);
     // 날갯짓: 크고 느린 박자 (날 때 7번/초, 겨눌 때 조금 빠르게)
-    e._wp = ((e._wp ?? sd * 10) + dt * TAU * (e.lst === 'aim' ? 9 : 7)) % (TAU * 1000);
+    e._wp = ((e._wp ?? sd * 10) + dt * TAU * (7 + 5 * chg + 3 * firing)) % (TAU * 1000);
     const ph = e._wp, s8 = Math.sin(ph);
     const BW = B.buf.width, c0 = BW / 2, bx = B.bctx, main = ctx;
     bx.clearRect(0, 0, BW, BW); ctx = bx;
@@ -5756,23 +5774,23 @@ window.PXSTYLE = {
       ln(u0, sg * 2.4, kU, kV, '#1c0e26'); ln(kU, kV, tU, tV, '#2a1636'); dot(kU, kV, SHELL[3]); dot(tU, tV, BN[1]);
     });
     // 2) 꼬리 마디: 날 때는 몸 옆으로 크게 말린 채 느리게 출렁, 겨누면 곧게 펴져 끝이 정면
-    const tl = bTail(sf), N = B_ORB_R.length;
+    const tl = bTail(sf), N = B_ORB_R.length, tps = [];
     let last = null, prev = null;
     for (let i = 0; i < N; i++) {
       const t = i / (N - 1); let [u, v] = tl(t); const q = tl(Math.max(0, t - 0.03)), q2 = tl(Math.min(1, t + 0.03));
       let tu = q2[0] - q[0], tv = q2[1] - q[1]; const tlen = Math.hypot(tu, tv) || 1; tu /= tlen; tv /= tlen;
       const wv = Math.sin(now * 2.8 - t * 4.2 + sd * 4) * 1.7 * t * (1 - sf);
       u += -tv * wv; v += tu * wv;
-      const pp = P(u, v); blit(B.orb[i][i & 1], pp[0], pp[1]);
+      const pp = P(u, v); blit(B.orb[i][i & 1], pp[0], pp[1]); tps.push(pp);
       prev = last; last = [u, v];
     }
     { const tu = last[0] - prev[0], tv = last[1] - prev[1], th = Math.atan2(tv, tu), L = Math.hypot(tu, tv) || 1;
-      putV(B.petal[sw], last[0] + (tu / L) * 1.5, last[1] + (tv / L) * 1.5, th, 0, 0); }
+      putV(B.petal[sw], last[0] + (tu / L) * 1.5, last[1] + (tv / L) * 1.5, th, 0, 0); var orgP = P(last[0], last[1]); }
     // 3) 속날개: 크게 휘저음. 한가운데(수평)일 때 길고, 위·아래 끝에선 짧아 보임 + 직전 위치의 옅은 잔상
     for (const sg of [-1, 1]) {
       const W = sg > 0 ? B.wingR : B.wingL;
       for (const [pq, al] of [[ph - 0.8, 0.2], [ph, 0.6]]) {
-        const ss = Math.sin(pq), idx = Math.abs(Math.cos(pq)) > 0.75 ? 0 : Math.abs(Math.cos(pq)) > 0.35 ? 1 : 2, L = B.wingLen[idx], th = sg * (1.8 + 0.5 * ss);
+        const ss = Math.sin(pq), idx = Math.abs(Math.cos(pq)) > 0.75 ? 0 : Math.abs(Math.cos(pq)) > 0.35 ? 1 : 2, L = B.wingLen[idx], th = sg * (1.8 + (0.5 + 0.2 * chg) * ss);
         const q = P(-0.5 + Math.cos(th) * (L / 2 + 1), sg * 2.2 + Math.sin(th) * (L / 2 + 1)), cv = rot(W[idx], A + th + Math.PI / 2, 64, true);
         bx.globalAlpha = al; blit(cv, q[0], q[1]); bx.globalAlpha = 1;
       }
@@ -5781,7 +5799,7 @@ window.PXSTYLE = {
     putV(B.abd[sw][Math.sin(now * 1.6 + sd * 5) > 0 ? 1 : 0], -6.5, 0, 0, roll, 0);
     // 5) 딱지날개: 들어 올려 뒤로 벌린 채 날갯짓에 맞춰 살짝 들썩 → 아래 배·꼬리·날개에 그림자
     for (const sg of [-1, 1]) {
-      const th = sg * (B_EL_TH + 0.05 * Math.sin(ph + 0.6));
+      const th = sg * (B_EL_TH - 0.3 * Math.max(chg, firing) + 0.05 * Math.sin(ph + 0.6));
       putV(sg > 0 ? B.elR : B.elL, B_EL_HINGE[0] + Math.cos(th) * B_EL_L, sg * B_EL_HINGE[1] + Math.sin(th) * B_EL_L, th, roll * 0.6, 2.2);
     }
     // 6) 가슴 등판 → 딱지날개 경첩에 그림자
@@ -5801,8 +5819,11 @@ window.PXSTYLE = {
       ln(bu, bv, ku, kv, SHELL[2]); ln(ku, kv, tu, tv, SHELL[3]); dot(tu, tv, EYE);
     }
     ctx = main;
-    ctx.drawImage(B.buf, x - c0, y - c0);
-    if (flash) { const fc = B.flctx; fc.clearRect(0, 0, BW, BW); fc.globalCompositeOperation = 'source-over'; fc.drawImage(B.buf, 0, 0); fc.globalCompositeOperation = 'source-in'; fc.fillStyle = '#ffffff'; fc.fillRect(0, 0, BW, BW); fc.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.45; ctx.drawImage(B.fl, x - c0, y - c0); ctx.globalAlpha = 1; }
+    const jx = chg > 0.45 ? Math.round(Math.sin(now * 53 + sd * 7) * (chg - 0.3) * 1.6) : 0, jy = chg > 0.45 ? Math.round(Math.cos(now * 47 + sd * 3) * (chg - 0.3) * 1.2) : 0;   // 힘을 모으며 부르르
+    const ox0 = x - c0 + jx, oy0 = y - c0 + jy, abP = P(-6.5, 0);
+    e._tp = tps.map((q) => [q[0] + ox0, q[1] + oy0]); e._pp = [orgP[0] + ox0, orgP[1] + oy0]; e._ap = [abP[0] + ox0, abP[1] + oy0];
+    ctx.drawImage(B.buf, ox0, oy0);
+    if (flash) { const fc = B.flctx; fc.clearRect(0, 0, BW, BW); fc.globalCompositeOperation = 'source-over'; fc.drawImage(B.buf, 0, 0); fc.globalCompositeOperation = 'source-in'; fc.fillStyle = '#ffffff'; fc.fillRect(0, 0, BW, BW); fc.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.45; ctx.drawImage(B.fl, ox0, oy0); ctx.globalAlpha = 1; }
     if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
   }
   function waspSwell(e) {
@@ -5811,30 +5832,68 @@ window.PXSTYLE = {
     if (e.lst === 'rest') return e.lt > 0.25 ? 1 : 0;
     return 0;
   }
+  // 모으기: 주변 에너지가 나선으로 배에 빨려 들고 → 배가 심장처럼 점점 빠르게 맥동 → 맥박이 꼬리 마디를 타고 꽃잎으로 흐름
+  //  → 꽃잎에 빛 고리가 모이고 막바지엔 전기 불꽃이 튐. 고정 순간 흰 고리가 퍼지고 조준선이 깜빡임
   function waspCharge(e) {
-    if (e.lst !== 'aim') return;
-    const d = C.enemy.wasp, k = Math.max(0, Math.min(1, 1 - e.lt / d.aim)), lock = e.lt <= d.lock, t = G.waspTail(e);
-    const tx = fX(t.x) + 0.5, ty = fY(t.y) + 0.5, blink = lock && Math.floor(now * 16) % 2 === 0;
-    const ca = Math.cos(e.la), sa = Math.sin(e.la);
-    glowLine(tx, ty, fX(t.x + ca * d.len), fY(t.y + sa * d.len), lock ? 0.9 : 0.3 + 0.4 * k, blink ? '#ffffff' : WASP_COL, lock ? 0.55 : 0.08 + 0.25 * k);   // 조준선
-    glow(fX(e.x - Math.cos(e.face ?? e.a) * 13) + 0.5, fY(e.y - Math.sin(e.face ?? e.a) * 13) + 0.5, 5 + 8 * k, WASP_COL, 0.15 + 0.4 * k * (0.85 + 0.15 * Math.sin(now * 30)));   // 부푼 배가 안에서 빛남
-    const N = 4 + Math.round(8 * k);
-    for (let i = 0; i < N; i++) {                                                        // 빨려 드는 빛 알갱이
-      const ph = (now * (1.6 + 2 * k) + i / N) % 1, a = i * 2.39996 + now * 3, dd = (12 - 3 * k) * (1 - ph) + 1;
-      ctx.globalAlpha = Math.min(1, ph * 1.6); rect(Math.round(tx + Math.cos(a) * dd), Math.round(ty + Math.sin(a) * dd), 1, 1, ph > 0.7 ? '#ffffff' : WASP_COL);
+    if (e.lst !== 'aim' || !e._pp) return;
+    const d = C.enemy.wasp, k = Math.max(0, Math.min(1, 1 - e.lt / d.aim)), lock = e.lt <= d.lock, blink = lock && Math.floor(now * 16) % 2 === 0, sd = e.sd || 0;
+    const [tx, ty] = e._pp, [ax, ay] = e._ap, ca = Math.cos(e.la), sa = Math.sin(e.la);
+    glowLine(tx, ty, tx + (ca * d.len) / S, ty + (sa * d.len) / S, lock ? 0.9 : 0.3 + 0.4 * k, blink ? '#ffffff' : WASP_COL, lock ? 0.55 : 0.06 + 0.22 * k);   // 조준선
+    // 1) 빨려 드는 에너지 줄기 (꼬리를 남기며 나선으로)
+    const N = 6 + Math.round(18 * k);
+    for (let i = 0; i < N; i++) {
+      const spd = 0.8 + 1.6 * k, ph = (now * spd + i / N + sd) % 1, a0 = i * 2.39996 + sd * 7, R0 = 30 + (i % 3) * 5;
+      const at = (q) => [ax + Math.cos(a0 + q * 2.4) * (R0 * (1 - q) + 2), ay + Math.sin(a0 + q * 2.4) * (R0 * (1 - q) + 2)];
+      const a = at(ph), b = at(Math.max(0, ph - 0.07));
+      ctx.globalAlpha = Math.min(1, ph * 1.5) * (0.5 + 0.5 * k); line(Math.round(b[0]), Math.round(b[1]), Math.round(a[0]), Math.round(a[1]), ph > 0.7 ? '#e6ffc0' : WASP_COL, 1);
+      glow(a[0] + 0.5, a[1] + 0.5, 1.5 + ph * 1.5, ph > 0.6 ? '#e6ffc0' : WASP_COL, (0.25 + 0.45 * k) * Math.min(1, ph * 1.5));
+      if (ph > 0.45) rect(Math.round(a[0]), Math.round(a[1]), 2, 2, ph > 0.75 ? '#ffffff' : '#c6ff7a');
     }
     ctx.globalAlpha = 1;
-    glow(tx, ty, 1.5 + 3 * k + (lock ? 2 : 0), blink ? '#ffffff' : WASP_COL, 0.25 + 0.35 * k);   // 꽃잎이 보이도록 빛은 작게
+    // 2) 배: 심장처럼 맥동, 박자가 점점 빨라짐
+    const hb = Math.pow(Math.max(0, Math.sin(now * (5 + 17 * k) + sd)), 3);
+    glow(ax, ay, 8 + 12 * k + 6 * hb, WASP_COL, 0.3 + 0.5 * k + 0.3 * hb);
+    glow(ax, ay, 2 + 3 * k, '#e6ffc0', 0.2 + 0.5 * k * hb);
+    if (hb > 0.35) {   // 맥박마다 배 둘레에 점 고리가 번쩍 (도트)
+      const R = 9 + 4 * k + 3 * hb; ctx.globalAlpha = Math.min(1, (hb - 0.35) * 1.6) * (0.4 + 0.6 * k);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + now; rect(Math.round(ax + Math.cos(a) * R), Math.round(ay + Math.sin(a) * R * 0.85), 1, 1, i & 1 ? WASP_COL : '#e6ffc0'); }
+      ctx.globalAlpha = 1;
+    }
+    // 3) 꼬리 마디를 타고 꽃잎으로 흐르는 맥박
+    e._tp.forEach(([px, py], i) => { const w = Math.max(0, Math.sin(now * (7 + 11 * k) - i * 0.75)); if (w > 0.15) glow(px, py, 2 + 2.5 * w * k, WASP_COL, (0.12 + 0.6 * k) * w); });
+    // 4) 꽃잎: 모여드는 빛 고리 + 커지는 빛 + 막바지 전기 불꽃
+    const rr = (now * (1.4 + 2.4 * k)) % 1;
+    glowRing(tx, ty, 2 + 13 * (1 - rr), 0.6, WASP_COL, 0.55 * k * rr);
+    { const R = 2 + 13 * (1 - rr); ctx.globalAlpha = Math.min(1, rr * 1.4) * k; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU - now * 2; rect(Math.round(tx + Math.cos(a) * R), Math.round(ty + Math.sin(a) * R), 1, 1, '#c6ff7a'); } ctx.globalAlpha = 1; }   // 모여드는 점 고리 (도트)
+    glow(tx, ty, 2 + 6 * k + (lock ? 3 : 0), blink ? '#ffffff' : WASP_COL, 0.3 + 0.55 * k);
+    if (k > 0.5) for (let j = 0; j < 3; j++) {
+      if (Math.random() > k) continue;
+      let px = tx, py = ty, a = Math.random() * TAU;
+      for (let s2 = 0; s2 < 3; s2++) { const L = 2 + Math.random() * 3, nx = px + Math.cos(a) * L, ny = py + Math.sin(a) * L; line(Math.round(px), Math.round(py), Math.round(nx), Math.round(ny), s2 ? WASP_COL : '#ffffff', 1); px = nx; py = ny; a += (Math.random() - 0.5) * 1.6; }
+    }
+    if (lock) { const q = 1 - e.lt / d.lock; glowRing(tx, ty, 4 + 14 * q, 0.9, '#ffffff', 0.6 * (1 - q)); }
   }
   // 광선 말벌 레이저: 꼬리에서 뻗는 녹색 광선, 일렁이며 끝 0.2초에 가늘어짐 (말벌이 화면 밖이어도 그림)
   function waspBeams() {
     const d = C.enemy.wasp;
     for (const e of G.enemies) {
       if (e.type !== 'wasp' || e.dead || e.lst !== 'fire' || !e.beam) continue;
-      const g = e.beam, end = Math.min(1, e.lt / 0.2), st0 = Math.min(1, (G.t - (e.fireT || 0)) / 0.06);
-      glow(fX(e.x) + 0.5, fY(e.y) + 0.5, 12 * end + 3, WASP_COL, 0.45 * end + 0.1);   // 쏘는 동안 배가 환하게, 끝날수록 잦아듦
-      const w = Math.max(1, (d.width / S) * (0.85 + 0.15 * Math.sin(now * 50 + e.sd * 9) + 0.05 * Math.random()) * end * (0.6 + 0.4 * st0));
+      const g = e.beam, end = Math.min(1, e.lt / 0.2), age = G.t - (e.fireT || 0), st0 = Math.min(1, age / 0.06), left = e.lt / d.fire;
+      const ab = e._ap || [fX(e.x) + 0.5, fY(e.y) + 0.5];
+      glow(ab[0], ab[1], 6 + 10 * left * end, WASP_COL, 0.15 + 0.45 * left * end);   // 배: 쏠수록 빛이 빠져나가 잦아듦
+      const ov = 1 + 0.8 * Math.max(0, 1 - age / 0.2);                                   // 터지는 순간 굵게 → 제 굵기로
+      const w = Math.max(1, (d.width / S) * (0.85 + 0.15 * Math.sin(now * 50 + e.sd * 9) + 0.05 * Math.random()) * end * (0.6 + 0.4 * st0) * ov);
       const xa = fX(g.x1), ya = fY(g.y1), xb = fX(g.x2), yb = fY(g.y2);
+      // 발사 순간: 큰 섬광 + 퍼지는 고리 두 겹 + 사방으로 튀는 불꽃 (한 번)
+      if (age < 0.4) { const q = age / 0.4; glow(xa, ya, 8 + 24 * q, '#ffffff', 0.85 * (1 - q)); glowRing(xa, ya, 3 + 34 * q, 1.4 * (1 - q) + 0.3, WASP_COL, 0.85 * (1 - q)); glowRing(xa, ya, 2 + 20 * q, 0.8, '#ffffff', 0.6 * (1 - q)); }
+      if (e._burstT !== e.fireT && G.state === 'playing') {
+        e._burstT = e.fireT;
+        for (let i = 0; i < 22 && PT.length < 1300; i++) { const a = e.la + Math.PI + rnd(-1.9, 1.9), v = rnd(60, 220); PT.push({ k: 'spark', x: g.x1, y: g.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.4), drag: 3, dl: 0, col: i & 1 ? '#c6ff7a' : '#ffffff' }); }
+      }
+      // 광선을 따라 바깥으로 흐르는 에너지 고리
+      for (let i = 0; i < 6; i++) { const u = (now * 1.7 + i / 6) % 1; glowRing(xa + (xb - xa) * u, ya + (yb - ya) * u, w * 0.8 + 1.5, 0.5, '#e6ffc0', 0.4 * (1 - u) * end); }
+      // 꼬리 마디: 빠른 맥박이 계속 꽃잎으로 몰려감
+      if (e._tp) e._tp.forEach(([px, py], i) => { const w2 = Math.max(0, Math.sin(now * 24 - i * 0.9)); glow(px, py, 2 + 2 * w2, WASP_COL, (0.2 + 0.5 * w2) * end); });
       glowLine(xa, ya, xb, yb, w * 1.5, WASP_COL, 0.7);
       line(X(g.x1), Y(g.y1), X(g.x2), Y(g.y2), '#d8ffb0', Math.max(1, Math.round(w * 0.6)));
       glowLine(xa, ya, xb, yb, w * 0.45, '#ffffff', 0.85);
