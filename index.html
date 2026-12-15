@@ -417,6 +417,8 @@ window.CFG = {
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
     leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, missHover: 1.6, mouthR: 14, mouthHp: 36, writhe: 1.5, healT: 6, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
+    carrier: { elite: true, hp: 1100, r: 58, speed: 48, turn: 0.5, orbit: 470, touch: 20, stock: 20, start: 10, make: 0.4, launch: 12, windup: 0.9, rate: 0.045, rest: 1.6, first: 100, every: 110, xp: 30 },   // 군체 모함
+    gnat:    { hp: 3, r: 6, speed: 560, back: 400, out: 230, turn: 4.2, touch: 4, xp: 0 },   // 날파리: 한 방에 터짐, 경험치 없음
     jelly:   { elite: true, hp: 150, r: 30, speed: 62, turn: 0.7, orbit: 290, touch: 14, bulletSpeed: 118, dmg: 8, charge: 0.75, rest: 2, first: 75, every: 70, xp: 24 },   // 미니 보스: 75초부터 70초마다 한 마리 (한 번에 하나)
     wasp:    { hp: 70, r: 22, speed: 125, turn: 2.4, orbit: 340, touch: 12, dmg: 5, tick: 0.2, aim: 1.2, lock: 0.3, fire: 1.3, cd: 3.4, len: 1100, detect: 760, width: 14, range: 600, first: 50, max: 3, xp: 8 },   // 광선 갑충: 앞으로 말린 꼬리 끝 꽃잎 기관에서 레이저 (50초부터, 한 번에 최대 3마리)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
@@ -435,9 +437,9 @@ window.CFG = {
 
   // 스테이지 (임시 3개). leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
-    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
-    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], wasp: false, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
-    { name: '모체의 땅', desc: '둥지 5개 · 광선 갑충 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, hives: 5, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 }
+    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
+    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·군체 모함 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], wasp: false, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
+    { name: '모체의 땅', desc: '둥지 5개 · 광선 갑충·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, hives: 5, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -696,7 +698,7 @@ window.CFG = {
     applyStage();
     const S = C.world.size, P = C.player;
     W.init(C.world.seed);
-    G.t = 0; G.jellyNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
+    G.t = 0; G.jellyNext = null; G.carrierNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
     G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = [];
@@ -871,7 +873,7 @@ window.CFG = {
       if (o.groundOnly && !e.ground) continue;
       const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
       if (d > o.range) continue;
-      let score = d;
+      let score = d + (e.type === 'gnat' ? 2500 : 0);
       if (o.cone && Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))) < o.cone) score -= 2000;
       list.push([score, e]);
     }
@@ -896,10 +898,11 @@ window.CFG = {
     if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
-    boom(e.x, e.y, e.r * (e.type === 'wasp' ? 1 : e.type === 'jelly' ? 0.9 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
+    boom(e.x, e.y, e.r * (e.type === 'wasp' ? 1 : e.type === 'jelly' || e.type === 'carrier' ? 0.9 : e.type === 'gnat' ? 0.6 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
+    if (e.type === 'carrier') for (const g of G.enemies) if (g.type === 'gnat' && g.mom === e && !g.dead) G.after(U.rand(0.05, 0.6), () => kill(g));
     G.fx[G.fx.length - 1].deb = e.type; G.fx[G.fx.length - 1].dvx = e.vx || 0; G.fx[G.fx.length - 1].dvy = e.vy || 0;
-    if (e.elite) { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { if (e.type === 'jelly') { boom(e.x + U.rand(-30, 30), e.y + U.rand(-30, 30), 16, '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'jellyPop'; G.sfx('gutPop', e.x, e.y); return; } boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
-    G.sfx(e.type === 'wasp' ? 'gutBurst' : e.type === 'jelly' ? 'gutBurstBig' : e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
+    if (e.elite) { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { if (e.type === 'jelly' || e.type === 'carrier') { boom(e.x + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), e.y + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), 16, '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'jellyPop'; G.sfx('gutPop', e.x, e.y); return; } boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
+    G.sfx(e.type === 'gnat' ? 'gnatPop' : e.type === 'wasp' ? 'gutBurst' : e.type === 'jelly' || e.type === 'carrier' ? 'gutBurstBig' : e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
     if (e.owner) e.owner.kids--;
     const v = d.xp;
     if (v > 0 && !(G.test && !G.test.xp)) {
@@ -1360,6 +1363,11 @@ window.CFG = {
     if (G.test && !G.test.spawner) return;
     const S = C.spawn;
     G.spawnT -= dt;
+    { const K = C.enemy.carrier; if (G.carrierNext == null) G.carrierNext = K.first;
+      if (!G.boss && !G.test && G.t >= G.carrierNext && G.stage().carrier !== false) {
+        G.carrierNext = G.t + K.every;
+        if (!G.enemies.some(e => e.type === 'carrier' && !e.dead)) { const p = G.player, a = U.rand(TAU), cd = 700 * G.spawnK(); mk('carrier', p.x + Math.cos(a) * cd, p.y + Math.sin(a) * cd); G.sfx('carrierArrive'); }
+      } }
     { const J = C.enemy.jelly; if (G.jellyNext == null) G.jellyNext = J.first;
       if (!G.boss && !G.test && G.t >= G.jellyNext && G.stage().jelly !== false) {
         G.jellyNext = G.t + J.every;
@@ -1373,7 +1381,7 @@ window.CFG = {
     const k = Math.min(1, G.t / S.rampTime);
     G.spawnT = U.lerp(S.start, S.end, k) * (G.boss ? 1.7 : 1) * (G.diff ? G.diff.spawn : 1);
     let air = 0;
-    for (const e of G.enemies) if (!e.ground) air++;
+    for (const e of G.enemies) if (!e.ground && e.type !== 'gnat' && e.type !== 'carrier') air++;
     if (air >= S.cap) return;
     const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]) * G.spawnK();
     const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
@@ -1471,6 +1479,70 @@ window.CFG = {
     const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1;
     const u = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
     const qx = x1 + dx * u - px, qy = y1 + dy * u - py; return qx * qx + qy * qy;
+  }
+  // 군체 모함: 느리게 떠다니며 거리를 둠. 안에서 날파리를 만들고(stock), 모이면 부풀었다가(windup) 구멍마다 한 마리씩 빠르게 내보냄
+  const CARRIER_PORES = [[-0.62, -0.52], [0.62, -0.52], [-0.92, 0.08], [0.92, 0.08], [-0.5, 0.64], [0.5, 0.64]];   // 몸 둘레 구멍 (반지름 기준)
+  function carrierAI(e, d, dt, dist, ang) {
+    const p = G.player;
+    if (e.stock == null) { e.stock = d.start; e.mk = d.make; e.cst = 'idle'; e.ct = 2; e.pore = 0; e.out = 0; e.touchT = 0; e.poreT = [0, 0, 0, 0, 0, 0]; }
+    e.ph += dt; orbitMove(e, d, dt, dist, ang);
+    if (e.touchT > 0) e.touchT -= dt;
+    if (dist < e.r + C.player.hitR && e.touchT <= 0 && hurt(d.touch, 'touch', e.x, e.y)) e.touchT = 0.6;
+    for (let i = 0; i < 6; i++) if (e.poreT[i] > 0) e.poreT[i] -= dt;
+    let out = 0; for (const g of G.enemies) if (g.type === 'gnat' && !g.dead && g.mom === e) out++;
+    e.out = out;
+    if (e.stock + out < d.stock && (e.mk -= dt) <= 0) { e.stock++; e.mk = d.make; }   // 안에서 계속 만들어 냄
+    if (e.cst === 'idle') {
+      e.ct -= dt;
+      if (e.ct <= 0 && e.stock >= d.launch && dist < 1000) { e.cst = 'windup'; e.ct = d.windup; G.sfx('carrierWind', e.x, e.y); }
+    } else if (e.cst === 'windup') {
+      e.ct -= dt; if (e.ct <= 0) { e.cst = 'launch'; e.ct = 0; e.wave = (e.wave || 0) + 1; G.sfx('carrierLaunch', e.x, e.y); }
+    } else if (e.cst === 'launch') {
+      e.ct -= dt;
+      while (e.ct <= 0 && e.stock > 0) {
+        const pi = e.pore = (e.pore + 1 + Math.floor(Math.random() * 2)) % 6, q = CARRIER_PORES[pi], px = e.x + q[0] * e.r * 0.9, py = e.y + q[1] * e.r * 0.72, oa = Math.atan2(q[1], q[0]) + U.rand(-0.4, 0.4);
+        mk('gnat', px, py, { mom: e, gst: 'out', gt: U.rand(0.3, 0.55), a: oa, v: C.enemy.gnat.out * U.rand(0.8, 1.2), n: 0, ox: U.rand(-28, 28), oy: U.rand(-28, 28), sd: Math.random() * 9, born: G.t });
+        e.poreT[pi] = 0.35; e.stock--; e.ct += d.rate;
+      }
+      if (e.stock <= 0) { e.cst = 'idle'; e.ct = d.rest; }
+    }
+  }
+  // 날파리: 튀어나와 흩어짐(out) → 기체를 지나치도록 빠르게 돌진(dive) → 박쥐처럼 휙 돌아(swoop) → 한 번 더 돌진 → 모함으로 돌아가 다시 채워짐(home)
+  function gnatAI(e, d, dt, dist, ang) {
+    const p = G.player, m = e.mom;
+    if (!m || m.dead) { kill(e); return; }
+    e.gt -= dt; e.px = e.x; e.py = e.y;
+    const flut = Math.sin(G.t * 26 + e.sd) * 0.5;
+    if (e.gst === 'out') {
+      e.v = Math.max(60, e.v - 420 * dt); e.a += flut * dt * 4;
+      e.x += Math.cos(e.a) * e.v * dt; e.y += Math.sin(e.a) * e.v * dt;
+      if (e.gt <= 0) startDive(e, p);
+    } else if (e.gst === 'dive') {
+      const tx = e.tx, ty = e.ty, ta = Math.atan2(ty - e.y, tx - e.x);
+      if (e.gt > e.gT * 0.45) e.a = U.turnToward(e.a, ta, d.turn * dt);   // 앞부분만 살짝 따라가고 막판엔 곧게 (피할 수 있게)
+      e.v = Math.min(d.speed, e.v + 1600 * dt);
+      const la = e.a + Math.PI / 2, w = Math.sin(G.t * 19 + e.sd) * 60;   // 박쥐처럼 좌우로 팔랑
+      e.x += (Math.cos(e.a) * e.v + Math.cos(la) * w) * dt; e.y += (Math.sin(e.a) * e.v + Math.sin(la) * w) * dt;
+      if (!e.hitP && dist < e.r + C.player.hitR && hurt(d.touch, 'touch', e.x, e.y)) e.hitP = true;
+      if (e.gt <= 0 || Math.hypot(tx - e.x, ty - e.y) < 30) { e.gst = 'swoop'; e.gt = U.rand(0.38, 0.55); e.sw = Math.random() < 0.5 ? -1 : 1; }
+    } else if (e.gst === 'swoop') {
+      e.v = Math.max(300, e.v - 900 * dt);
+      e.a += e.sw * 7 * dt; e.a = U.turnToward(e.a, ang, 2.5 * dt);
+      e.x += Math.cos(e.a) * e.v * dt; e.y += Math.sin(e.a) * e.v * dt;
+      if (e.gt <= 0) { if (e.n < 2) startDive(e, p); else { e.gst = 'home'; e.gt = 6; } }
+    } else {   // home
+      const ha = Math.atan2(m.y - e.y, m.x - e.x), hd = Math.hypot(m.x - e.x, m.y - e.y);
+      e.a = U.turnToward(e.a, ha, 6 * dt); e.v = U.lerp(e.v, d.back, Math.min(1, dt * 3));
+      e.x += (Math.cos(e.a) * e.v + Math.cos(e.a + Math.PI / 2) * flut * 40) * dt; e.y += (Math.sin(e.a) * e.v + Math.sin(e.a + Math.PI / 2) * flut * 40) * dt;
+      if (hd < m.r * 0.7 || e.gt <= 0) { e.dead = true; e.absorbed = true; m.stock = Math.min(C.enemy.carrier.stock, m.stock + 1); }   // 모함 안으로 쏙 — 다시 채워짐
+    }
+  }
+  function startDive(e, p) {
+    e.n++; e.gst = 'dive'; e.hitP = false;
+    const lead = 0.18, px = p.x + (p.vx || 0) * lead + e.ox, py = p.y + (p.vy || 0) * lead + e.oy, a = Math.atan2(py - e.y, px - e.x), D = Math.hypot(px - e.x, py - e.y);
+    e.tx = px + Math.cos(a) * 160; e.ty = py + Math.sin(a) * 160;   // 기체를 지나쳐 뚫고 나가도록
+    e.gT = e.gt = Math.min(1.6, (D + 160) / C.enemy.gnat.speed + 0.25); e.v = Math.max(e.v || 0, 200);
+    G.sfx('gnatDive', e.x, e.y);
   }
   function orbitMove(e, d, dt, dist, ang) {
     let want = ang;
@@ -1631,6 +1703,8 @@ window.CFG = {
           break;
         }
         case 'wasp': { waspAI(e, d, dt, dist, ang); break; }
+        case 'carrier': { carrierAI(e, d, dt, dist, ang); break; }
+        case 'gnat': { gnatAI(e, d, dt, dist, ang); break; }
         case 'shooter': {
           orbitMove(e, d, dt, dist, ang);
           e.t -= dt;
@@ -1974,7 +2048,8 @@ window.CFG = {
   }
 
   G.update = function (realDt) {
-    if (G.state !== 'playing') { if (G.viperLoop) G.viperLoop(null); return; }
+    if (G.state !== 'playing') { if (G.viperLoop) G.viperLoop(null); if (G.gnatLoop) G.gnatLoop(0); return; }
+    if (G.gnatLoop) { const pl = G.player; let n = 0; for (const e of G.enemies) if (e.type === 'gnat' && !e.dead) { const dd = Math.hypot(e.x - pl.x, e.y - pl.y); if (dd < 700) n += 1 - dd / 700; } G.gnatLoop(Math.min(1, n / 6)); }
     if (G.hitStop > 0) { G.hitStop -= realDt; return; }   // 히트스톱: 아주 잠깐 세상이 멈춤
     let scale = 1;
     if (G.slowT > 0) { G.slowT -= realDt; const sm = C.player.slowmoScale; scale = G.slowT > 0.2 ? sm : sm + (1 - sm) * (1 - Math.max(0, G.slowT) / 0.2); }
@@ -2325,6 +2400,30 @@ window.CFG = {
       os({ type: 'sine', f0: 170, f1: 55, dur: 0.22, vol: 0.45, att: 0.002 });
       nz({ type: 'lowpass', f0: 1800, f1: 300, dur: 0.16, vol: 0.32, att: 0.002, buf: 'brown' });
       nz({ type: 'bandpass', f0: 3200, f1: 1600, dur: 0.22, vol: 0.14, att: 0.004, q: 1.5, rv: 0.3 });
+    } },
+    carrierArrive: { gap: 2, play() {   // 출현: 낮게 꿀렁이는 울음 + 안에서 웅웅대는 벌레 소리
+      os({ type: 'sine', f0: 60, f1: 95, dur: 1.1, vol: 0.34, att: 0.2, rv: 0.5 });
+      os({ type: 'sawtooth', f0: 48, f1: 70, dur: 1.0, vol: 0.1, att: 0.25, dist: true });
+      nz({ type: 'bandpass', f0: 220, f1: 420, dur: 1.2, vol: 0.18, att: 0.3, q: 5, buf: 'brown' });
+    } },
+    carrierWind: { gap: 0.5, play() {   // 부풂: 살이 부풀며 안에서 날개 소리가 차오름
+      os({ type: 'sine', f0: 70, f1: 150, dur: 0.9, vol: 0.34, att: 0.3 });
+      os({ type: 'sawtooth', f0: 160, f1: 260, dur: 0.9, vol: 0.05, att: 0.5 });
+      nz({ type: 'bandpass', f0: 400, f1: 1400, dur: 0.9, vol: 0.16, att: 0.6, q: 3 });
+      nz({ type: 'lowpass', f0: 500, f1: 900, dur: 0.9, vol: 0.18, att: 0.4, buf: 'brown' });
+    } },
+    carrierLaunch: { gap: 0.5, play() {   // 쏟아냄: 구멍이 '퍽퍽' 열리고 날파리 떼가 '부와앙' 터져 나옴
+      for (let i = 0; i < 6; i++) nz({ type: 'lowpass', f0: 1400, f1: 260, dur: 0.1, vol: 0.22, att: 0.002, buf: 'brown', delay: i * 0.07 });
+      os({ type: 'sine', f0: 130, f1: 55, dur: 0.3, vol: 0.4, att: 0.004 });
+      nz({ type: 'bandpass', f0: 900, f1: 1800, dur: 0.7, vol: 0.2, att: 0.05, q: 2.5, rv: 0.3 });
+      os({ type: 'sawtooth', f0: 210, f1: 300, dur: 0.6, vol: 0.06, att: 0.05 });
+    } },
+    gnatDive: { gap: 0.09, play() {   // 돌진: 짧고 높은 '휙'
+      nz({ type: 'bandpass', f0: 1500, f1: 3600, dur: 0.16, vol: 0.07, att: 0.02, q: 3 });
+    } },
+    gnatPop: { gap: 0.05, play() {   // 터짐: 작고 젖은 '톡'
+      nz({ type: 'lowpass', f0: 2200, f1: 500, dur: 0.06, vol: 0.16, att: 0.001, buf: 'brown' });
+      os({ type: 'sine', f0: 420, f1: 160, dur: 0.06, vol: 0.12, att: 0.001 });
     } },
     jellyArrive: { gap: 1, play() {   // 출현: 깊은 울음 두 번
       os({ type: 'sawtooth', f0: 70, f1: 110, dur: 0.6, vol: 0.12, att: 0.12, dist: true });
@@ -2796,6 +2895,22 @@ window.CFG = {
       vipL.o.frequency.setTargetAtTime(78 * k, t, 0.05);
     }
   };
+  let gnL = null;
+  G.gnatLoop = function (v) {
+    if (!on || !ac || ac.state !== 'running') { if (gnL) gnL.g.gain.setTargetAtTime(0, ac ? ac.currentTime : 0, 0.05); return; }
+    const t = ac.currentTime;
+    if (!gnL) {
+      const g = ac.createGain(); g.gain.value = 0;
+      const mk1 = (f, det) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * 3; bp.Q.value = 1.2; o.connect(bp); bp.connect(g); o.start(); return o; };
+      const os3 = [mk1(205, -20), mk1(231, 15), mk1(262, 0)];
+      const s2 = ac.createBufferSource(); s2.buffer = noiseBuf; s2.loop = true; const f2 = ac.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1100; f2.Q.value = 2; const g2 = ac.createGain(); g2.gain.value = 0.5; s2.connect(f2); f2.connect(g2); g2.connect(g); s2.start();
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 9; lg.gain.value = 0.35; const am = ac.createGain(); am.gain.value = 1; lfo.connect(lg); lg.connect(am.gain); lfo.start();
+      g.disconnect(); g.connect(am); am.connect(master);
+      gnL = { g, v: 0 };
+    }
+    v = v || 0;
+    if (Math.abs(v - gnL.v) > 0.004 || v === 0) { gnL.g.gain.setTargetAtTime(v * 0.18, t, v > gnL.v ? 0.06 : 0.2); gnL.v = v; }
+  };
   // 락온 경보 톤: 사각파(부드럽게 걸러냄) + 한 옥타브 아래 사인. rate가 null이면 끔
   let rwr = null;
   G.lockTone = function (st) {
@@ -2992,9 +3107,9 @@ window.CFG = {
       const d = U.dist(e.x, e.y, p.x, p.y);
       if (d < R + e.r) {
         G.fx.push({ k: 'zap', x: e.x, y: e.y, r: e.r, t: -lag(d), T: 0.35 });
-        if (d >= RI + e.r && !e.ground && e.type !== 'boss' && !e.elite) { G.after(lag(d), () => L().cripple(e, px0, py0, false)); continue; }   // 멀리서 맞음: 반파되어 추락
+        if (d >= RI + e.r && !e.ground && e.type !== 'boss' && !e.elite && e.type !== 'gnat') { G.after(lag(d), () => L().cripple(e, px0, py0, false)); continue; }   // 멀리서 맞음: 반파되어 추락
         e.stun = Math.max(e.stun || 0, e.type === 'boss' ? E.bossStun : stun);
-        if (d < RI + e.r && !e.ground && e.type !== 'boss' && !e.elite) L().damage(e, Math.max(dmg, e.hp + 1), false, 'EMP');
+        if ((d < RI + e.r || e.type === 'gnat') && !e.ground && e.type !== 'boss' && !e.elite) L().damage(e, Math.max(dmg, e.hp + 1), false, 'EMP');
         else if (e.elite) L().damage(e, dmg * 2, false, 'EMP');   // 가까이서 맞음: 그 자리에서 폭파
         else L().damage(e, dmg, false, 'EMP');
       }
@@ -4029,6 +4144,49 @@ window.PXSTYLE = {
     withZ(domeZ(c, c - 0.3, 1.9, 1.9, 1.6, 3.0, 0.5), () => ell(g, c, c - 0.3, 1.9, 1.9, (x, y) => (Math.hypot(x + 0.5 - c, y + 0.5 - c + 0.3) < 0.9 ? GL[4] : GL[2])));   // 유리 눈
     return g;
   }
+  const CAR_PORES = [[-0.62, -0.52], [0.62, -0.52], [-0.92, 0.08], [0.92, 0.08], [-0.5, 0.64], [0.5, 0.64]], CAR_RX = 26, CAR_RY = 21;
+  const CAR_WIN = [[-16, -4, 4.6, 3.6], [16, -4, 4.6, 3.6], [-12, 9, 4, 3.2], [12, 9, 4, 3.2]];   // 유충이 비치는 반투명 창 (가운데 기준 x, y, 반지름)
+  function carrierGrid() {
+    const W = 64, H = 56, cx = 32, cy = 28, g = zgrid(W, H), GW = ST.glow, BN = ST.bone;
+    const hsh = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+    // 아랫자락: 자루 밑으로 늘어진 얇은 살 막 (들쭉날쭉)
+    withZ(domeZ(cx, cy + 1, 30, 25, 3, -1, 0.7), () => ell(g, cx, cy + 1, 30, 25, (x, y) => { const a = Math.atan2(y - cy, x - cx), d = Math.hypot((x + 0.5 - cx) / 30, (y + 0.5 - cy - 1) / 25); return d > 0.93 + 0.05 * Math.sin(a * 9) ? null : hsh(x, y) < 0.3 ? FLESH[0] : FLESH[1]; }));
+    // 자루 몸통: 높이 솟은 살덩이, 굵은 핏줄과 얼룩
+    withZ(domeZ(cx, cy, 27, 22, 15, 0, 0.55), () => ell(g, cx, cy, 27, 22, (x, y) => {
+      const dx = (x + 0.5 - cx) / 27, dy = (y + 0.5 - cy) / 22, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      const vein = Math.abs(Math.sin(a * 7 + d * 6 + Math.sin(d * 9) * 0.8)) < 0.12 && d > 0.35;
+      if (vein) return d > 0.8 ? FLESH[0] : '#4a1640';
+      const n = hsh(x, y); return d > 0.88 ? FLESH[1] : n < 0.12 ? FLESH[1] : n > 0.9 ? FLESH[3] : FLESH[2];
+    }));
+    // 유충 창: 살갗이 얇아져 녹색으로 비침 (빛 계산 없이 스스로 빛남)
+    for (const [wx, wy, rx, ry] of CAR_WIN) {
+      withZ(addZ(-0.4), () => ell(g, cx + wx, cy + wy, rx + 1, ry + 1, '#3a1432'));
+      withZ(addZ(-0.6), () => ell(g, cx + wx, cy + wy, rx, ry, (x, y) => (Math.hypot((x + 0.5 - cx - wx) / rx, (y + 0.5 - cy - wy) / ry) > 0.7 ? GW[0] : hsh(x, y) < 0.5 ? GW[1] : GW[0])));
+    }
+    // 등껍질 판 3장: 앞에서 뒤로 겹쳐 덮인 단단한 판, 판 끝 능선은 밝게
+    const plate = (px, py, rx, ry, hh) => (x, y, i, gg) => { const dx = (x + 0.5 - px) / rx, dy = (y + 0.5 - py) / ry, q = Math.max(0, 1 - dx * dx - dy * dy); return [gg.zt[i] + 0.8 + Math.sqrt(q) * hh, gg.zb[i]]; };
+    [[cy + 8, 13, 7.5, 2.2], [cy - 1, 12, 7, 2.6], [cy - 10, 10, 6, 3]].forEach(([py, rx, ry, hh]) => {
+      withZ(plate(cx, py, rx, ry, hh), () => ell(g, cx, py, rx, ry, (x, y) => { const dy = (y + 0.5 - py) / ry, dx = Math.abs(x + 0.5 - cx) / rx; return dy < -0.62 ? SHELL[5] : dy < -0.2 ? SHELL[4] : dx > 0.8 ? SHELL[1] : (x & 1) && dy > 0.5 ? SHELL[2] : SHELL[3]; }));
+    });
+    // 등뼈 돌기
+    for (const py of [cy + 4, cy - 5, cy - 14]) withZ(addZ(1.6), () => ell(g, cx, py, 1.1, 1.6, BN[2]));
+    // 둘레 구멍 6개: 볼록한 살 고리 + 안쪽 깊은 구멍
+    for (const [qx, qy] of CAR_PORES) {
+      const px = cx + qx * CAR_RX, py = cy + qy * CAR_RY;
+      withZ(addZ(1.2), () => ell(g, px, py, 3.2, 3, (x, y) => (Math.hypot(x + 0.5 - px, y + 0.5 - py) > 2.2 ? FLESH[3] : FLESH[4])));
+      withZ(addZ(-2.5), () => ell(g, px, py, 1.6, 1.5, '#1c0612'));
+    }
+    // 앞쪽 작은 눈 무리
+    for (const [ex, ey] of [[-3, -20], [0, -21], [3, -20], [-5.5, -18.5], [5.5, -18.5]]) withZ(addZ(0.5), () => ell(g, cx + ex, cy + ey, 1, 1, ex === 0 ? GW[4] : GW[3]));
+    return g;
+  }
+  function gnatGrid(up) {   // 날파리 (위가 앞): 검보라 마디 몸 + 녹색 눈 두 개 + 반투명 날개 (up: 날개를 든 장)
+    const g = grid(11, 9), WG = '#c9b0ec', WD = '#8a68b8';
+    const wing = (sx) => { for (const [x, y, c] of up ? [[1, 1, WD], [2, 1, WG], [3, 2, WG], [2, 2, WG], [1, 2, WD]] : [[1, 4, WD], [2, 4, WG], [2, 3, WG], [3, 3, WG], [1, 5, WD]]) paint(g, sx > 0 ? 10 - x : x, y, c); };
+    wing(-1); wing(1);
+    for (const [x, y, c] of [[5, 1, '#2a1236'], [4, 2, '#c6ff7a'], [6, 2, '#c6ff7a'], [5, 2, '#3c1a4a'], [4, 3, '#2a1236'], [5, 3, '#5a2a6e'], [6, 3, '#2a1236'], [4, 4, '#3c1a4a'], [5, 4, '#6e3a84'], [6, 4, '#3c1a4a'], [5, 5, '#3c1a4a'], [4, 5, '#24102e'], [6, 5, '#24102e'], [5, 6, '#2a1236'], [5, 7, '#9a3a6e']]) paint(g, x, y, c);
+    return g;
+  }
   // 해파리 갓을 쐐기 8조각으로 (가장자리를 들쭉날쭉하게 찢어서) — 터질 때 사방으로 날아감
   function jellyWedges(cv) {
     const w = cv.width, h = cv.height, src = cv.getContext('2d').getImageData(0, 0, w, h).data, out = [], N = 8, c = w / 2;
@@ -4571,6 +4729,9 @@ window.PXSTYLE = {
     sp.swarmD = [sp.swarm, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(swarmGrid(), s, 11)) : s);
     sp.shooterD = [sp.shooter, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(shooterGrid(), s, 23)) : s);
     sp.jellyD = [sp.jelly, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(jellyGrid(), s, 37)) : s);
+    sp.carrier = [0, 1, 2, 3].map((s) => ({ M: shipModel(s ? woundG(carrierGrid(), s, 53) : carrierGrid(), '#2a0e26'), views: new Map() }));
+    sp.gnatW = [toCanvas(gnatGrid(true)), toCanvas(gnatGrid(false))]; sp.gnat = sp.gnatW[1];
+    sp.carrierGibs = jellyWedges((() => { const v = voxView(sp.carrier[0], 0, 0), n = Math.max(v.width, v.height), c = mkCanvas(n, n); c.getContext('2d').drawImage(v, (n - v.width) >> 1, (n - v.height) >> 1); return c; })());
     sp.missile = toCanvas(missileGrid(false, st.msl, st.ships[0].acc)); sp.mini = toCanvas(missileGrid(true, st.msl, st.ships[0].acc));
     sp.emissile = toCanvas(emissileGrid(st.emsl));
     sp.emissileBlink = toCanvas(emissileGrid(st.emslBlink));
@@ -5859,6 +6020,71 @@ window.PXSTYLE = {
     hpBar(e, x, y);
   }
 
+  // 군체 모함: 숨 쉬듯 부풀었다 줄어드는 살 자루. 뒤로 굵은 촉수가 늘어지고, 옆구리 창에 유충이 꿈틀댐(남은 수만큼).
+  // 부풂(windup): 몸이 부풀고 구멍마다 녹색 빛이 차오름 · 쏟아냄: 열린 구멍에서 끈적한 빛과 체액이 튐
+  function carrierDraw(e, cv, x, y) {
+    const K = C.enemy.carrier, chg = e.cst === 'windup' ? 1 - Math.max(0, e.ct) / K.windup : 0, ln = e.cst === 'launch' ? 1 : 0;
+    const br = Math.sin((e.ph || 0) * 1.8), sc = 1 + 0.03 * br + 0.09 * chg * chg - 0.04 * ln;
+    const R = e.r / S, mvA = e.a + Math.PI;
+    // 촉수 7가닥: 움직이는 반대쪽으로, 뿌리 굵고 끝 가늘게
+    for (let i = 0; i < 7; i++) {
+      const a0 = mvA + (i - 3) * 0.3, len = (30 + (i % 3) * 9) / S;
+      let px = x + 0.5 + Math.cos(a0) * R * 0.62, py = y + 0.5 + Math.sin(a0) * R * 0.5;
+      for (let j = 1; j <= 7; j++) {
+        const k = j / 7, w = Math.sin(G.t * 3.1 + i * 1.7 - j * 0.8) * j * 0.6;
+        const nx = x + 0.5 + Math.cos(a0) * (R * 0.62 + len * k) + Math.cos(a0 + Math.PI / 2) * w, ny = y + 0.5 + Math.sin(a0) * (R * 0.5 + len * k) + Math.sin(a0 + Math.PI / 2) * w;
+        const th = j < 3 ? 3 : j < 5 ? 2 : 1;
+        line(Math.round(px), Math.round(py), Math.round(nx), Math.round(ny), '#24081e', th + 1);
+        line(Math.round(px), Math.round(py), Math.round(nx), Math.round(ny), j < 4 ? FLESH[2] : FLESH[3], th);
+        px = nx; py = ny;
+      }
+      if (i % 2) rect(Math.round(px), Math.round(py), 1, 1, '#c6ff7a');
+    }
+    // 몸통
+    const w = Math.round(cv.width * sc), h = Math.round(cv.height * sc), x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2);
+    if (st.rim.a > 0) { const t = tint(cv, st.rim.foe); ctx.globalAlpha = st.rim.a; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(t, x0 + dx, y0 + dy, w, h); ctx.globalAlpha = 1; }
+    ctx.drawImage(cv, x0, y0, w, h);
+    if (e.flash > 0) { ctx.globalAlpha = 0.35; ctx.drawImage(tint(cv, '#ffffff'), x0, y0, w, h); ctx.globalAlpha = 1; }
+    if (chg > 0) { ctx.globalAlpha = 0.18 * chg; ctx.drawImage(tint(cv, '#c6ff7a'), x0, y0, w, h); ctx.globalAlpha = 1; }   // 부풀며 안쪽이 녹색으로 달아오름
+    // 유충 창: 남은 날파리 수만큼 꿈틀대는 점
+    const st0 = e.stock || 0, per = Math.ceil(st0 / 4);
+    CAR_WIN.forEach(([wx, wy, rx, ry], wi) => {
+      const cx = x + 0.5 + wx * sc, cy = y + 0.5 + wy * sc;
+      glow(cx, cy, rx + 2, '#7fd94e', 0.18 + 0.12 * Math.sin(now * 3 + wi) + 0.4 * chg);
+      const n = Math.min(per, Math.max(0, st0 - wi * per));
+      for (let k = 0; k < n; k++) {
+        const t = now * (2.2 + k * 0.3) + wi * 2 + k * 2.4, lx = cx + Math.cos(t) * (rx - 1.6) * 0.8, ly = cy + Math.sin(t * 1.3) * (ry - 1.4) * 0.8;
+        rect(Math.round(lx), Math.round(ly), 1, 1, '#f2ffd8'); rect(Math.round(lx - Math.cos(t)), Math.round(ly - Math.sin(t * 1.3)), 1, 1, '#c6ff7a');
+      }
+    });
+    // 구멍
+    CAR_PORES.forEach(([qx, qy], i) => {
+      const px = x + 0.5 + qx * CAR_RX * sc, py = y + 0.5 + qy * CAR_RY * sc, op = e.poreT ? Math.max(0, e.poreT[i]) / 0.35 : 0;
+      if (chg > 0) glow(px, py, 3 + 5 * chg, '#c6ff7a', 0.25 + 0.6 * chg * (0.6 + 0.4 * Math.sin(now * 30 + i)));
+      if (op > 0) {
+        disc(Math.round(px), Math.round(py), Math.max(1, Math.round(1 + 2 * op)), '#12040c');
+        glow(px, py, 4 + 6 * op, '#c6ff7a', 0.7 * op);
+        if (G.state === 'playing' && Math.random() < 0.5 * op) { const a = Math.atan2(qy, qx) + rnd(-0.6, 0.6); airBlood(e.x + qx * e.r * 0.9, e.y + qy * e.r * 0.72, a, 1, 70, 0.4); }
+      }
+    });
+    if (ln) glow(x + 0.5, y + 0.5, R * 1.1, '#c6ff7a', 0.12 + 0.08 * Math.sin(now * 25));
+    if (e.stun > 0) glowRing(x + 0.5, y + 0.5, R + 6, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
+    hpBar(e, x, y);
+  }
+  // 날파리: 아주 작은 검보라 몸 + 빠르게 떠는 날개, 돌진할 땐 뒤로 짧은 잔상
+  function gnatDraw(e, cv, x, y) {
+    const a = e.a, dive = e.gst === 'dive', bx = -Math.cos(a), by = -Math.sin(a);
+    if (dive || e.gst === 'swoop') {   // 돌진 잔상
+      ctx.globalAlpha = 0.5; line(Math.round(x + bx * 3), Math.round(y + by * 3), Math.round(x + bx * 9), Math.round(y + by * 9), '#b48ae0', 1);
+      ctx.globalAlpha = 0.22; line(Math.round(x + bx * 9), Math.round(y + by * 9), Math.round(x + bx * 16), Math.round(y + by * 16), '#b48ae0', 1); ctx.globalAlpha = 1;
+    }
+    const fl = Math.floor(now * 38 + (e.sd || 0) * 7) & 1, c2 = rot(sp.gnatW[fl], a + Math.PI / 2, 16);
+    if (st.rim.a > 0) rim(c2, x, y, st.rim.foe, st.rim.a * 0.8);
+    blit(c2, x, y);
+    if (dive) glow(x + 0.5 + Math.cos(a) * 2, y + 0.5 + Math.sin(a) * 2, 2.5, '#c6ff7a', 0.45);
+    if (e.flash > 0) glow(x + 0.5, y + 0.5, 4, '#ffffff', 0.6);
+  }
+
   // 광선 말벌: 겨누는 동안 꼬리 끝에 녹색 빛이 모이고(빨려 드는 빛 알갱이·차오르는 배), 꼬리에서 조준선. 마지막 고정 구간은 조준선이 번쩍임
   const WASP_COL = '#7dff3a';
   // 배 부풂 단계: 모으는 동안 0 → 1 → 2, 쏘는 동안 2, 다 쏜 뒤 쉬는 동안 1 → 다시 0
@@ -6037,6 +6263,8 @@ window.PXSTYLE = {
   function airCv(e) {
     if (e.type === 'boss') return (e.hp < e.maxHp * 0.5 ? sp.bossRage : sp.boss)[Math.min(2, Math.floor((Math.sin(now * 3) * 0.5 + 0.5) * 3))];
     if (e.type === 'jelly') return rot(sp.jellyD[dmgStage(e)], e.spin || 0, ROT);
+    if (e.type === 'carrier') return voxView(sp.carrier[dmgStage(e)], 0, 0.13 * Math.round(Math.sin(now * 0.9 + e.ph)));
+    if (e.type === 'gnat') return rot(sp.gnat, e.a + Math.PI / 2, 16);
     if (e.type === 'wasp') return rot(sp.beetle.sil, (e.face ?? e.a) + Math.PI / 2, 64);   // 그림자용 실루엣 (실제 몸은 waspDraw 가 파츠로 조립)   // 64방향 (꼬리와 광선이 일직선)
     return rot((e.type === 'swarm' ? sp.swarmD : sp.shooterD)[dmgStage(e)], e.a + Math.PI / 2, ROT);
   }
@@ -6147,12 +6375,12 @@ window.PXSTYLE = {
     wrecks(); gibs();
     const P = st.pal, p = G.player;
     const list = [];
-    for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) { const j = dmgStage(e) === 3 && G.state === 'playing' && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) : 0; list.push([e, airCv(e), X(e.x) + j, Y(e.y)]); dmgFx(e); }   // 3단계: 경련하듯 떨림
+    for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) { const j = dmgStage(e) === 3 && G.state === 'playing' && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) : 0; list.push([e, airCv(e), X(e.x) + j, Y(e.y)]); if (e.type !== 'gnat') dmgFx(e); }   // 3단계: 경련하듯 떨림
     const emk = (e) => (e.emerge && G.t - e.born < e.emerge ? (G.t - e.born) / e.emerge : 1);
     waspBeams();
-    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) shadow(cv, x, y, e.type === 'boss' ? 1.6 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : e.type === 'wasp' ? 1.15 + 0.12 * Math.sin((e._wp || 0) - 1) : 1);
+    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) shadow(cv, x, y, e.type === 'boss' || e.type === 'carrier' ? 1.6 : e.type === 'gnat' ? 0.9 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : e.type === 'wasp' ? 1.15 + 0.12 * Math.sin((e._wp || 0) - 1) : 1);
     if (G.state === 'playing') for (const [e] of list) {
-      if (e.type === 'boss' || !e.maxHp || e.hp >= e.maxHp * 0.65) continue;
+      if (e.type === 'boss' || e.type === 'gnat' || !e.maxHp || e.hp >= e.maxHp * 0.65) continue;
       if (Math.random() < (1 - e.hp / e.maxHp) * 0.22) airBlood(e.x + rnd(-e.r, e.r) * 0.4, e.y + rnd(-e.r, e.r) * 0.4, rnd(0, TAU), 1, 20, Math.PI);
     }
     for (const [e, cv, x, y] of list) {
@@ -6164,6 +6392,8 @@ window.PXSTYLE = {
         continue;
       }
       if (e.type === 'jelly') { jellyDraw(e, cv, x, y); continue; }
+      if (e.type === 'carrier') { carrierDraw(e, cv, x, y); continue; }
+      if (e.type === 'gnat') { gnatDraw(e, cv, x, y); continue; }
       if (e.type === 'wasp') { waspDraw(e, x, y); waspCharge(e); hpBar(e, x, y); continue; }
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
@@ -6976,16 +7206,16 @@ window.PXSTYLE = {
     for (let i = 0; i < 8 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(10, 40); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(3, 6), drag: 2, dl: rnd(0, 0.1), col: '#3c5a2a' }); }
   }
   // 가시 해파리 최후: 갓이 쐐기 조각으로 찢겨 사방으로 날아가고, 촉수 토막·살점·녹색 피가 공중에서 터짐
-  function jellyBurst(f) {
-    const J = sp.jellyGibs; if (!J) return;
-    const H = AIR_H, sa = rnd(0, TAU);
+  function jellyBurst(f, gibSet, big) {
+    const J = gibSet || sp.jellyGibs; if (!J) return;
+    const H = AIR_H, sa = rnd(0, TAU), K = big || 1;
     for (const q of J) {
-      const a = q.a + sa * 0 + rnd(-0.15, 0.15), v = rnd(110, 240);
+      const a = q.a + sa * 0 + rnd(-0.15, 0.15), v = rnd(110, 240) * Math.sqrt(K);
       GIBS.push({ cv: q.cv, rotg: 1, x: f.x + Math.cos(a) * 6, y: f.y + H + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(40, 140), ang: 0, spin: rnd(-7, 7), t: 0 });
     }
-    airBlood(f.x, f.y, 0, 70, 260, Math.PI, H);
-    airBlood(f.x, f.y, 0, 30, 120, Math.PI, H);
-    for (let i = 0; i < 14 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(70, 220); PT.push({ k: 'meat', x: f.x, y: f.y + H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(-40, 40), t: 0, T: rnd(0.8, 1.3), drag: 2, dl: rnd(0, 0.05), ang: rnd(0, TAU), spin: rnd(-18, 18), sz: i < 6 ? 4 : Math.random() < 0.5 ? 3 : 2, air: true, c: i < 6 ? ['#2a1240', '#8a4ab0'] : i & 1 ? ['#3a1230', '#c8628e'] : ['#2a1636', '#7e4e8e'] }); }   // 앞 6개는 촉수 토막
+    airBlood(f.x, f.y, 0, Math.round(70 * K), 260 * Math.sqrt(K), Math.PI, H);
+    airBlood(f.x, f.y, 0, Math.round(30 * K), 120, Math.PI, H);
+    for (let i = 0; i < 14 * K && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(70, 220); PT.push({ k: 'meat', x: f.x, y: f.y + H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(-40, 40), t: 0, T: rnd(0.8, 1.3), drag: 2, dl: rnd(0, 0.05), ang: rnd(0, TAU), spin: rnd(-18, 18), sz: i < 6 ? 4 : Math.random() < 0.5 ? 3 : 2, air: true, c: i < 6 ? ['#2a1240', '#8a4ab0'] : i & 1 ? ['#3a1230', '#c8628e'] : ['#2a1636', '#7e4e8e'] }); }   // 앞 6개는 촉수 토막
     for (let i = 0; i < 18 && PT.length < 1500; i++) { const a = rnd(0, TAU); PT.push({ k: 'spark', x: f.x, y: f.y, vx: Math.cos(a) * rnd(80, 260), vy: Math.sin(a) * rnd(80, 260), t: 0, T: rnd(0.25, 0.5), drag: 3, dl: 0, col: '#c6ff7a' }); }
     for (let i = 0; i < 6 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(10, 40); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(4, 7), drag: 2, dl: rnd(0, 0.1), col: '#3c5a2a' }); }
   }
@@ -7032,9 +7262,9 @@ window.PXSTYLE = {
       const x = X(f.x), y = Y(f.y), xf = fX(f.x), yf = fY(f.y);
       if (f.k === 'boom') {
         // 사실적인 폭발: 터지는 순간 짧은 섬광만 여기서, 불·연기·불똥·파편은 입자로 (boomParts)
-        if (!f._sp) { f._sp = 1; if (f.deb !== 'jellyPop') boomParts(f); if (f.deb === 'wasp') beetleBurst(f); if (f.deb === 'jelly') jellyBurst(f); if (f.deb === 'jellyPop') { airBlood(f.x, f.y, rnd(0, TAU), 22, 170, Math.PI); for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 2, air: true, c: ['#2a1636', '#7e4e8e'] }); } } }
+        if (!f._sp) { f._sp = 1; if (f.deb !== 'jellyPop' && f.deb !== 'gnat') boomParts(f); if (f.deb === 'gnat') { airBlood(f.x, f.y, rnd(0, TAU), 5, 70, Math.PI); } if (f.deb === 'wasp') beetleBurst(f); if (f.deb === 'jelly') jellyBurst(f); if (f.deb === 'carrier') jellyBurst(f, sp.carrierGibs, 1.7); if (f.deb === 'jellyPop') { airBlood(f.x, f.y, rnd(0, TAU), 22, 170, Math.PI); for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 2, air: true, c: ['#2a1636', '#7e4e8e'] }); } } }
         const R0 = f.r / S;
-        if (f.deb === 'wasp' || f.deb === 'jelly' || f.deb === 'jellyPop') { glow(xf, yf, R0 * 2.6, '#c6ff7a', Math.max(0, 1 - k * 4) * 0.8); glow(xf, yf, R0 * 1.4, '#ffffff', Math.max(0, 1 - k * 8) * 0.7); continue; }
+        if (f.deb === 'wasp' || f.deb === 'jelly' || f.deb === 'jellyPop' || f.deb === 'carrier' || f.deb === 'gnat') { glow(xf, yf, R0 * 2.6, '#c6ff7a', Math.max(0, 1 - k * 4) * 0.8); glow(xf, yf, R0 * 1.4, '#ffffff', Math.max(0, 1 - k * 8) * 0.7); continue; }
         if (GROUND_DEB[f.deb] || f.grnd) { glow(xf, yf, R0 * 1.3, '#ffb070', Math.max(0, 1 - k * 4) * 0.6); glow(xf, yf, R0, '#ff6a20', (1 - k) * (1 - k) * 0.35); continue; }
         if (k < 0.18) { ctx.globalAlpha = 1 - k / 0.18; disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6'); ctx.globalAlpha = 1; }
         glow(xf, yf, R0 * 2.4, '#ffd9a0', Math.max(0, 1 - k * 5) * 0.9);
@@ -7396,14 +7626,14 @@ window.PXSTYLE = {
     let nearHive = null, nh = 1e9;
     for (const e of G.enemies) if (!e.dead && e.type === 'hive') { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < nh) { nh = d; nearHive = e; } }
     for (const e of G.enemies) {
-      if (e.dead || (e.type !== 'hive' && e.type !== 'boss' && e.type !== 'jelly')) continue;
+      if (e.dead || (e.type !== 'hive' && e.type !== 'boss' && e.type !== 'jelly' && e.type !== 'carrier')) continue;
       const sx = X(e.x), sy2 = Y(e.y);
       if (sx > mg && sx < bw - mg && sy2 > mg && sy2 < bh - mg) continue;
       const top = mg + 24, bot = mg + 40;   // 위·아래 HUD 를 피함
       const dx = sx - cx, dy = sy2 - cy, k = Math.min((cx - mg) / Math.abs(dx || 1e-6), (dy < 0 ? cy - top : cy - bot) / Math.abs(dy || 1e-6));
       const x = Math.round(cx + dx * k), y = Math.round(cy + dy * k), a = Math.atan2(dy, dx);
-      blit(rot(chevCv(rt, e.type === 'boss' || e.type === 'jelly' ? st.pal.X : st.pal.N), a + Math.PI / 2, 16, true), x, y);
-      if (e === nearHive || e.type === 'boss' || e.type === 'jelly') TO(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10) + 'm', Math.round(x - Math.cos(a) * 16), Math.round(y - Math.sin(a) * 13) - (lh >> 1), { font: Fs, align: 'center', color: '#ffe27a' });
+      blit(rot(chevCv(rt, e.type === 'boss' || e.type === 'jelly' || e.type === 'carrier' ? st.pal.X : st.pal.N), a + Math.PI / 2, 16, true), x, y);
+      if (e === nearHive || e.type === 'boss' || e.type === 'jelly' || e.type === 'carrier') TO(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10) + 'm', Math.round(x - Math.cos(a) * 16), Math.round(y - Math.sin(a) * 13) - (lh >> 1), { font: Fs, align: 'center', color: '#ffe27a' });
     }
 
     // 알림 띠: 금속 판 + 양끝 색 캡
@@ -7846,7 +8076,7 @@ window.PXSTYLE = {
   ];
   const SPAWNS = [
     ['swarm', 1, '돌진형'], ['swarm', 5, '돌진형 ×5'],
-    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 갑충'], ['wasp', 3, '광선 갑충 ×3'],
+    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 갑충'], ['wasp', 3, '광선 갑충 ×3'], ['carrier', 1, '군체 모함'],
     ['turret', 1, '포대'], ['turret', 3, '포대 ×3'], ['leech', 1, '거머리 촉수'], ['leech', 3, '거머리 ×3'],
     ['sam', 1, '지대공'], ['hive', 1, '둥지'],
     ['boss', 1, '보스 (모체)']
