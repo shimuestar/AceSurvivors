@@ -435,9 +435,9 @@ window.CFG = {
 
   // 스테이지 (임시 3개). leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
-    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
-    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
-    { name: '모체의 땅', desc: '둥지 5개 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, hives: 5, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 }
+    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
+    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], wasp: false, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
+    { name: '모체의 땅', desc: '둥지 5개 · 광선 갑충 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, hives: 5, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -1379,7 +1379,7 @@ window.CFG = {
     const n = Math.min(6, 2 + Math.floor(G.t / 90));
     for (let i = 0; i < n; i++) mk('swarm', x + U.rand(-50, 50), y + U.rand(-50, 50));
     if (Math.random() < Math.min(0.55, 0.15 + G.t / 600)) mk('shooter', x, y);
-    { const W = C.enemy.wasp; if (G.t >= W.first && G.enemies.filter(e => e.type === 'wasp' && !e.dead).length < W.max && Math.random() < Math.min(0.4, 0.12 + (G.t - W.first) / 900)) mk('wasp', x + U.rand(-80, 80), y + U.rand(-80, 80)); }
+    { const W = C.enemy.wasp; if (G.stage().wasp !== false && G.t >= W.first && G.enemies.filter(e => e.type === 'wasp' && !e.dead).length < W.max && Math.random() < Math.min(0.4, 0.12 + (G.t - W.first) / 900)) mk('wasp', x + U.rand(-80, 80), y + U.rand(-80, 80)); }
   }
 
   // 가시 해파리 탄막: rest → charge(몸이 부풀고 가시 마디가 빛남) → fire(패턴) → rest
