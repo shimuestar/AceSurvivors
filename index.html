@@ -1493,6 +1493,15 @@ window.CFG = {
     e.st = 'recoil'; e.t = C.enemy.leech.cd + 0.3; e.miss = was ? { x: p.x, y: p.y, T: e.t, hv: 0, cut: !!snap } : null;
   }
   G.lib.leechLetGo = leechLetGo;
+  function leechTear(e) {
+    const p = G.player, d = C.enemy.leech;
+    if (p.grab === e) p.grab = null;
+    e.vuln = false; e.st = 'heal'; e.t = d.writhe + 0.5 + d.healT + 0.8; e.burst = { x: p.x, y: p.y, t: G.t, tear: true }; e.miss = null; e.torn = 0; e.kb = 0; e.mhp = d.mouthHp;
+    e.snapT = G.t; e.snapX = p.x; e.snapY = p.y;
+    G.sfx('leechSnap', p.x, p.y); G.sfx('leechBurst', p.x, p.y); G.sfx('leechScream', e.x, e.y);
+    G.shake = Math.max(G.shake, 7); G.rumble(0.8, 0.8, 240); G.hitStop = 0.06;
+    text(p.x, p.y - 34, '탈출! 촉수 찢김', '#c6ff6a');
+  }
   G.vulnL = [];
   function mouthBurst(e) {
     if (!e.vuln || e.dead) return;
@@ -1588,7 +1597,7 @@ window.CFG = {
             e.tip = { x: p.x, y: p.y };
             const lim = d.tether * d.breakK;
             e.strain = Math.max(0, (dist - d.tether) / (lim - d.tether));
-            if (dist >= lim || dist > lim * 2) { leechLetGo(e, true); text(p.x, p.y - 34, '탈출!', '#c6ff6a'); }
+            if (dist >= lim || dist > lim * 2) leechTear(e);
             else if (e.strain > 0.2 && G.t - (e.strainT || -9) > 0.45) { e.strainT = G.t; G.sfx('leechStrain', p.x, p.y); }
           } else if (e.st === 'recoil') {
             e.t -= dt;
