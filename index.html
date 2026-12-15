@@ -1405,7 +1405,7 @@ window.CFG = {
     }
   }
   // 광선 말벌 꼬리 끝 (몸 중심에서 머리 반대쪽으로)
-  function waspTail(e) { return { x: e.x - Math.cos(e.face) * 28, y: e.y - Math.sin(e.face) * 28 }; }
+  function waspTail(e) { return { x: e.x + Math.cos(e.face) * 30, y: e.y + Math.sin(e.face) * 30 }; }
   G.waspTail = waspTail;
   function waspAI(e, d, dt, dist, ang) {
     const p = G.player;
@@ -1423,13 +1423,13 @@ window.CFG = {
       // 멈춰 떠서 몸을 돌려 꼬리를 플레이어 쪽으로. 마지막 lock 초는 조준을 멈춤
       e.x += Math.cos(e.a) * d.speed * 0.15 * dt; e.y += Math.sin(e.a) * d.speed * 0.15 * dt;
       if (e.lt > d.lock) e.la = U.turnToward(e.la, ang, 3.2 * dt);
-      e.face = U.turnToward(e.face, e.la + Math.PI, 7 * dt);
+      e.face = U.turnToward(e.face, e.la, 7 * dt);
       if (e.lt <= d.lock && !e.locked) { e.locked = true; G.sfx('waspLock', e.x, e.y); }
       if (e.lt <= 0) { e.lst = 'fire'; e.lt = d.fire; e.locked = false; e.tk = 0; e.fireT = G.t; G.sfx('waspFire', e.x, e.y); }
     } else if (e.lst === 'fire') {
       // 꼬리에서 광선: 반동으로 살짝 밀리며, 플레이어 쪽으로 천천히 쓸어옴
       e.la = U.turnToward(e.la, ang, d.sweep * dt);
-      e.face = e.la + Math.PI;
+      e.face = e.la;
       e.x -= Math.cos(e.la) * 14 * dt; e.y -= Math.sin(e.la) * 14 * dt;
       const t0 = waspTail(e), x2 = t0.x + Math.cos(e.la) * d.len, y2 = t0.y + Math.sin(e.la) * d.len;
       e.beam = { x1: t0.x, y1: t0.y, x2, y2 };
@@ -3929,12 +3929,12 @@ window.PXSTYLE = {
   //  날개는 따로 그림: 뼈대(팔·손가락 세 개)가 드러난 분홍 살 막. 날갯짓 3장 (펼침 → 반쯤 → 들어올림)
   const FLESH = ['#3a1230', '#6a2450', '#9a3a6e', '#c8628e', '#eaa0b8'];
   function waspGrid(f, wingsOnly) {
-    const W = 43, H = 33, cx = W / 2, g = grid(W, H), AL = ST.alien, BN = ST.bone, GW = ST.glow;
+    const W = 43, H = 33, cx = W / 2, g = grid(W, H), AL = ST.alien, BN = ST.bone, GW = ST.glow;   // 몸통 중심 y 16.5
     if (wingsOnly) {
       const sp = [1, 0.74, 0.46][f];
       for (const sg of [-1, 1]) {
         const P = (dx, y) => [cx + sg * dx, y];
-        const S0 = P(4.6, 10), Wr = P(4.6 + 8.5 * sp, 7.4 - 1.5 * sp), T1 = P(4.6 + 16 * sp, 12.5), T2 = P(4.6 + 11.5 * sp, 18), T3 = P(4.6 + 5.5 * sp, 21), B0 = P(4, 17.5);
+        const S0 = P(4.6, 13), Wr = P(4.6 + 8.5 * sp, 10.4 - 1.5 * sp), T1 = P(4.6 + 16 * sp, 15.5), T2 = P(4.6 + 11.5 * sp, 21), T3 = P(4.6 + 5.5 * sp, 24), B0 = P(4, 20.5);
         const mid = (a, b, k) => [(a[0] + b[0]) / 2 + (Wr[0] - (a[0] + b[0]) / 2) * k, (a[1] + b[1]) / 2 + (Wr[1] - (a[1] + b[1]) / 2) * k];   // 손가락 사이 막이 안으로 처짐
         const mem = [S0, Wr, T1, mid(T1, T2, 0.28), T2, mid(T2, T3, 0.25), T3, mid(T3, B0, 0.2), B0];
         poly(g, mem, (x, y) => { const d = Math.abs(x + 0.5 - cx) / (4.6 + 16 * sp); return pick(FLESH, 0.25 + d * 0.6 + (((x + y) & 1) ? 0.06 : 0) - (y > 15 ? 0.08 : 0)); });   // 살 막: 몸 쪽이 짙고 끝으로 갈수록 밝음
@@ -3944,23 +3944,33 @@ window.PXSTYLE = {
       }
       return g;
     }
-    // 꼬리: 마디가 점점 가늘어지다 끝에 부푼 혹 (안에서 녹색 빛)
-    [[19.4, 3.1], [22, 2.6], [24.4, 2.2]].forEach(([y, r], k) => { ell(g, cx, y, r, 1.6, cyl(AL, cx, r, 0.75 - k * 0.05)); seg(g, cx - r + 0.6, y + 1.1, cx + r - 0.6, y + 1.1, AL[0]); });
-    ell(g, cx, 27.8, 3.3, 3.4, cyl(FLESH, cx, 3.3, 0.85));
-    ell(g, cx, 28.3, 1.9, 2, sphere(GW, cx, 28.3, 2));
-    paint(g, Math.floor(cx), 31, GW[4]); paint(g, Math.floor(cx - 1), 31, GW[3]);
     // 몸통: 둥글고 두툼함. 위에서 아래로 겹친 등껍질 판 (판마다 위가 밝고 아래 가장자리가 짙은 홈)
-    ell(g, cx, 12.2, 6.4, 6.8, (x, y) => {
-      const dx = Math.abs(x + 0.5 - cx) / 6.4, band = ((y + 0.5 - 5.6) / 2.7) % 1, lit = 0.95 - Math.pow(dx, 1.5) * 0.75;
-      if (band > 0.8 && dx < 0.92) return AL[0];                       // 판 사이 홈
+    ell(g, cx, 16.2, 6.4, 6.8, (x, y) => {
+      const dx = Math.abs(x + 0.5 - cx) / 6.4, band = ((y + 0.5 - 9.6) / 2.7) % 1, lit = 0.95 - Math.pow(dx, 1.5) * 0.75;
+      if (band > 0.8 && dx < 0.92) return AL[0];
       return pick(AL, lit - band * 0.3 + (((x * 7 + y * 3) & 15) === 0 ? 0.08 : 0));
     });
-    for (let y = 7; y <= 17; y += 2.7) { paint(g, Math.floor(cx - 0.5), Math.floor(y), BN[3]); paint(g, Math.floor(cx - 0.5), Math.floor(y) + 1, BN[2]); }   // 등뼈 돌기
-    ell(g, cx - 5.6, 13.5, 1.1, 2.2, pick(FLESH, 0.4)); ell(g, cx + 5.6, 13.5, 1.1, 2.2, pick(FLESH, 0.4));                                                    // 옆구리 살 주름
-    // 머리: 짧고 넓은 머리 + 앞으로 굽은 턱 두 개 + 작은 녹색 눈
-    ell(g, cx, 4.6, 3.4, 2.4, cyl(AL, cx, 3.4, 0.7));
-    segM(g, cx - 2.2, 3.2, cx - 1.6, 0.4, BN[2]); segM(g, cx - 1.6, 0.6, cx - 0.9, 0, BN[3]);
-    paint(g, Math.floor(cx - 2), 4, GW[3]); paint(g, Math.floor(cx + 1), 4, GW[3]);
+    ell(g, cx - 5.6, 17.5, 1.1, 2.2, pick(FLESH, 0.4)); ell(g, cx + 5.6, 17.5, 1.1, 2.2, pick(FLESH, 0.4));   // 옆구리 살 주름
+    // 머리: 짧고 넓은 머리 + 양옆으로 벌어진 뼈 턱 + 작은 녹색 눈 (꼬리 혹 아래로 보임)
+    ell(g, cx, 9, 3.6, 2.4, cyl(AL, cx, 3.6, 0.7));
+    segM(g, cx - 3, 8.4, cx - 5, 6, BN[2]); segM(g, cx - 4.9, 6.2, cx - 4.4, 5, BN[3]);
+    paint(g, Math.floor(cx - 3), 9, GW[3]); paint(g, Math.floor(cx + 2), 9, GW[3]);
+    // 꼬리 (해마처럼 앞으로 말림): 엉덩이에서 뒤로 빠져 U자로 둥글게 말려 올라온 뒤, 등 위를 지나 앞으로 뻗어
+    //  머리 앞에서 혹이 정면을 겨눔. 위로 솟은 부분일수록(카메라에 가까울수록) 굵게
+    {  // 꼬리 길: 엉덩이 → 뒤로 → 오른쪽으로 둥글게 말려 → 몸 오른쪽 위를 지나 → 머리 앞 혹. 짙은 테두리 위에 밝은 마디로 몸과 구별
+      const path = [[cx, 22], [cx - 0.6, 26.5], [cx + 1, 30], [cx + 4.4, 30.6], [cx + 7, 28], [cx + 7.4, 24], [cx + 6, 19.5], [cx + 3.8, 14.5], [cx + 1.8, 10.5], [cx + 0.4, 7.2]];
+      const pts = [];
+      for (let k = 0; k < path.length - 1; k++) for (let u = 0; u < 1; u += 0.25) pts.push([path[k][0] + (path[k + 1][0] - path[k][0]) * u, path[k][1] + (path[k + 1][1] - path[k][1]) * u, (k + u) / (path.length - 1)]);
+      const rad = (t) => 1.2 + 0.9 * Math.max(0, (t - 0.25) / 0.75);                       // 위로 솟아 앞으로 올수록 굵게 (카메라에 가까움)
+      for (const [x, y, t] of pts) ell(g, x, y, rad(t) + 0.8, rad(t) + 0.8, '#140820');       // 짙은 테두리
+      pts.forEach(([x, y, t], n) => {
+        const r = rad(t), ring = n % 3 === 2;
+        ell(g, x, y, r, r, (px, py) => ring ? FLESH[1] : pick(FLESH, 1.02 - Math.hypot(px + 0.5 - (x - r * 0.3), py + 0.5 - (y - r * 0.35)) / (r * 2.2)));   // 분홍 살 마디 (3칸마다 홈) — 보라 몸통과 구별
+      });
+    }
+    ell(g, cx, 4.2, 3.3, 3.2, cyl(FLESH, cx, 3.3, 0.88));                                                     // 꼬리 끝 혹 (머리 앞, 정면을 향함)
+    ell(g, cx, 3.4, 1.9, 1.8, sphere(GW, cx, 3.4, 2));
+    paint(g, Math.floor(cx), 0, GW[4]); paint(g, Math.floor(cx - 1), 0, GW[3]); paint(g, Math.floor(cx), 1, GW[4]);   // 앞쪽 발광 구멍
     return g;
   }
   // ---------------------------------------------------------------- 파츠 조립: 외계 지상 적 (받침 + 따로 도는 포탑)
