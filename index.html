@@ -5181,8 +5181,9 @@ window.PXSTYLE = {
       ctx.globalAlpha = 1;
     }
   }
-  function hpBar(e, x, y, w) {
-    if (e.hp >= e.maxHp) return;
+  function hpBar(e, x, y) {
+    if (e.hp >= e.maxHp || e.type === 'boss') return;
+    const w = Math.max(12, Math.min(40, Math.round(e.r / S * 1.8))) & ~1;
     const by = y - Math.round(e.r / S) - 5, x0 = x - (w >> 1);
     rect(x0 - 1, by - 1, w + 2, 4, st.hud.frame);
     rect(x0, by, w, 2, st.hud.well);
@@ -5653,10 +5654,10 @@ window.PXSTYLE = {
         const hk = Math.max(0.15, e.hp / e.maxHp);   // 다칠수록 생명의 빛이 약해지고 불규칙하게 깜빡임
         glow(x + 0.5, y + 0.5, e.r / S * 1.1, '#9dff4a', (0.28 + 0.14 * Math.sin(e.ph * 2)) * hk * (hk < 0.4 && Math.sin(now * 23) > 0.6 ? 0.3 : 1));
         if (e.flash > 0) glow(x + 0.5, y + 0.5, e.r / S, '#ffffff', 0.4);
-        hpBar(e, x, y, Math.round(80 / S));
+        hpBar(e, x, y);
         continue;
       }
-      if (e.type === 'leech') { leech(e, x, y); hpBar(e, x, y, Math.round(34 / S)); continue; }
+      if (e.type === 'leech') { leech(e, x, y); hpBar(e, x, y); continue; }
       if (e.sea) { const wv = (now * 0.8 + e.x * 0.01) % 1; glowRing(x + 0.5, y + 1.5, (e.r + 5) / S + wv * 6, 0.5, '#ffffff', 0.35 * (1 - wv)); glowRing(x + 0.5, y + 1.5, (e.r + 4) / S, 0.6, '#cfefff', 0.25); }
       if (e.type === 'turret') {
         if (e.sea) octo(e, x, y); else { fleshPad(e, x, y); shadow(sp.turret, x, y, 0.2); hitBlit(sp.turret, e, x, y); }
@@ -5672,7 +5673,7 @@ window.PXSTYLE = {
         hitBlit(cv, e, x, y);
         if (armed) glow(x + 0.5, y + 0.5, e.r / S * 1.4, '#ff4a3a', 0.3 + 0.3 * Math.sin(G.t * 25));
       }
-      hpBar(e, x, y, Math.round(34 / S));
+      hpBar(e, x, y);
     }
   }
   function sights() {
@@ -5776,9 +5777,7 @@ window.PXSTYLE = {
     if (chg > 0) glowRing(x + 0.5, y + 0.5, (R + 10) * (1 - chg) + R * 0.9, 0.6, '#c6ff7a', 0.6 * chg);   // 빛 고리가 갓으로 좁혀 들어옴
     if (bk > 0) glowRing(x + 0.5, y + 0.5, R + (1 - bk) * 22, 0.7, '#e8ffd0', 0.7 * bk);                   // 뿜을 때 퍼지는 고리
     if (e.stun > 0) glowRing(x + 0.5, y + 0.5, R + 6, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
-    // 큰 체력바 (미니 보스)
-    const bw2 = Math.round(54 / S) * 2, by = y - R - 9, x0 = x - (bw2 >> 1), f = Math.max(0, e.hp / e.maxHp);
-    rect(x0 - 1, by - 1, bw2 + 2, 5, '#0a0610'); rect(x0, by, bw2, 3, '#3a1238'); rect(x0, by, Math.round(bw2 * f), 3, f < 0.35 ? '#ff5a5a' : '#c6ff7a');
+    hpBar(e, x, y);
   }
 
   // 광선 말벌: 겨누는 동안 꼬리 끝에 녹색 빛이 모이고(빨려 드는 빛 알갱이·차오르는 배), 꼬리에서 조준선. 마지막 고정 구간은 조준선이 번쩍임
@@ -6066,7 +6065,7 @@ window.PXSTYLE = {
         continue;
       }
       if (e.type === 'jelly') { jellyDraw(e, cv, x, y); continue; }
-      if (e.type === 'wasp') { waspDraw(e, x, y); waspCharge(e); continue; }
+      if (e.type === 'wasp') { waspDraw(e, x, y); waspCharge(e); hpBar(e, x, y); continue; }
       hitBlit(cv, e, x, y);
       if (e.type === 'boss') {
         bossDamage(e, cv, x, y);
@@ -6077,8 +6076,8 @@ window.PXSTYLE = {
         disc(ex, ey, Math.max(1, Math.round(r * 0.11)), P.K);
         rect(ex - 1, ey - 1, 1, 1, P.W);
         glow(ex + 0.5, ey + 0.5, r * 0.5, e.hp < e.maxHp * 0.5 ? '#ff3d3d' : '#b6ff4a', 0.4 + 0.2 * Math.sin(now * 4));
-      } else if (e.type === 'shooter') { hpBar(e, x, y, Math.round(26 / S)); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
-      else glow(x + 0.5, y + 0.5, 3, '#b6ff4a', 0.18);
+      } else if (e.type === 'shooter') { hpBar(e, x, y); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
+      else { glow(x + 0.5, y + 0.5, 3, '#b6ff4a', 0.18); hpBar(e, x, y); }
       if (e.flash > 0 && e.type !== 'boss') glow(x + 0.5, y + 0.5, (e.r + 8) / S, '#ffffff', 0.5);
       if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
     }
