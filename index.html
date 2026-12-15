@@ -697,7 +697,7 @@ window.CFG = {
     G.t = 0; G.jellyNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
-    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = [];
+    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = [];
     G.choices = [];
     G.player = {
       x: S / 2, y: S / 2, a: -Math.PI / 2,
@@ -884,6 +884,7 @@ window.CFG = {
     }
     e.hp -= d; if (!quiet) e.flash = 0.08;
     if (e.hp <= 0) kill(e);
+    else if (!quiet && d > 0 && G.bleed && G.t - (e._blT ?? -9) > 0.07 && G.bleed.length < 60) { e._blT = G.t; G.bleed.push({ e, k: Math.min(1, d / (e.maxHp || 30)) }); }
   }
 
   function kill(e) {
@@ -892,7 +893,7 @@ window.CFG = {
     if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
-    boom(e.x, e.y, e.r * 2.2, e.ground ? '#ff9f5a' : '#ffd27a');
+    boom(e.x, e.y, e.r * (e.type === 'wasp' ? 1 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
     G.fx[G.fx.length - 1].deb = e.type; G.fx[G.fx.length - 1].dvx = e.vx || 0; G.fx[G.fx.length - 1].dvy = e.vy || 0;
     if (e.elite) { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
     G.sfx(e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
@@ -5992,13 +5993,17 @@ window.PXSTYLE = {
     return true;
   }
   function air() {
-    wrecks();
+    wrecks(); gibs();
     const P = st.pal, p = G.player;
     const list = [];
     for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) list.push([e, airCv(e), X(e.x), Y(e.y)]);
     const emk = (e) => (e.emerge && G.t - e.born < e.emerge ? (G.t - e.born) / e.emerge : 1);
     waspBeams();
     for (const [e, cv, x, y] of list) if (emk(e) > 0.7) shadow(cv, x, y, e.type === 'boss' ? 1.6 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : e.type === 'wasp' ? 1.15 + 0.12 * Math.sin((e._wp || 0) - 1) : 1);
+    if (G.state === 'playing') for (const [e] of list) {
+      if (e.type === 'boss' || !e.maxHp || e.hp >= e.maxHp * 0.65) continue;
+      if (Math.random() < (1 - e.hp / e.maxHp) * 0.22) airBlood(e.x + rnd(-e.r, e.r) * 0.4, e.y + rnd(-e.r, e.r) * 0.4, rnd(0, TAU), 1, 20, Math.PI);
+    }
     for (const [e, cv, x, y] of list) {
       const ek = emk(e);
       if (ek < 1) {   // 아가리에서 솟아오름: 35% → 100% 크기, 살짝 끈적한 녹색 빛
@@ -6580,6 +6585,7 @@ window.PXSTYLE = {
     swarm: { c: ['#2a1640', '#7a4cb8'], n: 9 }, shooter: { c: ['#3a1238', '#a04a9a'], n: 12 },
     turret: { c: ['#26262c', '#7c7884'], n: 12 }, sam: { c: ['#203018', '#6a8a3a'], n: 10 },
     hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, hivebit: { c: ['#2a0e3a', '#8a46c8'], n: 7 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, bosspod: { c: ['#2a0e3a', '#9a56d8'], n: 14 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
+    wasp: { c: ['#2a1636', '#7e4e8e'], n: 10 },
     def: { c: ['#2a2830', '#8a8490'], n: 0 }
   };
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -6773,7 +6779,62 @@ window.PXSTYLE = {
       }
     }
   }
+  // 맞았지만 죽지 않은 적: 맞은 반대쪽으로 녹색 피가 튐 (공중 적은 몸 높이에서 떨어져 땅에 얼룩). 둥지·모체는 따로 연출이 있어 뺌
+  const AIR_H = 26;
+  function airBlood(x, y, a, n, spd, spread, h) {
+    for (let i = 0; i < n && PT.length < 1500; i++) {
+      const aa = a + rnd(-spread, spread), v = spd * rnd(0.45, 1.15), H = (h || AIR_H) + rnd(-3, 3);
+      PT.push({ k: 'blood', x: x + Math.cos(aa) * 2, y: y + H, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v * 0.85, z: H, vz: rnd(20, 110), t: 0, T: 3, drag: 1.4, dl: rnd(0, 0.04), sz: Math.random() < 0.35 ? 2 : 1 });
+    }
+  }
+  function bleed() {
+    if (!G.bleed || !G.bleed.length) return;
+    const p = G.player;
+    for (const b of G.bleed) {
+      const e = b.e; if (e.type === 'hive' || e.type === 'boss') continue;
+      const a = Math.atan2(e.y - p.y, e.x - p.x) + rnd(-0.45, 0.45), n = 3 + Math.round(b.k * 12), spd = 60 + b.k * 140;
+      const hx = e.x + Math.cos(a) * e.r * 0.45, hy = e.y + Math.sin(a) * e.r * 0.45;
+      if (e.ground) bloodSpurt(hx, hy, a, n, spd, 0.7); else airBlood(hx, hy, a, n, spd, 0.7);
+      glow(fX(hx) + 0.5, fY(hy) + 0.5, 2 + b.k * 4, '#9dff5a', 0.5);
+    }
+    G.bleed.length = 0;
+  }
+  // 광선 갑충 죽음: 몸이 터져 파츠(머리 · 가슴 · 배 · 딱지날개 · 꼬리 마디 · 꽃잎)가 빙글빙글 날아가 떨어지고, 피와 살점이 사방으로
+  const GIBS = []; let gibLast = 0;
+  function beetleBurst(f) {
+    const B = sp.beetle; if (!B) return;
+    const H = AIR_H, dvx = (f.dvx || 0) * 0.5, dvy = (f.dvy || 0) * 0.5;
+    const list = [[B.head], [B.thorax], [B.abd[2][1]], [B.elR], [B.elL], [B.petal[2]]];
+    for (let i = 0; i < 7; i++) list.push([null, B.orb[i * 2][i & 1]]);
+    for (const [P3, cv] of list) {
+      const a = rnd(0, TAU), v = rnd(60, 200) * (P3 ? 1 : 1.2);
+      GIBS.push({ P3, cv, x: f.x, y: f.y + H, vx: Math.cos(a) * v + dvx, vy: Math.sin(a) * v * 0.85 + dvy, z: H, vz: rnd(50, 170), ang: rnd(0, TAU), spin: rnd(-10, 10), t: 0 });
+    }
+    airBlood(f.x, f.y, 0, 50, 230, Math.PI);
+    for (let i = 0; i < 12 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 200); PT.push({ k: 'meat', x: f.x, y: f.y + H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(40, 170), t: 0, T: rnd(3, 4.5), drag: 0.9, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: Math.random() < 0.4 ? 3 : 2, c: i & 1 ? ['#3a1230', '#c8628e'] : ['#2a1636', '#7e4e8e'] }); }
+    for (let i = 0; i < 8 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(10, 40); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(3, 6), drag: 2, dl: rnd(0, 0.1), col: '#3c5a2a' }); }
+  }
+  function gibs() {
+    const dt = Math.min(0.05, Math.max(0, now - gibLast)); gibLast = now;
+    const run = G.state !== 'paused' && dt > 0;
+    for (let i = GIBS.length - 1; i >= 0; i--) {
+      const g = GIBS[i];
+      if (run) {
+        g.t += dt; const dr = Math.exp(-0.8 * dt); g.vx *= dr; g.vy *= dr; g.x += g.vx * dt; g.y += g.vy * dt;
+        g.vz -= 380 * dt; g.z += g.vz * dt; g.ang += g.spin * dt;
+        if (Math.random() < 0.35 && PT.length < 1500) PT.push({ k: 'blood', x: g.x, y: g.y, vx: g.vx * 0.2, vy: g.vy * 0.2, z: g.z, vz: 0, t: 0, T: 3, drag: 1, dl: 0, sz: 1 });   // 떨어지며 피를 흘림
+        if (g.z <= 0) { if (W.height(g.x, g.y) > W.LAND) { splat(g.x, g.y, 3); bloodSpurt(g.x, g.y, rnd(0, TAU), 4, 50, Math.PI); } GIBS.splice(i, 1); continue; }
+      }
+      if (!vis(g.x, g.y, 60)) continue;
+      const cv = g.P3 ? voxView(g.P3, g.ang, 0) : g.cv, sc = Math.max(0.5, Math.min(1.15, 0.55 + 0.45 * (g.z / AIR_H)));
+      const w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), x = X(g.x), y = Y(g.y) - Math.round(g.z / S);
+      ctx.globalAlpha = 0.3; ctx.drawImage(tint(cv, st.shadow.col), Math.round(X(g.x) - w * 0.35), Math.round(Y(g.y) - h * 0.35), Math.round(w * 0.7), Math.round(h * 0.7)); ctx.globalAlpha = 1;   // 땅 그림자: 떨어질수록 몸에 붙음
+      ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+      ctx.globalAlpha = Math.min(0.55, g.t * 0.5); ctx.drawImage(tint(cv, '#120a08'), Math.round(x - w / 2), Math.round(y - h / 2), w, h); ctx.globalAlpha = 1;   // 점점 어두워짐
+    }
+  }
   function fx() {
+    bleed();
     partsUpdate();
     partsDraw(0);
     for (const f of G.fx) {
@@ -6790,8 +6851,9 @@ window.PXSTYLE = {
       const x = X(f.x), y = Y(f.y), xf = fX(f.x), yf = fY(f.y);
       if (f.k === 'boom') {
         // 사실적인 폭발: 터지는 순간 짧은 섬광만 여기서, 불·연기·불똥·파편은 입자로 (boomParts)
-        if (!f._sp) { f._sp = 1; boomParts(f); }
+        if (!f._sp) { f._sp = 1; boomParts(f); if (f.deb === 'wasp') beetleBurst(f); }
         const R0 = f.r / S;
+        if (f.deb === 'wasp') { glow(xf, yf, R0 * 2.6, '#c6ff7a', Math.max(0, 1 - k * 4) * 0.8); glow(xf, yf, R0 * 1.4, '#ffffff', Math.max(0, 1 - k * 8) * 0.7); continue; }
         if (GROUND_DEB[f.deb] || f.grnd) { glow(xf, yf, R0 * 1.3, '#ffb070', Math.max(0, 1 - k * 4) * 0.6); glow(xf, yf, R0, '#ff6a20', (1 - k) * (1 - k) * 0.35); continue; }
         if (k < 0.18) { ctx.globalAlpha = 1 - k / 0.18; disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6'); ctx.globalAlpha = 1; }
         glow(xf, yf, R0 * 2.4, '#ffd9a0', Math.max(0, 1 - k * 5) * 0.9);
