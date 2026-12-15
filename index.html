@@ -269,6 +269,8 @@ body.padmode, body.padmode * { cursor: none !important; }
   .kbind { font: 14px/1.2 Galmuri11, Galmuri14, sans-serif; min-width: 128px; padding: 8px 10px; color: #ffffff; background: #1c2840; border: 2px solid #12141c; box-shadow: inset 0 -3px 0 #0c1220, 2px 2px 0 #000; border-radius: 0; cursor: pointer; }
   .kbind:hover, .kbind.padsel { background: #2a3a5c; outline: 2px solid #7fe3ff; outline-offset: 0; }
   .kbind.none { color: #6b7a94; }
+  .kbind.sm.on { background: #ffe27a; color: #12141c; }
+  .camrow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 2px; flex-wrap: wrap; } .camrow .lb { color: #9be9ff; font-weight: 700; margin-right: 4px; } .camrow .kbind.sm { min-width: 64px; }
   .kbind.wait { background: #ffe27a; color: #12141c; animation: kbblink 0.6s steps(2) infinite; }
   @keyframes kbblink { 50% { background: #c8a838; } }
   .bindmsg { min-height: 1.4em; margin: 2px 0 0; color: #c8dafc; }
@@ -893,9 +895,9 @@ window.CFG = {
     if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
-    boom(e.x, e.y, e.r * (e.type === 'wasp' ? 1 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
+    boom(e.x, e.y, e.r * (e.type === 'wasp' ? 1 : e.type === 'jelly' ? 0.9 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
     G.fx[G.fx.length - 1].deb = e.type; G.fx[G.fx.length - 1].dvx = e.vx || 0; G.fx[G.fx.length - 1].dvy = e.vy || 0;
-    if (e.elite) { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
+    if (e.elite) { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { if (e.type === 'jelly') { boom(e.x + U.rand(-30, 30), e.y + U.rand(-30, 30), 16, '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'jellyPop'; G.sfx('jellyBurst', e.x, e.y); return; } boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
     G.sfx(e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
     if (e.owner) e.owner.kids--;
     const v = d.xp;
@@ -1361,7 +1363,7 @@ window.CFG = {
       if (!G.boss && !G.test && G.t >= G.jellyNext) {
         G.jellyNext = G.t + J.every;
         if (!G.enemies.some(e => e.type === 'jelly' && !e.dead)) {
-          const p = G.player, a = U.rand(TAU), jd = 620;
+          const p = G.player, a = U.rand(TAU), jd = 620 * G.spawnK();
           mk('jelly', p.x + Math.cos(a) * jd, p.y + Math.sin(a) * jd);
           G.say('경고 — 가시 해파리 출현', 2.4); G.sfx('jellyArrive');
         }
@@ -1372,7 +1374,7 @@ window.CFG = {
     let air = 0;
     for (const e of G.enemies) if (!e.ground) air++;
     if (air >= S.cap) return;
-    const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]);
+    const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]) * G.spawnK();
     const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
     const n = Math.min(6, 2 + Math.floor(G.t / 90));
     for (let i = 0; i < n; i++) mk('swarm', x + U.rand(-50, 50), y + U.rand(-50, 50));
@@ -2873,6 +2875,10 @@ window.CFG = {
   };
   G.mouseSens = 1;
   try { const v = parseFloat(localStorage.getItem('ace.mouseSens')); if (v >= 0.5 && v <= 3) G.mouseSens = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.spawnK = () => { const v = G.view; return v && v.zoom ? Math.max(1, Math.hypot(v.w, v.h) / 2 / v.zoom / 734) : 1; };   // 예전 화면(1280×720 월드)의 반 대각선 734 기준
+  G.camFar = null;   // null = 자동
+  try { const v = localStorage.getItem('ace.camFar'); if (v != null && v !== 'auto' && !isNaN(+v)) G.camFar = +v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.setCamFar = function (v) { G.camFar = v; try { localStorage.setItem('ace.camFar', v == null ? 'auto' : String(v)); } catch (e) { /* 저장 안 되는 환경 */ } window.dispatchEvent(new Event('resize')); };
   G.setMouseSens = function (v) { G.mouseSens = Math.max(0.5, Math.min(3, Math.round(v * 10) / 10)); try { localStorage.setItem('ace.mouseSens', String(G.mouseSens)); } catch (e) { /* 저장 안 되는 환경 */ } };
   G.resetBinds = function () { G.binds = G.BIND_DEF.map((b) => b.slice()); G.setBind(0, 0, G.binds[0][0]); };
   G.refreshSlotKeys();
@@ -3923,6 +3929,21 @@ window.PXSTYLE = {
   }
 
   // 미니 보스 '가시 해파리': 위에서 본 둥근 갓 + 여덟 갈래 늑골 + 가장자리 가시 마디 8개 + 가운데 발광 기관
+  // 해파리 갓을 쐐기 8조각으로 (가장자리를 들쭉날쭉하게 찢어서) — 터질 때 사방으로 날아감
+  function jellyWedges(cv) {
+    const w = cv.width, h = cv.height, src = cv.getContext('2d').getImageData(0, 0, w, h).data, out = [], N = 8, c = w / 2;
+    for (let k = 0; k < N; k++) {
+      const o = mkCanvas(w, h), oc = o.getContext('2d'), img = oc.createImageData(w, h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const dx = x + 0.5 - c, dy = y + 0.5 - c, r = Math.hypot(dx, dy);
+        let a = Math.atan2(dy, dx) / TAU * N + Math.sin(r * 1.7 + k) * 0.18; a = ((a % N) + N) % N;
+        if (Math.floor(a) !== k || r < 2.5) continue;
+        const i = (y * w + x) * 4; for (let j = 0; j < 4; j++) img.data[i + j] = src[i + j];
+      }
+      oc.putImageData(img, 0, 0); out.push({ cv: o, a: (k + 0.5) / N * TAU });
+    }
+    return out;
+  }
   function jellyGrid() {
     const n = 37, c = n / 2, g = grid(n, n), AL = ST.alien, BN = ST.bone, GW = ST.glow, WG = ST.wing;
     const R = 14.5;
@@ -4442,7 +4463,7 @@ window.PXSTYLE = {
     const fin = (g) => finish(toCanvas(g));
     sp.shipCache = {};   // 기체 + 붙인 파츠 조합별 그림 (회전 전 원본)
     sp.miniTurret = toCanvas(miniTurretGrid());
-    sp.swarm = toCanvas(swarmGrid()); sp.shooter = toCanvas(shooterGrid()); sp.jelly = toCanvas(jellyGrid()); buildBeetle(sp);
+    sp.swarm = toCanvas(swarmGrid()); sp.shooter = toCanvas(shooterGrid()); sp.jelly = toCanvas(jellyGrid()); sp.jellyGibs = jellyWedges(sp.jelly); buildBeetle(sp);
     sp.missile = toCanvas(missileGrid(false, st.msl, st.ships[0].acc)); sp.mini = toCanvas(missileGrid(true, st.msl, st.ships[0].acc));
     sp.emissile = toCanvas(emissileGrid(st.emsl));
     sp.emissileBlink = toCanvas(emissileGrid(st.emslBlink));
@@ -6818,6 +6839,20 @@ window.PXSTYLE = {
     for (let i = 0; i < 12 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 200); PT.push({ k: 'meat', x: f.x, y: f.y + H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(-40, 40), t: 0, T: rnd(0.7, 1.2), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: Math.random() < 0.4 ? 3 : 2, air: true, c: i & 1 ? ['#3a1230', '#c8628e'] : ['#2a1636', '#7e4e8e'] }); }
     for (let i = 0; i < 8 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(10, 40); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(3, 6), drag: 2, dl: rnd(0, 0.1), col: '#3c5a2a' }); }
   }
+  // 가시 해파리 최후: 갓이 쐐기 조각으로 찢겨 사방으로 날아가고, 촉수 토막·살점·녹색 피가 공중에서 터짐
+  function jellyBurst(f) {
+    const J = sp.jellyGibs; if (!J) return;
+    const H = AIR_H, sa = rnd(0, TAU);
+    for (const q of J) {
+      const a = q.a + sa * 0 + rnd(-0.15, 0.15), v = rnd(110, 240);
+      GIBS.push({ cv: q.cv, rotg: 1, x: f.x + Math.cos(a) * 6, y: f.y + H + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(40, 140), ang: 0, spin: rnd(-7, 7), t: 0 });
+    }
+    airBlood(f.x, f.y, 0, 70, 260, Math.PI, H);
+    airBlood(f.x, f.y, 0, 30, 120, Math.PI, H);
+    for (let i = 0; i < 14 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(70, 220); PT.push({ k: 'meat', x: f.x, y: f.y + H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(-40, 40), t: 0, T: rnd(0.8, 1.3), drag: 2, dl: rnd(0, 0.05), ang: rnd(0, TAU), spin: rnd(-18, 18), sz: i < 6 ? 4 : Math.random() < 0.5 ? 3 : 2, air: true, c: i < 6 ? ['#2a1240', '#8a4ab0'] : i & 1 ? ['#3a1230', '#c8628e'] : ['#2a1636', '#7e4e8e'] }); }   // 앞 6개는 촉수 토막
+    for (let i = 0; i < 18 && PT.length < 1500; i++) { const a = rnd(0, TAU); PT.push({ k: 'spark', x: f.x, y: f.y, vx: Math.cos(a) * rnd(80, 260), vy: Math.sin(a) * rnd(80, 260), t: 0, T: rnd(0.25, 0.5), drag: 3, dl: 0, col: '#c6ff7a' }); }
+    for (let i = 0; i < 6 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(10, 40); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(4, 7), drag: 2, dl: rnd(0, 0.1), col: '#3c5a2a' }); }
+  }
   function gibs() {
     const dt = Math.min(0.05, Math.max(0, now - gibLast)); gibLast = now;
     const run = G.state !== 'paused' && dt > 0;
@@ -6830,7 +6865,7 @@ window.PXSTYLE = {
         if (g.z <= 0) { GIBS.splice(i, 1); continue; }
       }
       if (!vis(g.x, g.y, 60)) continue;
-      const cv = g.P3 ? voxView(g.P3, g.ang, 0) : g.cv, sc = Math.max(0.5, Math.min(1.15, 0.55 + 0.45 * (g.z / AIR_H)));
+      const cv = g.P3 ? voxView(g.P3, g.ang, 0) : g.rotg ? rot(g.cv, g.ang, 32) : g.cv, sc = Math.max(0.5, Math.min(1.15, 0.55 + 0.45 * (g.z / AIR_H)));
       const w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), x = X(g.x), y = Y(g.y) - Math.round(g.z / S);
       ctx.globalAlpha = 0.3; ctx.drawImage(tint(cv, st.shadow.col), Math.round(X(g.x) - w * 0.35), Math.round(Y(g.y) - h * 0.35), Math.round(w * 0.7), Math.round(h * 0.7)); ctx.globalAlpha = 1;   // 땅 그림자: 떨어질수록 몸에 붙음
       ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
@@ -6855,9 +6890,9 @@ window.PXSTYLE = {
       const x = X(f.x), y = Y(f.y), xf = fX(f.x), yf = fY(f.y);
       if (f.k === 'boom') {
         // 사실적인 폭발: 터지는 순간 짧은 섬광만 여기서, 불·연기·불똥·파편은 입자로 (boomParts)
-        if (!f._sp) { f._sp = 1; boomParts(f); if (f.deb === 'wasp') beetleBurst(f); }
+        if (!f._sp) { f._sp = 1; if (f.deb !== 'jellyPop') boomParts(f); if (f.deb === 'wasp') beetleBurst(f); if (f.deb === 'jelly') jellyBurst(f); if (f.deb === 'jellyPop') { airBlood(f.x, f.y, rnd(0, TAU), 22, 170, Math.PI); for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 2, air: true, c: ['#2a1636', '#7e4e8e'] }); } } }
         const R0 = f.r / S;
-        if (f.deb === 'wasp') { glow(xf, yf, R0 * 2.6, '#c6ff7a', Math.max(0, 1 - k * 4) * 0.8); glow(xf, yf, R0 * 1.4, '#ffffff', Math.max(0, 1 - k * 8) * 0.7); continue; }
+        if (f.deb === 'wasp' || f.deb === 'jelly' || f.deb === 'jellyPop') { glow(xf, yf, R0 * 2.6, '#c6ff7a', Math.max(0, 1 - k * 4) * 0.8); glow(xf, yf, R0 * 1.4, '#ffffff', Math.max(0, 1 - k * 8) * 0.7); continue; }
         if (GROUND_DEB[f.deb] || f.grnd) { glow(xf, yf, R0 * 1.3, '#ffb070', Math.max(0, 1 - k * 4) * 0.6); glow(xf, yf, R0, '#ff6a20', (1 - k) * (1 - k) * 0.35); continue; }
         if (k < 0.18) { ctx.globalAlpha = 1 - k / 0.18; disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6'); ctx.globalAlpha = 1; }
         glow(xf, yf, R0 * 2.4, '#ffd9a0', Math.max(0, 1 - k * 5) * 0.9);
@@ -7273,7 +7308,13 @@ window.PXSTYLE = {
     const dpr = window.devicePixelRatio || 1, panel = document.body.classList.contains('testing') ? 280 : 0;
     const cssW = Math.max(240, window.innerWidth - panel), cssH = Math.max(160, window.innerHeight);
     const zoom = Math.min((cssH * dpr) / C.view.height, (cssW * dpr) / 1040);   // 도형 화면 때와 같은 기준 확대율
-    const kd = Math.max(1, Math.round(zoom * ST.S));                           // 점 하나 = 화면 픽셀 kd 개
+    const base = Math.max(1, Math.round(zoom * ST.S));                         // 예전 기준 확대 (점 하나 = 화면 픽셀 base 개)
+    // 카메라 거리: 점 크기를 한 단계씩 줄여 더 넓게 봄 (점 크기는 정수배라 고르게 유지). 보이는 세로 범위가 1700 을 넘는 단계는 뺌
+    const opts = [base]; while (opts.length < 4 && opts[opts.length - 1] > 1 && (cssH * dpr / (opts[opts.length - 1] - 1)) * ST.S <= 1700) opts.push(opts[opts.length - 1] - 1);
+    let auto = 0; for (let i = 1; i < opts.length; i++) if (base / opts[i] <= 1.6) auto = i;   // 기본: 1.6배 넘게 넓어지지 않는 가장 먼 단계
+    const ci = G.camFar == null ? auto : Math.max(0, Math.min(opts.length - 1, G.camFar));
+    const kd = opts[ci];                                                       // 점 하나 = 화면 픽셀 kd 개
+    G.cam3 = { opts: opts.map(k => base / k), i: ci, auto };
     const w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd);
     cv.width = w; cv.height = h;
     cv.style.width = (w * kd) / dpr + 'px'; cv.style.height = (h * kd) / dpr + 'px';
@@ -7466,6 +7507,10 @@ window.PXSTYLE = {
       '<div class="sens"><span class="lb">마우스 감도</span><input type="range" min="50" max="300" step="10" value="' + Math.round(G.mouseSens * 100) + '" data-sens>' +
       '<b class="sv">' + Math.round(G.mouseSens * 100) + '%</b><button class="kbind sm" data-act="sens-reset">100%</button></div>' +
       '<p class="hint">기수가 마우스 커서 쪽으로 도는 빠르기입니다. 높일수록 빨리 돌아요. 게임 중에도 일시정지 → 조작 설정에서 바꿀 수 있습니다.</p>' +
+      (() => { const c = G.cam3; if (!c) return ''; let h = '<div class="camrow"><span class="lb">화면 거리</span>';
+        h += '<button class="kbind sm' + (G.camFar == null ? ' on' : '') + '" data-act="cam-auto">자동 (×' + c.opts[c.auto].toFixed(2) + ')</button>';
+        c.opts.forEach((r, i) => { h += '<button class="kbind sm' + (G.camFar != null && c.i === i ? ' on' : '') + '" data-act="cam-' + i + '">' + (i === 0 ? '가깝게 ' : '') + '×' + r.toFixed(2) + '</button>'; });
+        return h + '</div><p class="hint">숫자가 클수록 카메라가 뒤로 빠져 더 넓게 보입니다 (점은 작아짐). 고를 수 있는 단계는 화면 크기에 따라 달라집니다.</p>'; })() +
       '<h3 class="sub2">수동 스킬 키</h3>' +
       '<p class="goal">바꿀 칸을 누른 뒤, 쓰고 싶은 <b>키보드 키</b>나 <b>마우스 버튼</b>(좌·우·휠·옆 버튼)을 누르세요.<br>칸마다 두 개까지 지정할 수 있고, 다른 칸에 있던 키를 고르면 그 칸에서는 빠집니다.</p>' +
       '<table class="binds"><tr><th>칸</th><th>장착 스킬</th><th>키 1</th><th>키 2</th></tr>' + G.loadout.map((id, i) => {
@@ -7581,6 +7626,7 @@ window.PXSTYLE = {
     if (act === 'keys') { G.openKeys(); return; }
     if (act === 'bind-reset') { G.resetBinds(); G.choiceVer++; return; }
     if (act === 'sens-reset') { G.setMouseSens(1); G.choiceVer++; return; }
+    if (act && act.startsWith('cam-')) { G.setCamFar(act === 'cam-auto' ? null : Number(act.slice(4))); G.choiceVer++; return; }
     if (act === 'bind-back') { G.state = G.keysBack || 'title'; G.choiceVer++; return; }
     if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
