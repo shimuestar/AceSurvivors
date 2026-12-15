@@ -416,7 +416,7 @@ window.CFG = {
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
     leech:   { ground: true, hp: 70, r: 15, reach: 250, windup: 1.6, strike: 0.45, missBack: 5, missHover: 1.6, mouthR: 14, mouthHp: 36, writhe: 1.5, healT: 6, grabDmg: 12, tether: 170, breakK: 1.55, slow: 0.45, tentHp: 24, cd: 3.2, xp: 5 },   // 거머리 촉수: reach 잡는 거리, tether 묶인 반경, breakK 부스터로 이만큼 늘이면 끊김, slow 묶인 동안 속도 배율, tentHp 촉수 체력(기관포로 끊기)
     jelly:   { elite: true, hp: 150, r: 30, speed: 62, turn: 0.7, orbit: 290, touch: 14, bulletSpeed: 118, dmg: 8, charge: 0.75, rest: 2, first: 75, every: 70, xp: 24 },   // 미니 보스: 75초부터 70초마다 한 마리 (한 번에 하나)
-    wasp:    { hp: 70, r: 22, speed: 125, turn: 2.4, orbit: 340, touch: 12, dmg: 5, tick: 0.2, aim: 1.2, lock: 0.3, fire: 1.3, cd: 3.4, len: 720, width: 14, range: 600, first: 50, max: 3, xp: 8 },   // 광선 비룡: 꼬리 끝 혹에서 레이저 (50초부터, 한 번에 최대 3마리)
+    wasp:    { hp: 70, r: 22, speed: 125, turn: 2.4, orbit: 340, touch: 12, dmg: 5, tick: 0.2, aim: 1.2, lock: 0.3, fire: 1.3, cd: 3.4, len: 720, width: 14, range: 600, first: 50, max: 3, xp: 8 },   // 광선 갑충: 앞으로 말린 꼬리 끝 꽃잎 기관에서 레이저 (50초부터, 한 번에 최대 3마리)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0 }
   },
@@ -1405,7 +1405,7 @@ window.CFG = {
     }
   }
   // 광선 말벌 꼬리 끝 (몸 중심에서 머리 반대쪽으로)
-  function waspTail(e) { return { x: e.x + Math.cos(e.face) * 34, y: e.y + Math.sin(e.face) * 34 }; }
+  function waspTail(e) { return { x: e.x + Math.cos(e.face) * 30, y: e.y + Math.sin(e.face) * 30 }; }
   G.waspTail = waspTail;
   function waspAI(e, d, dt, dist, ang) {
     const p = G.player;
@@ -1424,8 +1424,8 @@ window.CFG = {
       if (e.lt <= 0 && dist < d.range && G.state === 'playing') { e.lst = 'aim'; e.lt = d.aim; e.la = e.face; G.sfx('waspCharge', e.x, e.y); }
     } else if (e.lst === 'aim') {
       // 멈춰 떠서 몸을 돌려 꼬리를 플레이어 쪽으로. 마지막 lock 초는 조준을 멈춤
-      if (e.lt > d.lock) e.la = U.turnToward(e.la, ang, 3.2 * dt);
-      e.face = U.turnToward(e.face, e.la, 5 * dt); e.a = e.face;
+      if (e.lt > d.lock) e.la = U.turnToward(e.la, ang, 5 * dt);
+      e.face = U.turnToward(e.face, e.la, 8 * dt); e.a = e.face;
       if (e.lt <= d.lock && !e.locked) { e.locked = true; e.la = Math.round(e.la / (TAU / 64)) * (TAU / 64); G.sfx('waspLock', e.x, e.y); }
       if (e.locked) e.face = e.la;
       if (e.lt <= 0) { e.lst = 'fire'; e.lt = d.fire; e.locked = false; e.tk = 0; e.fireT = G.t; G.sfx('waspFire', e.x, e.y); }
@@ -3926,68 +3926,73 @@ window.PXSTYLE = {
     return g;
   }
 
-  // '광선 비룡': 위에서 본 묵직한 외계 생물. 등껍질 판이 겹겹이 덮인 둥근 몸통 · 짧은 머리와 턱 · 마디진 굵은 꼬리 끝에 녹색 빛이 차는 혹
-  //  날개는 따로 그림: 뼈대(팔·손가락 세 개)가 드러난 분홍 살 막. 날갯짓 3장 (펼침 → 반쯤 → 들어올림)
+  // '광선 갑충': 위에서 본 묵직한 외계 딱정벌레. 단단한 딱지날개 두 장이 위로 활짝 열리고 그 아래 얇은 속날개가 붕붕 떪.
+  //  등껍질 앞에 낮게 붙은 작은 머리(작은 눈 여럿). 굵은 살 꼬리가 몸 밑에서 나와 앞으로 말려 올라오고, 끝의 발광 기관이
+  //  꽃잎처럼 벌어짐 (sw: 0 오므림 · 1 반쯤 · 2 활짝 = 광선을 모을수록 벌어짐)
   const FLESH = ['#3a1230', '#6a2450', '#9a3a6e', '#c8628e', '#eaa0b8'];
+  const SHELL = ['#140a1c', '#2a1636', '#432452', '#5e3670', '#7e4e8e', '#a678b4'];
   function waspGrid(f, wingsOnly, sw) {
     sw = sw || 0;
-    const W = 47, H = 37, cx = W / 2, g = grid(W, H), AL = ST.alien, BN = ST.bone, GW = ST.glow;   // 가운데 줄 x = 23 (회전 중심), 몸 중심 y 18.5
-    const rect2 = (g2, x, y, w, h, c) => { for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) paint(g2, Math.floor(x) + xx, Math.floor(y) + yy, c); };
-    if (wingsOnly) {
-      const sp = [1, 0.74, 0.46][f];
-      for (const sg of [-1, 1]) {
-        const P = (dx, y) => [cx + sg * dx, y];
-        const S0 = P(5, 19.5), Wr = P(5 + 9 * sp, 16.6 - 1.5 * sp), T1 = P(5 + 17 * sp, 22), T2 = P(5 + 12 * sp, 27.5), T3 = P(5 + 6 * sp, 30.5), B0 = P(4.4, 25.5);
-        const mid = (a, b, k) => [(a[0] + b[0]) / 2 + (Wr[0] - (a[0] + b[0]) / 2) * k, (a[1] + b[1]) / 2 + (Wr[1] - (a[1] + b[1]) / 2) * k];   // 손가락 사이 막이 안으로 처짐
-        const mem = [S0, Wr, T1, mid(T1, T2, 0.28), T2, mid(T2, T3, 0.25), T3, mid(T3, B0, 0.2), B0];
-        poly(g, mem, (x, y) => { const d = Math.abs(x + 0.5 - cx) / (4.6 + 16 * sp); return pick(FLESH, 0.25 + d * 0.6 + (((x + y) & 1) ? 0.06 : 0) - (y > 15 ? 0.08 : 0)); });   // 살 막: 몸 쪽이 짙고 끝으로 갈수록 밝음
-        seg(g, S0[0], S0[1], Wr[0], Wr[1], BN[2]); seg(g, S0[0], S0[1] - 0.6, Wr[0], Wr[1] - 0.6, BN[3]);   // 팔뼈
-        for (const T of [T1, T2, T3]) seg(g, Wr[0], Wr[1], T[0], T[1], BN[1]);                                // 손가락뼈
-        paint(g, Math.floor(Wr[0]), Math.floor(Wr[1] - 1), BN[3]); paint(g, Math.floor(Wr[0] + sg), Math.floor(Wr[1] - 1.5), BN[3]);   // 손목 발톱
+    const W = 47, H = 37, cx = W / 2, g = grid(W, H), BN = ST.bone, GW = ST.glow, OUT = '#140820';   // 가운데 줄 x = 23 (회전 중심)
+    const rell = (ex, ey, rx, ry, a, col) => {
+      const ca = Math.cos(a), sa = Math.sin(a), R = Math.max(rx, ry) + 1;
+      for (let y = Math.floor(ey - R); y <= Math.ceil(ey + R); y++) for (let x = Math.floor(ex - R); x <= Math.ceil(ex + R); x++) {
+        const dx = x + 0.5 - ex, dy = y + 0.5 - ey, u = (dx * ca + dy * sa) / rx, v = (-dx * sa + dy * ca) / ry;
+        if (u * u + v * v <= 1) paint(g, x, y, typeof col === 'function' ? col(x, y, u, v) : col);
       }
+    };
+    if (wingsOnly) {   // 얇은 속날개 (반투명 층으로 따로 그림): 딱지날개 아래에서 옆뒤로 펼쳐져 빠르게 떪
+      const wc = (x, y, u, v) => (u * u + v * v > 0.66 ? '#5a74a8' : Math.abs(v) < 0.13 || Math.abs(u - 0.2) < 0.07 ? '#8aa6d2' : (x + y) % 3 === 0 ? '#e8f4ff' : '#bcd6f4');
+      const A = [0.95, 1.2, 1.45][f], L = [12, 11, 9.5][f];
+      for (const sg of [-1, 1]) { const a = sg > 0 ? A : Math.PI - A; rell(cx + sg * 2.5 + Math.cos(a) * L, 18 + Math.sin(a) * L, L, 3, a, wc); }
       return g;
     }
-    // 위에서 내려다본 '선 자세' (앞 = 위쪽). 가까운 것일수록 크고 밝게, 먼 것일수록 작고 어둡게, 맞닿는 곳엔 그늘
-    //  머리 꼭대기(가장 가까움): 큰 둥근 투구 + 앞을 보는 큰 녹색 눈 두 개 + 뒤로 뻗은 뼈 볏 → 머리임을 바로 알 수 있게
-    //  꼬리(가장 멀리, 배 밑): 뼈빛 마디가 앞으로 곧게 뻗어 뾰족한 발사구로 끝남 (둥근 머리와 모양·색이 다름)
-    const BONE = ['#2c2238', '#55476a', '#8a7ca0', '#bdb2cf', '#ece6f6'], OUT = '#140820';
-    const TY0 = 18, TY1 = 2.2;                                   // 꼬리: 배 밑(18)에서 앞(2.2)까지 곧게 (가운데 줄 = 레이저 방향)
-    for (let y = TY1; y <= TY0; y += 0.5) { const t = (y - TY1) / (TY0 - TY1), r = 0.9 + 0.9 * t; ell(g, cx, y, r + 0.8, r + 0.6, OUT); }
-    for (let y = TY1 + 0.5; y <= TY0; y += 0.5) {
-      const t = (y - TY1) / (TY0 - TY1), r = 0.9 + 0.9 * t, groove = Math.abs(((y - TY1) / 2.1) % 1 - 0.95) < 0.12;
-      ell(g, cx, y, r, r * 0.8, (px, py) => groove ? BONE[1] : pick(BONE, 0.95 - t * 0.55 - Math.abs(px + 0.5 - cx + r * 0.3) / (r * 2.2)));   // 앞(가까운 끝)일수록 밝고, 배 밑으로 들어갈수록 어두움
+    // 1) 꼬리 (가장 아래): 몸 밑 오른쪽에서 나와 S자로 앞으로 말려 올라와 가운데 줄 끝에서 정면을 향함. 굵고 주름진 분홍 살
+    const path = [[cx + 4, 15.5], [cx + 7.2, 12.6], [cx + 7.4, 8.8], [cx + 4.8, 5.8], [cx + 1.8, 4.6], [cx, 4.4]];
+    const pts = [];
+    for (let k = 0; k < path.length - 1; k++) for (let u = 0; u < 1; u += 0.2) pts.push([path[k][0] + (path[k + 1][0] - path[k][0]) * u, path[k][1] + (path[k + 1][1] - path[k][1]) * u, (k + u) / (path.length - 1)]);
+    const tr = (t) => 2.5 - 0.7 * t;
+    for (const [x, y, t] of pts) ell(g, x, y, tr(t) + 0.8, tr(t) + 0.8, OUT);
+    pts.forEach(([x, y, t], n) => { const r = tr(t); ell(g, x, y, r, r, (px, py) => n % 2 ? pick(FLESH, 0.3 + t * 0.4 - Math.hypot(px + 0.5 - (x - r * 0.3), py + 0.5 - (y - r * 0.35)) / (r * 3)) : pick(FLESH, 0.55 + t * 0.35 - Math.hypot(px + 0.5 - (x - r * 0.3), py + 0.5 - (y - r * 0.35)) / (r * 2.4))); });   // 주름 (한 칸씩 짙게) · 앞으로 올라올수록 밝음
+    // 2) 꽃잎 발광 기관 (꼬리 끝, 정면): 오므리면 뾰족한 봉오리, 벌어질수록 꽃잎 다섯 장이 젖혀지고 가운데가 빛남
+    const FX = cx, FY = 3.4;
+    if (sw === 0) { ell(g, FX, FY, 2.4, 2.8, OUT); ell(g, FX, FY + 0.2, 1.7, 2.1, (x, y) => pick(FLESH, 0.9 - (y - FY + 2) * 0.12)); seg(g, FX - 0.5, FY - 1.6, FX - 0.5, FY + 1.6, FLESH[1]); paint(g, Math.floor(FX), Math.floor(FY - 2), GW[3]); }
+    else {
+      const PL = sw === 1 ? 4 : 5.6, SP = sw === 1 ? 0.6 : 0.95;
+      for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * SP * 0.62 + (k === 0 || k === 4 ? (k === 0 ? -0.2 : 0.2) * sw : 0), px = FX + Math.cos(a) * PL * 0.55, py = FY + 0.6 + Math.sin(a) * PL * 0.55;
+        rell(px, py, PL * 0.62 + 0.7, 1.5, a, OUT); }
+      for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k - 2) * SP * 0.62 + (k === 0 || k === 4 ? (k === 0 ? -0.2 : 0.2) * sw : 0), px = FX + Math.cos(a) * PL * 0.55, py = FY + 0.6 + Math.sin(a) * PL * 0.55;
+        rell(px, py, PL * 0.62, 0.95, a, (x, y, u) => pick(FLESH, 0.95 - Math.abs(u) * 0.35 - (u < -0.3 ? 0.2 : 0))); }
+      ell(g, FX, FY + 0.6, 1.1 + sw * 0.5, 1.1 + sw * 0.5, (x, y) => pick(GW, 0.55 + sw * 0.18 - Math.hypot(x + 0.5 - FX, y + 0.5 - FY - 0.6) * 0.15));
+      paint(g, Math.floor(FX), Math.floor(FY + 0.6), GW[4]);
     }
-    ell(g, cx, 2.2, 1.9, 1.6, OUT); ell(g, cx, 2.4, 1.3, 1.1, GW[1]);                             // 뾰족한 발사구 테
-    paint(g, Math.floor(cx), 1, GW[3]); paint(g, Math.floor(cx), 0, GW[4]); paint(g, Math.floor(cx), 2, GW[3]);   // 발광 렌즈 (가운데 줄)
-    // 등 (뒤로 비스듬히 멀어짐)
-    ell(g, cx, 27.2, 5, 4.2, (x, y) => pick(AL, 0.42 - (y - 24) * 0.05 - Math.pow(Math.abs(x + 0.5 - cx) / 5, 1.5) * 0.3));
-    for (let k = 0; k < 3; k++) seg(g, cx - 3.4 + k * 0.2, 25 + k * 2, cx + 3.4 - k * 0.2, 25 + k * 2, AL[0]);   // 등 판 이음매
-    // 배 (앞을 향해 머리 앞으로 볼록): 머리 그늘이 위쪽(뒤쪽)에 짙게 짐. 모으면 부풀고(sw 1·2) 판 사이와 가운데로 녹색 빛
-    const BX = 4.6 + 1.0 * sw, BY = 3.6 + 0.8 * sw, BCY = 13.8 - 0.6 * sw;
-    ell(g, cx, BCY, BX + 0.7, BY + 0.7, OUT);
-    ell(g, cx, BCY, BX, BY, (x, y) => {
-      const dx = Math.abs(x + 0.5 - cx) / BX, band = ((y + 0.5 - (BCY - BY)) / 1.9) % 1;
-      const lit = 0.86 - Math.pow(dx, 1.5) * 0.55 - Math.max(0, y + 0.5 - BCY) / BY * 0.45;   // 앞쪽이 밝고 머리 쪽(뒤)은 그늘
-      if (band > 0.72 && dx < 0.9) return sw ? pick(GW, 0.25 + sw * 0.3 - dx * 0.3) : FLESH[0];
-      return pick(FLESH, lit + sw * 0.05);
-    });
-    if (sw) ell(g, cx, BCY - 0.4, 1.2 + sw * 0.9, 1 + sw * 0.7, (x, y) => (((x + y) & 1) || sw > 1 ? pick(GW, 0.45 + sw * 0.2) : null));
-    // 머리 꼭대기 (가장 가까움): 큰 투구. 짙은 테두리 → 판 이음매 → 왼쪽 위 강한 빛
-    segM(g, cx - 1.6, 23.5, cx - 3.4, 30.5, BONE[2]); seg(g, cx, 23.5, cx, 31.5, BONE[3]); seg(g, cx + 0.6, 24, cx + 0.6, 31, BONE[1]);   // 뒤로 뻗은 뼈 볏
-    ell(g, cx, 20.2, 6.6, 6, OUT);
-    ell(g, cx, 20.2, 5.9, 5.3, (x, y) => {
-      const dx = (x + 0.5 - cx) / 5.9, dy = (y + 0.5 - 20.2) / 5.3, d = Math.hypot(dx, dy);
-      if (Math.abs(d - 0.66) < 0.08 && dy > -0.55) return AL[1];                                   // 투구 판 이음매
-      if (Math.abs(dx) < 0.07 && dy > 0.1) return AL[1];                                             // 가운데 뒤쪽 이음매
-      return pick(AL, 1.05 - Math.hypot(dx + 0.38, dy + 0.42) * 0.62 - (d > 0.9 ? 0.15 : 0));       // 둥근 명암 (가장자리 어둡게)
-    });
-    rect2(g, cx - 2.6, 17.4, 1, 1, '#ffffff'); paint(g, Math.floor(cx - 3), 18, AL[5]);              // 반짝임
-    for (const sg of [-1, 1]) {                                                                      // 앞을 보는 큰 눈 (짙은 눈구멍 + 발광 + 하이라이트)
-      const ex = cx + sg * 2.4, ey = 16.4;
-      ell(g, ex, ey, 1.9, 1.5, OUT); ell(g, ex, ey, 1.4, 1.05, (x, y) => pick(GW, 0.95 - (y + 0.5 - ey + 1) * 0.25));
-      paint(g, Math.floor(ex - 0.5), Math.floor(ey - 0.8), GW[4]);
+    // 3) 배 (딱지날개 사이로 보임, 뒤로 멀어짐): 모을수록 마디 사이로 녹색 빛이 샘
+    ell(g, cx, 25.5, 5.2 + sw * 0.5, 6.4, OUT);
+    ell(g, cx, 25.5, 4.5 + sw * 0.5, 5.7, (x, y) => { const band = ((y + 0.5 - 20) / 2.1) % 1;
+      if (band > 0.75) return sw ? pick(GW, 0.2 + sw * 0.3) : FLESH[0];
+      return pick(FLESH, 0.55 - (y - 20) * 0.04 - Math.pow(Math.abs(x + 0.5 - cx) / 5, 1.5) * 0.3 + sw * 0.05); });
+    // 4) 딱지날개 두 장 (위로 들려 카메라에 가까움 = 크고 밝게): 가슴 뒤 경첩에서 옆뒤로 활짝 열림. 볼록한 명암 + 세로 홈 + 끝의 톱니
+    for (const sg of [-1, 1]) {
+      const a = sg > 0 ? 0.42 : Math.PI - 0.42, L = 8.2, ex = cx + sg * 3.4 + Math.cos(a) * L * 0.92, ey = 17.8 + Math.sin(a) * L * 0.92;   // 위로 들려 옆으로 활짝 (짧아 보임)
+      rell(ex, ey, L + 0.8, 5, a, OUT);
+      rell(ex, ey, L, 4.2, a, (x, y, u, v) => {
+        if (Math.abs(v + 0.15) < 0.09 && u > -0.7 && u < 0.85) return SHELL[2];                                // 세로 홈
+        if (u > 0.82 && ((x + y) & 1)) return SHELL[1];                                                         // 끝 톱니
+        return pick(SHELL, 0.95 - Math.hypot(u * 0.8 + 0.35, v + 0.45 * sg * 0 + 0.4) * 0.55 - (u > 0.6 ? 0.1 : 0));   // 볼록 (경첩 쪽·윗면이 밝음)
+      });
+      paint(g, Math.floor(ex - Math.cos(a) * L * 0.4), Math.floor(ey - Math.sin(a) * L * 0.4 - 1.5), SHELL[5]);   // 반짝임
     }
-    segM(g, cx - 3.6, 15, cx - 4.4, 11.6, BONE[2]); segM(g, cx - 4.4, 11.8, cx - 3.6, 10.6, BONE[4]);   // 아래로 굽은 턱 (배 옆)
+    // 5) 가슴 등판: 방패 모양, 앞 모서리에 뼈 가시
+    ell(g, cx, 15.8, 6.2, 4.9, OUT);
+    ell(g, cx, 15.8, 5.5, 4.2, (x, y) => { const dx = (x + 0.5 - cx) / 5.5, dy = (y + 0.5 - 15.8) / 4.2;
+      if (Math.abs(dx) < 0.07) return SHELL[2];
+      return pick(SHELL, 1 - Math.hypot(dx + 0.3, dy + 0.4) * 0.6 + (((x * 5 + y * 3) & 15) === 0 ? 0.06 : 0)); });
+    segM(g, cx - 4.8, 13.4, cx - 6.6, 10.6, BN[2]); paint(g, Math.floor(cx - 6.8), 10, BN[3]); paint(g, Math.floor(cx + 5.8), 10, BN[3]);
+    // 6) 머리: 등판 앞에 낮게 붙은 작은 머리. 작은 노란빛 눈 여러 개 + 아래로 굽은 짧은 송곳니
+    ell(g, cx, 10.6, 3.6, 2.6, OUT);
+    ell(g, cx, 10.8, 2.9, 1.9, (x, y) => pick(SHELL, 0.62 - (y - 9.5) * 0.1 - Math.abs(x + 0.5 - cx) * 0.06));
+    for (const [ex, ey] of [[-1.6, 9.8], [0.6, 9.8], [-2.4, 10.8], [1.4, 10.8], [-0.6, 10.4]]) paint(g, Math.floor(cx + ex), Math.floor(ey), '#e8f070');
+    segM(g, cx - 2.2, 11.8, cx - 2.6, 9.2, BN[3]);
     return g;
   }
   // ---------------------------------------------------------------- 파츠 조립: 외계 지상 적 (받침 + 따로 도는 포탑)
@@ -5667,8 +5672,7 @@ window.PXSTYLE = {
       ctx.globalAlpha = Math.min(1, ph * 1.6); rect(Math.round(tx + Math.cos(a) * dd), Math.round(ty + Math.sin(a) * dd), 1, 1, ph > 0.7 ? '#ffffff' : WASP_COL);
     }
     ctx.globalAlpha = 1;
-    glow(tx, ty, 2 + 6 * k + (lock ? 2 : 0), blink ? '#ffffff' : WASP_COL, 0.4 + 0.5 * k);
-    disc(Math.round(tx - 0.5), Math.round(ty - 0.5), Math.max(1, Math.round(0.5 + 1.5 * k)), '#f2ffd8');
+    glow(tx, ty, 1.5 + 3 * k + (lock ? 2 : 0), blink ? '#ffffff' : WASP_COL, 0.25 + 0.35 * k);   // 꽃잎이 보이도록 빛은 작게
   }
   // 광선 말벌 레이저: 꼬리에서 뻗는 녹색 광선, 일렁이며 끝 0.2초에 가늘어짐 (말벌이 화면 밖이어도 그림)
   function waspBeams() {
@@ -5794,7 +5798,7 @@ window.PXSTYLE = {
       }
       if (e.type === 'jelly') { jellyDraw(e, cv, x, y); continue; }
       if (e.type === 'wasp') {   // 날개 → 몸통
-        blit(rot(sp.waspWing[[0, 1, 2, 1][Math.floor(now * 9 + (e.sd || 0) * 4) % 4]], (e.face ?? e.a) + Math.PI / 2, 64), x, y);   // 살 막 날개: 크고 느리게 펄럭
+        ctx.globalAlpha = 0.72; blit(rot(sp.waspWing[Math.floor(now * 26 + (e.sd || 0) * 3) % 3], (e.face ?? e.a) + Math.PI / 2, 64, true), x, y); ctx.globalAlpha = 1;   // 얇은 속날개가 붕붕   // 살 막 날개: 크고 느리게 펄럭
         hitBlit(cv, e, x, y); waspCharge(e); continue;
       }
       hitBlit(cv, e, x, y);
@@ -7380,7 +7384,7 @@ window.PXSTYLE = {
   ];
   const SPAWNS = [
     ['swarm', 1, '돌진형'], ['swarm', 5, '돌진형 ×5'],
-    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 비룡'], ['wasp', 3, '광선 비룡 ×3'],
+    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 갑충'], ['wasp', 3, '광선 갑충 ×3'],
     ['turret', 1, '포대'], ['turret', 3, '포대 ×3'], ['leech', 1, '거머리 촉수'], ['leech', 3, '거머리 ×3'],
     ['sam', 1, '지대공'], ['hive', 1, '둥지'],
     ['boss', 1, '보스 (모체)']
