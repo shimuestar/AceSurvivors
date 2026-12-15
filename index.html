@@ -2338,7 +2338,7 @@ window.CFG = {
     // 맞힘·격파
     mslHit: { gap: 0.04, play() { blast(0.85); } },
     podHit: { gap: 0.04, play() { blast(0.3); nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.05, vol: 0.25, att: 0.0008, q: 1.2 }); } },
-    boomAir: { gap: 0.03, play() { blast(0.65); } },
+    boomAir: { gap: 0.03, play() { blast(0.65); const r = 0.85 + Math.random() * 0.3; nz({ type: 'lowpass', f0: 1800 * r, f1: 220, dur: 0.14, vol: 0.32, att: 0.002, buf: 'brown', dist: true }); nz({ type: 'bandpass', f0: 1200 * r, f1: 380, dur: 0.08, vol: 0.14, att: 0.002, q: 3, buf: 'brown', delay: 0.02 }); } },
     boomGround: { gap: 0.04, play() { blastGround(1.0); } },
     boomBig: { gap: 0.1, play() { blast(2); blast(1.2); } },
     pop: { gap: 0.05, play() { blast(0.35); } },
@@ -2492,8 +2492,9 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 900 + Math.random() * 500, f1: 400, dur: 0.07, vol: 0.12, att: 0.004, q: 4, buf: 'brown' });
       os({ type: 'sine', f0: 210 + Math.random() * 60, f1: 120, dur: 0.07, vol: 0.06, att: 0.004 });
     } },
-    gutBurst: { gap: 0.05, play() {   // 광선 갑충: 껍질이 '빠직' 깨지고 속이 '퍽' 터짐
-      const V = 1.7;
+    gutBurst: { gap: 0.05, play() {   // 광선 갑충: 큰 폭발 + 껍질이 '빠직' 깨지고 속이 '퍽' 터짐
+      blast(1.1); blast(0.5);
+      const V = 1.5;
       const r = 0.9 + Math.random() * 0.2;
       nz({ type: 'bandpass', f0: 2600 * r, f1: 1500, dur: 0.035, vol: V * 0.16, att: 0.001, q: 1.6 });                       // 껍질 깨짐
       nz({ type: 'bandpass', f0: 2100 * r, f1: 1200, dur: 0.03, vol: V * 0.12, att: 0.001, q: 1.6, delay: 0.03 });
@@ -2503,8 +2504,9 @@ window.CFG = {
       os({ type: 'sawtooth', f0: 780 * r, f1: 240, dur: 0.17, vol: V * 0.05, att: 0.004, delay: 0.01 });                     // 짧은 단말마
       for (let i = 0; i < 10; i++) nz({ type: 'bandpass', f0: 450 + Math.random() * 900, f1: 260, dur: 0.045, vol: V * 0.085, att: 0.003, q: 5, buf: 'brown', delay: 0.12 + i * 0.055 + Math.random() * 0.04 });   // 체액이 후두둑
     } },
-    gutBurstBig: { gap: 0.1, play() {   // 가시 해파리: 크게 부푼 몸이 '푸왁' 터지고 꿀렁이며 쏟아짐
-      const V = 1.5;
+    gutBurstBig: { gap: 0.1, play() {   // 가시 해파리: 큰 폭발 두 겹 + 크게 부푼 몸이 '푸왁' 터지고 꿀렁이며 쏟아짐
+      blast(2); blast(1.2);
+      const V = 1.4;
       nz({ type: 'lowpass', f0: 1800, f1: 120, dur: 0.45, vol: V * 0.62, att: 0.003, buf: 'brown', dist: true });
       os({ type: 'sine', f0: 90, f1: 30, dur: 0.38, vol: V * 0.4, att: 0.005 });
       os({ type: 'sine', f0: 60, f1: 28, dur: 0.3, vol: V * 0.25, att: 0.01, delay: 0.06 });
@@ -2514,8 +2516,9 @@ window.CFG = {
       for (let i = 0; i < 6; i++) os({ type: 'sine', f0: 180 + Math.random() * 120, f1: 380 + Math.random() * 200, dur: 0.05, vol: V * 0.06, att: 0.004, delay: 0.2 + i * 0.09 + Math.random() * 0.05 });   // 꿀렁 거품
       for (let i = 0; i < 14; i++) nz({ type: 'bandpass', f0: 400 + Math.random() * 800, f1: 230, dur: 0.05, vol: V * 0.08, att: 0.003, q: 5, buf: 'brown', delay: 0.15 + i * 0.06 + Math.random() * 0.05 });
     } },
-    gutPop: { gap: 0.06, play() {   // 연쇄로 '퍽퍽' 터지는 작은 소리
-      const V = 1.8;
+    gutPop: { gap: 0.06, play() {   // 연쇄 폭발: 폭발 + '퍽'
+      blast(0.8);
+      const V = 1.5;
       const r = 0.85 + Math.random() * 0.3;
       nz({ type: 'lowpass', f0: 1600 * r, f1: 200, dur: 0.16, vol: V * 0.38, att: 0.002, buf: 'brown', dist: true });
       os({ type: 'sine', f0: 150 * r, f1: 55, dur: 0.12, vol: V * 0.2, att: 0.003 });
