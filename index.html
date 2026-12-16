@@ -7645,9 +7645,13 @@ window.PXSTYLE = {
     for (let n = KSEV.length - 1; n >= 0; n--) {
       const q = KSEV[n];
       if (dt) { q.t += dt; if (q.t >= q.T) { KSEV[n] = KSEV[KSEV.length - 1]; KSEV.pop(); continue; } const dr = Math.exp(-1.6 * dt); q.vx *= dr; q.vy *= dr; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt; q.spin *= Math.exp(-0.8 * dt); }
-      const u = q.t / q.T, k = 1 - 0.3 * u, W = 0.55 * (1 - u * 0.6);   // 멀어지며(떨어지며) 작아지고, 꿈틀거림은 점점 잦아듦
-      let x = 0, y = 0; const pts = [[0, 0, q.r[0] * k]];
-      for (let j = 0; j < q.angs.length; j++) { const al = q.angs[j] + q.rot + W * Math.sin(now * 13 - j * 0.9 + q.ph) * (0.4 + j / q.angs.length); x += Math.cos(al) * q.lens[j] * k; y += Math.sin(al) * q.lens[j] * k; pts.push([x, y, Math.max(0.6, q.r[j + 1] * k)]); }
+      const u = q.t / q.T, k = 1 - 0.3 * u, na = q.angs.length;   // 멀어지며(떨어지며) 작아짐
+      // 꿈틀: 끝으로 갈수록 크게 말렸다 펴지고(누적 굽힘), 몸을 따라 물결이 흐르며, 가끔 '움찔' 경련. 힘은 서서히 빠짐
+      const life = 1 - 0.55 * u, twitch = 1 + 1.6 * Math.pow(Math.max(0, Math.sin(now * 2.6 + q.ph * 3)), 10);
+      const curl = 3.2 * Math.sin(now * 4.2 + q.ph) * life * twitch / na, wave = 2.4 * life * twitch / na;
+      let x = 0, y = 0, bend = 0; const pts = [[0, 0, q.r[0] * k]];
+      for (let j = 0; j < na; j++) { const t = j / na; bend += curl * (0.4 + 1.2 * t) + wave * Math.sin(now * 11 - t * 7 + q.ph) * (0.5 + t);
+        const al = q.angs[j] + q.rot + bend; x += Math.cos(al) * q.lens[j] * k; y += Math.sin(al) * q.lens[j] * k; pts.push([x, y, Math.max(0.6, q.r[j + 1] * k)]); }
       const mx2 = pts[pts.length >> 1][0], my2 = pts[pts.length >> 1][1], bx0 = fX(q.x), by0 = fY(q.y);
       const scr = pts.map(([px, py, r]) => [bx0 + (px - mx2) / S, by0 + (py - my2) / S, r]);
       main.globalAlpha = u > 0.65 ? Math.max(0, 1 - (u - 0.65) / 0.35) : 1;
