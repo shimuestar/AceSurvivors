@@ -6698,20 +6698,37 @@ window.PXSTYLE = {
       glow(xa, ya, w * 0.9, '#ffffff', 0.9);
       for (let i = 0; i < 3; i++) { const u = Math.random(), qx = g.x1 + (g.x2 - g.x1) * u, qy = g.y1 + (g.y2 - g.y1) * u; glow(fX(qx), fY(qy), 2 + w * 0.6, '#ffd6f2', 0.5); }   // 광선을 따라 흐르는 빛 마디
       if (G.state === 'playing' && PT.length < 1300 && Math.random() < 0.6) { const a = p.a + rnd(-1.2, 1.2) + (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2), v = rnd(60, 160); PT.push({ k: 'spark', x: g.x1, y: g.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.1, 0.22), drag: 3, dl: 0, col: '#ffb0e6' }); }
-      if (g.hit) {   // 큰 적의 몸에 막힌 광선 끝: 살을 지지는 섬광, 퍼지는 고리, 뒤로 튀는 불똥, 녹색 체액, 김
-        const hx = fX(g.x2), hy = fY(g.y2), pul = 0.8 + 0.2 * Math.sin(now * 47) + 0.12 * Math.random(), back = p.a + Math.PI;
-        glow(hx, hy, (w * 3.2 + 6) * pul, col, 0.95);
-        glow(hx, hy, (w * 1.6 + 3) * pul, '#ffffff', 1);
-        { const q = (now * 6) % 1; glowRing(hx, hy, w * 0.8 + 3 + 14 * q, 0.6, '#ffd6f2', (1 - q) * 0.8); }
-        { const q = (now * 6 + 0.5) % 1; glowRing(hx, hy, w * 0.8 + 3 + 14 * q, 0.5, col, (1 - q) * 0.6); }
-        const L0 = w * 1.4 + 6 + Math.random() * 4, ra = back + Math.PI / 2;   // 표면을 따라 번지는 섬광 띠
-        glowLine(hx - Math.cos(ra) * L0, hy - Math.sin(ra) * L0, hx + Math.cos(ra) * L0, hy + Math.sin(ra) * L0, 0.8, '#ffffff', 0.7);
-        disc(Math.round(hx), Math.round(hy), Math.max(1, Math.round(w * 0.5)), '#ffffff');
-        if (G.state === 'playing' && PT.length < 1350) {
-          for (let i = 0; i < 3; i++) { const a = back + rnd(-1.1, 1.1), v = rnd(140, 340); PT.push({ k: 'spark', x: g.x2, y: g.y2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.3), drag: 3, dl: 0, col: Math.random() < 0.5 ? '#ffffff' : '#ffb0e6' }); }
-          if (Math.random() < 0.7) airBlood(g.x2, g.y2, back + rnd(-0.6, 0.6), 2, 150, 0.7);
-          if (Math.random() < 0.25) PT.push({ k: 'smoke', x: g.x2, y: g.y2, vx: Math.cos(back) * 30 + rnd(-15, 15), vy: Math.sin(back) * 30 + rnd(-15, 15), t: 0, T: rnd(0.4, 0.7), r: rnd(3, 5), drag: 1.5, dl: 0 });
+      if (g.hit) {   // 큰 적의 몸에 막힌 광선 끝: 살을 태우며 파고드는 섬광 + 터져 나오는 녹색 피 분수 (과장)
+        const hx = fX(g.x2), hy = fY(g.y2), pul = 0.8 + 0.2 * Math.sin(now * 47) + 0.15 * Math.random(), back = p.a + Math.PI;
+        const live = G.state === 'playing';
+        if (live && now - BH.last > 0.11) { BH.last = now; BH.n++;   // 박동마다 크게 터짐
+          if (PT.length < 1450) {
+            airBlood(g.x2, g.y2, back + rnd(-0.3, 0.3), 16, 330, 1.25);   // 넓게 튀는 피
+            airBlood(g.x2, g.y2, back + rnd(-0.2, 0.2), 8, 470, 0.35);    // 곧게 뿜는 피 줄기
+            for (let k = 0; k < 2; k++) { const a = back + rnd(-1, 1), v = rnd(110, 240); PT.push({ k: 'meat', x: g.x2, y: g.y2 + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.55, 0.85), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-18, 18), sz: Math.random() < 0.4 ? 3 : 2, air: true, c: ['#3a1230', '#c8628e'] }); }
+            for (let k = 0; k < 6; k++) { const a = back + rnd(-1.3, 1.3), v = rnd(220, 480); PT.push({ k: 'spark', x: g.x2, y: g.y2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.3), drag: 3, dl: 0, col: k % 3 ? '#ffd6f2' : '#ffffff' }); }
+            if (BH.n % 2) PT.push({ k: 'smoke', x: g.x2, y: g.y2, vx: Math.cos(back) * 40 + rnd(-20, 20), vy: Math.sin(back) * 40 + rnd(-20, 20), t: 0, T: rnd(0.5, 0.8), r: rnd(4, 7), drag: 1.5, dl: 0 });
+          }
+          if (BH.n % 3 === 0) G.sfx('woundTear', g.x2, g.y2);
+          BH.arcs = [];   // 몸 표면을 타고 번지는 전기 지짐 (박동마다 새 모양)
+          for (let k = 0; k < 4; k++) { const pts = [[0, 0]]; let a = p.a + rnd(-1.4, 1.4), x = 0, y = 0; for (let m = 0; m < 5; m++) { a += rnd(-0.7, 0.7); const d = rnd(3, 6); x += Math.cos(a) * d; y += Math.sin(a) * d; pts.push([x, y]); } BH.arcs.push(pts); }
         }
+        if (live && PT.length < 1450) {   // 쉬지 않고 흔들리며 뿜는 피 분수 두 줄기 (광선 양옆으로 갈라져 잘 보이게)
+          const sw = Math.sin(now * 9) * 0.35;
+          airBlood(g.x2, g.y2, back + 0.85 + sw, 2, 280, 0.25); airBlood(g.x2, g.y2, back - 0.85 - sw, 2, 280, 0.25);
+          if (Math.random() < 0.5) { const a = back + (Math.random() < 0.5 ? 1 : -1) * rnd(0.5, 1.3), v = rnd(160, 300), H = AIR_H + rnd(-3, 3); PT.push({ k: 'blood', x: g.x2, y: g.y2 + H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: 0, t: 0, T: rnd(0.5, 0.8), drag: 3, dl: 0, sz: 3, air: true }); }   // 굵은 방울
+        }
+        const fl = Math.max(0, 1 - (now - BH.last) / 0.11);   // 박동 직후 번쩍
+        glow(hx, hy, (w * 3.6 + 9) * pul + 8 * fl, BLOOD[2], 0.35 + 0.25 * fl);   // 피 안개
+        glow(hx, hy, (w * 3 + 7) * pul, col, 0.95);
+        glow(hx, hy, (w * 1.8 + 4) * pul + 3 * fl, '#ffffff', 1);
+        for (let r = 0; r < 3; r++) { const q = (now * 5 + r / 3) % 1; glowRing(hx, hy, w * 0.8 + 3 + 22 * q, 0.7, r === 1 ? BLOOD[2] : '#ffd6f2', (1 - q) * 0.75); }   // 퍼지는 고리 세 겹 (하나는 피색)
+        const ra = back + Math.PI / 2, L0 = w * 1.8 + 8 + Math.random() * 5 + 6 * fl;   // 표면을 따라 번지는 섬광 띠 + 열 십자
+        glowLine(hx - Math.cos(ra) * L0, hy - Math.sin(ra) * L0, hx + Math.cos(ra) * L0, hy + Math.sin(ra) * L0, 1, '#ffffff', 0.85);
+        { const L1 = (w + 5) * (0.8 + 0.4 * fl), ro = now * 4; for (let k = 0; k < 2; k++) { const a = ro + k * Math.PI / 2; glowLine(hx - Math.cos(a) * L1, hy - Math.sin(a) * L1, hx + Math.cos(a) * L1, hy + Math.sin(a) * L1, 0.6, '#ffe6f6', 0.55 + 0.3 * fl); } }
+        if (BH.arcs) for (const pts of BH.arcs) for (let m = 1; m < pts.length; m++) glowLine(hx + pts[m - 1][0], hy + pts[m - 1][1], hx + pts[m][0], hy + pts[m][1], 0.5, m > 3 ? col : '#ffffff', 0.85 - m * 0.12);
+        for (let k = 0; k < 4; k++) { const a = back + rnd(-1.2, 1.2), d = rnd(4, 14) + 6 * fl; disc(Math.round(hx + Math.cos(a) * d), Math.round(hy + Math.sin(a) * d), Math.random() < 0.3 ? 1 : 0, Math.random() < 0.5 ? BLOOD[2] : BLOOD[3]); }   // 끓어 튀는 체액 방울
+        disc(Math.round(hx), Math.round(hy), Math.max(1, Math.round(w * 0.6 + fl)), '#ffffff');
       }
     }
     if (p.beamOn && G.state !== 'dead') {   // 레이저 모으기: 빛 알갱이가 기수로 빨려 들고, 좁혀지는 고리, 기체 둘레 충전 눈금, 가득이면 번쩍이는 십자 빛
@@ -6747,6 +6764,7 @@ window.PXSTYLE = {
 
   }
   // ---------------------------------------------------------------- 피격 연출: 기체 흔들림, 붉은 번쩍임, 불꽃·연기
+  const BH = { last: -9, n: 0, arcs: null };   // 레이저 끝 타격 박동
   const FTR = new WeakMap(), FTRAILS = [];   // 플레어 연기 꼬리
   let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0, smoke0 = 1;
   const HIT = { missile: { dur: 0.55, amp: 3.2, push: 3, flash: 0.32, smoke: 1.4 }, touch: { dur: 0.4, amp: 2.2, push: 2, flash: 0.24, smoke: 0.6 }, bullet: { dur: 0.2, amp: 1, push: 1, flash: 0.12, smoke: 0 } };
