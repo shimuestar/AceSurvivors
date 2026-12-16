@@ -5847,39 +5847,64 @@ window.PXSTYLE = {
   // + 그 사이 골짜기의 잔 사구 + 바람 잔물결
   const DUNE_RAMP = [DUNE_LEE[0], DUNE_LEE[1], DUNE_LEE[2], DUNE_V[0], DUNE_V[1], DUNE_V[2], DUNE_V[3], DUNE_V[4]];
   const sstep = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
-  // 사구 한 겹: 방향(ax, ay)·파장 lam 의 주름. 밝기 값 v (높을수록 밝음, 0 아래는 그늘). a 는 주름 세기 (0 이면 평평)
-  function duneField(gx, gy, ax, ay, lam, wseed, a) {
-    const D = gx * ax + gy * ay + tnoise(gx, gy, 64, wseed) * lam * 0.92 + tnoise(gx, gy, 20, wseed + 2) * lam * 0.17, f = ((D / lam) % 1 + 1) % 1, LEE = 0.78;
-    let v;
-    if (f >= LEE + 0.01) { const u = (f - LEE) / (1 - LEE); v = -1.9 + u * 1.7; }        // 미끄럼 면 그늘
-    else if (f >= LEE) v = 4.4;                                                            // 능선
-    else v = 0.3 + Math.pow(f / LEE, 1.25) * 3.5;                                          // 바람 부는 쪽
-    return [1.7 + (v - 1.7) * a, f / LEE, D];
+  // ---- 사막 높이장: 색을 칠하지 않고 모래의 높낮이를 먼저 만든 뒤, 햇빛(왼쪽 위)과 그림자로 색을 냄
+  // 사구 단면: 바람 부는 쪽(0~0.8)은 완만하게 오르고, 능선 뒤(0.8~1)는 가파른 미끄럼 면
+  function ridgeP(f) { if (f < 0.8) { const u = f / 0.8; return u * u * (3 - 2 * u) * 0.6 + u * 0.4; } const w = (f - 0.8) / 0.2; return Math.pow(1 - w, 1.25); }
+  function duneH(gx, gy, ax, ay, lam, wseed) {
+    const D = gx * ax + gy * ay + tnoise(gx, gy, 64, wseed) * lam * 0.92 + tnoise(gx, gy, 20, wseed + 2) * lam * 0.17;
+    return ridgeP(((D / lam) % 1 + 1) % 1) * lam * 0.16;
   }
-  // 사막 색: 큰 지역마다 성격이 다름 — 주름진 사구 / 주름이 끊긴 곳 / 평평한 모래벌 / 자갈 평원, 주름 방향·간격도 지역마다 다름
-  function duneCol(gx, gy, bay) {
-    const flatK = sstep((tnoise(gx, gy, 160, 451) - 0.3) / 0.16);                        // 0 = 평평한 모래벌
-    const brk = sstep((tnoise(gx, gy, 26, 453) - 0.3) / 0.22);                             // 주름이 끊긴 자리
-    const amp = (0.45 + 0.55 * sstep((tnoise(gx, gy, 80, 435) - 0.22) / 0.35)) * flatK * (0.18 + 0.82 * brk);
-    const selC = sstep((tnoise(gx, gy, 140, 455) - 0.46) / 0.14);                         // 다른 방향·간격의 사구 지역
-    let v, u = 0.5, D1 = 0;
-    const A = selC < 1 ? duneField(gx, gy, 0.9, 0.45, 48, 431, amp) : null, B = selC > 0 ? duneField(gx, gy, 0.45, 0.9, 32, 459, amp) : null;
-    if (A && B) { v = A[0] + (B[0] - A[0]) * selC; u = selC < 0.5 ? A[1] : B[1]; D1 = selC < 0.5 ? A[2] : B[2]; }
-    else { const F = A || B; v = F[0]; u = F[1]; D1 = F[2]; }
-    if (A && u < 0.45 && selC < 0.5) {   // 골짜기의 잔 사구 (불규칙)
-      const D2 = gx * 0.6 - gy * 0.8 + tnoise(gx, gy, 24, 437) * 18 + tnoise(gx, gy, 8, 441) * 3, f2 = ((D2 / 16) % 1 + 1) % 1, w = (1 - u / 0.45) * tnoise(gx, gy, 40, 443) * amp;
-      v += (f2 < 0.8 ? (f2 / 0.8) * 0.7 - 0.2 : -0.8) * w;
+  // 초승달 사구 (평지에 홀로 선 작은 사구): 96점 칸마다. 뿔이 바람 아래쪽으로 뻗고 안쪽이 미끄럼 면
+  const BAR_CELL = 96, BAR_CACHE = new Map();
+  function barCell(qa, qb) {
+    const key = W.seed + ':' + qa + ',' + qb;
+    let v = BAR_CACHE.get(key);
+    if (v !== undefined) return v;
+    v = null;
+    if (hash2(qa, qb, 501) < 0.45) {
+      const x = qa * BAR_CELL + 14 + hash2(qa, qb, 502) * (BAR_CELL - 28), y = qb * BAR_CELL + 14 + hash2(qa, qb, 503) * (BAR_CELL - 28);
+      if (W.height(x * ST.S, y * ST.S) < ROCK_H - 0.04) v = { x, y, a: 8 + hash2(qa, qb, 504) * 9, hh: 0.28 + hash2(qa, qb, 505) * 0.16, an: 0.46 + (hash2(qa, qb, 506) - 0.5) * 0.5 };
     }
-    const flat = 1 - flatK * (0.2 + 0.8 * brk);
-    if (flat > 0.3) v += (tnoise(gx, gy, 18, 461) - 0.5) * 0.9 * flat;                      // 평평한 곳: 큰 얼룩
-    let c = DUNE_RAMP[Math.max(0, Math.min(7, Math.floor(v + bay * 0.9) + 3))];
-    if (flat > 0.45 && tnoise(gx, gy, 46, 457) > 0.69) {                                     // 자갈 평원: 붉고 어두운 바닥, 자갈 점
-      c = lerpC(c, DUNE_V[0], 0.42);
-      const hh = hash2(gx, gy, 463); if (hh < 0.07) c = c.map((q) => q * 0.72); else if (hh > 0.96) c = lerpC(c, DUNE_V[4], 0.5);
-    } else if (flat > 0.5) {                                                                  // 모래벌 잔물결 (다른 방향)
-      if (((((gx * 0.45 + gy * 0.9 + tnoise(gx, gy, 10, 465) * 3) / 4) % 1 + 1) % 1) < 0.16) c = c.map((q) => q * 0.965);
-    } else if (((((D1 + tnoise(gx, gy, 8, 439) * 2) / 3) % 1 + 1) % 1) < 0.2 && u > 0.25 && u < 1) c = c.map((q) => q * 0.96);   // 비탈 잔물결
-    return c;
+    if (BAR_CACHE.size > 8000) BAR_CACHE.clear();
+    BAR_CACHE.set(key, v);
+    return v;
+  }
+  function gatherBars(x0, y0, x1, y1) {
+    const out = [];
+    for (let vy = Math.floor(y0 / BAR_CELL) - 1; vy <= Math.floor(y1 / BAR_CELL) + 1; vy++) for (let vx = Math.floor(x0 / BAR_CELL) - 1; vx <= Math.floor(x1 / BAR_CELL) + 1; vx++) {
+      const k = barCell(wrapC(vx, BAR_CELL), wrapC(vy, BAR_CELL));
+      if (!k) continue;
+      const cx0 = vx * BAR_CELL + (k.x - wrapC(vx, BAR_CELL) * BAR_CELL), cy0 = vy * BAR_CELL + (k.y - wrapC(vy, BAR_CELL) * BAR_CELL), m = k.a * 2;
+      if (cx0 + m < x0 || cx0 - m > x1 || cy0 + m < y0 || cy0 - m > y1) continue;
+      out.push({ cx0, cy0, a: k.a, hh: k.hh, ca: Math.cos(k.an), sa: Math.sin(k.an) });
+    }
+    return out;
+  }
+  const sinkD = (k, gx, gy) => (Math.hypot(gx + 0.5 - k.cx0, gy + 0.5 - k.cy0) / k.R) * (1 + (tnoise(gx, gy, 28, 467) - 0.5) * 0.32);   // 둘레가 울퉁불퉁
+  let DES_AMP = 0;   // desertH 가 함께 알려 주는 그 자리의 사구 세기 (0 = 평지)
+  function desertH(gx, gy, LS, LBR) {
+    const flatK = sstep((tnoise(gx, gy, 150, 451) - 0.34) / 0.2);                          // 0 = 넓은 평지
+    const gap = 0.12 + 0.88 * sstep((tnoise(gx, gy, 70, 453) - 0.3) / 0.3);                 // 사구가 잦아드는 자리 (능선이 가늘어지며 끝남)
+    let amp = flatK * gap * (0.55 + 0.45 * tnoise(gx, gy, 90, 435)), hf = 0, sf = 1;
+    for (const k of LS) { const d = sinkD(k, gx, gy); if (d < 1.6) { const q = sstep((d - 0.95) / 0.6); amp *= q; sf *= q; if (d < 1) hf -= k.R * 0.55 * Math.pow(1 - d, 1.5); } }
+    const selC = sstep((tnoise(gx, gy, 140, 455) - 0.46) / 0.14);                           // 방향·간격이 다른 사구 지역
+    let h = tnoise(gx, gy, 110, 471) * 7 + tnoise(gx, gy, 34, 473) * 1.6 + hf;              // 평지의 느린 굴곡
+    if (amp > 0.01) {
+      if (selC < 1) h += duneH(gx, gy, 0.9, 0.45, 48, 431) * amp * (1 - selC);
+      if (selC > 0) h += duneH(gx, gy, 0.45, 0.9, 32, 459) * amp * selC;
+    }
+    if (amp < 0.5 && LBR.length) {
+      const fl = sstep((0.5 - amp) / 0.3) * sf;
+      for (const k of LBR) {
+        const lx = gx + 0.5 - k.cx0, ly = gy + 0.5 - k.cy0; if (Math.abs(lx) > k.a * 2 || Math.abs(ly) > k.a * 2) continue;
+        const u = lx * k.ca + ly * k.sa, v = (-lx * k.sa + ly * k.ca) / k.a, uu = u < 0 ? u / (k.a * 1.5) : u / (k.a * 1.7), m = 1 - v * v - uu * uu;
+        if (m <= 0) continue;
+        const cr = k.a * (-0.15 + 0.95 * v * v);                                             // 능선 자리: 가운데는 뒤, 뿔은 바람 아래쪽
+        h += k.a * k.hh * Math.pow(m, 0.8) * (1 - sstep((u - cr) / (k.a * 0.36))) * fl;
+      }
+    }
+    DES_AMP = amp;
+    return h;
   }
   // 싱크홀: 160점 칸마다 일정 확률로 하나 (바위 언덕 위는 피함). 맵 한 바퀴로 감아 같은 자리에 다시 나옴
   const SINK_CELL = 320, SINK_CACHE = new Map();
@@ -5902,7 +5927,7 @@ window.PXSTYLE = {
     for (let vy = Math.floor(y0 / SINK_CELL) - 1; vy <= Math.floor(y1 / SINK_CELL) + 1; vy++) for (let vx = Math.floor(x0 / SINK_CELL) - 1; vx <= Math.floor(x1 / SINK_CELL) + 1; vx++) {
       const k = sinkCell(wrapC(vx, SINK_CELL), wrapC(vy, SINK_CELL));
       if (!k) continue;
-      const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL), cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL), m = k.R * 1.3;
+      const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL), cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL), m = k.R * 2;
       if (cx0 + m < x0 || cx0 - m > x1 || cy0 + m < y0 || cy0 - m > y1) continue;
       out.push({ cx0, cy0, R: k.R });
     }
@@ -5927,22 +5952,6 @@ window.PXSTYLE = {
     return null;
   }
   const PIT = ['#140806', '#2a120c', '#4a2216', '#6e3a24'].map(C3);
-  // 싱크홀 색: 깔때기 모양으로 꺼진 모래 (오른쪽 아래 비탈은 빛을 받고 왼쪽 위 비탈은 그늘), 흘러내린 골, 가운데는 검은 구멍
-  function sinkCol(k, base, gx, gy, bay) {
-    const { dx, dy, d } = k, dl = Math.hypot(dx, dy) || 1, dot = (dx + dy) / (dl * 1.414);
-    if (d < 0.17) return PIT[d < 0.11 ? 0 : 1];
-    if (d < 0.27) { const q = Math.max(0, Math.min(3, Math.floor(1.3 + dot * 1.8 + bay * 0.7))); return PIT[q]; }   // 구멍 안쪽 벽
-    if (d < 1) {
-      const t = (d - 0.27) / 0.73, steep = Math.pow(1 - t, 0.6), ang = Math.atan2(dy, dx), ng = Math.round(k.R / 3.2);
-      let v = 2.1 + dot * 2.2 * steep - (1 - t) * 1.3;                         // 오른쪽 아래 비탈은 밝고 왼쪽 위는 그늘, 깊을수록 어두움
-      if (Math.abs(Math.sin(ang * ng + tnoise(gx, gy, 6, 467) * 3 + t * 2)) < 0.12 && t < 0.88) v -= 0.7;   // 흘러내린 골 (안쪽으로 휘며 모임)
-      if ((((t * k.R / 9 + tnoise(gx, gy, 9, 469) * 0.6) % 1) + 1) % 1 < 0.08) v -= 0.5;                                                  // 무너진 계단 테
-      const q = Math.floor(v + bay * 0.9);
-      return q <= 0 ? DUNE_LEE[Math.max(0, Math.min(2, q + 2))] : DUNE_V[Math.min(4, q - 1)];
-    }
-    if (d < 1.12 && dot < -0.2 && bay < (1.12 - d) * 6) return DUNE_LEE[2];   // 왼쪽 위 바깥 둘레: 꺼진 가장자리 그늘
-    return null;
-  }
   // 싱크홀로 흘러드는 모래 알갱이와 구멍에서 피어오르는 먼지 (움직임)
   function sinkFx() {
     if (!isDesert()) return;
@@ -6088,7 +6097,14 @@ window.PXSTYLE = {
     if (rt.chunks.size > 700) rt.chunks.clear();
     const st = rt.st, S = st.S, T = st.terr, size = C.world.size, DS = isDesert(), GR = DS ? GRADE_D : GRADE;
     const DX0 = cx * N - 2, DY0 = cy * N - 3, DX1 = cx * N + N + 1, DY1 = cy * N + N + 1;
-    const LC = DS ? gatherCacti(DX0, DY0, DX1, DY1) : null, LS = DS ? gatherSinks(DX0, DY0, DX1, DY1) : null, LB = DS ? gatherBones(DX0, DY0, DX1, DY1) : null;
+    const DP = 10, DW = N + DP + 1;
+    const LC = DS ? gatherCacti(DX0, DY0, DX1, DY1) : null, LS = DS ? gatherSinks(DX0 - DP, DY0 - DP, DX1, DY1) : null, LB = DS ? gatherBones(DX0, DY0, DX1, DY1) : null;
+    let DH = null, DA = null;
+    if (DS) {
+      const LBR = gatherBars(DX0 - DP, DY0 - DP, DX1, DY1); DH = new Float32Array(DW * DW); DA = new Float32Array(DW * DW);
+      for (let jj = 0; jj < DW; jj++) for (let ii = 0; ii < DW; ii++) { DH[jj * DW + ii] = desertH(cx * N + ii - DP, cy * N + jj - DP, LS, LBR); DA[jj * DW + ii] = DES_AMP; }
+    }
+    const dh = (ii, jj) => DH[(jj + DP) * DW + ii + DP];
     cv = mkCanvas(N, N);
     const c = cv.getContext('2d'), img = c.createImageData(N, N), d = new Uint32Array(img.data.buffer);
     const M = N + PAD * 2, MR = N + PAD + PADN, Hh = new Float32Array(M * MR);
@@ -6146,13 +6162,35 @@ window.PXSTYLE = {
             const sI = Math.floor((fd + Math.floor(tnoise(gx, gy - fd, 40, 391) * 3)) / 2);
             c = STRATA[STRATA_SEQ[((sI % 12) + 12) % 12]].map((q) => q * (fd >= fh - 1 ? 0.55 : 0.78 + hash2(gx >> 2, sI, 453) * 0.25));
           } else {
-            c = duneCol(gx, gy, bay);
-            shade = Math.max(0.92, Math.min(1.08, 1 + (sx + sy) * 50));          // 큰 언덕 굴곡
+            // 햇빛(왼쪽 위): 빛을 향한 비탈은 밝고 등진 비탈은 어두움. 볼록한 능선은 밝은 선, 오목한 골은 어둡게, 높은 사구는 뒤로 그림자를 드리움
+            const h0 = dh(i, j), sl = (dh(i + 1, j) - dh(i - 1, j) + dh(i, j + 1) - dh(i, j - 1)) * 0.3536;
+            const lap = dh(i + 1, j) + dh(i - 1, j) + dh(i, j + 1) + dh(i, j - 1) - 4 * h0, am = DA[(j + DP) * DW + i + DP], fl = 1 - am;
+            let v = 4.4 + (sl > 0 ? sl * 7 : sl * 5.5) + Math.max(-0.8, Math.min(1.3, -lap * 1.1));
+            for (let q = 1; q <= DP; q++) if (dh(i - q, j - q) - q * 0.8 > h0 + 0.3) { v = Math.min(v, 1.6); break; }
+            let pit = null, inSink = false;
+            for (const k of LS) {
+              const d = sinkD(k, gx, gy); if (d >= 1) continue;
+              inSink = true;
+              const dx = gx + 0.5 - k.cx0, dy = gy + 0.5 - k.cy0, dl = Math.hypot(dx, dy) || 1, dot = (dx + dy) / (dl * 1.414);
+              if (d < 0.16) pit = PIT[d < 0.1 ? 0 : 1];
+              else if (d < 0.24) pit = PIT[Math.max(0, Math.min(3, Math.floor(1.3 + dot * 1.8 + bay * 0.7)))];   // 구멍 안쪽 벽
+              else {
+                const t = (d - 0.24) / 0.76, ang = Math.atan2(dy, dx), ng = Math.round(k.R / 3.2);
+                v -= (1 - t) * 0.7;                                                                             // 깊을수록 어두움
+                if (Math.abs(Math.sin(ang * ng + tnoise(gx, gy, 6, 467) * 3 + t * 2)) < 0.12 && t < 0.85) v -= 0.7;   // 흘러내린 골
+                if ((((t * k.R / 9 + tnoise(gx, gy, 9, 469) * 0.6) % 1) + 1) % 1 < 0.08) v -= 0.5;               // 무너진 계단 테
+              }
+            }
+            c = pit || DUNE_RAMP[Math.max(0, Math.min(7, Math.floor(v + bay * 0.9)))];
+            if (!pit && !inSink) {
+              const gv = fl * sstep((tnoise(gx, gy, 46, 457) - 0.52) / 0.26);   // 자갈 평원: 가장자리로 갈수록 서서히 옅어짐
+              if (gv > 0) { const q = Math.min(1, Math.floor(gv * 3 + bay) / 3); if (q > 0) c = lerpC(c, DUNE_V[0], 0.36 * q); const hh = hash2(gx, gy, 463); if (hh < 0.07 * gv) c = c.map((w) => w * 0.7); else if (hh > 1 - 0.035 * gv) c = lerpC(c, DUNE_V[4], 0.5); }
+              else if (sl > 0.07 && (((h0 / 0.8) % 1) + 1) % 1 < 0.2) c = c.map((w) => w * 0.96);   // 비탈의 바람 잔물결 (높이 결을 따라감)
+            }
+            shade = 1;
             if (fd && fd <= fh + 7) shade *= 0.66;                              // 바위가 드리운 그림자
             const ca = LC.length && cacShadow(gx, gy, LC) ? 1 : 0;
-            const sk = !LS.length ? null : sinkAtL(gx, gy, LS);
-            if (sk) { const sc = sinkCol(sk, c, gx, gy, bay); if (sc) { c = sc; shade = 1; } }
-            else {
+            if (!pit) {
               if (ca === 1) shade *= 0.66;
               const bh0 = LB.length ? boneAt(gx, gy, LB) : 0;
               if (bh0) { c = bh0 === 4 ? BONE[0] : bh0 === 2 ? BONE[1] : hash2(gx, gy, 373) < 0.3 ? BONE[1] : BONE[2]; shade = 1; }
