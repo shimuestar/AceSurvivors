@@ -1490,7 +1490,7 @@ window.CFG = {
       if (e.tk <= 0) {
         e.tk = d.tick;
         const rr = d.width / 2 + C.player.hitR;
-        if (segD2(t0.x, t0.y, x2, y2, p.x, p.y) < rr * rr) hurt(d.dmg, 'bullet', t0.x, t0.y);
+        if (segD2(t0.x, t0.y, x2, y2, p.x, p.y) < rr * rr) { beamBurn(p, Math.atan2(y2 - t0.y, x2 - t0.x), 'wasp'); hurt(d.dmg, 'bullet', t0.x, t0.y); }
       }
       if (e.lt <= 0) { e.lst = 'rest'; e.lt = 0.5; e.beam = null; }
     } else {
@@ -1541,12 +1541,17 @@ window.CFG = {
       const m = krakenMouth(e), x2 = m.x + Math.cos(e.face) * d.len, y2 = m.y + Math.sin(e.face) * d.len;
       e.beam = { x1: m.x, y1: m.y, x2, y2 };
       e.tk -= dt;
-      if (e.tk <= 0) { e.tk = d.tick; const rr = d.width / 2 + C.player.hitR; if (segD2(m.x, m.y, x2, y2, p.x, p.y) < rr * rr) hurt(d.dmg, 'bullet', m.x, m.y); }
+      if (e.tk <= 0) { e.tk = d.tick; const rr = d.width / 2 + C.player.hitR; if (segD2(m.x, m.y, x2, y2, p.x, p.y) < rr * rr) { beamBurn(p, e.face, 'kr'); hurt(d.dmg, 'bullet', m.x, m.y); } }
       if (e.kt <= 0) { e.ks = 'vent'; e.kt = d.vent; e.beam = null; e.ventT = G.t; G.sfx('krakenVent', e.x, e.y); }
     } else {   // vent: 에너지를 다 쏟아 김이 빠짐
       if (e.kt <= 0) { e.ks = 'drift'; e.kt = d.cd; e.jt = 0.2; }
     }
     e.a = e.face;
+  }
+  function beamBurn(p, a, k) {
+    if (p.rollT > 0 || p.crash != null || G.state !== 'playing') return;
+    p.burnT = G.t; p.burnA = a; p.burnK = k; p.heat = Math.min(1, (p.heat || 0) + 0.14);
+    G.sfx('beamBurn', p.x, p.y);
   }
   function segD2(x1, y1, x2, y2, px, py) {
     const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1;
@@ -2931,6 +2936,12 @@ window.CFG = {
       nz({ type: 'lowpass', f0: 1600, f1: 160, dur: 0.35, vol: 0.4, att: 0.003, buf: 'brown', dist: true, delay: 0.21 });
       nz({ type: 'bandpass', f0: 1800, f1: 500, dur: 0.5, vol: 0.18, att: 0.02, q: 0.9, delay: 0.24 });                              // 피가 촤악
       for (let i = 0; i < 4; i++) nz({ type: 'bandpass', f0: 500 + Math.random() * 600, f1: 260, dur: 0.05, vol: 0.1, att: 0.003, q: 5, buf: 'brown', delay: 0.36 + i * 0.09 });   // 뚝뚝 떨어짐
+    } },
+    beamBurn: { gap: 0.17, play() {   // 장갑이 달궈지며 '치이익' + 타닥타닥 튀는 불똥 + 낮게 끓는 금속음
+      nz({ type: 'highpass', f0: 4200, f1: 3000, dur: 0.24, vol: 0.13, att: 0.01 });
+      nz({ type: 'bandpass', f0: 2200, f1: 1400, dur: 0.22, vol: 0.12, att: 0.01, q: 1.2 });
+      for (let i = 0; i < 3; i++) nz({ type: 'highpass', f0: 2500 + Math.random() * 2500, f1: 1800, dur: 0.012, vol: 0.12, att: 0.001, delay: Math.random() * 0.18 });
+      os({ type: 'sawtooth', f0: 70 + Math.random() * 12, f1: 62, dur: 0.22, vol: 0.05, att: 0.02, dist: true });
     } },
     leechMiss: { gap: 0.2, play() { nz({ type: 'lowpass', f0: 900, f1: 200, dur: 0.12, vol: 0.15, att: 0.004, buf: 'brown' }); } },
     beamEnd: { gap: 0.2, play() {   // 광선이 끊기며 잦아듦
@@ -7638,6 +7649,38 @@ window.PXSTYLE = {
     }
     return o;
   }
+  // 적 광선에 지져짐: 장갑이 시뻘겋게 달아올라 산화 — 그을림이 쌓이고, 녹은 쇳물 방울·불똥·벗겨지는 껍질·검은 연기. 벗어나면 붉은 열이 식으며 연기가 피어오름
+  let burnNow = 0; const BURNQ = [];
+  function burnShip(p, cv, x, y) {
+    const dt = G.state === 'playing' ? Math.min(0.05, Math.max(0, now - burnNow)) : 0; burnNow = now;
+    const on = G.t - (p.burnT ?? -9) < 0.26;
+    if (!on && dt) p.heat = Math.max(0, (p.heat || 0) - dt * 0.28);
+    const h = p.heat || 0; if (h <= 0.01 && !on) return;
+    const kr = p.burnK === 'kr', bc = kr ? '#ff3ad8' : '#7dff3a', R = cv.width * 0.3;
+    ctx.globalAlpha = Math.min(0.6, 0.15 + 0.5 * h); blit(tint(cv, '#1c0e08'), x, y);                     // 그을림 (열이 쌓일수록 시커멓게)
+    const fl = 0.5 + 0.5 * Math.sin(now * 37) * Math.sin(now * 23 + 1);
+    if (on) { ctx.globalAlpha = 0.35 + 0.3 * fl; blit(tint(cv, fl > 0.6 ? '#ffe2a0' : '#ff6a1a'), x, y); }   // 지져지는 동안: 하얗게·시뻘겋게 이글거림
+    else { ctx.globalAlpha = 0.45 * h * (0.75 + 0.25 * Math.sin(now * 6)); blit(tint(cv, '#c82a08'), x, y); }   // 벗어난 뒤: 붉은 열이 천천히 식음
+    ctx.globalAlpha = 1;
+    if (on) for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * R; rect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1, Math.random() < 0.4 ? '#fff6d0' : '#ffa030'); }   // 장갑 위로 끓어오르는 녹은 점 (산화 반점)
+    // 빛 레이어는 화면 맨 위에 덧칠되므로, 광선 빛이 기체를 하얗게 덮지 않게 그 프레임 끝에 기체 모양만큼 빛을 지우고 달궈진 빛만 다시 얹음 (기체가 광선 앞에서 지져지는 모습)
+    BURNQ.push(() => {
+      if (lg && on) { lg.save(); lg.globalCompositeOperation = 'destination-out'; lg.globalAlpha = 0.9; lg.imageSmoothingEnabled = false; lg.drawImage(cv, Math.round(x - cv.width / 2) * GS, Math.round(y - cv.height / 2) * GS, cv.width * GS, cv.height * GS); lg.restore(); }
+      if (on) { glow(x + 0.5, y + 0.5, 9 + 3 * fl, '#ff8a3a', 0.3 + 0.2 * fl); glow(x + 0.5 + Math.cos(p.burnA + Math.PI) * 3, y + 0.5 + Math.sin(p.burnA + Math.PI) * 3, 4 + 2 * fl, '#fff0c0', 0.5 * fl); glow(x + 0.5, y + 0.5, 6, bc, 0.18); }
+      else if (h > 0.05) glow(x + 0.5, y + 0.5, 8, '#ff4a1a', 0.25 * h);
+    });
+    if (!dt || PT.length > 1400) return;
+    const ba = p.burnA ?? 0, fx = Math.cos(ba), fy = Math.sin(ba);
+    if (on) {
+      for (let i = 0; i < 3; i++) { const a = ba + rnd(-0.9, 0.9), v = rnd(160, 380); PT.push({ k: 'spark', x: p.x + rnd(-6, 6), y: p.y + rnd(-6, 6), vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.3), drag: 3, dl: 0, col: Math.random() < 0.3 ? '#ffffff' : Math.random() < 0.5 ? '#ffd27a' : '#ff8a3a' }); }   // 광선이 지나가는 쪽으로 불똥이 쏟아짐
+      if (Math.random() < 0.7) PT.push({ k: 'fire', x: p.x + rnd(-8, 8), y: p.y + rnd(-8, 8), vx: fx * rnd(30, 70) + rnd(-20, 20), vy: fy * rnd(30, 70) + rnd(-20, 20) + 25, t: 0, T: rnd(0.25, 0.5), r: rnd(1, 1.8), drag: 1.5, dl: 0 });   // 녹아 흘러내리는 쇳물 방울
+      if (Math.random() < 0.35) { const a = ba + rnd(-1.2, 1.2), v = rnd(60, 160); PT.push({ k: 'shard', x: p.x + rnd(-6, 6), y: p.y + rnd(-6, 6), vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.4, 0.8), drag: 1.8, dl: 0, ang: rnd(0, TAU), spin: rnd(-14, 14), sz: 1, hot: true, c: (DEB.player || DEB.def).c, st: 0 }); }   // 산화되어 벗겨지는 장갑 조각
+      if (Math.random() < 0.6) PT.push({ k: 'smoke', x: p.x + rnd(-6, 6), y: p.y + rnd(-6, 6), vx: fx * 30 + rnd(-12, 12), vy: fy * 30 + rnd(-12, 12), t: 0, T: rnd(0.5, 0.9), r: rnd(3, 5), drag: 2, dl: 0 });
+    } else if (Math.random() < 0.5 * h + 0.05) {   // 식는 동안: 검은 연기와 가끔 불씨
+      PT.push({ k: 'smoke', x: p.x + rnd(-5, 5), y: p.y + rnd(-5, 5), vx: rnd(-10, 10) + 6, vy: rnd(-10, 10) + 2, t: 0, T: rnd(0.6, 1.1), r: rnd(2.5, 4.5) * (0.5 + h), drag: 2, dl: 0 });
+      if (Math.random() < 0.25 * h) PT.push({ k: 'spark', x: p.x + rnd(-6, 6), y: p.y + rnd(-6, 6), vx: rnd(-50, 50), vy: rnd(-50, 50), t: 0, T: rnd(0.15, 0.35), drag: 3, dl: 0, col: '#ff8a3a' });
+    }
+  }
   function crashShip(p, S3, x, y) {
     const k = Math.min(1, p.crash / C.world.crashTime), hs = TAU / SHIP_DIRS, rs = TAU / ROLL_STEPS;
     const cv = shipView(S3, Math.round((p.a + Math.PI / 2) / hs) * hs, Math.round(p.crashRoll / rs) * rs);
@@ -7830,6 +7873,7 @@ window.PXSTYLE = {
     if (st.rim.a > 0) rim(cv, x, y, st.rim.ally, st.rim.a);
     blit(cv, x, y);
     if (hk.tint) { ctx.globalAlpha = hk.ta; blit(tint(cv, hk.tint), x, y); ctx.globalAlpha = 1; }   // 맞은 순간: 붉은·흰 번쩍임을 반투명으로 덮음
+    burnShip(p, cv, x, y);
     if (hk.glow > 0) glow(x + 0.5 - Math.cos(hk.a) * 4, y + 0.5 - Math.sin(hk.a) * 4, 10 + 8 * hk.glow, '#ff8a3c', 0.6 * hk.glow);
     if (G.player.boostOut) {   // 부스터 과열: 노즐이 벌겋게 달아오르고 연기·김이 샘
       const pl = G.player, ca2 = Math.cos(pl.a), sa2 = Math.sin(pl.a), rx = pl.x - ca2 * 14, ry = pl.y - sa2 * 14, fl2 = 0.7 + 0.3 * Math.random();
@@ -8759,6 +8803,7 @@ window.PXSTYLE = {
     shots(); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
     RISEQ.length = 0;
+    for (const f of BURNQ) f(); BURNQ.length = 0;   // 광선에 지져지는 기체: 빛 레이어에서 기체 자리를 비우고 달궈진 빛만
     if (G.state !== 'title' && G.state !== 'loadout' && G.state !== 'dead') missileAlerts();
     if (G.state !== 'title' && G.state !== 'loadout') hud();
   };
