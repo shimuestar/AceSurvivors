@@ -6851,7 +6851,8 @@ window.PXSTYLE = {
     // 위에서 내려다본 선 문어 머리: 둥근 돔(뒤쪽이 살짝 길고 가장 높음), 앞쪽 양옆에 눈두덩
     const a = (u >= 0 ? 9.5 : 11.2) * sc, b = 10 * sc, t = u / a, bb = b, q = t * t + (v * v) / (b * b);
     let h = q < 1 ? Math.sqrt(1 - q) * b * 1.15 * (1 - 0.22 * t) : 0;
-    for (const sg of [-1, 1]) { const eu = 4.6 * sc, ev = sg * 7.5 * sc, er = 2.6 * sc, d2 = ((u - eu) ** 2 + (v - ev) ** 2) / (er * er); if (d2 < 1) h = Math.max(h, Math.sqrt(1 - d2) * er * 0.8 + 4.6 * sc); }
+    for (const sg of [-1, 1]) { const eu = 4.6 * sc, ev = sg * 7.5 * sc, er = 2.6 * sc, d2 = ((u - eu) ** 2 + (v - ev) ** 2) / (er * er); if (d2 < 1) h = Math.max(h, Math.sqrt(1 - d2) * er * 0.6 + 4.6 * sc);
+      const bu = u - (eu + 0.6 * sc), bv = (v - (ev - sg * 2.4 * sc)) - sg * bu * 0.45, d3 = (bu / (3.6 * sc)) ** 2 + (bv / (1.3 * sc)) ** 2; if (d3 < 1) h = Math.max(h, Math.sqrt(1 - d3) * 1.6 * sc + 5.4 * sc); }
     return [h, q, t, bb];
   }
   function krMantle(di, lv, ds) {
@@ -6987,17 +6988,33 @@ window.PXSTYLE = {
       disc(qx, qy, Math.max(1, lr - 1), '#2a0610');
       disc(qx, qy, Math.max(0, lr - 2), ks === 'fire' ? '#e050b8' : ks === 'condense' ? '#8a1c6a' : '#14030a');
     }
-    // 5) 눈: 가로로 긴 눈동자. 쏠 때는 가늘게 찡그림, 고갈되면 반쯤 감김, 가끔 깜빡
-    const blink = (now + sd * 7) % 4.3 < 0.12, sq = ks === 'fire' ? 0.6 : ks === 'condense' ? 0.5 : ks === 'vent' ? 0.6 : 0;
+    // 5) 눈: 움푹 꺼진 눈구멍 속 가늘게 찢어진 눈. 안쪽 앞으로 처진 두꺼운 눈꺼풀이 비스듬히 덮어 늘 노려보는 얼굴
+    //    (둥근 눈 없음 · 반짝임 없음). 쏠 때·응축 때는 더 가늘게, 깜빡일 때는 완전히 감김
+    const blink = (now + sd * 7) % 5.1 < 0.1, sq = ks === 'fire' ? 0.75 : ks === 'condense' ? 0.6 : ks === 'vent' ? 0.5 : 0.3;
+    const hotE = ks === 'gather' || ks === 'condense' || ks === 'fire';
+    e._kEyeL = [];
     for (const sg of [-1, 1]) {
-      const eu = KR_MU + 4.6 * KR_LV[lv], ev = sg * 7.5 * KR_LV[lv], q = P(eu + 0.5, ev), er = Math.max(2, Math.round(1.25 * KR_LV[lv])), qx = Math.round(q[0] - 0.5), qy = Math.round(q[1] - 0.5);
-      disc(qx, qy, er + 1, '#5c1222');   // 살 눈꺼풀 테 (검은 외곽선 없음)
-      if (blink || sq >= 1) { const a2 = P(eu - er, ev), b2 = P(eu + er + 0.5, ev); disc(qx, qy, er, '#8a2230'); line(Math.round(a2[0] - 0.5), Math.round(a2[1] - 0.5), Math.round(b2[0] - 0.5), Math.round(b2[1] - 0.5), '#360816', 1); continue; }   // 감은 눈: 살 눈꺼풀 + 주름
-      const glowE = ks === 'gather' || ks === 'condense';
-      disc(qx, qy, er, glowE ? '#b06a50' : '#9a7430');   // 홍채 (황갈색, 모을 때는 붉은 빛이 비침)
-      for (let k2 = 0; k2 < 5; k2++) { const a = k2 * 2.4 + sd * 3, rr = er * 0.65, p2 = P(eu + 0.5 + Math.cos(a) * rr, ev + Math.sin(a) * rr); rect(Math.round(p2[0] - 0.5), Math.round(p2[1] - 0.5), 1, 1, k2 & 1 ? '#c09a48' : '#6a4a1c'); }   // 얼룩
-      for (let j2 = -er + 1; j2 <= er - 1; j2++) { const p2 = P(eu + 0.5 + j2 * 0.9, ev); rect(Math.round(p2[0] - 0.5), Math.round(p2[1] - 0.5), 1, 1, '#0a0204'); }   // 가는 가로 틈 동공
-      if (sq > 0.4) { for (let j2 = -er; j2 <= er; j2++) for (let w3 = 1; w3 <= er; w3++) { const p2 = P(eu + 0.5 + j2 * 0.9, ev + sg * w3); rect(Math.round(p2[0] - 0.5), Math.round(p2[1] - 0.5), 1, 1, w3 === 1 ? '#360816' : '#7a1c2c'); } }   // 찡그림: 바깥쪽 눈꺼풀이 반쯤 덮음
+      const L = KR_LV[lv], eu = KR_MU + 4.6 * L + 0.5, ev = sg * 7.5 * L, ea = 2.5 * L, eb = 1.35 * L;   // 아몬드형 (앞뒤로 길고 옆으로 좁음)
+      const look = Math.sin(now * 0.7 + sd * 5) * 0.35;   // 눈동자가 천천히 굴러감
+      const dot = (du, dv, c) => { const q = P(eu + du, ev + sg * dv); rect(Math.round(q[0] - 0.5), Math.round(q[1] - 0.5), 1, 1, c); };
+      // 눈구멍 그늘 (눈보다 한 둘레 큼)
+      for (let du = -ea - 1.2; du <= ea + 1.2; du += 0.5) for (let dv = -eb - 1.2; dv <= eb + 1.2; dv += 0.5) { const d = (du / (ea + 1.1)) ** 2 + (dv / (eb + 1.1)) ** 2; if (d < 1) dot(du, dv, d > 0.6 ? '#3a0a16' : '#22050c'); }
+      // 아몬드 눈 + 비스듬한 눈꺼풀: 안쪽(머리 가운데 쪽)·앞쪽으로 갈수록 더 덮음 → 찡그린 듯 노려보는 선
+      const lid = blink ? 9 : eb * (0.15 - 1.5 * sq);
+      for (let du = -ea; du <= ea; du += 0.45) for (let dv = -eb; dv <= eb; dv += 0.45) {
+        const d = (du / ea) ** 2 + (dv / eb) ** 2; if (d >= 1) continue;
+        const cut = -dv + du * 0.55;   // 양수일수록 안쪽 앞
+        if (cut > lid + eb * 0.2) { dot(du, dv, cut < lid + eb * 0.2 + 0.8 ? '#14030a' : '#6a1626'); continue; }   // 눈꺼풀 (경계는 짙은 주름)
+        const iu = du - look, ir = Math.sqrt(iu * iu + dv * dv * 1.6);
+        let c = hotE ? '#c8441c' : '#a87818';                                  // 홍채: 탁한 호박색, 모을 때·쏠 때 핏빛 주황
+        if (ir > ea * 0.72) c = hotE ? '#5a1408' : '#4a3008';                 // 홍채 가장자리 어둡게
+        else if (((Math.round(iu * 2) * 7 + Math.round(dv * 2) * 13 + Math.round(sd * 9)) % 5) === 0) c = hotE ? '#ff7a3a' : '#d0a030';   // 얼룩
+        if (Math.abs(dv) < 0.55 && Math.abs(iu) < ea * 0.8) c = '#050102';    // 두꺼운 가로 틈 동공
+        dot(du, dv, c);
+      }
+      if (!blink) e._kEyeL.push([P(eu - ea * 0.7 + look, ev), P(eu + ea * 0.7 + look, ev)]);
+      // 눈썹 능선: 눈꺼풀 위로 솟은 굳은살 (밝은 윗면 + 짙은 그늘)
+      for (let du = -ea - 0.5; du <= ea + 0.8; du += 0.45) { const dv = -eb - 0.4 + du * 0.45; dot(du, dv, '#a83448'); dot(du, dv + 0.6, '#14030a'); }
     }
     ctx = main;
     const jx = ks === 'condense' && ck > 0.25 ? Math.round(Math.sin(now * 61 + sd * 7) * ck * 1.2) : 0, jy = ks === 'condense' && ck > 0.25 ? Math.round(Math.cos(now * 53 + sd * 3) * ck) : 0;
@@ -7008,6 +7025,7 @@ window.PXSTYLE = {
     if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
     // 효과용 화면 좌표
     const sc = (q) => [q[0] + ox, q[1] + oy];
+    e._kEyes = e._kEyeL.map(([a, b]) => [sc(a), sc(b)]);
     e._kM = sc(P(MU, 0)); e._kC = sc(P(KR_MU - 1, 0)); e._kS = sc(P(0, -R));
     e._kArms = arms.map((pts) => { const o = pts.map(sc); o.ph = pts.ph; o.cut = pts.cut; return o; });
     e._kTips = e._kArms.map((a) => a[a.length - 1]);
@@ -7035,6 +7053,8 @@ window.PXSTYLE = {
   function krakenFx(e) {
     if (!e._kM) return;
     const K = C.enemy.kraken, ks = e.ks, sd = e.sd || 0, [mx, my] = e._kM, [cx, cy] = e._kC, A = e.face, ca = Math.cos(A), sa = Math.sin(A), run = G.state === 'playing';
+    if (e._kEyes && (ks === 'gather' || ks === 'condense' || ks === 'fire')) { const ea2 = ks === 'gather' ? 0.25 : ks === 'condense' ? 0.5 : 0.4, fl = 0.85 + 0.15 * Math.sin(now * 13 + sd * 5);
+      for (const [a, b] of e._kEyes) glowLine(a[0], a[1], b[0], b[1], 0.7, '#ff5a1e', ea2 * fl); }
     // 헤엄: 뿜는 순간 숨구멍에서 물거품이 뒤로
     if (e.pulseT != null && e._pz !== e.pulseT) { e._pz = e.pulseT; if (run) krPuff(e.x - ca * 36, e.y - sa * 36, A + Math.PI, 90, 5, 0.6, 3, 0); }
     if (ks === 'gather') {
