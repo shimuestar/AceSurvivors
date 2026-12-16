@@ -7621,7 +7621,7 @@ window.PXSTYLE = {
       const [sx, sy] = seg[0], [tx, ty] = seg[seg.length - 1], a = Math.atan2(ty - sy, tx - sx);
       const angs = [], lens = []; for (let j = 1; j < seg.length; j++) { angs.push(Math.atan2(seg[j][1] - seg[j - 1][1], seg[j][0] - seg[j - 1][0])); lens.push(Math.hypot(seg[j][0] - seg[j - 1][0], seg[j][1] - seg[j - 1][1])); }
       const cx = seg.reduce((m, q) => m + q[0], 0) / seg.length, cy = seg.reduce((m, q) => m + q[1], 0) / seg.length, v = rnd(65, 95);
-      KSEV.push({ x: cx, y: cy, vx: Math.cos(a) * v + (e.vx || 0) * 0.5, vy: Math.sin(a) * v + (e.vy || 0) * 0.5, angs, lens, r: seg.map((q) => q[2] || 2), rot: 0, spin: rnd(2.5, 4.5) * (Math.random() < 0.5 ? -1 : 1), t: 0, T: 1.7, ph: rnd(0, TAU), drip: 0 });
+      KSEV.push({ x: cx, y: cy, vx: Math.cos(a) * v + (e.vx || 0) * 0.5, vy: Math.sin(a) * v + (e.vy || 0) * 0.5, angs, lens, r: seg.map((q) => q[2] || 2), rot: 0, spin: rnd(2.5, 4.5) * (Math.random() < 0.5 ? -1 : 1), t: 0, T: 1.35, ph: rnd(0, TAU), drip: 0 });
       // 뜯기는 순간: 그루터기에서 바깥으로 피가 크게 터지고 살점이 튐
       airBlood(sx, sy, a, 55, 260, 0.55); airBlood(sx, sy, a, 25, 120, 1.4); airBlood(sx, sy, a + Math.PI, 12, 90, 0.8);
       for (let k = 0; k < 9 && PT.length < 1500; k++) { const aa = a + rnd(-0.9, 0.9), vv = rnd(80, 220); PT.push({ k: 'meat', x: sx, y: sy + AIR_H, vx: Math.cos(aa) * vv, vy: Math.sin(aa) * vv * 0.85, z: AIR_H, vz: rnd(20, 90), t: 0, T: rnd(0.6, 1.0), drag: 1.4, dl: 0, ang: rnd(0, TAU), spin: rnd(-18, 18), sz: Math.random() < 0.4 ? 2 : 1, c: KR_MEAT }); }
@@ -7645,7 +7645,7 @@ window.PXSTYLE = {
     for (let n = KSEV.length - 1; n >= 0; n--) {
       const q = KSEV[n];
       if (dt) { q.t += dt; if (q.t >= q.T) { KSEV[n] = KSEV[KSEV.length - 1]; KSEV.pop(); continue; } const dr = Math.exp(-1.6 * dt); q.vx *= dr; q.vy *= dr; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.spin * dt; q.spin *= Math.exp(-0.8 * dt); }
-      const u = q.t / q.T, k = 1 - 0.3 * u, na = q.angs.length;   // 멀어지며(떨어지며) 작아짐
+      const u = q.t / q.T, k = 1 - 0.78 * Math.pow(Math.min(1, u * 1.3), 1.35), na = q.angs.length;   // 떨어지며 점점 빠르게 작아짐 (멀어지는 느낌)
       // 꿈틀: 끝으로 갈수록 크게 말렸다 펴지고(누적 굽힘), 몸을 따라 물결이 흐르며, 가끔 '움찔' 경련. 힘은 서서히 빠짐
       const life = 1 - 0.55 * u, twitch = 1 + 1.6 * Math.pow(Math.max(0, Math.sin(now * 2.6 + q.ph * 3)), 10);
       const curl = 3.2 * Math.sin(now * 4.2 + q.ph) * life * twitch / na, wave = 2.4 * life * twitch / na;
@@ -8921,7 +8921,7 @@ window.PXSTYLE = {
         if (seg.length < 4) continue;
         const angs = [], lens = []; for (let j = 1; j < seg.length; j++) { angs.push(Math.atan2(seg[j][1] - seg[j - 1][1], seg[j][0] - seg[j - 1][0])); lens.push(Math.hypot(seg[j][0] - seg[j - 1][0], seg[j][1] - seg[j - 1][1])); }
         const cx = seg.reduce((m, q) => m + q[0], 0) / seg.length, cy = seg.reduce((m, q) => m + q[1], 0) / seg.length, a = Math.atan2(cy - f.y, cx - f.x) + rnd(-0.25, 0.25), v = rnd(60, 130);
-        KSEV.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, angs, lens, r: seg.map((q) => q[2] || 2), rot: 0, spin: rnd(0.8, 2.2) * (Math.random() < 0.5 ? -1 : 1), t: 0, T: rnd(2.1, 2.7), ph: rnd(0, TAU), drip: 0 });
+        KSEV.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, angs, lens, r: seg.map((q) => q[2] || 2), rot: 0, spin: rnd(0.8, 2.2) * (Math.random() < 0.5 ? -1 : 1), t: 0, T: rnd(1.5, 1.9), ph: rnd(0, TAU), drip: 0 });
         airBlood(seg[0][0], seg[0][1], a, 14, 160, 0.9);
       }
     }
