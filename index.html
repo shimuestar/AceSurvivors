@@ -5881,6 +5881,15 @@ window.PXSTYLE = {
     return out;
   }
   const sinkD = (k, gx, gy) => (Math.hypot(gx + 0.5 - k.cx0, gy + 0.5 - k.cy0) / k.R) * (1 + (tnoise(gx, gy, 28, 467) - 0.5) * 0.32);   // 둘레가 울퉁불퉁
+  // 돌산: 지형이 가장 높은 곳에 솟은 험한 바위산. 날카로운 능선(접힌 노이즈)이 여러 갈래로 뻗고 기슭은 들쭉날쭉
+  const ROCKM = ['#1f1a20', '#38313a', '#564c50', '#786c68', '#9c8f84', '#c6b8a4'].map(C3);
+  function rockH(gx, gy) {
+    const e = W.height((gx + 0.5) * ST.S, (gy + 0.5) * ST.S) - (ROCK_H - 0.02) + (tnoise(gx, gy, 12, 605) - 0.5) * 0.024;
+    if (e <= 0) return 0;
+    const base = Math.min(1, e / 0.06), r1 = 1 - Math.abs(2 * tnoise(gx, gy, 40, 601) - 1), r2 = 1 - Math.abs(2 * tnoise(gx, gy, 18, 603) - 1), r3 = 1 - Math.abs(2 * tnoise(gx, gy, 8, 607) - 1);
+    return Math.pow(base, 0.55) * (8 + 40 * r1 * (0.35 + 0.65 * base) + 14 * r2 + 4 * r3);   // 접힌 노이즈 세 겹: 큰 능선·갈래 능선·잔 주름
+  }
+  let DES_ROCK = 0, DES_NOROCK = false;   // 조각 근처에 돌산이 없으면 돌산 계산을 건너뜀
   let DES_AMP = 0;   // desertH 가 함께 알려 주는 그 자리의 사구 세기 (0 = 평지)
   function desertH(gx, gy, LS, LBR) {
     const flatK = sstep((tnoise(gx, gy, 150, 451) - 0.34) / 0.2);                          // 0 = 넓은 평지
@@ -5903,8 +5912,8 @@ window.PXSTYLE = {
         h += k.a * k.hh * Math.pow(m, 0.8) * (1 - sstep((u - cr) / (k.a * 0.36))) * fl;
       }
     }
-    DES_AMP = amp;
-    return h;
+    DES_AMP = amp; DES_ROCK = DES_NOROCK ? 0 : rockH(gx, gy);
+    return h + DES_ROCK;
   }
   // 싱크홀: 160점 칸마다 일정 확률로 하나 (바위 언덕 위는 피함). 맵 한 바퀴로 감아 같은 자리에 다시 나옴
   const SINK_CELL = 320, SINK_CACHE = new Map();
@@ -5915,8 +5924,8 @@ window.PXSTYLE = {
     v = null;
     if (hash2(qa, qb, 461) < 0.55) {
       const R = 46 + hash2(qa, qb, 462) * 40, x = qa * SINK_CELL + 60 + hash2(qa, qb, 463) * (SINK_CELL - 120), y = qb * SINK_CELL + 60 + hash2(qa, qb, 464) * (SINK_CELL - 120);
-      let ok = true; for (let a = 0; a < 8 && ok; a++) if (W.height((x + Math.cos(a * 0.785) * R * 1.2) * ST.S, (y + Math.sin(a * 0.785) * R * 1.2) * ST.S) > ROCK_H - 0.02) ok = false;   // 바위 언덕과 겹치지 않게
-      if (ok && W.height(x * ST.S, y * ST.S) < ROCK_H - 0.05) v = { x, y, R, ph: hash2(qa, qb, 465) };
+      let ok = true; for (let a = 0; a < 8 && ok; a++) if (W.height((x + Math.cos(a * 0.785) * R * 1.25) * ST.S, (y + Math.sin(a * 0.785) * R * 1.25) * ST.S) > ROCK_H - 0.045) ok = false;   // 바위 언덕과 겹치지 않게
+      if (ok && W.height(x * ST.S, y * ST.S) < ROCK_H - 0.06) v = { x, y, R, ph: hash2(qa, qb, 465) };
     }
     if (SINK_CACHE.size > 4000) SINK_CACHE.clear();
     SINK_CACHE.set(key, v);
@@ -5985,7 +5994,7 @@ window.PXSTYLE = {
     const patch = tnoise(bx, by, 90, 483), pr = patch > 0.55 ? 0.62 : patch > 0.4 ? 0.3 : 0.08;
     if (hash2(qa, qb, 484) < pr) {
       const hb = W.height(bx * ST.S, by * ST.S), sk = sinkAt(bx, by);
-      if (hb < ROCK_H - 0.02 && !(sk && sk.d < 1.2)) {
+      if (hb < ROCK_H - 0.045 && !(sk && sk.d < 1.2)) {
         const kind = hash2(qa, qb, 485) < 0.62 ? 0 : 1;
         if (kind === 0) {
           const H = 5 + hash2(qa, qb, 486) * 5, na = hash2(qa, qb, 487) < 0.2 ? 0 : hash2(qa, qb, 488) < 0.55 ? 1 : 2, ph = hash2(qa, qb, 489) * Math.PI * 2;
@@ -6097,12 +6106,13 @@ window.PXSTYLE = {
     if (rt.chunks.size > 700) rt.chunks.clear();
     const st = rt.st, S = st.S, T = st.terr, size = C.world.size, DS = isDesert(), GR = DS ? GRADE_D : GRADE;
     const DX0 = cx * N - 2, DY0 = cy * N - 3, DX1 = cx * N + N + 1, DY1 = cy * N + N + 1;
-    const DP = 10, DW = N + DP + 1;
+    const DP = 16, DW = N + DP + 1;
     const LC = DS ? gatherCacti(DX0, DY0, DX1, DY1) : null, LS = DS ? gatherSinks(DX0 - DP, DY0 - DP, DX1, DY1) : null, LB = DS ? gatherBones(DX0, DY0, DX1, DY1) : null;
-    let DH = null, DA = null;
+    let DH = null, DA = null, DR = null;
     if (DS) {
-      const LBR = gatherBars(DX0 - DP, DY0 - DP, DX1, DY1); DH = new Float32Array(DW * DW); DA = new Float32Array(DW * DW);
-      for (let jj = 0; jj < DW; jj++) for (let ii = 0; ii < DW; ii++) { DH[jj * DW + ii] = desertH(cx * N + ii - DP, cy * N + jj - DP, LS, LBR); DA[jj * DW + ii] = DES_AMP; }
+      const LBR = gatherBars(DX0 - DP, DY0 - DP, DX1, DY1);
+      { let mx = 0; for (let a = 0; a <= 4; a++) for (let b2 = 0; b2 <= 4; b2++) mx = Math.max(mx, W.height((cx * N - DP + (a / 4) * (N + DP)) * S, (cy * N - DP + (b2 / 4) * (N + DP)) * S)); DES_NOROCK = mx < ROCK_H - 0.09; } DH = new Float32Array(DW * DW); DA = new Float32Array(DW * DW); DR = new Float32Array(DW * DW);
+      for (let jj = 0; jj < DW; jj++) for (let ii = 0; ii < DW; ii++) { DH[jj * DW + ii] = desertH(cx * N + ii - DP, cy * N + jj - DP, LS, LBR); DA[jj * DW + ii] = DES_AMP; DR[jj * DW + ii] = DES_ROCK; }
     }
     const dh = (ii, jj) => DH[(jj + DP) * DW + ii + DP];
     cv = mkCanvas(N, N);
@@ -6148,25 +6158,22 @@ window.PXSTYLE = {
       if (DS) {
         const bay = BAY16[(gy & 3) * 4 + (gx & 3)], fine = hash2(gx, gy, 83);
         let c, shade = 1;
-        if (h > ROCK_H) {   // 모래 위로 솟은 검은 바위 언덕: 가로 결, 가장자리는 어둡게
-          const n = tnoise(gx, gy, 11, 361), sv = Math.sin(gy * 0.9 + tnoise(gx, gy, 24, 365) * 9);
-          c = MESA[Math.min(2, Math.floor(n * 2.2 + bay * 0.5 + 0.5))];
-          if (sv > 0.82) c = c.map((q) => Math.min(255, q * 1.08)); else if (sv < -0.86) c = c.map((q) => q * 0.9);
-          if (fine < 0.05) c = c.map((q) => q * 0.86);
-          shade = Math.max(0.8, Math.min(1.2, 1 + (sx + sy) * 140));
-          if (hAt(i + 1, j) <= ROCK_H || hAt(i, j + 1) <= ROCK_H) shade *= 0.72;
+        const ix = (j + DP) * DW + i + DP, h0 = DH[ix], sl = (dh(i + 1, j) - dh(i - 1, j) + dh(i, j + 1) - dh(i, j - 1)) * 0.3536;
+        const lap = dh(i + 1, j) + dh(i - 1, j) + dh(i, j + 1) + dh(i, j - 1) - 4 * h0;
+        let shd = false; for (let q = 1; q <= DP; q++) if (dh(i - q, j - q) - q * 0.8 > h0 + 0.3) { shd = true; break; }   // 높은 곳이 드리운 그림자
+        if (DR[ix] > 0.6) {   // 돌산: 빛 받는 면과 그늘진 면이 날카롭게 갈리는 바위, 금과 잔돌
+          let v = 2.6 + Math.max(-2.6, Math.min(2.6, sl * 3.4)) + Math.max(-0.9, Math.min(1.2, -lap * 0.55));
+          if (shd) v = Math.min(v, 1.5);
+          if (Math.abs(tnoise(gx, gy, 9, 611) - 0.5) < 0.022) v -= 1;   // 가는 금
+          c = ROCKM[Math.max(0, Math.min(5, Math.floor(v + bay * 0.9)))];
+          if (fine < 0.06) c = c.map((q) => q * 0.88);
+          if (DR[ix] < 2.2 && bay < 0.5) c = lerpC(c, DUNE_V[1], 0.5);   // 기슭에 쌓인 모래
         } else {
-          let fd = 0, fh = 0;   // 바위 언덕 남쪽 절벽 면 (위에서 비스듬히 보임)
-          for (let dd = 1; dd <= 12; dd++) if (hAt(i, j - dd) > ROCK_H) { fd = dd; fh = 2 + Math.floor(tnoise(gx, gy - dd, 20, 451) * 3); break; }
-          if (fd && fd <= fh) {
-            const sI = Math.floor((fd + Math.floor(tnoise(gx, gy - fd, 40, 391) * 3)) / 2);
-            c = STRATA[STRATA_SEQ[((sI % 12) + 12) % 12]].map((q) => q * (fd >= fh - 1 ? 0.55 : 0.78 + hash2(gx >> 2, sI, 453) * 0.25));
-          } else {
+          {
             // 햇빛(왼쪽 위): 빛을 향한 비탈은 밝고 등진 비탈은 어두움. 볼록한 능선은 밝은 선, 오목한 골은 어둡게, 높은 사구는 뒤로 그림자를 드리움
-            const h0 = dh(i, j), sl = (dh(i + 1, j) - dh(i - 1, j) + dh(i, j + 1) - dh(i, j - 1)) * 0.3536;
-            const lap = dh(i + 1, j) + dh(i - 1, j) + dh(i, j + 1) + dh(i, j - 1) - 4 * h0, am = DA[(j + DP) * DW + i + DP], fl = 1 - am;
+            const am = DA[ix], fl = 1 - am;
             let v = 4.4 + (sl > 0 ? sl * 7 : sl * 5.5) + Math.max(-0.8, Math.min(1.3, -lap * 1.1));
-            for (let q = 1; q <= DP; q++) if (dh(i - q, j - q) - q * 0.8 > h0 + 0.3) { v = Math.min(v, 1.6); break; }
+            if (shd) v = Math.min(v, 1.6);
             let pit = null, inSink = false;
             for (const k of LS) {
               const d = sinkD(k, gx, gy); if (d >= 1) continue;
@@ -6188,7 +6195,6 @@ window.PXSTYLE = {
               else if (sl > 0.07 && (((h0 / 0.8) % 1) + 1) % 1 < 0.2) c = c.map((w) => w * 0.96);   // 비탈의 바람 잔물결 (높이 결을 따라감)
             }
             shade = 1;
-            if (fd && fd <= fh + 7) shade *= 0.66;                              // 바위가 드리운 그림자
             const ca = LC.length && cacShadow(gx, gy, LC) ? 1 : 0;
             if (!pit) {
               if (ca === 1) shade *= 0.66;
@@ -6366,7 +6372,7 @@ window.PXSTYLE = {
   function minimapCv(rt, mm) {
     if (rt.mm && rt.mm.width === mm) return rt.mm;
     const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands).map(u32), size = C.world.size;
-    const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6e3a2a');
+    const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6c6266');
     for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
     c.putImageData(img, 0, 0);
     return (rt.mm = cv);
