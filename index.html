@@ -422,8 +422,10 @@ window.CFG = {
     kraken2: { elite: true, hp: 5200, r: 120, speed: 60, orbit: 560, touch: 24, xp: 0, rest: 1.6,
       laser: { gather: 3.2, condense: 1.3, lockT: 0.35, fire: 5, vent: 1.5, sweep: 0.3, len: 1500, width: 60, dmg: 4, tick: 0.2, mouth: 74, mouthOut: 14 },
       lance: { windup: 1.2, out: 0.14, hold: 0.75, back: 0.7, len: 760, width: 30, dmg: 20 },
-      msl: { windup: 1.1, speed: 250, turn: 2.6, life: 5.5, prox: 80, blast: 80, dmg: 14, sparks: 10, sparkSpeed: 230, sparkDmg: 5, sparkRange: 180 },
-      barrage: { dur: 4.2, dmg: 6 } },
+      msl: { windup: 1.1, speed: 250, turn: 3.4, life: 5.5, prox: 100, blast: 90, dmg: 14 },
+      tesla: { dur: 1.6, r: 150, tick: 0.3, dmg: 4, chain: 320 },   // 미사일이 터진 자리에 생기는 전기 코일: 반경 안에 있으면 번개가 기체로 튐
+      barrage: { dur: 4.2, dmg: 6 },
+      laserCd: 2.2, armCd: 1.8, barCd: 1.6 },   // 세 갈래 공격이 각자 쉬는 시간 (분노 시 ×0.75)
     jelly:   { elite: true, hp: 150, r: 30, speed: 62, turn: 0.7, orbit: 290, touch: 14, bulletSpeed: 118, dmg: 8, charge: 0.75, rest: 2, first: 75, every: 70, xp: 24 },   // 미니 보스: 75초부터 70초마다 한 마리 (한 번에 하나)
     kraken:  { elite: true, hp: 900, r: 60, speed: 70, orbit: 440, touch: 16, detect: 1000, range: 700, gather: 5, condense: 1.5, lockT: 0.35, fire: 5, vent: 1.6, cd: 1.4, sweep: 0.34, len: 1250, width: 42, dmg: 3, tick: 0.2, mouth: 36, mouthOut: 12, first: 150, every: 120, xp: 30 },   // 광선 문어: 입에서 쏘는 회전 광선
     wasp:    { hp: 70, r: 22, speed: 125, turn: 2.4, orbit: 340, touch: 12, dmg: 5, tick: 0.2, aim: 1.2, lock: 0.3, fire: 1.3, cd: 3.4, len: 1100, detect: 760, width: 14, range: 600, first: 50, max: 3, xp: 8 },   // 광선 갑충: 앞으로 말린 꼬리 끝 꽃잎 기관에서 레이저 (50초부터, 한 번에 최대 3마리)
@@ -707,7 +709,7 @@ window.CFG = {
     G.t = 0; G.jellyNext = null; G.carrierNext = null; G.krakenNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
-    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = []; G.cfalls = [];
+    G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = []; G.cfalls = [];
     G.choices = [];
     G.player = {
       x: S / 2, y: S / 2, a: -Math.PI / 2,
@@ -761,7 +763,7 @@ window.CFG = {
     };
     if (extra) Object.assign(e, extra);
     if (d.elite) { e.elite = true; e.spin = 0; e.pst = 'rest'; e.pt = 1.5; e.pi = 0; }
-    if (type === 'kraken2') { e.ks = 'enter'; e.kt = 2.4; e.face = e.a; e.vx = 0; e.vy = 0; e.jt = 1; e.touchT = 0; e.sd = Math.random(); e.lanceK = 0; }
+    if (type === 'kraken2') { e.ks = 'enter'; e.kt = 2.4; e.face = e.a; e.vx = 0; e.vy = 0; e.jt = 1; e.touchT = 0; e.sd = Math.random(); e.lanceK = 0; e.as = 'idle'; e.at = 0; e.bOn = false; e.bc = 0; e.lanceA = e.a; }
     if (type === 'kraken') { e.ks = 'drift'; e.kt = 2.5; e.face = e.a; e.vx = 0; e.vy = 0; e.jt = 0.5; e.touchT = 0; e.sd = Math.random(); }
     if (type === 'wasp') { e.lst = 'fly'; e.lt = U.rand(1.5, 3); e.face = e.a; e.sd = Math.random(); e.dart = 0; }
     const hk = G.diff ? (type === 'boss' || type === 'kraken2' ? G.diff.boss : type === 'hive' && G.diff.hiveHp ? G.diff.hiveHp : G.diff.hp * (d.ground ? G.diff.groundHp || 1 : 1)) : 1;   // 스테이지 난이도 (지상 적은 groundHp 를 한 번 더 곱함)
@@ -1509,32 +1511,57 @@ window.CFG = {
   function krakenMouth(e) { const KM = e.type === 'kraken2' ? C.enemy.kraken2.laser : C.enemy.kraken, m = KM.mouth + (e.ks === 'fire' ? KM.mouthOut : 0); return { x: e.x + Math.cos(e.face) * m, y: e.y + Math.sin(e.face) * m }; }
   G.krakenMouth = krakenMouth;
   // ---- 대왕 광선 문어 ----
-  const k2Arm = (e, i) => e.face + (i + 0.5) * TAU / 8;   // 다리 i 의 방향 (다리 0 이 정면 오른쪽)
+  // 공격은 세 갈래가 각자 돌아갑니다 (보스답게 거의 동시에 겹침)
+  //  몸통 e.ks (광선): drift → gather → condense → fire → vent → drift
+  //  다리 e.as: idle → 창(lanceWind → lanceOut → lanceBack) 또는 대공 미사일(mslWind → mslFire) → idle   (광선을 쏘는 중에도 따로)
+  //  탄막 e.bOn: 쉬었다가 네 무늬 중 다음 무늬를 몇 초간
+  const k2Arm = (e, i) => (e.as === 'lanceWind' || e.as === 'lanceOut' || e.as === 'lanceBack' ? e.lanceA : e.face) + (i + 0.5) * TAU / 8;   // 다리 i 의 방향 (창일 때는 몸 방향과 따로 겨눔)
   G.k2Arm = k2Arm;
-  function k2Next(e, d) { e.ks = 'drift'; e.kt = d.rest * (e.phase === 2 ? 0.6 : 1); e.jt = 0.3; e.beam = null; }
   function k2Lance(e, d, fast, again) {
     const p = G.player, ang = Math.atan2(p.y - e.y, p.x - e.x);
-    e.ks = 'lanceWind'; e.kt = d.lance.windup * (again ? 0.7 : fast); e.lanceK = 0;
-    e.face = ang - 0.5 * TAU / 8 + (again ? TAU / 16 : 0);   // 다리 하나가 기체를 정확히 겨눔 (두 번째는 그 사이를 메움)
+    e.as = 'lanceWind'; e.at = e.atT = d.lance.windup * (again ? 0.7 : fast); e.lanceK = 0;
+    e.lanceA = ang - 0.5 * TAU / 8 + (again ? TAU / 16 : 0);   // 다리 하나가 기체를 정확히 겨눔 (두 번째는 그 사이를 메움)
     G.sfx('k2LanceWind', e.x, e.y);
   }
-  function k2Start(e, d, dist) {
-    const fast = e.phase === 2 ? 0.75 : 1;
-    if (!e.bag || !e.bag.length) { e.bag = ['barrage', 'laser', 'lance', 'missiles'].sort(() => Math.random() - 0.5); if (e.bag[0] === e.lastAtk) e.bag.push(e.bag.shift()); }
-    let atk = e.bag.shift();
-    if (atk === 'laser' && dist > d.laser.len * 0.8) { e.bag.push(atk); atk = e.bag.shift(); }
-    if (atk === 'lance' && dist > d.lance.len + 60) { e.bag.push(atk); atk = e.bag.shift(); }
-    e.lastAtk = atk;
-    if (atk === 'laser') { e.ks = 'gather'; e.kt = d.laser.gather * fast; e.gatherT = G.t; G.sfx('krakenGather', e.x, e.y); }
-    else if (atk === 'lance') { e.lanceN = 0; k2Lance(e, d, fast, false); }
-    else if (atk === 'missiles') { e.ks = 'mslWind'; e.kt = d.msl.windup * fast; G.sfx('k2MslCharge', e.x, e.y); }
-    else { e.ks = 'barrage'; e.pat = ((e.pat ?? -1) + 1) % 4; e.kt = d.barrage.dur; e.bt = 0.5; e.bn = 0; e.bang = Math.atan2(G.player.y - e.y, G.player.x - e.x); }
+  const k2ArmRest = (e, d, fast) => { e.as = 'idle'; e.at = d.armCd * fast * U.rand(0.85, 1.15); e.lanceK = 0; };
+  function k2Arms(e, d, dt, dist, fast) {
+    const p = G.player, D = d.lance;
+    e.at -= dt;
+    switch (e.as) {
+      case 'idle': if (e.at <= 0 && G.state === 'playing') {
+          let atk = e.armNext || (Math.random() < 0.5 ? 'lance' : 'missiles'); if (atk === 'lance' && dist > D.len + 60) atk = 'missiles';
+          e.armNext = atk === 'lance' ? 'missiles' : 'lance';
+          if (atk === 'lance') { e.lanceN = 0; k2Lance(e, d, fast, false); }
+          else { e.as = 'mslWind'; e.at = e.atT = d.msl.windup * fast; e.tipFire = []; G.sfx('k2MslCharge', e.x, e.y); }
+        } break;
+      // 창: 다리를 감아 들이며 뻗을 방향에 경고선 → 여덟 다리가 순식간에 일직선으로 → 잠깐 버팀 → 거둠
+      case 'lanceWind': if (e.at <= 0) { e.as = 'lanceOut'; e.at = D.out + D.hold; e.lanceT = G.t; e.lanceHit = false; G.sfx('k2Lance', e.x, e.y); G.shake = Math.max(G.shake, 8); G.rumble(0.7, 0.4, 200); } break;
+      case 'lanceOut': {
+        const k = Math.min(1, (G.t - e.lanceT) / D.out); e.lanceK = k;
+        if (!e.lanceHit && k > 0.25) { const len = e.r * 0.4 + D.len * k, rr = D.width / 2 + C.player.hitR;
+          for (let i = 0; i < 8; i++) { const a = k2Arm(e, i), x1 = e.x + Math.cos(a) * e.r * 0.4, y1 = e.y + Math.sin(a) * e.r * 0.4;
+            if (segD2(x1, y1, e.x + Math.cos(a) * len, e.y + Math.sin(a) * len, p.x, p.y) < rr * rr && hurt(D.dmg, 'touch', x1, y1)) { e.lanceHit = true; break; } } }
+        if (e.at <= 0) { e.as = 'lanceBack'; e.at = D.back; G.sfx('k2LanceBack', e.x, e.y); }
+        break; }
+      case 'lanceBack': e.lanceK = Math.max(0, e.at / D.back); if (e.at <= 0) { e.lanceK = 0; e.lanceN = (e.lanceN || 0) + 1; if (e.phase === 2 && e.lanceN === 1) k2Lance(e, d, fast, true); else k2ArmRest(e, d, fast); } break;
+      // 대공 미사일: 다리를 치켜들어 끝이 부풀어 빛남 → 다리 끝마다 한 발 (근접신관 → 테슬라 코일)
+      case 'mslWind': if (e.at <= 0) { e.as = 'mslFire'; e.at = 0.9; const M = d.msl; e.tipFire = [];
+          for (let i = 0; i < 8; i++) G.after(i * 0.07, () => { if (e.dead) return; const a = k2Arm(e, i), tx = e.x + Math.cos(a) * e.r * 0.95, ty = e.y + Math.sin(a) * e.r * 0.95;
+            emissile(tx, ty, a, { kind: 'prox', speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, prox: M.prox, boss: true }); e.tipFire[i] = G.t; });
+          G.sfx('k2Volley', e.x, e.y); }
+        break;
+      case 'mslFire': if (e.at <= 0) k2ArmRest(e, d, fast); break;
+    }
+  }
+  function k2Bar(e, d, dt, ang, fast) {
+    if (e.bOn) { e.bk -= dt; k2Barrage(e, d, dt, ang); if (e.bk <= 0) { e.bOn = false; e.bc = d.barCd * fast * U.rand(0.85, 1.15); } }
+    else { e.bc -= dt; if (e.bc <= 0 && G.state === 'playing') { e.bOn = true; e.pat = ((e.pat ?? -1) + 1) % 4; e.bk = d.barrage.dur; e.bt = 0.3; e.bn = 0; e.bang = ang; } }
   }
   function k2Shot(e, a, spd, r) { const R = e.r * 0.5; ebullet(e.x + Math.cos(a) * R, e.y + Math.sin(a) * R, a, spd, C.enemy.kraken2.barrage.dmg, r || 5, 900); }
   function k2Barrage(e, d, dt, ang) {
     const B = d.barrage, f = e.phase === 2 ? 1.2 : 1;
     e.bt -= dt * f; if (e.bt > 0) return;
-    const t = B.dur - e.kt;
+    const t = B.dur - e.bk;
     if (e.pat === 0) {          // ① 나선 꽃잎: 네 갈래 나선이 돌다가 중간에 반대로 감김
       e.bt = 0.11; e.bang += (t < B.dur / 2 ? 1 : -1) * 0.2;
       for (let i = 0; i < 4; i++) k2Shot(e, e.bang + i * TAU / 4, 165);
@@ -1559,16 +1586,17 @@ window.CFG = {
     if ((e.phase || 1) < ph) { e.phase = ph; e.rageT = G.t; G.sfx('k2Roar', e.x, e.y); G.shake = Math.max(G.shake, 14); G.say('대왕 광선 문어가 분노한다', 2.5); }
     const fast = ph === 2 ? 0.75 : 1;
     // 움직임: 거리를 두고 천천히 맴돌며 갓을 오므렸다 펴서 밀고 나감 (조준·창·광선 중에는 거의 멈춤)
-    const still = e.ks === 'fire' || e.ks === 'condense' || e.ks === 'lanceOut' || e.ks === 'lanceWind' || e.ks === 'enter' || e.ks === 'lanceBack';
+    const still = e.ks === 'fire' || e.ks === 'condense' || e.ks === 'enter' || e.as === 'lanceOut' || e.as === 'lanceWind' || e.as === 'lanceBack';
     const dm = Math.exp(-dt * (still ? 5 : 1.3)); e.vx *= dm; e.vy *= dm;
     if (!still) { e.jt -= dt; if (e.jt <= 0) { e.jt = U.rand(1.7, 2.3); if (e.side == null || Math.random() < 0.3) e.side = Math.random() < 0.5 ? 1 : -1;
       const want = dist > d.orbit + 140 ? ang + e.side * 0.3 : dist < d.orbit - 140 ? ang + Math.PI + e.side * 0.4 : ang + e.side * Math.PI / 2;
       const v = dist > 1200 ? 220 : 120; e.vx += Math.cos(want) * v; e.vy += Math.sin(want) * v; e.pulseT = G.t; } }
     e.x += e.vx * dt; e.y += e.vy * dt;
+    // ① 몸통: 광선
     switch (e.ks) {
-      case 'enter': e.face = U.turnToward(e.face, ang, 1.2 * dt); if (e.kt <= 0) k2Next(e, d); break;
-      case 'drift': e.face = U.turnToward(e.face, ang, 1.0 * dt); if (e.kt <= 0 && G.state === 'playing') k2Start(e, d, dist); break;
-      // ① 광선
+      case 'enter': e.face = U.turnToward(e.face, ang, 1.2 * dt); if (e.kt <= 0) { e.ks = 'drift'; e.kt = 0.9; e.as = 'idle'; e.at = 0.3; e.bOn = false; e.bc = 1.4; } break;   // 등장 직후 세 갈래가 거의 함께 시작
+      case 'drift': e.face = U.turnToward(e.face, ang, 1.0 * dt);
+        if (e.kt <= 0 && G.state === 'playing' && dist < L.len * 0.8) { e.ks = 'gather'; e.kt = L.gather * fast; e.gatherT = G.t; G.sfx('krakenGather', e.x, e.y); } break;
       case 'gather': e.face = U.turnToward(e.face, ang, 0.8 * dt); if (e.kt <= 0) { e.ks = 'condense'; e.kt = L.condense * fast; G.sfx('krakenCondense', e.x, e.y); } break;
       case 'condense':
         if (e.kt > L.lockT) e.face = U.turnToward(e.face, ang, 2.4 * dt); else if (!e.locked) { e.locked = true; G.sfx('krakenLock', e.x, e.y); }
@@ -1581,27 +1609,10 @@ window.CFG = {
         if (e.tk <= 0) { e.tk = L.tick; const rr = L.width / 2 + C.player.hitR; if (segD2(m.x, m.y, x2, y2, p.x, p.y) < rr * rr) { beamBurn(p, e.face, 'kr'); hurt(L.dmg, 'bullet', m.x, m.y); } }
         if (e.kt <= 0) { e.ks = 'vent'; e.kt = L.vent; e.beam = null; e.ventT = G.t; G.sfx('krakenVent', e.x, e.y); }
         break; }
-      case 'vent': if (e.kt <= 0) k2Next(e, d); break;
-      // ② 촉수 창: 다리를 감아 들이며 뻗을 방향에 경고선 → 여덟 다리가 순식간에 일직선으로 → 잠깐 버팀 → 거둠
-      case 'lanceWind': if (e.kt <= 0) { e.ks = 'lanceOut'; e.kt = d.lance.out + d.lance.hold; e.lanceT = G.t; e.lanceHit = false; G.sfx('k2Lance', e.x, e.y); G.shake = Math.max(G.shake, 8); G.rumble(0.7, 0.4, 200); } break;
-      case 'lanceOut': {
-        const D = d.lance, k = Math.min(1, (G.t - e.lanceT) / D.out); e.lanceK = k;
-        if (!e.lanceHit && k > 0.25) { const len = e.r * 0.4 + D.len * k, rr = D.width / 2 + C.player.hitR;
-          for (let i = 0; i < 8; i++) { const a = k2Arm(e, i), x1 = e.x + Math.cos(a) * e.r * 0.4, y1 = e.y + Math.sin(a) * e.r * 0.4;
-            if (segD2(x1, y1, e.x + Math.cos(a) * len, e.y + Math.sin(a) * len, p.x, p.y) < rr * rr && hurt(D.dmg, 'touch', x1, y1)) { e.lanceHit = true; break; } } }
-        if (e.kt <= 0) { e.ks = 'lanceBack'; e.kt = D.back; G.sfx('k2LanceBack', e.x, e.y); }
-        break; }
-      case 'lanceBack': e.lanceK = Math.max(0, e.kt / d.lance.back); if (e.kt <= 0) { e.lanceK = 0; e.lanceN = (e.lanceN || 0) + 1; if (ph === 2 && e.lanceN === 1) k2Lance(e, d, fast, true); else k2Next(e, d); } break;
-      // ③ 대공 미사일: 다리를 치켜들어 끝이 부풀어 빛남 → 다리 끝마다 한 발 (근접신관)
-      case 'mslWind': if (e.kt <= 0) { e.ks = 'mslFire'; e.kt = 0.9; const M = d.msl; e.tipFire = [];
-          for (let i = 0; i < 8; i++) G.after(i * 0.07, () => { if (e.dead) return; const a = k2Arm(e, i), tx = e.x + Math.cos(a) * e.r * 0.95, ty = e.y + Math.sin(a) * e.r * 0.95;
-            emissile(tx, ty, a, { kind: 'prox', speed: M.speed, turn: M.turn, life: M.life, dmg: M.dmg, prox: M.prox, boss: true }); e.tipFire[i] = G.t; });
-          G.sfx('k2Volley', e.x, e.y); }
-        break;
-      case 'mslFire': if (e.kt <= 0) k2Next(e, d); break;
-      // ④ 탄막 4무늬
-      case 'barrage': k2Barrage(e, d, dt, ang); if (e.kt <= 0) k2Next(e, d); break;
+      case 'vent': if (e.kt <= 0) { e.ks = 'drift'; e.kt = d.laserCd * fast * U.rand(0.85, 1.15); } break;
     }
+    // ② 다리(창·미사일)와 ③ 탄막은 광선과 상관없이 따로
+    if (e.ks !== 'enter') { k2Arms(e, d, dt, dist, fast); k2Bar(e, d, dt, ang, fast); }
     e.a = e.face;
   }
   function krakenAI(e, d, dt, dist, ang) {
@@ -2185,9 +2196,26 @@ window.CFG = {
       m.homing = false; m.life = C.emissile.fallTime;
       m.a += (Math.random() < 0.5 ? -1 : 1) * U.rand(0.6, 1.0);
     };
+    // 대왕 문어 미사일 폭발: '팡' + 그 자리에 테슬라 코일
+    const k2Pop = (m, dist) => {
+      m.dead = true; const M2 = C.enemy.kraken2.msl;
+      boom(m.x, m.y, 48, '#ff5ad8'); G.fx[G.fx.length - 1].deb = 'k2pop'; G.sfx('k2MslPop', m.x, m.y); G.shake = Math.max(G.shake, 4);
+      if (dist < M2.blast) { if (rolling) perfect(m.src); else hurt(m.dmg, 'missile', m.x, m.y); }
+      G.k2coils.push({ x: m.x, y: m.y, t: 0, zt: 0.22, sd: Math.random() }); G.sfx('k2Tesla', m.x, m.y);
+    };
+    // 테슬라 코일: 터진 자리에 1.6초 동안 떠서 지직거리고, 반경 안의 기체로 번개가 튐
+    { const TC = C.enemy.kraken2.tesla;
+      for (const c of G.k2coils) {
+        c.t += dt; if (c.t >= TC.dur) { c.dead = true; continue; }
+        c.zt -= dt; const d = Math.hypot(p.x - c.x, p.y - c.y);
+        c.near = d < TC.r && p.crash == null;
+        if (c.near && c.zt <= 0) { c.zt = TC.tick; c.zapT = G.t; G.sfx('k2Zap', c.x, c.y); if (hurt(TC.dmg, 'bullet', c.x, c.y)) G.shake = Math.max(G.shake, 3); }
+      }
+      if (G.k2coils.length) G.k2coils = G.k2coils.filter((c) => !c.dead); }
     for (const m of G.emissiles) {
       if (m.kind === 'viper' && m.homing) { updateViper(m, dt); continue; }
       m.life -= dt;
+      if (m.prox && m.life <= 0) { k2Pop(m, Math.hypot(p.x - m.x, p.y - m.y)); continue; }
       if (m.life <= 0) {
         if (m.homing) loseLock(m);
         else { m.dead = true; boom(m.x, m.y, 20, '#aaa'); G.sfx('pop', m.x, m.y); continue; }
@@ -2198,7 +2226,7 @@ window.CFG = {
         if (f.dead) { m.decoy = null; loseLock(m); continue; }
         m.a = U.turnToward(m.a, Math.atan2(f.y - m.y, f.x - m.x), m.turn * 1.6 * dt);
         m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
-        if (U.dist(m.x, m.y, f.x, f.y) < 16) { m.dead = true; boom(m.x, m.y, 26, '#ffd27a'); G.sfx('shootDown', m.x, m.y); }
+        if (U.dist(m.x, m.y, f.x, f.y) < 16) { if (m.prox) { k2Pop(m, Math.hypot(p.x - m.x, p.y - m.y)); continue; } m.dead = true; boom(m.x, m.y, 26, '#ffd27a'); G.sfx('shootDown', m.x, m.y); }
         continue;
       }
       const dx = p.x - m.x, dy = p.y - m.y, dist = Math.hypot(dx, dy);
@@ -2207,12 +2235,8 @@ window.CFG = {
       }
       m.va = m.a;
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
-      if (m.prox && m.homing && dist < m.prox) {
-        m.dead = true; const M2 = C.enemy.kraken2.msl;
-        boom(m.x, m.y, 48, '#ff5ad8'); G.fx[G.fx.length - 1].deb = 'k2pop'; G.sfx('k2MslPop', m.x, m.y); G.shake = Math.max(G.shake, 4);
-        if (rolling) perfect(m.src); else if (dist < M2.blast) hurt(m.dmg, 'missile', m.x, m.y);
-        for (let i = 0; i < M2.sparks && G.ebullets.length < 900; i++) { const a = (i / M2.sparks) * TAU + U.rand(-0.25, 0.25), v = M2.sparkSpeed * U.rand(0.75, 1.15);
-          G.ebullets.push({ x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3, life: M2.sparkRange / v, dmg: M2.sparkDmg, dead: false, src: m.src, spark: true }); }
+      if (m.prox) {   // 근접신관: 반경 안에 들어오거나, 가까이(반경 1.8배) 스쳐 멀어지기 시작하면 바로 터짐 (롤로 빗겨 나가지 않음)
+        if (dist < m.prox || (dist < m.prox * 1.8 && m.lastD != null && dist > m.lastD + 0.3)) k2Pop(m, dist); else m.lastD = dist;
         continue;
       }
       if (m.homing && !m.grazed && dist < 60) { m.grazed = true; G.grazeGain(C.emp.grazeMissile, m.x, m.y); }
@@ -2421,7 +2445,7 @@ window.CFG = {
   };
 
   G.testClear = function () {
-    G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = [];
+    G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = []; G.k2coils = [];
     G.missiles = []; G.bombs = []; G.pbullets = []; G.gems = []; G.timers = [];
   };
 
@@ -2681,6 +2705,14 @@ window.CFG = {
     k2MslPop: { gap: 0.06, play() {   // 근접 폭발: '팡' + 전기 '파지직'
       blast(0.45); for (let i = 0; i < 5; i++) nz({ type: 'highpass', f0: 3000 + Math.random() * 2500, f1: 1500, dur: 0.03, vol: 0.14, att: 0.001, delay: 0.03 + i * 0.04 });
       os({ type: 'square', f0: 1400, f1: 300, dur: 0.15, vol: 0.05, att: 0.002 });
+    } },
+    k2Tesla: { gap: 0.12, play() {   // 코일 생성: 전기 웅웅거림 + 지직지직 (1.5초)
+      os({ type: 'sawtooth', f0: 110, f1: 104, dur: 1.5, vol: 0.075, att: 0.05 }); os({ type: 'square', f0: 220, f1: 200, dur: 1.4, vol: 0.03, att: 0.05 });
+      for (let i = 0; i < 9; i++) nz({ type: 'highpass', f0: 2600 + Math.random() * 3000, f1: 1800, dur: 0.025 + Math.random() * 0.03, vol: 0.16, att: 0.001, delay: 0.05 + i * 0.16 + Math.random() * 0.06 });
+    } },
+    k2Zap: { gap: 0.07, play() {   // 기체로 튀는 번개: '파직'
+      nz({ type: 'highpass', f0: 5000, f1: 1600, dur: 0.08, vol: 0.5, att: 0.001 }); os({ type: 'square', f0: 2400, f1: 500, dur: 0.06, vol: 0.13, att: 0.001 });
+      nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.05, vol: 0.32, att: 0.001, delay: 0.04 });
     } },
     k2Pulse: { gap: 0.3, play() {   // 탄막 맥동: 갓이 오므라들며 '훙'
       os({ type: 'sine', f0: 90, f1: 50, dur: 0.35, vol: 0.32, att: 0.01 }); nz({ type: 'lowpass', f0: 600, f1: 120, dur: 0.3, vol: 0.18, att: 0.01, buf: 'brown' });
@@ -7246,7 +7278,7 @@ window.PXSTYLE = {
   }
   const k2Wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function kraken2Draw(e, x, y) {
-    const D = C.enemy.kraken2, ks = e.ks || 'drift', sd = e.sd || 0, ds = dmgStage(e), A = e.face ?? e.a, ca = Math.cos(A), sa = Math.sin(A);
+    const D = C.enemy.kraken2, ks = e.ks || 'drift', as = e.as || 'idle', bOn = !!e.bOn, sd = e.sd || 0, ds = dmgStage(e), A = e.face ?? e.a, ca = Math.cos(A), sa = Math.sin(A);
     const dt = Math.min(0.1, Math.max(0, now - (e._rt ?? now))); e._rt = now;
     const P = (u, v) => [x + u * ca - v * sa, y + u * sa + v * ca];
     const L = D.laser, gk = ks === 'gather' ? krCl(1 - e.kt / L.gather) : 0, ck = ks === 'condense' ? krCl(1 - e.kt / L.condense) : 0;
@@ -7269,27 +7301,29 @@ window.PXSTYLE = {
     }
     main.globalAlpha = enterK;
     // ---- 2) 문어 다리 여덟 개
-    const LS = D.lance, lpx = (e.r * 0.4 + LS.len * (e.lanceK || 0)) / S, lanceOn = ks === 'lanceOut' || ks === 'lanceBack';
+    const LS = D.lance, lpx = (e.r * 0.4 + LS.len * (e.lanceK || 0)) / S, lanceOn = as === 'lanceOut' || as === 'lanceBack';
+    const lanceArm = lanceOn || as === 'lanceWind'; if (e._k2b == null) e._k2b = 0;   // 창일 때 다리 묶음은 몸 방향과 따로 기체를 겨눔 (부드럽게 돌아감)
+    e._k2b += ((lanceArm ? k2Wrap((e.lanceA ?? A) - A) : 0) - e._k2b) * Math.min(1, dt * 12); const AB = A + e._k2b;
     if (!e._k2a) e._k2a = Array.from({ length: 8 }, () => ({ L: 50, bend: 0, curl: 0, amp: 0.2 }));
     const arms = [], tips = [];
     for (let i = 0; i < 8; i++) {
-      const bi = A + (i + 0.5) * TAU / 8, front = Math.cos(bi - A), sg = Math.sin(bi - A) >= 0 ? 1 : -1, q = e._k2a[i];
+      const bi = AB + (i + 0.5) * TAU / 8, front = Math.cos(bi - A), sg = Math.sin(bi - A) >= 0 ? 1 : -1, q = e._k2a[i];
       let T = { L: 52, bend: Math.max(-0.8, Math.min(0.8, k2Wrap(back - bi) * 0.3)), curl: (i & 1 ? 0.4 : -0.4), amp: 0.22 };
-      if (ks === 'gather') T = { L: 60, bend: 0, curl: sg * 0.6 * gk, amp: 0.12 };
+      if (as === 'lanceWind') T = { L: 32, bend: 0, curl: (i & 1 ? 3.2 : -3.2), amp: 0.04 };
+      else if (as === 'mslWind' || as === 'mslFire') T = { L: 60, bend: 0, curl: sg * -0.5, amp: 0.08 };
+      else if (ks === 'gather') T = { L: 60, bend: 0, curl: sg * 0.6 * gk, amp: 0.12 };
       else if (ks === 'condense') T = front > 0.2 ? { L: 48, bend: -sg * 1.1, curl: -sg * 0.6, amp: 0.05 } : { L: 54, bend: sg * 0.4, curl: 0, amp: 0.1 };
       else if (ks === 'fire') T = { L: 58, bend: sg * 0.55 * (front > 0 ? 1 : 0.3), curl: sg * 0.3, amp: 0.06 };
       else if (ks === 'vent') T = { L: 48, bend: q.bend * 0.5, curl: 0, amp: 0.4 };
-      else if (ks === 'lanceWind') T = { L: 32, bend: 0, curl: (i & 1 ? 3.2 : -3.2), amp: 0.04 };
-      else if (ks === 'mslWind' || ks === 'mslFire') T = { L: 60, bend: 0, curl: sg * -0.5, amp: 0.08 };
-      else if (ks === 'barrage') T = { L: 54, bend: 0.55 * Math.sin(now * 2.6 + i * 0.8), curl: 0.3 * Math.sin(now * 3 + i), amp: 0.18 };
-      const kk = Math.min(1, dt * (ks === 'lanceWind' ? 10 : 5));
+      else if (bOn) T = { L: 54, bend: 0.55 * Math.sin(now * 2.6 + i * 0.8), curl: 0.3 * Math.sin(now * 3 + i), amp: 0.18 };
+      const kk = Math.min(1, dt * (as === 'lanceWind' ? 10 : 5));
       for (const f of ['L', 'bend', 'curl', 'amp']) q[f] += (T[f] - q[f]) * kk;
       const pts = [], rb = RB * 0.5, bx = x + Math.cos(bi) * rb, by = y + Math.sin(bi) * rb;
       if (lanceOn) {   // 창: 일직선으로 쭉 (끝은 뼈 가시)
-        const Lp = Math.max(20, lpx - rb), n = Math.max(6, Math.round(Lp / 1.8)), tr = ks === 'lanceOut' ? Math.sin(now * 60 + i) * 0.3 : 0;
+        const Lp = Math.max(20, lpx - rb), n = Math.max(6, Math.round(Lp / 1.8)), tr = as === 'lanceOut' ? Math.sin(now * 60 + i) * 0.3 : 0;
         for (let j = 0; j <= n; j++) { const u = j / n; pts.push([bx + Math.cos(bi) * Lp * u - Math.sin(bi) * tr * u, by + Math.sin(bi) * Lp * u + Math.cos(bi) * tr * u, 6 - 3.6 * u]); }
       } else {
-        const n = Math.max(6, Math.round(q.L / 1.1)), tw = ks === 'lanceWind' ? Math.sin(now * 50 + i * 2) * 0.12 : 0;
+        const n = Math.max(6, Math.round(q.L / 1.1)), tw = as === 'lanceWind' ? Math.sin(now * 50 + i * 2) * 0.12 : 0;
         let px = bx, py = by;
         for (let j = 0; j <= n; j++) { const u = j / n, aa = bi + q.bend * u + q.curl * u * u * u + q.amp * Math.sin(now * 2.4 - u * 4.2 + i * 1.9 + sd * 5) * (0.25 + u) + tw;
           pts.push([px, py, 6.2 - 4.8 * Math.pow(u, 0.8)]); px += Math.cos(aa) * 1.1; py += Math.sin(aa) * 1.1; }
@@ -7302,13 +7336,13 @@ window.PXSTYLE = {
       if (lanceOn) { const [tx, ty] = pts[pts.length - 1], [qx, qy] = pts[pts.length - 4]; const a = Math.atan2(ty - qy, tx - qx); line(Math.round(tx), Math.round(ty), Math.round(tx + Math.cos(a) * 6), Math.round(ty + Math.sin(a) * 6), '#e8dcc0', 2); rect(Math.round(tx + Math.cos(a) * 6), Math.round(ty + Math.sin(a) * 6), 1, 1, '#ffffff'); }
     }
     // 미사일 준비: 다리 끝이 부풀어 빛나는 주머니
-    if (ks === 'mslWind' || ks === 'mslFire') {
-      const k = ks === 'mslWind' ? krCl(1 - e.kt / D.msl.windup) : 1;
+    if (as === 'mslWind' || as === 'mslFire') {
+      const k = as === 'mslWind' ? krCl(1 - e.at / (e.atT || D.msl.windup)) : 1;
       tips.forEach(([tx, ty], i) => { const fired = e.tipFire && e.tipFire[i] && G.t - e.tipFire[i] < 1.5; if (fired) return; const r = 1.5 + 2.6 * k + 0.5 * Math.sin(now * 20 + i);
         disc(Math.round(tx), Math.round(ty), Math.round(r + 1), '#360816'); disc(Math.round(tx), Math.round(ty), Math.round(r), k > 0.7 && Math.floor(now * 14) & 1 ? '#ffd6f4' : '#e040b0'); });
     }
     // ---- 3) 갓 속 장기: 네 개의 말굽 생식선 + 에너지 핵 (반투명한 갓 너머로 비침)
-    const hot = ks === 'gather' ? 0.3 + 0.7 * gk : ks === 'condense' ? 1 : ks === 'fire' ? 0.8 : ks === 'barrage' ? 0.5 + 0.5 * Math.max(0, 1 - pb / 0.4) : ks === 'mslWind' ? 0.6 : 0.25;
+    const hot = ks === 'gather' ? 0.3 + 0.7 * gk : ks === 'condense' ? 1 : ks === 'fire' ? 0.8 : Math.max(bOn ? 0.5 + 0.5 * Math.max(0, 1 - pb / 0.4) : 0, as === 'mslWind' ? 0.6 : 0, 0.25);
     const rage = e.phase === 2 ? 0.5 + 0.5 * Math.sin(now * 5) : 0;
     for (let k = 0; k < 4; k++) { const a = A + Math.PI / 4 + k * Math.PI / 2, cxo = x + Math.cos(a) * RB * 0.42, cyo = y + Math.sin(a) * RB * 0.42;
       for (let j = 0; j < 14; j++) { const t = -2.2 + j * (4.4 / 13), r2 = RB * 0.17; disc(Math.round(cxo + Math.cos(a + Math.PI + t) * r2), Math.round(cyo + Math.sin(a + Math.PI + t) * r2), 1, hot > 0.6 ? '#ff7ae0' : '#c0309a'); } }
@@ -7322,7 +7356,7 @@ window.PXSTYLE = {
     for (let k = 0; k < 16; k++) { const a = A + (k + 0.5) * TAU / 16, b2 = 0.5 + 0.5 * Math.sin(now * (4 + 6 * hot) - k * 0.8), rr = RB * (1 + 0.05 * Math.cos((a - A) * 16)) - 1;
       rect(Math.round(x + Math.cos(a) * rr - 0.5), Math.round(y + Math.sin(a) * rr - 0.5), 1, 1, b2 > 0.6 ? '#ffe0f6' : '#c050a8'); }
     // ---- 5) 아가리 (갓 앞쪽 가장자리): 모으기·응축·발사 때 밀려나와 부리가 벌어짐
-    const mxT = ks === 'fire' ? 1 : ks === 'condense' ? 0.4 + 0.5 * ck : ks === 'vent' ? 0.3 : ks === 'gather' ? 0.15 : ks === 'barrage' ? 0.3 : 0;
+    const mxT = ks === 'fire' ? 1 : ks === 'condense' ? 0.4 + 0.5 * ck : ks === 'vent' ? 0.3 : ks === 'gather' ? 0.15 : bOn ? 0.3 : 0;
     e._mx = (e._mx ?? 0) + (mxT - (e._mx ?? 0)) * Math.min(1, dt * (mxT > (e._mx ?? 0) ? 9 : 3));
     const op = e._mx, u1 = RB + 1 + 7 * op;
     { const n = 8, pts = []; for (let j = 0; j <= n; j++) { const s2 = j / n, q = P(RB * 0.65 + (u1 - RB * 0.65) * s2, 0); pts.push([q[0], q[1], 5 + 2 * s2 * s2]); } chain(main, pts, KRK, 'kr', 2); }
@@ -7359,20 +7393,62 @@ window.PXSTYLE = {
     // ---- 7) 빛: 장기·발광점·눈
     glow(x + 0.5, y + 0.5, RB * 0.6 + 6 * hot, KR_COL, (0.15 + 0.4 * hot) * enterK);
     if (rage > 0) glow(x + 0.5, y + 0.5, RB * 0.9, '#ff2040', 0.15 * rage);
-    if (ks === 'barrage' && pb < 0.35) glowRing(x + 0.5, y + 0.5, RB * (1 + 2.5 * pb / 0.35), 1, KR_HI, 0.6 * (1 - pb / 0.35));
+    if (bOn && pb < 0.35) glowRing(x + 0.5, y + 0.5, RB * (1 + 2.5 * pb / 0.35), 1, KR_HI, 0.6 * (1 - pb / 0.35));
     // 창 경고: 다리를 감는 동안 뻗을 방향 여덟 줄 (점점 진해지고 빨리 깜빡임)
-    if (ks === 'lanceWind') {
-      const k = krCl(1 - e.kt / (LS.windup * (e.phase === 2 ? 0.75 : 1))), blk = Math.floor(now * (6 + 18 * k)) & 1, Lw = (e.r * 0.4 + LS.len) / S;
-      for (let i = 0; i < 8; i++) { const bi = A + (i + 0.5) * TAU / 8, x1 = x + Math.cos(bi) * RB * 0.9, y1 = y + Math.sin(bi) * RB * 0.9, x2 = x + Math.cos(bi) * Lw, y2 = y + Math.sin(bi) * Lw;
+    if (as === 'lanceWind') {
+      const k = krCl(1 - e.at / (e.atT || LS.windup)), blk = Math.floor(now * (6 + 18 * k)) & 1, Lw = (e.r * 0.4 + LS.len) / S;
+      for (let i = 0; i < 8; i++) { const bi = (e.lanceA ?? A) + (i + 0.5) * TAU / 8, x1 = x + Math.cos(bi) * RB * 0.9, y1 = y + Math.sin(bi) * RB * 0.9, x2 = x + Math.cos(bi) * Lw, y2 = y + Math.sin(bi) * Lw;
         glowLine(x1, y1, x2, y2, 0.5 + 1.2 * k, blk ? '#ffffff' : '#ff3a5a', 0.15 + 0.45 * k);
         main.globalAlpha = 0.35 + 0.5 * k; for (let d2 = 0; d2 < 1; d2 += 0.035) if ((Math.floor(d2 * 60 - now * 30) & 3) === 0) rect(Math.round(x1 + (x2 - x1) * d2), Math.round(y1 + (y2 - y1) * d2), 1, 1, '#ff5a6a');
         main.globalAlpha = 1; glow(x2, y2, 3 + 3 * k, '#ff3a5a', 0.3 + 0.4 * k); }
     }
-    if (lanceOn && ks === 'lanceOut' && G.t - (e.lanceT || 0) < 0.25) for (const [tx, ty] of tips) glow(tx, ty, 8, '#ffffff', 0.7);
-    if (ks === 'mslWind' || ks === 'mslFire') tips.forEach(([tx, ty], i) => { const f2 = e.tipFire && e.tipFire[i] ? G.t - e.tipFire[i] : 9; if (f2 < 0.25) glow(tx, ty, 10 * (1 - f2 / 0.25), '#ffffff', 0.9); else if (ks === 'mslWind') glow(tx, ty, 5, KR_COL, 0.5); });
+    if (lanceOn && as === 'lanceOut' && G.t - (e.lanceT || 0) < 0.25) for (const [tx, ty] of tips) glow(tx, ty, 8, '#ffffff', 0.7);
+    if (as === 'mslWind' || as === 'mslFire') tips.forEach(([tx, ty], i) => { const f2 = e.tipFire && e.tipFire[i] ? G.t - e.tipFire[i] : 9; if (f2 < 0.25) glow(tx, ty, 10 * (1 - f2 / 0.25), '#ffffff', 0.9); else if (as === 'mslWind') glow(tx, ty, 5, KR_COL, 0.5); });
     if (enterK < 1) { glowRing(x + 0.5, y + 0.5, RB * (0.6 + 1.6 * enterK), 1.2, KR_COL, 0.7 * (1 - enterK)); }
   }
   // 근접신관 대공 미사일 (자홍): 끝이 빛나고 기체에 가까워지면 신관이 깜빡임
+  // 테슬라 코일 (대왕 문어 미사일이 터진 자리): 도는 전기 고리 + 하얀 핵 + 사방으로 뻗는 번개, 반경 안이면 기체로 굵은 번개가 튐
+  function zig(x1, y1, x2, y2, jit, col, w, gcol, ga) {
+    const L = Math.hypot(x2 - x1, y2 - y1), n = Math.max(2, Math.round(L / 5)), nx = -(y2 - y1) / (L || 1), ny = (x2 - x1) / (L || 1);
+    let px = x1, py = y1;
+    for (let i = 1; i <= n; i++) { const u = i / n, o = i === n ? 0 : (Math.random() * 2 - 1) * jit * (0.4 + 0.6 * Math.sin(u * Math.PI)), qx = x1 + (x2 - x1) * u + nx * o, qy = y1 + (y2 - y1) * u + ny * o;
+      line(Math.round(px), Math.round(py), Math.round(qx), Math.round(qy), col, w); if (ga > 0) glowLine(px, py, qx, qy, w + 1.5, gcol, ga); px = qx; py = qy; }
+  }
+  function k2CoilsDraw() {
+    if (!G.k2coils || !G.k2coils.length) return;
+    const TC = C.enemy.kraken2.tesla, run = G.state === 'playing', p = G.player, R = TC.r / S;
+    for (const c of G.k2coils) {
+      if (!vis(c.x, c.y, TC.r + 40)) continue;
+      const x = fX(c.x), y = fY(c.y), k = c.t / TC.dur, fade = k > 0.82 ? (1 - k) / 0.18 : 1, grow = Math.min(1, c.t / 0.12), fl = 0.75 + 0.25 * Math.random();
+      // 범위: 흐르는 점선 고리
+      ctx.globalAlpha = 0.65 * fade; for (let a = 0; a < TAU; a += 0.06) if ((Math.floor(a * 12 + now * 10) & 3) !== 0) rect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R), 1, 1, '#c79bff'); ctx.globalAlpha = 1;
+      glowRing(x, y, R, 0.8, '#9a5aff', 0.22 * fade);
+      // 사방으로 뻗는 번개 (매 프레임 새로 그려 지직거림)
+      ctx.globalAlpha = fade;
+      const nArc = 3 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < nArc; i++) { const a = Math.random() * TAU, l = R * grow * (0.35 + 0.6 * Math.random()); zig(x, y - 7, x + Math.cos(a) * l, y + Math.sin(a) * l, 2.4, Math.random() < 0.3 ? '#ffffff' : '#d8b8ff', 1, '#a46aff', 0.5 * fade); }
+      // 기체로 튀는 굵은 번개
+      if (c.near && run) { const tx = fX(p.x), ty = fY(p.y), hot = G.t - (c.zapT ?? -9) < 0.09;
+        zig(x, y - 7, tx, ty, 4.5, '#ffffff', hot ? 2 : 1, '#c080ff', hot ? 0.95 : 0.5); if (hot) { glow(tx, ty, 10, '#e0c8ff', 0.85); zig(x, y - 7, tx, ty, 6, '#d8b8ff', 1, '#a46aff', 0.4); } }
+      ctx.globalAlpha = 1;
+      // 코일: 기울어진 두 겹 전기 고리가 서로 반대로 돌고, 가운데 하얀 핵
+      // 코일 몸통: 위아래로 쌓인 전기 고리(나선)가 번갈아 돌고, 위에 빛나는 구슬
+      const pump = 1 + 0.12 * Math.sin(now * 26 + c.sd * 9);
+      ctx.globalAlpha = 0.5 * fade; disc(Math.round(x), Math.round(y + 5), Math.round(6 * grow), '#1a0830'); ctx.globalAlpha = 1;
+      for (let j = 0; j < 4; j++) { const sp = (j & 1 ? -1 : 1) * now * (10 - j * 1.5) + c.sd * 6 + j, rj = (8.5 - j * 1.6) * pump * grow, yy = y + 6 - j * 3;
+        ctx.globalAlpha = fade;
+        for (let a = 0; a < TAU; a += TAU / 22) { const aa = a + sp, front = Math.sin(aa) > 0; if ((Math.floor(aa * 4) & 1) === 0 || front) rect(Math.round(x + Math.cos(aa) * rj), Math.round(yy + Math.sin(aa) * rj * 0.4), 1, 1, front ? (j & 1 ? '#ffffff' : '#e2ccff') : '#7a4ad0'); }
+        glowRing(x, yy, rj, 0.6, '#b07aff', 0.25 * fade); }
+      ctx.globalAlpha = fade; disc(Math.round(x), Math.round(y - 7), Math.round(3.5 * grow), '#c49aff'); disc(Math.round(x), Math.round(y - 7), Math.round(2.2 * grow), '#ffffff'); ctx.globalAlpha = 1;
+      glow(x, y - 2, (14 + 6 * fl) * grow, '#a060ff', 0.75 * fade); glow(x, y - 7, 6 * fl, '#ffffff', 0.95 * fade);
+      if (run && PT.length < 1300 && Math.random() < 0.5) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'spark', x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.25), drag: 3, dl: 0, col: '#d8b8ff' }); }
+    }
+    // 가까운 코일끼리 번개로 이어짐 (보기만)
+    ctx.globalAlpha = 0.85;
+    for (let i = 0; i < G.k2coils.length; i++) for (let j = i + 1; j < G.k2coils.length; j++) { const a = G.k2coils[i], b2 = G.k2coils[j];
+      if (Math.hypot(a.x - b2.x, a.y - b2.y) < TC.chain && Math.random() < 0.55) zig(fX(a.x), fY(a.y), fX(b2.x), fY(b2.y), 5, '#e8d8ff', 1, '#9a5aff', 0.45); }
+    ctx.globalAlpha = 1;
+  }
   function k2MslDraw(m, cv, x, y) {
     shadow(cv, x, y, 0.7); blit(cv, x, y); ctx.globalAlpha = 0.55; blit(tint(cv, '#ff3ad8'), x, y); ctx.globalAlpha = 1;
     const ma = m.va ?? m.a, ca = Math.cos(ma), sa = Math.sin(ma), d = 6, tx = x + 0.5 - ca * d, ty = y + 0.5 - sa * d, p = G.player, dist = Math.hypot(p.x - m.x, p.y - m.y);
@@ -8398,6 +8474,7 @@ window.PXSTYLE = {
       if (blink) glow(x + 0.5, y + 0.5, 6, vp ? '#e8ff3a' : '#ff2a4a', 0.6);
     }
     const fr = Math.floor(now * 8) & 1;
+    k2CoilsDraw();
     for (const b of G.ebullets) {
       if (!vis(b.x, b.y, 20)) continue;
       const fade = b.life < 0.7 ? (Math.floor(b.life * 16) & 1 ? 0.15 : 1) : 1;   // 사라지기 0.7초 전부터 깜빡임 (곧 사라질 탄을 알아볼 수 있게)
