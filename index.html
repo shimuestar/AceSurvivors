@@ -5813,13 +5813,22 @@ window.PXSTYLE = {
   // 칸 번호를 맵 한 바퀴로 감음
   const wrapC = (v, cs) => { const P = Math.round(Math.round(C.world.size / ST.S) / cs); return ((v % P) + P) % P; };
   // 모래에 반쯤 묻힌 거대 생물 갈비뼈: 칸(64×48)마다 낮은 확률. 돌려 놓은 국소 좌표로 등뼈·갈비·머리를 판정
-  function boneAt(gx, gy) {
-    const ux = Math.floor(gx / 64), uy = Math.floor(gy / 48);
-    for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
+  function gatherBones(x0, y0, x1, y1) {
+    const out = [];
+    for (let vy = Math.floor(y0 / 48) - 1; vy <= Math.floor(y1 / 48) + 1; vy++) for (let vx = Math.floor(x0 / 64) - 1; vx <= Math.floor(x1 / 64) + 1; vx++) {
       const qa = wrapC(vx, 64), qb = wrapC(vy, 48), hb = hash2(qa, qb, 331);
       if (hb > 0.035) continue;
       const cx0 = vx * 64 + 16 + hash2(qa, qb, 332) * 32, cy0 = vy * 48 + 12 + hash2(qa, qb, 333) * 24, an = hash2(qa, qb, 334) * Math.PI * 2, sc = 0.8 + hash2(qa, qb, 335) * 0.5;
-      const lx = (gx + 0.5 - cx0) / sc, ly = (gy + 0.5 - cy0) / sc, u = lx * Math.cos(an) + ly * Math.sin(an), v = -lx * Math.sin(an) + ly * Math.cos(an);
+      if (cx0 + 30 < x0 || cx0 - 30 > x1 || cy0 + 30 < y0 || cy0 - 30 > y1) continue;
+      out.push({ cx0, cy0, sc, ca: Math.cos(an), sa: Math.sin(an), hb });
+    }
+    return out;
+  }
+  function boneAt(gx, gy, list) {
+    for (const B of list) {
+      const { cx0, cy0, sc, hb } = B;
+      if (Math.abs(gx - cx0) > 30 || Math.abs(gy - cy0) > 30) continue;
+      const lx = (gx + 0.5 - cx0) / sc, ly = (gy + 0.5 - cy0) / sc, u = lx * B.ca + ly * B.sa, v = -lx * B.sa + ly * B.ca;
       if (Math.abs(u) > 24 || Math.abs(v) > 12) continue;
       let hit = 0;
       if (Math.abs(v) < 0.9 && u > -15 && u < 15) hit = 2;                                         // 등뼈
@@ -5857,19 +5866,38 @@ window.PXSTYLE = {
     return c;
   }
   // 싱크홀: 160점 칸마다 일정 확률로 하나 (바위 언덕 위는 피함). 맵 한 바퀴로 감아 같은 자리에 다시 나옴
-  const SINK_CELL = 160, SINK_CACHE = new Map();
+  const SINK_CELL = 320, SINK_CACHE = new Map();
   function sinkCell(qa, qb) {
     const key = W.seed + ':' + qa + ',' + qb;
     let v = SINK_CACHE.get(key);
     if (v !== undefined) return v;
     v = null;
-    if (hash2(qa, qb, 461) < 0.34) {
-      const R = 18 + hash2(qa, qb, 462) * 18, x = qa * SINK_CELL + 30 + hash2(qa, qb, 463) * (SINK_CELL - 60), y = qb * SINK_CELL + 30 + hash2(qa, qb, 464) * (SINK_CELL - 60);
-      if (W.height(x * ST.S, y * ST.S) < ROCK_H - 0.05) v = { x, y, R, ph: hash2(qa, qb, 465) };
+    if (hash2(qa, qb, 461) < 0.55) {
+      const R = 46 + hash2(qa, qb, 462) * 40, x = qa * SINK_CELL + 60 + hash2(qa, qb, 463) * (SINK_CELL - 120), y = qb * SINK_CELL + 60 + hash2(qa, qb, 464) * (SINK_CELL - 120);
+      let ok = true; for (let a = 0; a < 8 && ok; a++) if (W.height((x + Math.cos(a * 0.785) * R * 1.2) * ST.S, (y + Math.sin(a * 0.785) * R * 1.2) * ST.S) > ROCK_H - 0.02) ok = false;   // 바위 언덕과 겹치지 않게
+      if (ok && W.height(x * ST.S, y * ST.S) < ROCK_H - 0.05) v = { x, y, R, ph: hash2(qa, qb, 465) };
     }
     if (SINK_CACHE.size > 4000) SINK_CACHE.clear();
     SINK_CACHE.set(key, v);
     return v;
+  }
+  function gatherSinks(x0, y0, x1, y1) {
+    const out = [];
+    for (let vy = Math.floor(y0 / SINK_CELL) - 1; vy <= Math.floor(y1 / SINK_CELL) + 1; vy++) for (let vx = Math.floor(x0 / SINK_CELL) - 1; vx <= Math.floor(x1 / SINK_CELL) + 1; vx++) {
+      const k = sinkCell(wrapC(vx, SINK_CELL), wrapC(vy, SINK_CELL));
+      if (!k) continue;
+      const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL), cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL), m = k.R * 1.3;
+      if (cx0 + m < x0 || cx0 - m > x1 || cy0 + m < y0 || cy0 - m > y1) continue;
+      out.push({ cx0, cy0, R: k.R });
+    }
+    return out;
+  }
+  function sinkAtL(gx, gy, list) {
+    for (const k of list) {
+      const dx = gx + 0.5 - k.cx0, dy = gy + 0.5 - k.cy0, d = Math.hypot(dx, dy) / k.R;
+      if (d < 1.3) return { dx, dy, d, R: k.R };
+    }
+    return null;
   }
   function sinkAt(gx, gy) {
     const ux = Math.floor(gx / SINK_CELL), uy = Math.floor(gy / SINK_CELL);
@@ -5886,13 +5914,13 @@ window.PXSTYLE = {
   // 싱크홀 색: 깔때기 모양으로 꺼진 모래 (오른쪽 아래 비탈은 빛을 받고 왼쪽 위 비탈은 그늘), 흘러내린 골, 가운데는 검은 구멍
   function sinkCol(k, base, gx, gy, bay) {
     const { dx, dy, d } = k, dl = Math.hypot(dx, dy) || 1, dot = (dx + dy) / (dl * 1.414);
-    if (d < 0.24) return PIT[d < 0.15 ? 0 : 1];
-    if (d < 0.36) { const q = Math.max(0, Math.min(3, Math.floor(1.3 + dot * 1.8 + bay * 0.7))); return PIT[q]; }   // 구멍 안쪽 벽
+    if (d < 0.17) return PIT[d < 0.11 ? 0 : 1];
+    if (d < 0.27) { const q = Math.max(0, Math.min(3, Math.floor(1.3 + dot * 1.8 + bay * 0.7))); return PIT[q]; }   // 구멍 안쪽 벽
     if (d < 1) {
-      const t = (d - 0.36) / 0.64, steep = Math.pow(1 - t, 0.6), ang = Math.atan2(dy, dx);
+      const t = (d - 0.27) / 0.73, steep = Math.pow(1 - t, 0.6), ang = Math.atan2(dy, dx), ng = Math.round(k.R / 3.2);
       let v = 2.1 + dot * 2.2 * steep - (1 - t) * 1.3;                         // 오른쪽 아래 비탈은 밝고 왼쪽 위는 그늘, 깊을수록 어두움
-      if (Math.abs(Math.sin(ang * 11 + tnoise(gx, gy, 6, 467) * 3)) < 0.14 && t < 0.85) v -= 0.7;   // 흘러내린 골
-      if ((((t * 5) % 1) + 1) % 1 < 0.1) v -= 0.5;                                                  // 무너진 계단 테
+      if (Math.abs(Math.sin(ang * ng + tnoise(gx, gy, 6, 467) * 3 + t * 2)) < 0.12 && t < 0.88) v -= 0.7;   // 흘러내린 골 (안쪽으로 휘며 모임)
+      if ((((t * k.R / 9 + tnoise(gx, gy, 9, 469) * 0.6) % 1) + 1) % 1 < 0.08) v -= 0.5;                                                  // 무너진 계단 테
       const q = Math.floor(v + bay * 0.9);
       return q <= 0 ? DUNE_LEE[Math.max(0, Math.min(2, q + 2))] : DUNE_V[Math.min(4, q - 1)];
     }
@@ -5908,7 +5936,7 @@ window.PXSTYLE = {
       if (!k) continue;
       const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL) - ox, cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL) - oy;
       if (cx0 < -k.R * 1.5 || cx0 > bw + k.R * 1.5 || cy0 < -k.R * 1.5 || cy0 > bh + k.R * 1.5) continue;
-      const n = Math.round(k.R * 0.9);
+      const n = Math.round(k.R * 1.1);
       for (let i = 0; i < n; i++) {
         const a = hash2(i, 1, 471 + (k.ph * 50 | 0)) * Math.PI * 2, sp0 = 0.25 + hash2(i, 2, 473) * 0.3, u = ((G.t * sp0 + hash2(i, 3, 475)) % 1);
         const rr = k.R * (1.02 - u * 0.78), sw = a + u * 0.6;   // 안쪽으로 빨려 들며 살짝 휘어 돎
@@ -5920,6 +5948,88 @@ window.PXSTYLE = {
       ctx.globalAlpha = 1;
     }
   }
+  // 선인장: 32×20점 칸마다 (군락 노이즈로 몰려 남). 비스듬히 내려다본 모습 — 기둥 선인장(팔 0~2개)과 둥근 술통 선인장(꽃),
+  // 왼쪽은 빛, 오른쪽은 그늘, 세로 골, 땅에는 오른쪽 아래로 긴 그림자
+  const CAC = ['#16301c', '#24502a', '#3a7438', '#5c9a48', '#94c868'].map(C3), CFLOW = ['#ff7eb6', '#ffd24a', '#ffffff'].map(C3), CAC_CACHE = new Map();
+  function cacCell(qa, qb) {
+    const key = W.seed + ':' + qa + ',' + qb;
+    let v = CAC_CACHE.get(key);
+    if (v !== undefined) return v;
+    v = null;
+    const bx = qa * 32 + 4 + hash2(qa, qb, 481) * 24, by = qb * 20 + 3 + hash2(qa, qb, 482) * 14;
+    const patch = tnoise(bx, by, 90, 483), pr = patch > 0.55 ? 0.62 : patch > 0.4 ? 0.3 : 0.08;
+    if (hash2(qa, qb, 484) < pr) {
+      const hb = W.height(bx * ST.S, by * ST.S), sk = sinkAt(bx, by);
+      if (hb < ROCK_H - 0.02 && !(sk && sk.d < 1.2)) {
+        const kind = hash2(qa, qb, 485) < 0.62 ? 0 : 1;
+        if (kind === 0) {
+          const H = 9 + hash2(qa, qb, 486) * 9, na = hash2(qa, qb, 487) < 0.2 ? 0 : hash2(qa, qb, 488) < 0.55 ? 1 : 2, s0 = hash2(qa, qb, 489) < 0.5 ? -1 : 1;
+          const arms = []; for (let a = 0; a < na; a++) arms.push({ s: a === 0 ? s0 : -s0, y: H * (0.32 + hash2(qa, qb, 490 + a) * 0.25), L: 2.5 + hash2(qa, qb, 492 + a) * 1.8, u: H * (0.25 + hash2(qa, qb, 494 + a) * 0.25) });
+          v = { k: 0, bx, by, H, w: H > 14 ? 2.3 : 1.8, arms, fl: hash2(qa, qb, 496) < 0.25 };
+        } else v = { k: 1, bx, by, r: 2.2 + hash2(qa, qb, 497) * 1.6, fl: hash2(qa, qb, 498) < 0.7, fc: CFLOW[Math.floor(hash2(qa, qb, 499) * 2)] };
+      }
+    }
+    if (CAC_CACHE.size > 20000) CAC_CACHE.clear();
+    CAC_CACHE.set(key, v);
+    return v;
+  }
+  function cacShape(k, x, y) {   // x, y: 점 중심 좌표. 맞으면 [가로 법선 -1..1, 위쪽 끝 여부, 골 여부] 아니면 null
+    const lx = x - k.bx, ly = k.by - y;
+    if (k.k === 1) {   // 술통: 살짝 위로 솟은 둥근 몸
+      const cy0 = k.r * 0.75, dx = lx / k.r, dy = (ly - cy0) / (k.r * 1.05), dd = Math.hypot(dx, dy);
+      if (dd > 1) return null;
+      const ang = Math.atan2(dy, dx);
+      return [dx, dy > 0.55 ? 1 : 0, Math.abs(Math.sin(ang * 5)) < 0.2 && dd > 0.4 ? 1 : 0, dd];
+    }
+    const w = k.w;
+    const part = (cx, x0, y0, y1, ww) => {   // 세로 기둥 (둥근 꼭대기)
+      if (ly < y0 || ly > y1 + 0.01) return null;
+      const dx = (lx - cx) / ww; if (Math.abs(dx) > 1) return null;
+      if (ly > y1 - ww && Math.hypot(lx - cx, ly - (y1 - ww)) > ww) return null;
+      return [dx, ly > y1 - ww * 0.9 ? 1 : 0, Math.abs((((lx - cx) / ww + 1) * 1.6) % 1 - 0.5) < 0.14 ? 1 : 0, 0];
+    };
+    let r = part(0, 0, 0, k.H, w);
+    if (r) return r;
+    for (const a of k.arms) {
+      const ax = a.s * (w + a.L - 1.1), aw = w * 0.72;
+      if (Math.abs(ly - a.y) < aw && a.s * lx > w - 0.6 && a.s * lx < w + a.L) return [0.1, 0, 0, 0];     // 옆으로 뻗은 마디
+      r = part(ax, 0, a.y, a.y + a.u, aw); if (r) return r;
+    }
+    return null;
+  }
+  function gatherCacti(x0, y0, x1, y1) {
+    const out = [];
+    for (let vy = Math.floor(y0 / 20) - 1; vy <= Math.floor(y1 / 20) + 2; vy++) for (let vx = Math.floor(x0 / 32) - 1; vx <= Math.floor(x1 / 32) + 1; vx++) {
+      const k0 = cacCell(wrapC(vx, 32), wrapC(vy, 20));
+      if (!k0) continue;
+      const k = Object.assign({}, k0, { bx: vx * 32 + (k0.bx - wrapC(vx, 32) * 32), by: vy * 20 + (k0.by - wrapC(vy, 20) * 20) });
+      const Hs = k.k === 0 ? k.H : k.r * 2.2, ws = k.k === 0 ? k.w + 5 : k.r;
+      k.X0 = k.bx - ws - 1; k.X1 = k.bx + Math.max(ws, Hs * 0.8) + 1; k.Y0 = k.by - Hs - 1; k.Y1 = k.by + Hs * 0.3 + ws + 1;
+      if (k.X1 < x0 || k.X0 > x1 || k.Y1 < y0 || k.Y0 > y1) continue;
+      out.push(k);
+    }
+    return out;
+  }
+  function cactusAt(gx, gy, list) {
+    const x = gx + 0.5, y = gy + 0.5;
+    let best = null, bestBy = -1e9, sh = false;
+    for (const k of list) {
+      if (x < k.X0 || x > k.X1 || y < k.Y0 || y > k.Y1) continue;
+      const r = cacShape(k, x, y);
+      if (r && k.by > bestBy) { best = [k, r]; bestBy = k.by; }
+      // 그림자: 밑동에서 오른쪽 아래로 (높이만큼 길게)
+      const Hs = k.k === 0 ? k.H : k.r * 1.6, wd = k.k === 0 ? k.w * 0.9 : k.r * 0.9, t = (x - k.bx) / 0.8;
+      if (t > -wd && t < Hs * 0.95 && Math.abs(y - k.by - Math.max(0, t) * 0.3) < wd) sh = true;
+    }
+    if (!best) return sh ? 1 : 0;
+    const [k, r] = best;
+    if (k.fl && r[1] && (k.k === 1 ? r[3] < 0.45 : true)) return k.k === 1 ? k.fc : CFLOW[0];   // 꽃
+    let q = r[0] < -0.45 ? 4 : r[0] < 0.05 ? 3 : r[0] < 0.6 ? 2 : 1;
+    if (r[1]) q = Math.min(4, q + 1);                 // 꼭대기는 하늘빛을 받음
+    if (r[2]) q = Math.max(0, q - 1);                 // 세로 골
+    if (r[0] > 0.86) q = 0;                           // 오른쪽 테두리
+    return CAC[q];
+  }
   function chunk(rt, cx0, cy0) {
     const NC = Math.round(C.world.size / rt.st.S / N), cx = ((cx0 % NC) + NC) % NC, cy = ((cy0 % NC) + NC) % NC;
     const key = cx + ',' + cy;
@@ -5927,6 +6037,8 @@ window.PXSTYLE = {
     if (cv) return cv;
     if (rt.chunks.size > 700) rt.chunks.clear();
     const st = rt.st, S = st.S, T = st.terr, size = C.world.size, DS = isDesert(), GR = DS ? GRADE_D : GRADE;
+    const DX0 = cx * N - 2, DY0 = cy * N - 3, DX1 = cx * N + N + 1, DY1 = cy * N + N + 1;
+    const LC = DS ? gatherCacti(DX0, DY0, DX1, DY1) : null, LS = DS ? gatherSinks(DX0, DY0, DX1, DY1) : null, LB = DS ? gatherBones(DX0, DY0, DX1, DY1) : null;
     cv = mkCanvas(N, N);
     const c = cv.getContext('2d'), img = c.createImageData(N, N), d = new Uint32Array(img.data.buffer);
     const M = N + PAD * 2, MR = N + PAD + PADN, Hh = new Float32Array(M * MR);
@@ -5987,12 +6099,15 @@ window.PXSTYLE = {
             c = duneCol(gx, gy, bay);
             shade = Math.max(0.92, Math.min(1.08, 1 + (sx + sy) * 50));          // 큰 언덕 굴곡
             if (fd && fd <= fh + 5) shade *= 0.66;                              // 바위가 드리운 그림자
-            const sk = sinkAt(gx, gy);
-            if (sk) { const sc = sinkCol(sk, c, gx, gy, bay); if (sc) { c = sc; shade = 1; } }
+            const ca = LC.length ? cactusAt(gx, gy, LC) : 0;
+            const sk = (ca && ca !== 1) || !LS.length ? null : sinkAtL(gx, gy, LS);
+            if (ca && ca !== 1) { c = ca; shade = 1; }
+            else if (sk) { const sc = sinkCol(sk, c, gx, gy, bay); if (sc) { c = sc; shade = 1; } }
             else {
-              const bh0 = boneAt(gx, gy);
+              if (ca === 1) shade *= 0.68;
+              const bh0 = LB.length ? boneAt(gx, gy, LB) : 0;
               if (bh0) { c = bh0 === 4 ? BONE[0] : bh0 === 2 ? BONE[1] : hash2(gx, gy, 373) < 0.3 ? BONE[1] : BONE[2]; shade = 1; }
-              else if (boneAt(gx - 1, gy - 2)) shade *= 0.72;
+              else if (LB.length && boneAt(gx - 1, gy - 2, LB)) shade *= 0.72;
               else if (fine < 0.006) c = c.map((v) => v * 0.8);                 // 드문 자갈
             }
           }
