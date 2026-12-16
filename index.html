@@ -8915,8 +8915,11 @@ window.PXSTYLE = {
       GIBS.push({ cv: q.cv, rotg: 1, sc0: 1, fall: true, x: f.x + q.ox * S, y: f.y + H + q.oy * S, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: H, vz: rnd(20, 90), ang: 0, spin: rnd(-6, 6), t: 0, T: rnd(1.1, 1.9) });
     }
     // 문어 다리: 대부분 통째로 뜯겨 길게 꿈틀대며 날아가고, 몇 개는 중간에서 두 토막으로 끊김
-    if (L) for (const arm of L.arms) {
-      if (arm.length < 8) continue; const mid = Math.floor(arm.length * rnd(0.4, 0.55)), cut = Math.random() < 0.35;
+    if (L) for (let arm of L.arms) {
+      if (arm.length < 8) continue;
+      { let tot = 0; for (let j = 1; j < arm.length; j++) tot += Math.hypot(arm[j][0] - arm[j - 1][0], arm[j][1] - arm[j - 1][1]);   // 창으로 길게 뻗은 다리는 평소 길이의 짧은 다리로 다시 만듦
+        if (tot > 140) { const [x0, y0] = arm[0], a0 = Math.atan2(arm[arm.length - 1][1] - y0, arm[arm.length - 1][0] - x0), len = rnd(100, 120), n = 36, cu = rnd(-0.9, 0.9); let px = x0, py = y0; arm = [];
+          for (let j = 0; j <= n; j++) { const u = j / n, aa = a0 + cu * u * u; arm.push([px, py, 6.2 - 4.8 * Math.pow(u, 0.8)]); px += Math.cos(aa) * len / n; py += Math.sin(aa) * len / n; } } } const mid = Math.floor(arm.length * rnd(0.4, 0.55)), cut = Math.random() < 0.35;
       for (const seg of cut ? [arm.slice(0, mid + 1), arm.slice(mid)] : [arm]) {
         if (seg.length < 4) continue;
         const angs = [], lens = []; for (let j = 1; j < seg.length; j++) { angs.push(Math.atan2(seg[j][1] - seg[j - 1][1], seg[j][0] - seg[j - 1][0])); lens.push(Math.hypot(seg[j][0] - seg[j - 1][0], seg[j][1] - seg[j - 1][1])); }
