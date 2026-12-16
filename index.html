@@ -6796,21 +6796,21 @@ window.PXSTYLE = {
   const bossAlt = () => Math.sin((now * TAU) / 4.8) * 0.8 + Math.sin(now * 0.55 + 1) * 0.2;
   function bossShadow(cv, x, y) {
     if (!PX.shadows) return;
-    const h = bossAlt(), H = st.shadow, t = tint(cv, st.shadow.col), k = 1.6 * (1 + 0.55 * h), sc = H.airScale * (1 - 0.14 * h);
+    const h = bossAlt(), H = st.shadow, t = tint(cv, st.shadow.col), k = 1.6 * (1 + 0.22 * h), sc = H.airScale * (1 - 0.05 * h);
     const w = Math.max(1, Math.round(cv.width * sc)), hh = Math.max(1, Math.round(cv.height * sc));
-    ctx.globalAlpha = Math.min(0.6, H.airAlpha * (1 - 0.4 * h));
+    ctx.globalAlpha = Math.min(0.6, H.airAlpha * (1 - 0.15 * h));
     ctx.drawImage(t, Math.round(x + (H.airDX * k) / S - w / 2), Math.round(y + (H.airDY * k) / S - hh / 2), w, hh);
     ctx.globalAlpha = 1;
   }
   const BALT = { cv: null, c: null, W: 200 };
   function bossAltDraw(e, cv, x, y) {   // 몸·혹·포드·상처·눈(또는 턱)을 한 장에 그린 뒤 높이에 따라 키워/줄여 그림. 증기는 그 위에 원래 크기로
     if (!BALT.cv) { BALT.cv = mkCanvas(BALT.W, BALT.W); BALT.c = BALT.cv.getContext('2d'); BALT.c.imageSmoothingEnabled = false; }
-    const W = BALT.W, h = bossAlt(), sc = 1 + 0.085 * h, main = ctx;
+    const W = BALT.W, h = bossAlt(), sc = 1 + 0.035 * h, main = ctx;
     BALT.c.setTransform(1, 0, 0, 1, 0, 0); BALT.c.clearRect(0, 0, W, W); BALT.c.setTransform(1, 0, 0, 1, W / 2 - x, W / 2 - y);
     ctx = BALT.c;
     try { bossDraw(e, x, y); bossDamage(e, cv, x, y); if (!bossMaw(e, cv, x, y)) bossEye(e, x, y); }
     finally { ctx = main; BALT.c.setTransform(1, 0, 0, 1, 0, 0); }
-    const D = Math.round(W * sc), lift = Math.round(-h * 1.5);   // 높이 뜰수록 화면에서도 살짝 위로
+    const D = Math.round(W * sc), lift = Math.round(-h * 0.8);   // 높이 뜰수록 화면에서도 살짝 위로
     ctx.drawImage(BALT.cv, 0, 0, W, W, Math.round(x - D / 2), Math.round(y + lift - D / 2), D, D);
     bossSteam(e, x, y + lift);
   }
