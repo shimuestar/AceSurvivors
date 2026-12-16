@@ -701,7 +701,7 @@ window.CFG = {
     G.t = 0; G.jellyNext = null; G.carrierNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
-    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = [];
+    G.missiles = []; G.emissiles = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = []; G.cfalls = [];
     G.choices = [];
     G.player = {
       x: S / 2, y: S / 2, a: -Math.PI / 2,
@@ -836,6 +836,20 @@ window.CFG = {
     G.wrecks.push({ type: msl ? 'emissile' : e.type, msl, x: e.x, y: e.y, vx: (e.vx || 0) * 0.5 + Math.cos(a) * sp0, vy: (e.vy || 0) * 0.5 + Math.sin(a) * sp0,
       a: e.a || a, spin: (Math.random() < 0.5 ? -1 : 1) * U.rand(msl ? 8 : 4, msl ? 14 : 8), t: 0, T: U.rand(msl ? 0.7 : 1.1, msl ? 1.0 : 1.6), r: e.r || 8, xp: msl ? 0 : C.enemy[e.type].xp });
   }
+  // 추락하는 모함: 기울며 작아지고(멀어짐) 피·연기를 뿜으며, 몸 곳곳이 터지다가 공중에서 크게 폭파
+  function updateCFalls(dt) {
+    if (!G.cfalls || !G.cfalls.length) return;
+    for (const c of G.cfalls) {
+      c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= Math.exp(-0.8 * dt); c.vy *= Math.exp(-0.8 * dt);
+      if ((c.pop -= dt) <= 0) { c.pop = U.rand(0.16, 0.3) * (1 - 0.5 * c.t / c.T); const a = U.rand(TAU), r = U.rand(0.2, 0.7) * c.r * (1 - 0.35 * c.t / c.T); boom(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * 0.8, U.rand(14, 22), '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'jellyPop'; G.sfx('gutPop', c.x, c.y); G.shake = Math.max(G.shake, 3); }
+      if (c.t >= c.T) {
+        c.done = true;
+        boom(c.x, c.y, c.r * 0.9 * 0.75, '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'carrier';
+        G.sfx('gutBurstBig', c.x, c.y); G.shake = Math.max(G.shake, 9); G.rumble(1, 0.7, 350);
+      }
+    }
+    G.cfalls = G.cfalls.filter((c) => !c.done);
+  }
   function updateWrecks(dt) {
     for (const w of G.wrecks) {
       w.t += dt; const dr = Math.exp(-1.1 * dt); w.vx *= dr; w.vy *= dr; w.x += w.vx * dt; w.y += w.vy * dt; w.a += w.spin * dt;
@@ -898,11 +912,12 @@ window.CFG = {
     if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
-    boom(e.x, e.y, e.r * (e.type === 'wasp' ? 1 : e.type === 'jelly' || e.type === 'carrier' ? 0.9 : e.type === 'gnat' ? 0.6 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
+    if (e.type === 'carrier') { G.cfalls = G.cfalls || []; G.cfalls.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * 40, vy: Math.sin(e.a) * 40, t: 0, T: 1.7, pop: 0.15, r: e.r, ph: e.ph || 0, stock: e.stock || 0, gate: e.gate || 0 }); G.shake = Math.max(G.shake, 5); }
+    boom(e.x, e.y, e.type === 'carrier' ? 30 : e.r * (e.type === 'wasp' ? 1 : e.type === 'jelly' ? 0.9 : e.type === 'gnat' ? 0.6 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
     if (e.type === 'carrier') for (const g of G.enemies) if (g.type === 'gnat' && g.mom === e && !g.dead) G.after(U.rand(0.05, 0.6), () => kill(g));
-    G.fx[G.fx.length - 1].deb = e.type; G.fx[G.fx.length - 1].dvx = e.vx || 0; G.fx[G.fx.length - 1].dvy = e.vy || 0;
-    if (e.elite) { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { if (e.type === 'jelly' || e.type === 'carrier') { boom(e.x + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), e.y + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), 16, '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'jellyPop'; G.sfx('gutPop', e.x, e.y); return; } boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
-    G.sfx(e.type === 'gnat' ? 'gnatPop' : e.type === 'wasp' ? 'gutBurst' : e.type === 'jelly' || e.type === 'carrier' ? 'gutBurstBig' : e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
+    G.fx[G.fx.length - 1].deb = e.type === 'carrier' ? 'jellyPop' : e.type; G.fx[G.fx.length - 1].dvx = e.vx || 0; G.fx[G.fx.length - 1].dvy = e.vy || 0;
+    if (e.elite && e.type !== 'carrier') { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { if (e.type === 'jelly' || e.type === 'carrier') { boom(e.x + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), e.y + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), 16, '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'jellyPop'; G.sfx('gutPop', e.x, e.y); return; } boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
+    G.sfx(e.type === 'gnat' ? 'gnatPop' : e.type === 'wasp' ? 'gutBurst' : e.type === 'jelly' ? 'gutBurstBig' : e.type === 'carrier' ? 'carrierDying' : e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
     if (e.owner) e.owner.kids--;
     const v = d.xp;
     if (v > 0 && !(G.test && !G.test.xp)) {
@@ -1482,6 +1497,9 @@ window.CFG = {
   }
   // 군체 모함: 느리게 떠다니며 거리를 둠. 안에서 날파리를 만들고(stock), 모이면 부풀었다가(windup) 구멍마다 한 마리씩 빠르게 내보냄
   const CARRIER_PORES = [0, 1, 2, 3, 4, 5].map((k) => { const a = -Math.PI / 2 + Math.PI / 6 + k * Math.PI / 3; return [Math.cos(a) * 0.66, Math.sin(a) * 0.66]; });   // 등의 굴뚝 6개 (반지름 기준)   // 몸 둘레 구멍 (반지름 기준)
+  const CARRIER_GATE = [0, 0.78];   // 출입문 위치 (반지름 기준, 가로 0.9 · 세로 0.72 배)
+  const gateXY = (e) => [e.x + CARRIER_GATE[0] * e.r * 0.9, e.y + CARRIER_GATE[1] * e.r * 0.72];
+  G.gateXY = gateXY;
   function carrierAI(e, d, dt, dist, ang) {
     const p = G.player;
     if (e.stock == null) { e.stock = d.start; e.mk = d.make; e.cst = 'idle'; e.ct = 2; e.pore = 0; e.out = 0; e.touchT = 0; e.poreT = [0, 0, 0, 0, 0, 0]; }
@@ -1492,6 +1510,12 @@ window.CFG = {
     for (let i = 0; i < 6; i++) if (e.poreT[i] > 0) e.poreT[i] -= dt;
     let out = 0; for (const g of G.enemies) if (g.type === 'gnat' && !g.dead && g.mom === e) out++;
     e.out = out;
+    { // 문: 부풂 끝 무렵·내보내는 동안·무리가 돌아와 문 근처에 있을 때 열림
+      const [gx, gy] = gateXY(e); let want = (e.cst === 'windup' && e.ct < d.windup * 0.45) || e.cst === 'launch' ? 1 : 0;
+      if (!want) for (const g of G.enemies) if (g.type === 'gnat' && !g.dead && g.mom === e && g.gst === 'flock' && e.fk && e.fk.st === 'home' && Math.hypot(g.x - gx, g.y - gy) < 200) { want = 1; break; }
+      const pg = e.gate || 0; e.gate = U.clamp(pg + (want ? 3.2 : -2.2) * dt, 0, 1);
+      if (pg < 0.05 && e.gate >= 0.05) G.sfx('gateOpen', gx, gy); else if (pg > 0.5 && e.gate <= 0.5 && !want) G.sfx('gateClose', gx, gy);
+    }
     if (e.stock + out < d.stock && (e.mk -= dt) <= 0) { e.stock++; e.mk = d.make; }   // 안에서 계속 만들어 냄
     if (e.cst === 'idle') {
       e.ct -= dt;
@@ -1500,10 +1524,10 @@ window.CFG = {
       e.ct -= dt; if (e.ct <= 0) { e.cst = 'launch'; e.ct = 0; e.wave = (e.wave || 0) + 1; G.sfx('carrierLaunch', e.x, e.y); e.fk = { x: e.x, y: e.y, vx: 0, vy: 0, st: 'gather', t: 0.8, n: 0, oa: Math.atan2(e.y - G.player.y, e.x - G.player.x), ow: Math.random() < 0.5 ? -1 : 1 }; }
     } else if (e.cst === 'launch') {
       e.ct -= dt;
-      while (e.ct <= 0 && e.stock > 0) {
-        const pi = e.pore = (e.pore + 1 + Math.floor(Math.random() * 2)) % 6, q = CARRIER_PORES[pi], px = e.x + q[0] * e.r * 0.9, py = e.y + q[1] * e.r * 0.72, oa = Math.atan2(q[1], q[0]) + U.rand(-0.4, 0.4);
+      while (e.ct <= 0 && e.stock > 0 && e.gate > 0.85) {
+        const pi = 0, [px, py] = gateXY(e), oa = Math.PI / 2 + U.rand(-0.35, 0.35);   // 문에서 줄지어 뒤로 쏟아져 나옴
         { const v0 = C.enemy.gnat.out * U.rand(0.8, 1.2); mk('gnat', px, py, { mom: e, gst: 'out', gt: U.rand(0.2, 0.35), a: oa, vx: Math.cos(oa) * v0, vy: Math.sin(oa) * v0, slot: (e.slotN = (e.slotN || 0) + 1), sd: Math.random() * 9, born: G.t }); }
-        e.poreT[pi] = 0.35; e.stock--; e.ct += d.rate;
+        e.poreT[0] = 0.25; e.stock--; e.ct += d.rate;
       }
       if (e.stock <= 0) { e.cst = 'idle'; e.ct = d.rest; }
     }
@@ -1549,8 +1573,8 @@ window.CFG = {
         if (f.n >= 2) { f.st = 'home'; f.t = 8; } else { f.st = 'regroup'; f.t = 0.7; }
       }
       return;
-    } else {   // home
-      seek(m.x, m.y, D.back, 3);
+    } else {   // home: 문 바깥에 모임
+      const [gx, gy] = gateXY(m); seek(gx, gy + 60, D.back, 3);
     }
     f.x += f.vx * dt; f.y += f.vy * dt;
   }
@@ -1563,7 +1587,7 @@ window.CFG = {
     if (e.gst === 'out' || !f) {
       e.vx *= Math.exp(-3.5 * dt); e.vy *= Math.exp(-3.5 * dt);
       if (e.gt <= 0 && f) e.gst = 'flock';
-      if (!f && e.gt < -1.5) { e.dead = true; m.stock = Math.min(C.enemy.carrier.stock, m.stock + 1); return; }
+      if (!f && e.gt < -1.5) { e.absorbed = true; e.dead = true; m.stock = Math.min(C.enemy.carrier.stock, m.stock + 1); return; }
     } else if (e.gst === 'dash') {
       const st = Math.hypot(e.vx, e.vy) * dt; e.x += e.vx * dt; e.y += e.vy * dt; e.left -= st;
       if (!e.hitP && dist < e.r + C.player.hitR && hurt(d.touch, 'touch', e.x, e.y)) e.hitP = true;
@@ -1589,7 +1613,11 @@ window.CFG = {
       const fl = Math.sin(G.t * 23 + e.sd) * 120; ax += -e.vy / 400 * fl; ay += e.vx / 400 * fl;   // 팔랑임
       e.vx += ax * dt; e.vy += ay * dt;
       const sp = Math.hypot(e.vx, e.vy); if (sp > cap) { e.vx *= cap / sp; e.vy *= cap / sp; }
-      if (f.st === 'home' && Math.hypot(m.x - e.x, m.y - e.y) < m.r * 0.7) { e.dead = true; e.absorbed = true; m.stock = Math.min(C.enemy.carrier.stock, m.stock + 1); return; }   // 모함 안으로 쏙
+      if (f.st === 'home') {   // 문 앞에서 차례로 빨려 들어감
+        const [gx, gy] = gateXY(m), gd = Math.hypot(gx - e.x, gy - e.y);
+        if ((m.gate || 0) > 0.6 && gd < 90 && (e.slot % 3) <= Math.floor(((G.t * 6) % 3))) { const k = Math.min(1, dt * 7); e.vx = U.lerp(e.vx, (gx - e.x) / (gd || 1) * 320, k); e.vy = U.lerp(e.vy, (gy - e.y) / (gd || 1) * 320, k); }
+        if ((m.gate || 0) > 0.6 && gd < 10) { e.dead = true; e.absorbed = true; m.stock = Math.min(C.enemy.carrier.stock, m.stock + 1); G.sfx('gnatIn', gx, gy); return; }
+      }
     }
     e.x += e.vx * dt; e.y += e.vy * dt;
     const sp = Math.hypot(e.vx, e.vy); if (sp > 20) e.a = U.turnToward(e.a, Math.atan2(e.vy, e.vx), 14 * dt);
@@ -1862,6 +1890,7 @@ window.CFG = {
       if (b.life <= 0) { b.dead = true; continue; }
       for (const e of G.enemies) {
         if (e.dead || e.ground) continue;   // 기관포는 공중 전용
+        if (e.type === 'gnat') { if (segDist2(ox, oy, b.x, b.y, e.x, e.y) < 16 * 16 && b.lastG !== e) { b.lastG = e; damage(e, b.dmg, true, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, '#d4b0f5'); if ((b.gk = (b.gk || 0) + 1) >= 4) { b.dead = true; break; } } continue; }
         const dx = e.x - b.x, dy = e.y - b.y, rr = e.r + 4;
         if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
       }
@@ -2133,7 +2162,7 @@ window.CFG = {
     if (G.player.crash == null) updateParts(dt);
     updateSpawner(dt);
     updateEnemies(dt);
-    updateWrecks(dt);
+    updateWrecks(dt); updateCFalls(dt);
     updateShots(dt);
     updateGems(dt);
     for (const f of G.fx) f.t += realDt;
@@ -2469,6 +2498,24 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 900, f1: 1800, dur: 0.7, vol: 0.2, att: 0.05, q: 2.5, rv: 0.3 });
       os({ type: 'sawtooth', f0: 210, f1: 300, dur: 0.6, vol: 0.06, att: 0.05 });
     } },
+    gateOpen: { gap: 0.4, play() {
+      nz({ type: 'lowpass', f0: 300, f1: 1200, dur: 0.35, vol: 0.3, att: 0.08, buf: 'brown' });
+      os({ type: 'sine', f0: 90, f1: 150, dur: 0.35, vol: 0.28, att: 0.05 });
+      nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.25, vol: 0.08, att: 0.05, q: 3, delay: 0.05 });
+    } },
+    gateClose: { gap: 0.4, play() {
+      nz({ type: 'lowpass', f0: 1400, f1: 200, dur: 0.2, vol: 0.55, att: 0.003, buf: 'brown' });
+      os({ type: 'sine', f0: 140, f1: 60, dur: 0.2, vol: 0.5, att: 0.003 });
+    } },
+    gnatIn: { gap: 0.07, play() {
+      os({ type: 'sine', f0: 700, f1: 260, dur: 0.06, vol: 0.12, att: 0.002 });
+    } },
+    carrierDying: { gap: 1, play() {
+      blast(1.2);
+      os({ type: 'sawtooth', f0: 220, f1: 60, dur: 1.5, vol: 0.14, att: 0.02, dist: true, rv: 0.5 });
+      os({ type: 'sine', f0: 160, f1: 45, dur: 1.6, vol: 0.32, att: 0.02, rv: 0.5 });
+      nz({ type: 'bandpass', f0: 900, f1: 250, dur: 1.4, vol: 0.18, att: 0.05, q: 2, buf: 'brown' });
+    } },
     gnatAim: { gap: 0.4, play() {
       os({ type: 'sawtooth', f0: 220, f1: 420, dur: 0.6, vol: 0.07, att: 0.35 });
       nz({ type: 'bandpass', f0: 700, f1: 2400, dur: 0.6, vol: 0.14, att: 0.45, q: 4 });
@@ -2481,9 +2528,11 @@ window.CFG = {
     gnatDive: { gap: 0.09, play() {   // 돌진: 짧고 높은 '휙'
       nz({ type: 'bandpass', f0: 1500, f1: 3600, dur: 0.16, vol: 0.07, att: 0.02, q: 3 });
     } },
-    gnatPop: { gap: 0.05, play() {   // 터짐: 작고 젖은 '톡'
-      nz({ type: 'lowpass', f0: 2200, f1: 500, dur: 0.06, vol: 0.16, att: 0.001, buf: 'brown' });
-      os({ type: 'sine', f0: 420, f1: 160, dur: 0.06, vol: 0.12, att: 0.001 });
+    gnatPop: { gap: 0.03, play() {   // 날파리 격추: 껍질이 '톡' 깨지며 '찍' 터짐
+      nz({ type: 'lowpass', f0: 3000, f1: 500, dur: 0.09, vol: 1.0, att: 0.001, buf: 'brown' });
+      nz({ type: 'bandpass', f0: 4200, f1: 2200, dur: 0.05, vol: 0.4, att: 0.001, q: 2 });
+      os({ type: 'sine', f0: 620, f1: 170, dur: 0.08, vol: 0.6, att: 0.001 });
+      os({ type: 'sine', f0: 180, f1: 70, dur: 0.1, vol: 0.35, att: 0.002 });
     } },
     jellyArrive: { gap: 1, play() {   // 출현: 깊은 울음 두 번
       os({ type: 'sawtooth', f0: 70, f1: 110, dur: 0.6, vol: 0.12, att: 0.12, dist: true });
@@ -4205,6 +4254,7 @@ window.PXSTYLE = {
     return g;
   }
   // 군체 모함 2: 해파리처럼 넓은 갓(방사 늑골·가리비 테두리·뼈 가시) 위에 벌집 육아방이 솟고, 둘레에 굴뚝 6개. 앞에 눈 무리와 갈고리 턱
+  const CAR_GY = 16.4, CAR_GR = 5;   // 출입문 (가운데에서 아래로, 구멍 반지름)
   const CAR_PORES = [0, 1, 2, 3, 4, 5].map((k) => { const a = -Math.PI / 2 + Math.PI / 6 + k * Math.PI / 3; return [Math.cos(a) * 0.66, Math.sin(a) * 0.66]; }), CAR_RX = 26, CAR_RY = 21;
   const CAR_CELLS = (() => { const o = []; for (let r = -2; r <= 2; r++) for (let q = -3; q <= 3; q++) { const x = q * 3.6 + (r & 1) * 1.8, y = r * 3.1 + 1; if ((x / 11.5) ** 2 + ((y - 1) / 8.6) ** 2 <= 1) o.push([x, y]); } return o; })();   // 벌집 칸 (가운데 기준)
   function carrierGrid() {
@@ -4226,11 +4276,10 @@ window.PXSTYLE = {
     withZ(up((x, y) => { const dx = (x + 0.5 - cx) / 14, dy = (y + 0.5 - cy - 1) / 11.5, q = Math.max(0, 1 - dx * dx - dy * dy); return 0.6 + Math.pow(q, 0.55) * 7; }), () => ell(g, cx, cy + 1, 14, 11.5, (x, y) => { const d = Math.hypot((x + 0.5 - cx) / 14, (y + 0.5 - cy - 1) / 11.5), n = hsh(x, y); return d > 0.86 ? FLESH[1] : n < 0.18 ? FLESH[1] : n > 0.88 ? FLESH[4] : FLESH[3]; }));
     // 벌집 칸: 짙은 육각 구멍 (안의 유충은 그릴 때 켜짐)
     for (const [hx, hy] of CAR_CELLS) { withZ(addZ(-1.2), () => ell(g, cx + hx, cy + hy, 1.5, 1.3, '#2a0a22')); paint(g, Math.floor(cx + hx), Math.floor(cy + hy), GW[0]); }
-    // 굴뚝 6개: 둘레에 높이 솟은 뼈 관, 꼭대기에 짙은 구멍
-    for (const [qx, qy] of CAR_PORES) {
-      const px = cx + qx * CAR_RX, py = cy + qy * CAR_RY;
-      withZ(up((x, y) => { const d = Math.hypot(x + 0.5 - px, y + 0.5 - py); return 5.5 - d * 0.8; }), () => ell(g, px, py, 3, 2.8, (x, y) => { const d = Math.hypot(x + 0.5 - px, y + 0.5 - py); return d > 2.3 ? SHELL[2] : d > 1.5 ? (y < py ? BN[3] : BN[2]) : '#12040c'; }));
-    }
+    // 출입문: 갓 뒤쪽 가운데. 두툼한 분홍 살 입술 + 뼈 테 + 깊은 구멍 (문짝은 그릴 때 열고 닫힘)
+    { const gx = cx, gy = cy + CAR_GY;
+      withZ(up((x, y) => { const d = Math.hypot((x + 0.5 - gx) / 7.5, (y + 0.5 - gy) / 5.6); return 3.2 * Math.max(0, 1 - Math.abs(d - 0.75) * 2.2) + 0.6; }), () => ell(g, gx, gy, 7.5, 5.6, (x, y) => { const d = Math.hypot((x + 0.5 - gx) / 7.5, (y + 0.5 - gy) / 5.6); return d > 0.88 ? FLESH[1] : d > 0.68 ? (y < gy ? FLESH[4] : FLESH[3]) : d > 0.55 ? BN[2] : '#12040c'; }));
+      withZ(addZ(-2.5), () => ell(g, gx, gy, 4, 3, '#12040c')); }
     // 앞: 눈 무리와 갈고리 턱 두 개
     for (const [ex, ey, b] of [[0, -18.5, 1], [-3, -17.5, 0], [3, -17.5, 0], [-5.5, -16, 0], [5.5, -16, 0], [-1.6, -15.5, 0], [1.6, -15.5, 0]]) withZ(addZ(1.2), () => ell(g, cx + ex, cy + ey, b ? 1.3 : 0.9, b ? 1.3 : 0.9, b ? GW[4] : GW[3]));
     for (const sg of [-1, 1]) withZ(addZ(0.8), () => { for (let t = 0; t <= 1; t += 0.06) { const x = cx + sg * (5 + 3.5 * Math.sin(t * 2.6)), y = cy - 20 - t * 7; ell(g, x, y, 1.1 - 0.5 * t, 1.1 - 0.5 * t, t > 0.8 ? BN[3] : BN[2]); } });
@@ -6113,15 +6162,20 @@ window.PXSTYLE = {
       const [hx, hy] = CAR_CELLS[k], px = x + 0.5 + hx * sx, py = y + 0.5 + hy * sy;
       if (k < n) { const wv = Math.sin(now * 6 + k * 1.7); rect(Math.round(px - 0.5 + (wv > 0.3 ? 1 : 0)), Math.round(py - 0.5), 1, 1, '#f2ffd8'); rect(Math.round(px - 0.5 + (wv > 0.3 ? 0 : -1)), Math.round(py - 0.5), 1, 1, '#9fe85a'); glow(px, py, 2.4, '#c6ff7a', 0.22 + 0.25 * chg); }
     }
-    // 굴뚝: 부풀 때 빛이 차오르고, 날파리가 나올 때 확 열리며 체액이 튐
-    CAR_PORES.forEach(([qx, qy], i) => {
-      const px = x + 0.5 + qx * CAR_RX * sx, py = y + 0.5 + qy * CAR_RY * sy - 2, op = e.poreT ? Math.max(0, e.poreT[i]) / 0.35 : 0;
-      if (chg > 0) glow(px, py, 3 + 5 * chg, '#c6ff7a', 0.25 + 0.6 * chg * (0.6 + 0.4 * Math.sin(now * 30 + i)));
-      if (op > 0) {
-        glow(px, py, 4 + 7 * op, '#c6ff7a', 0.75 * op); rect(Math.round(px - 0.5), Math.round(py - 0.5), 1, 1, '#f2ffd8');
-        if (G.state === 'playing' && Math.random() < 0.5 * op) { const a = Math.atan2(qy, qx) + rnd(-0.6, 0.6); airBlood(e.x + qx * e.r * 0.9, e.y + qy * e.r * 0.72, a, 1, 70, 0.4); }
+    // 출입문: 꽃잎 문짝 6장이 가운데로 모여 닫혀 있다가, 열리면 바깥으로 말려 들어가며 녹색으로 빛나는 구멍이 드러남
+    { const op = e.gate || 0, gx = x + 0.5, gy = y + 0.5 + CAR_GY * sy, R = CAR_GR + 0.6, wob = Math.sin(now * 9) * 0.06 * op;
+      if (op > 0.02) { disc(Math.round(gx - 0.5), Math.round(gy - 0.5), Math.max(1, Math.round(R * op)), '#0a0206'); glow(gx, gy, 3 + 6 * op, '#c6ff7a', 0.25 + 0.5 * op * (0.7 + 0.3 * Math.sin(now * 20))); }
+      for (let k = 0; k < 6; k++) {
+        const a = k / 6 * TAU + Math.PI / 6 + wob, ox = gx + Math.cos(a) * R, oy = gy + Math.sin(a) * R * 0.78, L = R * (1 - op * 0.85);
+        const tx = ox - Math.cos(a) * L, ty = oy - Math.sin(a) * L * 0.78;
+        line(Math.round(ox - 0.5), Math.round(oy - 0.5), Math.round(tx - 0.5), Math.round(ty - 0.5), '#1c0618', 4);
+        line(Math.round(ox - 0.5), Math.round(oy - 0.5), Math.round(tx - 0.5), Math.round(ty - 0.5), k === 4 || k === 5 ? ST.bone[3] : ST.bone[2], 2);
+        if (L > 1.5) rect(Math.round(tx - 0.5), Math.round(ty - 0.5), 1, 1, op > 0.5 ? '#c6ff7a' : SHELL[5]);
       }
-    });
+      glowRing(gx, gy, R + 1.5, 0.5, '#ff8fc8', 0.18 + 0.1 * Math.sin(now * 3));   // 문 둘레 살이 은은하게 붉음
+      if (op < 0.1) glow(gx, gy, 2.5 + 4 * chg, '#c6ff7a', 0.15 + 0.4 * chg);   // 문틈으로 새는 빛
+      if (op > 0.6 && e.poreT && e.poreT[0] > 0 && G.state === 'playing' && Math.random() < 0.6) airBlood(e.x, e.y + 0.78 * e.r * 0.72, Math.PI / 2 + rnd(-0.5, 0.5), 1, 60, 0.4);
+    }
     glow(x + 0.5, y + 0.5 - 17 * sy, 3 + 2 * pk, '#c6ff7a', 0.35);   // 눈 무리
     if (ln) glow(x + 0.5, y + 0.5, Rx, '#c6ff7a', 0.1 + 0.08 * Math.sin(now * 25));
     if (e.stun > 0) glowRing(x + 0.5, y + 0.5, Rx + 6, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
@@ -6339,7 +6393,32 @@ window.PXSTYLE = {
     ctx.globalAlpha = 1;
   }
   // 반파되어 추락하는 적·미사일: 빙글빙글 돌며 작아지고(멀어짐), 어두워지며, 그림자가 몸 쪽으로 다가옴. 연기와 불을 끌며 떨어짐
+  function carrierFalls() {
+    if (!G.cfalls) return;
+    for (const c of G.cfalls) {
+      if (!vis(c.x, c.y, 140)) continue;
+      const k = Math.min(1, c.t / c.T), x = X(c.x), y = Y(c.y), cv = voxView(sp.carrier[3], 0.5 * k * k, 0.15 + 1.25 * k), sc = 1 - 0.38 * k * k;
+      const w = Math.max(2, Math.round(cv.width * sc)), h = Math.max(2, Math.round(cv.height * sc)), x0 = Math.round(x - w / 2), y0 = Math.round(y - h / 2);
+      // 그림자: 떨어질수록 몸 쪽으로 다가오고 진해짐
+      const so = (1 - k) * 20 + 4; ctx.globalAlpha = 0.2 + 0.3 * k; ctx.drawImage(tint(cv, st.shadow.col), Math.round(x + so - w / 2), Math.round(y + so * 1.3 - h / 2), w, h);
+      // 축 늘어진 촉수 (위로 끌려 올라감)
+      for (let i = 0; i < 10; i++) {
+        const a0 = -Math.PI / 2 + (i - 4.5) * 0.3 + Math.sin(now * 5 + i) * 0.15, L = (14 + (i % 3) * 6) * sc;
+        let px = x + 0.5 + Math.cos(a0) * 18 * sc, py = y + 0.5 + Math.sin(a0) * 14 * sc;
+        ctx.globalAlpha = 1 - 0.5 * k;
+        for (let j = 1; j <= 5; j++) { const q = a0 + Math.sin(now * 7 + i - j) * 0.3, nx = px + Math.cos(q) * L / 5, ny = py + Math.sin(q) * L / 5; line(Math.round(px), Math.round(py), Math.round(nx), Math.round(ny), j < 3 ? '#7c45b5' : '#a874dc', j < 3 ? 2 : 1); px = nx; py = ny; }
+      }
+      ctx.globalAlpha = 1; ctx.drawImage(cv, x0, y0, w, h);
+      ctx.globalAlpha = 0.2 + 0.45 * k; ctx.drawImage(tint(cv, '#16060e'), x0, y0, w, h); ctx.globalAlpha = 1;   // 죽어 가며 어두워짐
+      if (Math.random() < 0.7) glow(x + 0.5 + rnd(-10, 10) * sc, y + 0.5 + rnd(-8, 8) * sc, 3 + Math.random() * 3, '#c6ff7a', 0.5);   // 터진 상처에서 새는 빛
+      if (G.state === 'playing') {
+        if (PT.length < 1400 && Math.random() < 0.8) airBlood(c.x + rnd(-20, 20), c.y + rnd(-16, 16), rnd(0, TAU), 2, 90, Math.PI);
+        if (PT.length < 1400 && Math.random() < 0.5) PT.push({ k: 'smoke', x: c.x + rnd(-24, 24), y: c.y + rnd(-18, 18), vx: rnd(-15, 15), vy: rnd(-15, 15), t: 0, T: rnd(0.6, 1.1), r: rnd(4, 8), drag: 2, dl: 0, col: '#2c2234' });
+      }
+    }
+  }
   function wrecks() {
+    carrierFalls();
     if (!G.wrecks) return;
     for (const w of G.wrecks) {
       if (!vis(w.x, w.y, 80)) continue;
