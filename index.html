@@ -4588,7 +4588,8 @@ window.PXSTYLE = {
       d[py * D + px] = ((255 << 24) | (Math.min(255, b | 0) << 16) | (Math.min(255, gg | 0) << 8) | Math.min(255, r | 0)) >>> 0;
     }
     o.putImageData(img, 0, 0);
-    return finish(out, { light: 0.06, dark: 0.12 });
+    const fin = finish(out, { light: 0.06, dark: 0.12 }); out.width = 0; out.height = 0;   // 중간 그림은 바로 비움
+    return fin;
   }
   const SHIP_DIRS = 64, ROLL_STEPS = 24;
   // 등에 얹는 자동 포탑 (따로 돎)
@@ -5327,8 +5328,11 @@ window.PXSTYLE = {
   }
   // 촉수·팔: 마디 공을 촘촘히 이어 그림 (먼저 검은 테두리, 다음에 살). band 마디마다 살짝 어두운 고리
   function chain(bx, pts, ramp, tag, band) {
-    for (const [x, y, r] of pts) { const rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(null, rq + 1, 0, 'ink'); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
-    for (let i = 0; i < pts.length; i++) { const [x, y, r] = pts[i], rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(ramp, rq, band && i % band === band - 1 ? 0.14 : 0, tag); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
+    // 굵은 마디는 공이 많이 겹치므로 반지름의 0.7배 간격까지 건너뜀 (가는 끝은 그대로 촘촘히)
+    const keep = []; let lx = 1e9, ly = 1e9;
+    for (let i = 0; i < pts.length; i++) { const q = pts[i], gap = Math.max(1, q[2] * 0.7); if (i === pts.length - 1 || Math.hypot(q[0] - lx, q[1] - ly) >= gap) { keep.push(i); lx = q[0]; ly = q[1]; } }
+    for (const i of keep) { const [x, y, r] = pts[i], rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(null, rq + 1, 0, 'ink'); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
+    for (const i of keep) { const [x, y, r] = pts[i], rq = Math.max(0.5, Math.round(r * 2) / 2), b = ballSpr(ramp, rq, band && i % band === band - 1 ? 0.14 : 0, tag); bx.drawImage(b, Math.round(x) - (b.width >> 1), Math.round(y) - (b.height >> 1)); }
   }
   function tentPts(x0, y0, a0, len, r0, r1, t, ph, amp, bend, curl) {
     const pts = [], n = Math.max(4, Math.round(len / 1.1));
@@ -5360,20 +5364,32 @@ window.PXSTYLE = {
       return col;
     }, true));
   }
-  function octoLegs(x, y, r, t, below) {
+  function octoLegs(x, y, r, t) {
     for (let i = 0; i < 8; i++) {
       const a0 = (i / 8) * TAU + 0.2 + Math.sin(t * 0.7 + i) * 0.18;
       const pts = tentPts(x + Math.cos(a0) * r * 0.55, y + Math.sin(a0) * r * 0.55, a0, r * 2.3, r * 0.4, 0.55, t * 2.3, i * 1.9, 0.38, 0, Math.sin(t * 1.1 + i * 2.3) * 1.8);
-      const n = pts.length;
-      for (let j = 0; j < n; j++) { const [px, py, pr] = pts[j], rq = Math.max(0.5, Math.round(pr * 2) / 2), b = ballSpr(null, rq + 1, 0, 'ink'); ctx.globalAlpha = 1 - 0.75 * (j / n); ctx.drawImage(b, Math.round(px) - (b.width >> 1), Math.round(py) - (b.height >> 1)); }
-      for (let j = 0; j < n; j++) { const [px, py, pr] = pts[j], rq = Math.max(0.5, Math.round(pr * 2) / 2), b = ballSpr(OCTO, rq, j % 3 === 2 ? 0.14 : 0, 'oc'); ctx.globalAlpha = 1 - 0.7 * (j / n); ctx.drawImage(b, Math.round(px) - (b.width >> 1), Math.round(py) - (b.height >> 1)); }
+      const n = pts.length, keep = []; let lx = 1e9, ly = 1e9;
+      for (let j = 0; j < n; j++) { const q = pts[j]; if (j === n - 1 || Math.hypot(q[0] - lx, q[1] - ly) >= Math.max(1, q[2] * 0.7)) { keep.push(j); lx = q[0]; ly = q[1]; } }   // 굵은 뿌리 쪽은 공을 띄엄띄엄
+      for (const j of keep) { const [px, py, pr] = pts[j], rq = Math.max(0.5, Math.round(pr * 2) / 2), b = ballSpr(null, rq + 1, 0, 'ink'); ctx.globalAlpha = 1 - 0.75 * (j / n); ctx.drawImage(b, Math.round(px) - (b.width >> 1), Math.round(py) - (b.height >> 1)); }
+      for (const j of keep) { const [px, py, pr] = pts[j], rq = Math.max(0.5, Math.round(pr * 2) / 2), b = ballSpr(OCTO, rq, j % 3 === 2 ? 0.14 : 0, 'oc'); ctx.globalAlpha = 1 - 0.7 * (j / n); ctx.drawImage(b, Math.round(px) - (b.width >> 1), Math.round(py) - (b.height >> 1)); }
     }
     ctx.globalAlpha = 1;
+  }
+  // 다리는 문어마다 작은 그림에 그려 두고 세 프레임에 한 번만 다시 그림 (천천히 꿈틀대므로 차이가 안 보임). 화면엔 한 번에 찍음
+  const OCTO_BUF = new WeakMap();
+  function octoLegsCached(e, x, y, r, t) {
+    let B = OCTO_BUF.get(e);
+    const sz = Math.ceil(r * 3.6) * 2 + 8;
+    if (!B || B.cv.width !== sz) { const cv = mkCanvas(sz, sz); B = { cv, c: cv.getContext('2d'), f: -9, ph: Math.floor(Math.random() * 3) }; B.c.imageSmoothingEnabled = false; OCTO_BUF.set(e, B); }
+    if (FRAMENO - B.f >= 3 || (FRAMENO + B.ph) % 3 === 0) {
+      const main = ctx; ctx = B.c; ctx.clearRect(0, 0, sz, sz); octoLegs(sz >> 1, sz >> 1, r, t); ctx = main; B.f = FRAMENO;
+    }
+    ctx.drawImage(B.cv, x - (sz >> 1), y - (sz >> 1));
   }
   function octo(e, x, y) {
     const r = e.r / S, t = now + e.x * 0.013 + e.y * 0.007;
     ctx.globalAlpha = 0.35; disc(Math.round(x + 1), Math.round(y + 2), r * 1.5, '#06142a'); ctx.globalAlpha = 1;   // 물속에 비치는 몸 그늘
-    octoLegs(x, y, r, t);
+    octoLegsCached(e, x, y, r, t);
     const m = octoMantle(Math.round(r * 2) / 2, Math.floor(t * 2.5) % OCTO_FR);
     hitBlit(m, e, x, y);
     // 눈: 머리 양옆, 겨누는 쪽을 향해 가늘게 빛남. 가끔 깜빡임
@@ -5439,21 +5455,21 @@ window.PXSTYLE = {
     }
     return dst;
   }
-  const bigCache = new WeakMap();
+  // 8배로 부드럽게 키운 점 배열. 캔버스가 아니라 숫자 배열로, 최근에 쓴 것만 보관 (캔버스 메모리를 쓰지 않음)
+  const bigCache = new Map();
   function big8(cv) {
     let b = bigCache.get(cv);
-    if (b) return b;
+    if (b) { bigCache.delete(cv); bigCache.set(cv, b); return b; }
     let w = cv.width, h = cv.height;
     let d = new Uint32Array(cv.getContext('2d').getImageData(0, 0, w, h).data.buffer.slice(0));
     for (let i = 0; i < d.length; i++) if ((d[i] >>> 24) < 128) d[i] = 0;
     for (let k = 0; k < 3; k++) { d = scale2x(d, w, h); w *= 2; h *= 2; }
-    b = mkCanvas(w, h);
-    const c = b.getContext('2d'), img = c.createImageData(w, h);
-    new Uint32Array(img.data.buffer).set(d);
-    c.putImageData(img, 0, 0);
+    b = { d, w, h };
+    if (bigCache.size >= 40) bigCache.delete(bigCache.keys().next().value);
     bigCache.set(cv, b);
     return b;
   }
+  // 그림을 돌림: 8배 확대본에서 점마다 원래 자리를 거꾸로 계산해 가져옴 (임시 캔버스·화면 읽기 없이)
   function makeRot(cv, ang) {
     const w = cv.width, h = cv.height;
     let D = Math.ceil(Math.hypot(w, h)) + 2;
@@ -5465,17 +5481,17 @@ window.PXSTYLE = {
       o.translate(D / 2, D / 2); o.rotate((q * Math.PI) / 2); o.drawImage(cv, -w / 2, -h / 2);
       return out;
     }
-    const T = mkCanvas(D * 8, D * 8), t = T.getContext('2d');
-    t.imageSmoothingEnabled = false;
-    t.translate(D * 4, D * 4); t.rotate(ang); t.drawImage(big8(cv), -w * 4, -h * 4);
-    const src = new Uint32Array(t.getImageData(0, 0, D * 8, D * 8).data.buffer), img = o.createImageData(D, D), dst = new Uint32Array(img.data.buffer);
+    const B = big8(cv), bd = B.d, BW = B.w, BH = B.h, img = o.createImageData(D, D), dst = new Uint32Array(img.data.buffer), ca = Math.cos(ang), sa = Math.sin(ang);
     for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
-      const v = src[(y * 8 + 4) * D * 8 + x * 8 + 4];
-      dst[y * D + x] = (v >>> 24) >= 128 ? (v | 0xff000000) >>> 0 : 0;
+      const tx = (x - D / 2) * 8 + 4.5, ty = (y - D / 2) * 8 + 4.5, sx = Math.floor(tx * ca + ty * sa + w * 4), sy = Math.floor(ty * ca - tx * sa + h * 4);
+      if (sx < 0 || sy < 0 || sx >= BW || sy >= BH) continue;
+      const v = bd[sy * BW + sx];
+      if ((v >>> 24) >= 128) dst[y * D + x] = (v | 0xff000000) >>> 0;
     }
     o.putImageData(img, 0, 0);
     return out;
   }
+  const freeCv = (c) => { c.width = 0; c.height = 0; };   // 다 쓴 임시 캔버스는 바로 비움 (사파리는 늦게 치워서 메모리 한도에 걸림)
   const rotCache = new WeakMap();
   // 돌린 그림을 방향마다 한 번만 만들어 둠. raw 가 아니면 돌린 뒤 마무리(빛·그림자 가장자리, 외곽선)를 함
   function rot(cv, a, steps, raw) {
@@ -5483,7 +5499,7 @@ window.PXSTYLE = {
     if (!m) { m = new Map(); rotCache.set(cv, m); }
     const i = ((Math.round((a / TAU) * steps) % steps) + steps) % steps, key = steps * 1000 + i + (raw ? 500 : 0);
     let r = m.get(key);
-    if (!r) { r = makeRot(cv, (i / steps) * TAU); if (!raw) r = finish(r); m.set(key, r); }
+    if (!r) { r = makeRot(cv, (i / steps) * TAU); if (!raw) { const f = finish(r); freeCv(r); r = f; } m.set(key, r); }
     return r;
   }
   const tintCache = new WeakMap();
@@ -6688,17 +6704,29 @@ window.PXSTYLE = {
       ctx.fillRect(cx + Math.round(Math.cos(a) * r), cy + Math.round(Math.sin(a) * r), 1, 1);
     }
   }
+  // 점 묶음: 촘촘히 훑어 찍다 보면 같은 자리에 여러 번 찍히는 점을, 마지막 색으로 한 번만 그림
+  const PXB = new Map();
+  const pxSet = (x, y, c) => { PXB.set(((y + 2048) << 12) | (x + 2048), c); };
+  function pxFlush() {   // 줄 순서로 늘어놓고, 옆으로 이어진 같은 색 점은 사각형 하나로
+    const ks = [...PXB.keys()].sort((a, b) => a - b);
+    for (let i = 0; i < ks.length;) { const k = ks[i], c = PXB.get(k); let n = 1; while (i + n < ks.length && ks[i + n] === k + n && PXB.get(ks[i + n]) === c) n++; ctx.fillStyle = c; ctx.fillRect((k & 4095) - 2048, (k >> 12) - 2048, n, 1); i += n; }
+    PXB.clear();
+  }
+  // 점 선. 가로·세로로 이어진 구간은 사각형 하나로 묶어 그림 (그리기 횟수를 줄임). 굵은 선(4 이상)은 네모 도장을 띄엄띄엄 찍음
   function line(x0, y0, x1, y1, col, w) {
     ctx.fillStyle = col;
     w = w || 1;
-    const o = w >> 1, dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-    let err = dx - dy, guard = 0;
+    const o = w >> 1, dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, flat = dx >= dy, st = w >= 10 ? 3 : w >= 4 ? 2 : 0;
+    let err = dx - dy, guard = 0, rx = x0, ry = y0, k = 0;
     for (;;) {
-      ctx.fillRect(x0 - o, y0 - o, w, w);
-      if ((x0 === x1 && y0 === y1) || guard++ > 2000) break;
-      const e2 = err * 2;
-      if (e2 > -dy) { err -= dy; x0 += sx; }
-      if (e2 < dx) { err += dx; y0 += sy; }
+      const end = (x0 === x1 && y0 === y1) || guard++ > 2000;
+      if (st) { if (end || k++ % st === 0) ctx.fillRect(x0 - o, y0 - o, w, w); if (end) break; }
+      else if (end) { ctx.fillRect(Math.min(rx, x0) - o, Math.min(ry, y0) - o, Math.abs(x0 - rx) + w, Math.abs(y0 - ry) + w); break; }
+      const e2 = err * 2; let nx = x0, ny = y0;
+      if (e2 > -dy) { err -= dy; nx += sx; }
+      if (e2 < dx) { err += dx; ny += sy; }
+      if (!st && (flat ? ny !== y0 : nx !== x0)) { ctx.fillRect(Math.min(rx, x0) - o, Math.min(ry, y0) - o, Math.abs(x0 - rx) + w, Math.abs(y0 - ry) + w); rx = nx; ry = ny; }
+      x0 = nx; y0 = ny;
     }
   }
   const patterns = new Map();
@@ -7530,8 +7558,14 @@ window.PXSTYLE = {
     bx.clearRect(0, 0, BW, BW); ctx = bx;
     const fx = Math.cos(A), fy = Math.sin(A), rx = -fy, ry = fx;
     const P = (u, v) => [c0 + fx * u + rx * v * cr, c0 + fy * u + ry * v * cr];
-    const shade = (cv, q, k) => { bx.globalCompositeOperation = 'source-atop'; bx.globalAlpha = 0.42; bx.drawImage(tint(cv, '#0a0414'), Math.round(q[0] + k - cv.width / 2), Math.round(q[1] + k * 1.25 - cv.height / 2)); bx.globalCompositeOperation = 'source-over'; bx.globalAlpha = 1; };
-    const putV = (P3, u, v, th, phi, k) => { const q = P(u, v), cv = voxView(P3, A + th + Math.PI / 2, phi || 0); if (k) shade(cv, q, k); blit(cv, q[0], q[1]); };
+    // 그림자용 어두운 본은 방향마다 따로 만들어 두지 않고 작은 공용 그림 한 장에 그때그때 찍어 씀 (캔버스 수를 줄임)
+    const shade = (cv, q, k) => {
+      const T = sp.shadeTmp || (sp.shadeTmp = (() => { const c = mkCanvas(64, 64); return { cv: c, c: c.getContext('2d') }; })());
+      if (T.cv.width < cv.width || T.cv.height < cv.height) { T.cv.width = Math.max(T.cv.width, cv.width); T.cv.height = Math.max(T.cv.height, cv.height); }
+      const t = T.c; t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, cv.width, cv.height); t.drawImage(cv, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = '#0a0414'; t.fillRect(0, 0, cv.width, cv.height);
+      bx.globalCompositeOperation = 'source-atop'; bx.globalAlpha = 0.42; bx.drawImage(T.cv, 0, 0, cv.width, cv.height, Math.round(q[0] + k - cv.width / 2), Math.round(q[1] + k * 1.25 - cv.height / 2), cv.width, cv.height); bx.globalCompositeOperation = 'source-over'; bx.globalAlpha = 1;
+    };
+    const putV = (P3, u, v, th, phi, k) => { const q = P(u, v), cv = voxView(P3, A + th + Math.PI / 2, Math.round((phi || 0) / 0.2618) * 0.2618); if (k) shade(cv, q, k); blit(cv, q[0], q[1]); };
     const ln = (u0, v0, u1, v1, col) => { const a = P(u0, v0), b = P(u1, v1); line(Math.round(a[0] - 0.5), Math.round(a[1] - 0.5), Math.round(b[0] - 0.5), Math.round(b[1] - 0.5), col, 1); };
     const dot = (u, v, col) => { const a = P(u, v); rect(Math.round(a[0] - 0.5), Math.round(a[1] - 0.5), 1, 1, col); };
     // 고개: 플레이어 쪽으로 천천히 돌림 (겨누고 쏠 땐 정면)
@@ -7849,7 +7883,7 @@ window.PXSTYLE = {
     for (const sg of [-1, 1]) {
       const L = KR_LV[lv], eu = KR_MU + 4.8 * L + 0.5, ev = sg * 7.6 * L, ea = 2.2 * L, eb = 1.65 * L;
       const look = Math.sin(now * 0.7 + sd * 5) * 0.3;
-      const dot = (du, dv, c) => { const q = P(eu + du, ev + sg * dv); rect(Math.round(q[0] - 0.5), Math.round(q[1] - 0.5), 1, 1, c); };
+      const dot = (du, dv, c) => { const q = P(eu + du, ev + sg * dv); pxSet(Math.round(q[0] - 0.5), Math.round(q[1] - 0.5), c); };
       for (let du = -ea - 1.2; du <= ea + 1.2; du += 0.5) for (let dv = -eb - 1.2; dv <= eb + 1.2; dv += 0.5) { const d = (du / (ea + 1.1)) ** 2 + (dv / (eb + 1.1)) ** 2; if (d < 1) dot(du, dv, d > 0.62 ? '#4a0e1c' : '#1e040a'); }   // 눈구멍
       const lid = blink ? -9 : eb * (0.9 - 1.6 * sq);
       for (let du = -ea; du <= ea; du += 0.4) for (let dv = -eb; dv <= eb; dv += 0.4) {
@@ -7863,6 +7897,7 @@ window.PXSTYLE = {
         else if (Math.abs(iu) < 0.85 && Math.abs(iv - w) < 0.4) c = hotE ? '#5a0c40' : '#3a2408';   // 동공 테
         dot(du, dv, c);
       }
+      pxFlush();
       if (!blink) e._kEyeL.push(P(eu + look, ev));
     }
     ctx = main;
@@ -7970,16 +8005,27 @@ window.PXSTYLE = {
     const main = ctx; main.globalAlpha = enterK;
     // ---- 1) 쏘는 실 촉수: 갓 가장자리에서 뒤로 길게 흐느적 (어두운 테 + 밝은 심 + 쏘는 세포 구슬, 끝이 빛남)
     const mv = Math.hypot(e.vx || 0, e.vy || 0), back = mv > 15 ? Math.atan2(-(e.vy || 0), -(e.vx || 0)) : A + Math.PI;
-    for (let k = 0; k < 20; k++) {
-      const a0 = A + (k + 0.5) * TAU / 20; if (Math.abs(k2Wrap(a0 - A)) < 0.7) continue;
-      const len = 100 + 30 * Math.sin(k * 2.3 + sd * 5), dir = a0 + k2Wrap(back - a0) * 0.6, seg = [];
-      let px = x + Math.cos(a0) * RB * 0.95, py = y + Math.sin(a0) * RB * 0.95;
-      for (let j = 1; j <= 20; j++) { const u = j / 20, aa = dir + 0.42 * Math.sin(now * 3.2 - u * 5.5 + k * 1.7) * u + 0.12 * Math.sin(now * 7 - u * 9 + k), nx = px + Math.cos(aa) * len / 20, ny = py + Math.sin(aa) * len / 20;
-        seg.push([px, py, nx, ny, u]); px = nx; py = ny; }
-      main.globalAlpha = enterK * 0.6; for (const [x1, y1, x2, y2, u] of seg) line(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), '#2e0626', u < 0.45 ? 3 : 2);
-      main.globalAlpha = enterK * 0.95; for (const [x1, y1, x2, y2, u] of seg) line(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), u > 0.82 ? '#ffe0f6' : u < 0.3 ? '#c04aa8' : '#ff86d6', u < 0.3 ? 2 : 1);
-      for (let j = 2; j < seg.length; j += 3) { const [, , bx2, by2] = seg[j], lit = Math.sin(now * 6 - j * 0.7 + k) > 0.55; rect(Math.round(bx2), Math.round(by2), 1, 1, lit ? '#ffffff' : '#ffb0e8'); }
-      glow(px, py, 2.5, '#ff7ae0', 0.55 * enterK);
+    {   // 가닥이 많고 길어서(한 번에 사각형 수천 개) 따로 둔 그림에 그려 두고 두 프레임에 한 번만 다시 그림
+      const FB = sp.k2Fil || (sp.k2Fil = (() => { const cv = mkCanvas(2, 2); return { cv, c: cv.getContext('2d'), f: -9, tips: [] }; })());
+      const FR = Math.ceil(RB + 136), fs = FR * 2;
+      if (FB.cv.width !== fs) { FB.cv.width = fs; FB.cv.height = fs; FB.f = -9; }
+      if (FRAMENO - FB.f >= 2 || FRAMENO < FB.f) {
+        FB.f = FRAMENO; FB.tips.length = 0; const c2 = FB.c; c2.clearRect(0, 0, fs, fs); ctx = c2;
+        for (let k = 0; k < 20; k++) {
+          const a0 = A + (k + 0.5) * TAU / 20; if (Math.abs(k2Wrap(a0 - A)) < 0.7) continue;
+          const len = 100 + 30 * Math.sin(k * 2.3 + sd * 5), dir = a0 + k2Wrap(back - a0) * 0.6, seg = [];
+          let px = FR + Math.cos(a0) * RB * 0.95, py = FR + Math.sin(a0) * RB * 0.95;
+          for (let j = 1; j <= 20; j++) { const u = j / 20, aa = dir + 0.42 * Math.sin(now * 3.2 - u * 5.5 + k * 1.7) * u + 0.12 * Math.sin(now * 7 - u * 9 + k), nx = px + Math.cos(aa) * len / 20, ny = py + Math.sin(aa) * len / 20;
+            seg.push([px, py, nx, ny, u]); px = nx; py = ny; }
+          c2.globalAlpha = 0.6; for (const [x1, y1, x2, y2, u] of seg) line(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), '#2e0626', u < 0.45 ? 3 : 2);
+          c2.globalAlpha = 0.95; for (const [x1, y1, x2, y2, u] of seg) line(Math.round(x1), Math.round(y1), Math.round(x2), Math.round(y2), u > 0.82 ? '#ffe0f6' : u < 0.3 ? '#c04aa8' : '#ff86d6', u < 0.3 ? 2 : 1);
+          for (let j = 2; j < seg.length; j += 3) { const [, , bx2, by2] = seg[j], lit = Math.sin(now * 6 - j * 0.7 + k) > 0.55; rect(Math.round(bx2), Math.round(by2), 1, 1, lit ? '#ffffff' : '#ffb0e8'); }
+          FB.tips.push([px - FR, py - FR]);
+        }
+        c2.globalAlpha = 1; ctx = main;
+      }
+      main.globalAlpha = enterK; main.drawImage(FB.cv, Math.round(x) - FR, Math.round(y) - FR);
+      for (const [tx, ty] of FB.tips) glow(Math.round(x) + tx, Math.round(y) + ty, 2.5, '#ff7ae0', 0.55 * enterK);
     }
     main.globalAlpha = enterK;
     // ---- 2) 문어 다리 여덟 개
@@ -8108,7 +8154,7 @@ window.PXSTYLE = {
     for (const sg of [-1, 1]) {
       const a = A + sg * 0.42, ex = x + Math.cos(a) * RB * 0.78, ey = y + Math.sin(a) * RB * 0.78, tx = -Math.sin(a), ty = Math.cos(a), nx = Math.cos(a), ny = Math.sin(a);
       const ea = 4.2, eb = 2.9, look = Math.sin(now * 0.7 + sd * 5) * 0.4;
-      const dot = (du, dv, c) => rect(Math.round(ex + tx * du + nx * dv - 0.5), Math.round(ey + ty * du + ny * dv - 0.5), 1, 1, c);
+      const dot = (du, dv, c) => pxSet(Math.round(ex + tx * du + nx * dv - 0.5), Math.round(ey + ty * du + ny * dv - 0.5), c);
       for (let du = -ea - 1.2; du <= ea + 1.2; du += 0.5) for (let dv = -eb - 1.2; dv <= eb + 1.2; dv += 0.5) { const d = (du / (ea + 1.1)) ** 2 + (dv / (eb + 1.1)) ** 2; if (d < 1) dot(du, dv, d > 0.62 ? '#4a0e1c' : '#1e040a'); }
       const lid = blink ? -9 : eb * (0.9 - 1.6 * sqE);
       for (let du = -ea; du <= ea; du += 0.45) for (let dv = -eb; dv <= eb; dv += 0.45) {
@@ -8120,6 +8166,7 @@ window.PXSTYLE = {
         if (Math.abs(iu) < 0.85 && Math.abs(iv - w) < 0.24) c = '#050102'; else if (Math.abs(iu) < 0.85 && Math.abs(iv - w) < 0.38) c = hotE ? '#5a0c40' : '#3a2408';
         dot(du, dv, c);
       }
+      pxFlush();
       if (!blink) eyes.push([ex + tx * look, ey + ty * look]);
     }
     main.globalAlpha = 1;
@@ -8377,7 +8424,7 @@ window.PXSTYLE = {
       // 광선을 따라 바깥으로 흐르는 고리 + 꼬인 두 가닥
       for (let i = 0; i < 8; i++) { const u = (now * 1.9 + i / 8) % 1; glowRing(xa + dx * u, ya + dy * u, w * 0.75 + 2, 0.6, KR_HI, 0.45 * (1 - u) * end); }
       const L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-      for (const sg of [-1, 1]) { let px0 = xa, py0 = ya; for (let s = 1; s <= 24; s++) { const u = s / 24, wob = Math.sin(u * 40 - now * 22 + (sg > 0 ? 0 : Math.PI)) * w * 0.65, qx = xa + dx * u + nx * wob, qy = ya + dy * u + ny * wob; line(Math.round(px0), Math.round(py0), Math.round(qx), Math.round(qy), sg > 0 ? KR_HI : KR_COL, 1); px0 = qx; py0 = qy; } }
+      for (const sg of [FRAMENO & 1 ? 1 : -1]) { let px0 = xa, py0 = ya; for (let s = 1; s <= 24; s++) { const u = s / 24, wob = Math.sin(u * 40 - now * 22 + (sg > 0 ? 0 : Math.PI)) * w * 0.65, qx = xa + dx * u + nx * wob, qy = ya + dy * u + ny * wob; line(Math.round(px0), Math.round(py0), Math.round(qx), Math.round(qy), sg > 0 ? KR_HI : KR_COL, 1); px0 = qx; py0 = qy; } }
       glowLine(xa, ya, xb, yb, w * 1.6, KR_COL, 0.75);
       line(Math.round(xa), Math.round(ya), X(g.x2), Y(g.y2), '#ff9ae8', Math.max(1, Math.round(w * 0.7)));
       line(Math.round(xa), Math.round(ya), X(g.x2), Y(g.y2), '#ffffff', Math.max(1, Math.round(w * 0.3)));
@@ -9253,7 +9300,7 @@ window.PXSTYLE = {
         ctx.globalAlpha = fade; line(Math.round(bx), Math.round(by), Math.round(bx - Math.cos(a + j) * l), Math.round(by - Math.sin(a + j) * l), '#ffd6f4', 1); rect(Math.round(bx), Math.round(by), 1, 1, '#ffffff'); ctx.globalAlpha = 1;
         glow(bx, by, 3.5, '#ff5ad8', 0.75 * fade); continue;
       }
-      ctx.globalAlpha = 0.6 * fade; disc(X(b.x), Y(b.y), r + 1, '#12030b'); ctx.globalAlpha = 1;   // 어두운 테 (밝은 안개 위에서도 보이게)
+      ctx.globalAlpha = 0.6 * fade; discFast(X(b.x), Y(b.y), r + 1, '#12030b'); ctx.globalAlpha = 1;   // 어두운 테 (밝은 안개 위에서도 보이게)
       const big = b.r >= 6;
       glow(fX(b.x), fY(b.y), r * 2.8, big ? '#ff8a1e' : '#ff3d9a', 0.65 * fade);
       ctx.globalAlpha = fade; blit(ebulletCv(rt, r, fr, big), X(b.x), Y(b.y)); ctx.globalAlpha = 1;
@@ -9432,7 +9479,8 @@ window.PXSTYLE = {
         if (!q.air) { ctx.globalAlpha = 0.35 * fade; rect(x, y, 2, 1, '#06140a'); }
         ctx.globalAlpha = fd2;
         const hl = q.sz / 2;
-        for (let u = -hl; u <= hl; u += 0.5) for (let v = -0.5; v <= 0.5; v += 0.5) rect(Math.round(x + ca * u - sa * v), Math.round(y - hz + sa * u + ca * v), 1, 1, v * (ca - sa) < 0 ? q.c[1] : q.c[0]);
+        for (let u = -hl; u <= hl; u += 0.5) for (let v = -0.5; v <= 0.5; v += 0.5) pxSet(Math.round(x + ca * u - sa * v), Math.round(y - hz + sa * u + ca * v), v * (ca - sa) < 0 ? q.c[1] : q.c[0]);
+        pxFlush();
         rect(Math.round(x + ca * hl), Math.round(y - hz + sa * hl), 1, 1, '#3aa020');   // 찢긴 면의 체액
         ctx.globalAlpha = 1;
         continue;
@@ -9466,8 +9514,9 @@ window.PXSTYLE = {
         const hl = q.sz / 2, wd = q.sz > 2 ? 1 : 0.5;   // 길쭉한 판: 길이 sz, 폭 1~2점. 회전에 따라 한쪽 면이 빛을 받음
         for (let u = -hl; u <= hl; u += 0.5) for (let v = -wd; v <= wd; v += 0.5) {
           const px = Math.round(x + ca * u - sa * v), py = Math.round(y + sa * u + ca * v);
-          rect(px, py, 1, 1, v * (ca - sa) < 0 ? lt : dk);
+          pxSet(px, py, v * (ca - sa) < 0 ? lt : dk);
         }
+        pxFlush();
         rect(Math.round(x + ca * hl), Math.round(y + sa * hl), 1, 1, '#000000');
         ctx.globalAlpha = 1;
         if (heat > 0.2) glow(fX(q.x), fY(q.y), 2.2, '#ff8a3a', heat * 0.6);
@@ -10017,7 +10066,7 @@ window.PXSTYLE = {
     ctx = c; rt = RT; st = ST; sp = RT.sp; S = ST.S; bw = c.canvas.width; bh = c.canvas.height; now = performance.now() / 1000; FRAMENO++;
     if (RT.seed !== W.seed || RT.theme !== W.theme) { RT.chunks.clear(); RT.mm = null; RT.seed = W.seed; RT.theme = W.theme; }   // 지형이 바뀌면 다시 그림
     { const sg = G.creeps ? G.creeps.length + ':' + G.creeps.map((q) => { const Z = C.world.size; return ((((q.x % Z) + Z) % Z) | 0) + ',' + ((((q.y % Z) + Z) % Z) | 0); }).join(';') : ''; if (sg !== RT.blSig) { RT.blSig = sg; RT.chunks.clear(); } }   // 둥지 자리가 바뀌면 오염을 다시 그림
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
     if (lg) { lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; lg.clearRect(0, 0, lightCv.width, lightCv.height); lg.globalCompositeOperation = 'lighter'; }
     if (c.canvas.id === 'game') {   // 마우스 커서는 키보드·마우스로 할 때 일시정지·메뉴에서만. 패드로 할 때는 어디서도 안 보임
       const pad = G.device === 'pad', cur = pad || (G.state === 'playing' && G.player) ? 'none' : 'default';
@@ -10410,12 +10459,12 @@ window.PXSTYLE = {
     // 키보드 포커스를 잃으면(채팅창 등) 조작 불능 상태로 맞지 않도록 자동 일시정지
     // (패드로 할 때는 키보드 포커스와 상관없으므로 멈추지 않음)
     if (G.state === 'playing' && G.device !== 'pad' && !document.hasFocus()) { G.state = 'paused'; G.pauseWhy = 'focus'; }
+    requestAnimationFrame(frame);
     if (G.pollPad) G.pollPad(dt);
     G.updateCamera(dt);
     G.update(dt);
     R.draw(ctx);
     syncOverlay();
-    requestAnimationFrame(frame);
   }
 
   resize();
