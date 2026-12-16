@@ -1123,11 +1123,11 @@ window.CFG = {
       base = Math.atan2(t.y + Math.sin(t.a) * sp * tt - oy, t.x + Math.cos(t.a) * sp * tt - ox);
     }
     for (let i = 0; i < n; i++) {
-      const a = base + (i - (n - 1) / 2) * 0.07 + (t ? 0 : U.rand(-g.spread, g.spread));
+      const a = base;   // 일직선: 총열은 나란히(옆으로 벌린 자리에서), 흩어짐·유도 없음
       const [mx, my] = muzzle(sides[i] === undefined ? 0 : sides[i]);
       G.pbullets.push({
         x: mx, y: my, vx: Math.cos(a) * g.speed, vy: Math.sin(a) * g.speed,
-        life: g.life, dmg: g.dmg * p.mods.gunDmg, target: t, tier, dead: false
+        life: g.life, dmg: g.dmg * p.mods.gunDmg, target: null, tier, dead: false
       });
     }
   }
@@ -3257,8 +3257,17 @@ window.CFG = {
     const p = G.player, B = C.beam, m = p.mods, f = p.beamFire;
     f.t += dt; f.tick -= dt;
     const ca = Math.cos(p.a), sa = Math.sin(p.a), w = f.w;
-    const x1 = p.x + ca * 18, y1 = p.y + sa * 18, x2 = p.x + ca * B.len, y2 = p.y + sa * B.len;
-    p.beamGeo = { x1, y1, x2, y2, w };
+    const x1 = p.x + ca * 18, y1 = p.y + sa * 18;
+    let len = B.len - 18, blk = null;
+    for (const e of G.enemies) {   // 가장 앞에서 막는 큰 적
+      if (e.dead || e.ground || e.r < 30) continue;
+      const dx = e.x - x1, dy = e.y - y1, t = dx * ca + dy * sa, d = Math.abs(-dx * sa + dy * ca), R = e.r * 0.85;
+      if (t <= -R || d >= R + w * 0.25) continue;
+      const ent = Math.max(0, t - Math.sqrt(Math.max(0, R * R - d * d)));
+      if (ent < len) { len = ent; blk = e; }
+    }
+    const x2 = x1 + ca * len, y2 = y1 + sa * len;
+    p.beamGeo = { x1, y1, x2, y2, w, hit: blk ? { type: blk.type } : null };
     if (f.tick <= 0) {
       f.tick += 0.1;
       const dmg = B.dmg * B.dps * m.beamDmg * 0.1;
@@ -3266,7 +3275,7 @@ window.CFG = {
       for (const e of G.enemies) {
         if (e.dead || (e.ground && m.beamGround <= 0)) continue;
         const rr = w / 2 + e.r;
-        if (L().segDist2(x1, y1, x2, y2, e.x, e.y) < rr * rr) { L().damage(e, dmg, false, '차지 레이저'); if (Math.random() < 0.6) L().spark(e.x, e.y, '#ffd6f2'); }
+        if (e === blk || L().segDist2(x1, y1, x2, y2, e.x, e.y) < rr * rr) { L().damage(e, dmg, false, '차지 레이저'); if (Math.random() < 0.6) L().spark(e.x, e.y, '#ffd6f2'); }
       }
     }
     for (const b of G.ebullets) if (!b.dead && L().segDist2(x1, y1, x2, y2, b.x, b.y) < (w / 2 + b.r) * (w / 2 + b.r)) b.dead = true;
@@ -6689,6 +6698,21 @@ window.PXSTYLE = {
       glow(xa, ya, w * 0.9, '#ffffff', 0.9);
       for (let i = 0; i < 3; i++) { const u = Math.random(), qx = g.x1 + (g.x2 - g.x1) * u, qy = g.y1 + (g.y2 - g.y1) * u; glow(fX(qx), fY(qy), 2 + w * 0.6, '#ffd6f2', 0.5); }   // 광선을 따라 흐르는 빛 마디
       if (G.state === 'playing' && PT.length < 1300 && Math.random() < 0.6) { const a = p.a + rnd(-1.2, 1.2) + (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2), v = rnd(60, 160); PT.push({ k: 'spark', x: g.x1, y: g.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.1, 0.22), drag: 3, dl: 0, col: '#ffb0e6' }); }
+      if (g.hit) {   // 큰 적의 몸에 막힌 광선 끝: 살을 지지는 섬광, 퍼지는 고리, 뒤로 튀는 불똥, 녹색 체액, 김
+        const hx = fX(g.x2), hy = fY(g.y2), pul = 0.8 + 0.2 * Math.sin(now * 47) + 0.12 * Math.random(), back = p.a + Math.PI;
+        glow(hx, hy, (w * 3.2 + 6) * pul, col, 0.95);
+        glow(hx, hy, (w * 1.6 + 3) * pul, '#ffffff', 1);
+        { const q = (now * 6) % 1; glowRing(hx, hy, w * 0.8 + 3 + 14 * q, 0.6, '#ffd6f2', (1 - q) * 0.8); }
+        { const q = (now * 6 + 0.5) % 1; glowRing(hx, hy, w * 0.8 + 3 + 14 * q, 0.5, col, (1 - q) * 0.6); }
+        const L0 = w * 1.4 + 6 + Math.random() * 4, ra = back + Math.PI / 2;   // 표면을 따라 번지는 섬광 띠
+        glowLine(hx - Math.cos(ra) * L0, hy - Math.sin(ra) * L0, hx + Math.cos(ra) * L0, hy + Math.sin(ra) * L0, 0.8, '#ffffff', 0.7);
+        disc(Math.round(hx), Math.round(hy), Math.max(1, Math.round(w * 0.5)), '#ffffff');
+        if (G.state === 'playing' && PT.length < 1350) {
+          for (let i = 0; i < 3; i++) { const a = back + rnd(-1.1, 1.1), v = rnd(140, 340); PT.push({ k: 'spark', x: g.x2, y: g.y2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.3), drag: 3, dl: 0, col: Math.random() < 0.5 ? '#ffffff' : '#ffb0e6' }); }
+          if (Math.random() < 0.7) airBlood(g.x2, g.y2, back + rnd(-0.6, 0.6), 2, 150, 0.7);
+          if (Math.random() < 0.25) PT.push({ k: 'smoke', x: g.x2, y: g.y2, vx: Math.cos(back) * 30 + rnd(-15, 15), vy: Math.sin(back) * 30 + rnd(-15, 15), t: 0, T: rnd(0.4, 0.7), r: rnd(3, 5), drag: 1.5, dl: 0 });
+        }
+      }
     }
     if (p.beamOn && G.state !== 'dead') {   // 레이저 모으기: 빛 알갱이가 기수로 빨려 들고, 좁혀지는 고리, 기체 둘레 충전 눈금, 가득이면 번쩍이는 십자 빛
       const k = Math.min(1, p.beamC / (C.beam.charge * p.mods.beamCharge)), full = k >= 1, ca = Math.cos(p.a), sa = Math.sin(p.a), col = st.friend || '#ff8ad8';
