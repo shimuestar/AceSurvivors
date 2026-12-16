@@ -420,7 +420,7 @@ window.CFG = {
     carrier: { elite: true, hp: 1100, r: 58, speed: 48, turn: 0.5, orbit: 470, touch: 20, stock: 40, start: 20, make: 0.2, launch: 24, windup: 0.9, rate: 0.025, rest: 1.6, first: 100, every: 110, xp: 30 },   // 군체 모함
     gnat:    { hp: 3, r: 6, speed: 660, back: 400, out: 230, fly: 470, gap: 10, aim: 0.6, over: 280, cruise: [1.7, 1.2], touch: 6, xp: 0 },   // 날파리: 무리 비행 470 · 돌진 660 · 줄 간격 15 · 겨눔 0.6초 · 기체 뒤로 280 더 날아감   // 날파리: 한 방에 터짐, 경험치 없음
     kraken2: { elite: true, hp: 5200, r: 120, speed: 60, orbit: 560, touch: 24, xp: 0, rest: 1.6,
-      laser: { gather: 3.2, condense: 1.3, lockT: 0.35, fire: 5, vent: 1.5, sweep: 0.3, len: 1500, width: 60, dmg: 4, tick: 0.2, mouth: 74, mouthOut: 14 },
+      laser: { gather: 3.2, condense: 1.3, lockT: 0.35, fire: 5, vent: 1.5, sweep: 0.18, turn: 0.6, len: 1500, width: 60, dmg: 4, tick: 0.2, mouth: 74, mouthOut: 14 },
       lance: { windup: 1.2, out: 0.14, hold: 0.75, back: 0.7, len: 760, width: 30, dmg: 20 },
       msl: { windup: 1.1, speed: 250, turn: 3.4, life: 5.5, prox: 100, blast: 90, dmg: 14 },
       tesla: { dur: 1.6, r: 100, tick: 0.3, dmg: 4, chain: 220 },   // 미사일이 터진 자리에 생기는 전기 코일: 반경 안에 있으면 번개가 기체로 튐
@@ -1595,11 +1595,11 @@ window.CFG = {
     // ① 몸통: 광선
     switch (e.ks) {
       case 'enter': e.face = U.turnToward(e.face, ang, 1.2 * dt); if (e.kt <= 0) { e.ks = 'drift'; e.kt = 0.9; e.as = 'idle'; e.at = 0.3; e.bOn = false; e.bc = 1.4; } break;   // 등장 직후 세 갈래가 거의 함께 시작
-      case 'drift': e.face = U.turnToward(e.face, ang, 1.0 * dt);
+      case 'drift': e.face = U.turnToward(e.face, ang, 1.0 * L.turn * dt);
         if (e.kt <= 0 && G.state === 'playing' && dist < L.len * 0.8) { e.ks = 'gather'; e.kt = L.gather * fast; e.gatherT = G.t; G.sfx('krakenGather', e.x, e.y); } break;
-      case 'gather': e.face = U.turnToward(e.face, ang, 0.8 * dt); if (e.kt <= 0) { e.ks = 'condense'; e.kt = L.condense * fast; G.sfx('krakenCondense', e.x, e.y); } break;
+      case 'gather': e.face = U.turnToward(e.face, ang, 0.8 * L.turn * dt); if (e.kt <= 0) { e.ks = 'condense'; e.kt = L.condense * fast; G.sfx('krakenCondense', e.x, e.y); } break;
       case 'condense':
-        if (e.kt > L.lockT) e.face = U.turnToward(e.face, ang, 2.4 * dt); else if (!e.locked) { e.locked = true; G.sfx('krakenLock', e.x, e.y); }
+        if (e.kt > L.lockT) e.face = U.turnToward(e.face, ang, 2.4 * L.turn * dt); else if (!e.locked) { e.locked = true; G.sfx('krakenLock', e.x, e.y); }
         if (e.kt <= 0) { e.ks = 'fire'; e.kt = L.fire; e.locked = false; e.tk = 0; e.fireT = G.t; G.sfx('krakenFire', e.x, e.y); e.vx -= Math.cos(e.face) * 70; e.vy -= Math.sin(e.face) * 70; G.shake = Math.max(G.shake, 9); G.rumble(0.8, 0.6, 300); }
         break;
       case 'fire': {
