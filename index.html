@@ -423,7 +423,7 @@ window.CFG = {
       laser: { gather: 3.2, condense: 1.3, lockT: 0.35, fire: 5, vent: 1.5, sweep: 0.3, len: 1500, width: 60, dmg: 4, tick: 0.2, mouth: 74, mouthOut: 14 },
       lance: { windup: 1.2, out: 0.14, hold: 0.75, back: 0.7, len: 760, width: 30, dmg: 20 },
       msl: { windup: 1.1, speed: 250, turn: 3.4, life: 5.5, prox: 100, blast: 90, dmg: 14 },
-      tesla: { dur: 1.6, r: 150, tick: 0.3, dmg: 4, chain: 320 },   // 미사일이 터진 자리에 생기는 전기 코일: 반경 안에 있으면 번개가 기체로 튐
+      tesla: { dur: 1.6, r: 100, tick: 0.3, dmg: 4, chain: 220 },   // 미사일이 터진 자리에 생기는 전기 코일: 반경 안에 있으면 번개가 기체로 튐
       barrage: { dur: 4.2, dmg: 6 },
       laserCd: 2.2, armCd: 1.8, barCd: 1.6 },   // 세 갈래 공격이 각자 쉬는 시간 (분노 시 ×0.75)
     jelly:   { elite: true, hp: 150, r: 30, speed: 62, turn: 0.7, orbit: 290, touch: 14, bulletSpeed: 118, dmg: 8, charge: 0.75, rest: 2, first: 75, every: 70, xp: 24 },   // 미니 보스: 75초부터 70초마다 한 마리 (한 번에 하나)
@@ -7426,21 +7426,21 @@ window.PXSTYLE = {
       // 사방으로 뻗는 번개 (매 프레임 새로 그려 지직거림)
       ctx.globalAlpha = fade;
       const nArc = 3 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < nArc; i++) { const a = Math.random() * TAU, l = R * grow * (0.35 + 0.6 * Math.random()); zig(x, y - 7, x + Math.cos(a) * l, y + Math.sin(a) * l, 2.4, Math.random() < 0.3 ? '#ffffff' : '#d8b8ff', 1, '#a46aff', 0.5 * fade); }
+      for (let i = 0; i < nArc; i++) { const a = Math.random() * TAU, l = R * grow * (0.35 + 0.6 * Math.random()); zig(x, y - 5, x + Math.cos(a) * l, y + Math.sin(a) * l, 2, Math.random() < 0.3 ? '#ffffff' : '#d8b8ff', 1, '#a46aff', 0.5 * fade); }
       // 기체로 튀는 굵은 번개
       if (c.near && run) { const tx = fX(p.x), ty = fY(p.y), hot = G.t - (c.zapT ?? -9) < 0.09;
-        zig(x, y - 7, tx, ty, 4.5, '#ffffff', hot ? 2 : 1, '#c080ff', hot ? 0.95 : 0.5); if (hot) { glow(tx, ty, 10, '#e0c8ff', 0.85); zig(x, y - 7, tx, ty, 6, '#d8b8ff', 1, '#a46aff', 0.4); } }
+        zig(x, y - 5, tx, ty, 4.5, '#ffffff', hot ? 2 : 1, '#c080ff', hot ? 0.95 : 0.5); if (hot) { glow(tx, ty, 10, '#e0c8ff', 0.85); zig(x, y - 5, tx, ty, 6, '#d8b8ff', 1, '#a46aff', 0.4); } }
       ctx.globalAlpha = 1;
       // 코일: 기울어진 두 겹 전기 고리가 서로 반대로 돌고, 가운데 하얀 핵
       // 코일 몸통: 위아래로 쌓인 전기 고리(나선)가 번갈아 돌고, 위에 빛나는 구슬
       const pump = 1 + 0.12 * Math.sin(now * 26 + c.sd * 9);
-      ctx.globalAlpha = 0.5 * fade; disc(Math.round(x), Math.round(y + 5), Math.round(6 * grow), '#1a0830'); ctx.globalAlpha = 1;
-      for (let j = 0; j < 4; j++) { const sp = (j & 1 ? -1 : 1) * now * (10 - j * 1.5) + c.sd * 6 + j, rj = (8.5 - j * 1.6) * pump * grow, yy = y + 6 - j * 3;
+      ctx.globalAlpha = 0.5 * fade; disc(Math.round(x), Math.round(y + 3), Math.round(4 * grow), '#1a0830'); ctx.globalAlpha = 1;
+      for (let j = 0; j < 3; j++) { const sp = (j & 1 ? -1 : 1) * now * (10 - j * 1.5) + c.sd * 6 + j, rj = (5.2 - j * 1.2) * pump * grow, yy = y + 3 - j * 2.2;
         ctx.globalAlpha = fade;
-        for (let a = 0; a < TAU; a += TAU / 22) { const aa = a + sp, front = Math.sin(aa) > 0; if ((Math.floor(aa * 4) & 1) === 0 || front) rect(Math.round(x + Math.cos(aa) * rj), Math.round(yy + Math.sin(aa) * rj * 0.4), 1, 1, front ? (j & 1 ? '#ffffff' : '#e2ccff') : '#7a4ad0'); }
+        for (let a = 0; a < TAU; a += TAU / 16) { const aa = a + sp, front = Math.sin(aa) > 0; if ((Math.floor(aa * 4) & 1) === 0 || front) rect(Math.round(x + Math.cos(aa) * rj), Math.round(yy + Math.sin(aa) * rj * 0.4), 1, 1, front ? (j & 1 ? '#ffffff' : '#e2ccff') : '#7a4ad0'); }
         glowRing(x, yy, rj, 0.6, '#b07aff', 0.25 * fade); }
-      ctx.globalAlpha = fade; disc(Math.round(x), Math.round(y - 7), Math.round(3.5 * grow), '#c49aff'); disc(Math.round(x), Math.round(y - 7), Math.round(2.2 * grow), '#ffffff'); ctx.globalAlpha = 1;
-      glow(x, y - 2, (14 + 6 * fl) * grow, '#a060ff', 0.75 * fade); glow(x, y - 7, 6 * fl, '#ffffff', 0.95 * fade);
+      ctx.globalAlpha = fade; disc(Math.round(x), Math.round(y - 5), Math.round(2.4 * grow), '#c49aff'); disc(Math.round(x), Math.round(y - 5), Math.round(1.4 * grow), '#ffffff'); ctx.globalAlpha = 1;
+      glow(x, y - 1, (9 + 4 * fl) * grow, '#a060ff', 0.75 * fade); glow(x, y - 5, 4 * fl, '#ffffff', 0.95 * fade);
       if (run && PT.length < 1300 && Math.random() < 0.5) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'spark', x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.25), drag: 3, dl: 0, col: '#d8b8ff' }); }
     }
     // 가까운 코일끼리 번개로 이어짐 (보기만)
@@ -7449,14 +7449,42 @@ window.PXSTYLE = {
       if (Math.hypot(a.x - b2.x, a.y - b2.y) < TC.chain && Math.random() < 0.55) zig(fX(a.x), fY(a.y), fX(b2.x), fY(b2.y), 5, '#e8d8ff', 1, '#9a5aff', 0.45); }
     ctx.globalAlpha = 1;
   }
+  // 테슬라 미사일 (대왕 문어 대공 미사일): 짙은 보라 껍질에 구리 코일 세 줄, 앞에 빛나는 전기 구슬, 뒤에 갈래 가시.
+  //  날아가는 내내 구슬에서 코일로 잔 번개가 흐르고, 기체에 가까워질수록 번개가 바깥으로 뻗치며 구슬이 하얗게 깜빡임
   function k2MslDraw(m, cv, x, y) {
-    shadow(cv, x, y, 0.7); blit(cv, x, y); ctx.globalAlpha = 0.55; blit(tint(cv, '#ff3ad8'), x, y); ctx.globalAlpha = 1;
-    const ma = m.va ?? m.a, ca = Math.cos(ma), sa = Math.sin(ma), d = 6, tx = x + 0.5 - ca * d, ty = y + 0.5 - sa * d, p = G.player, dist = Math.hypot(p.x - m.x, p.y - m.y);
-    if (m.homing) { const fl = 0.75 + 0.25 * Math.random(); glow(tx, ty, 4 * fl, '#ff8ae0', 0.85); glowLine(tx, ty, tx - ca * 6 * fl, ty - sa * 6 * fl, 1.2, '#ff3ad8', 0.8); }
-    const arm = dist < 260 ? 1 - dist / 260 : 0, bl = arm > 0 && Math.floor(now * (6 + 20 * arm)) & 1;
-    glow(x + 0.5 + ca * 4, y + 0.5 + sa * 4, 2.5 + 3 * arm, bl ? '#ffffff' : '#ff3ad8', 0.5 + 0.4 * arm);
-    if (arm > 0.3) glowRing(fX(m.x), fY(m.y), (m.prox || 80) / S, 0.5, '#ff5ad8', 0.25 * arm);   // 터지는 범위
-    if (G.state === 'playing' && m.homing && PT.length < 1300 && Math.random() < 0.6) PT.push({ k: 'smoke', x: m.x - ca * 10, y: m.y - sa * 10, vx: -ca * 10 + rnd(-5, 5), vy: -sa * 10 + rnd(-5, 5), t: 0, T: rnd(0.4, 0.7), r: rnd(1.2, 2), drag: 2, dl: 0 });
+    const ma = m.va ?? m.a, ca = Math.cos(ma), sa = Math.sin(ma), nx = -sa, ny = ca, p = G.player, dist = Math.hypot(p.x - m.x, p.y - m.y);
+    const arm = dist < 260 ? 1 - dist / 260 : 0, bl = arm > 0 && Math.floor(now * (6 + 20 * arm)) & 1, cx = x + 0.5, cy = y + 0.5, run = G.state === 'playing';
+    const P = (u, v) => [cx + ca * u + nx * v, cy + sa * u + ny * v], Q = (u, v) => { const [a, b] = P(u, v); return [Math.round(a), Math.round(b)]; };
+    const pulse = 0.5 + 0.5 * Math.sin(now * 22 + (m.x + m.y) * 0.01);
+    // 그림자
+    if (PX.shadows) { const H = st.shadow; ctx.globalAlpha = H.airAlpha; for (let u = -5; u <= 4; u += 1.5) { const [a, b] = P(u, 0); disc(Math.round(a + H.airDX / S), Math.round(b + H.airDY / S), 1, st.shadow.col); } ctx.globalAlpha = 1; }
+    // 뒤쪽 갈래 가시 셋
+    for (const v of [-1, 0, 1]) { const [a1, b1] = Q(-4, v * 1.2), [a2, b2] = Q(-7.5 + Math.abs(v) * 0.8, v * 3.2); line(a1, b1, a2, b2, '#2a0c3c', 1); rect(a2, b2, 1, 1, v ? '#b48cff' : '#ffd27a'); }
+    // 껍질: 어두운 테 → 보라 몸 → 위쪽 광택
+    for (let u = -5; u <= 3; u++) { const [a, b] = Q(u, 0); disc(a, b, 2, '#12041c'); }
+    for (let u = -5; u <= 3; u++) { const [a, b] = Q(u, 0); disc(a, b, 1, '#5a2478'); }
+    for (let u = -4; u <= 2; u++) { const [a, b] = Q(u, -1); rect(a, b, 1, 1, '#9a62c8'); }
+    // 구리 코일 세 줄 (전기가 흐를 때마다 차례로 달아오름)
+    for (let k = 0; k < 3; k++) { const u = -3.5 + k * 2.2, hot = (Math.floor(now * 14) + k) % 3 === 0;
+      for (let v = -2; v <= 2; v++) { const [a, b] = Q(u, v); rect(a, b, 1, 1, Math.abs(v) === 2 ? '#7a4a18' : hot ? '#fff0c0' : v < 0 ? '#ffd27a' : '#d89a3a'); }
+      if (hot) { const [a, b] = P(u, 0); glow(a, b, 3, '#ffc070', 0.45); } }
+    // 앞 전기 구슬
+    const [ox, oy] = P(5, 0);
+    disc(Math.round(ox), Math.round(oy), 2, '#2a0c3c'); disc(Math.round(ox), Math.round(oy), 1, bl ? '#ffffff' : pulse > 0.5 ? '#e8d8ff' : '#b48cff'); rect(Math.round(ox), Math.round(oy), 1, 1, '#ffffff');
+    glow(ox, oy, 4 + 2 * pulse + 4 * arm, bl ? '#ffffff' : '#b070ff', 0.7 + 0.3 * arm);
+    // 잔 번개: 구슬 → 코일, 가까워지면 바깥으로 뻗침
+    if (run || true) {
+      const n = 1 + (Math.random() < 0.5 ? 1 : 0);
+      for (let i = 0; i < n; i++) { const k = Math.floor(Math.random() * 3), [a, b] = P(-3.5 + k * 2.2, (Math.random() < 0.5 ? -1 : 1) * 2.5); zig(ox, oy, a, b, 1.2, Math.random() < 0.4 ? '#ffffff' : '#d8b8ff', 1, '#a46aff', 0.45); }
+      if (arm > 0.2 && Math.random() < 0.3 + 0.6 * arm) { const a = ma + rnd(-2.2, 2.2), l = 4 + 9 * arm; zig(ox, oy, ox + Math.cos(a) * l, oy + Math.sin(a) * l, 1.6, '#ffffff', 1, '#c080ff', 0.6); }
+    }
+    // 꼬리: 보라 전기 꼬리 + 튀는 불티
+    if (m.homing) { const [tx, ty] = P(-6, 0), fl = 0.7 + 0.3 * Math.random(); glow(tx, ty, 3.5 * fl, '#c49aff', 0.8); glowLine(tx, ty, tx - ca * 9 * fl, ty - sa * 9 * fl, 1.4, '#9a5aff', 0.75); zig(tx, ty, tx - ca * 7, ty - sa * 7, 1.2, '#d8b8ff', 1, '#9a5aff', 0.3); }
+    if (arm > 0.3) glowRing(fX(m.x), fY(m.y), (m.prox || 80) / S, 0.5, '#b07aff', 0.25 * arm);   // 터지는 범위
+    if (run && m.homing && PT.length < 1300) {
+      if (Math.random() < 0.35) PT.push({ k: 'smoke', x: m.x - ca * 14, y: m.y - sa * 14, vx: -ca * 8 + rnd(-5, 5), vy: -sa * 8 + rnd(-5, 5), t: 0, T: rnd(0.3, 0.5), r: rnd(1, 1.6), drag: 2, dl: 0 });
+      if (Math.random() < 0.5) PT.push({ k: 'spark', x: m.x - ca * 12, y: m.y - sa * 12, vx: -ca * rnd(30, 70) + rnd(-40, 40), vy: -sa * rnd(30, 70) + rnd(-40, 40), t: 0, T: rnd(0.1, 0.22), drag: 3, dl: 0, col: '#d8b8ff' });
+    }
   }
   // 다리 절단: 피해 단계가 넘어가는 순간 다리가 뜯겨 나감 — 잘린 토막은 꿈틀대며 돌며 날아가다 공중에서 사라지고, 그루터기는 피를 울컥울컥 뿜음
   const KSEV = [];
