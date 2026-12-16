@@ -5891,11 +5891,13 @@ window.PXSTYLE = {
   }
   let DES_ROCK = 0, DES_NOROCK = false;   // 조각 근처에 돌산이 없으면 돌산 계산을 건너뜀
   let DES_AMP = 0;   // desertH 가 함께 알려 주는 그 자리의 사구 세기 (0 = 평지)
-  function desertH(gx, gy, LS, LBR) {
+  function desertH(gx, gy, LS, LBR, LRU) {
     const flatK = sstep((tnoise(gx, gy, 150, 451) - 0.34) / 0.2);                          // 0 = 넓은 평지
     const gap = 0.12 + 0.88 * sstep((tnoise(gx, gy, 70, 453) - 0.3) / 0.3);                 // 사구가 잦아드는 자리 (능선이 가늘어지며 끝남)
     let amp = flatK * gap * (0.55 + 0.45 * tnoise(gx, gy, 90, 435)), hf = 0, sf = 1;
     for (const k of LS) { const d = sinkD(k, gx, gy); if (d < 1.6) { const q = sstep((d - 0.95) / 0.6); amp *= q; sf *= q; if (d < 1) hf -= k.R * 0.55 * Math.pow(1 - d, 1.5); } }
+    let rm = 0;
+    if (LRU.length) for (const q of LRU) { const dx = gx + 0.5 - q.cx0, dy = gy + 0.5 - q.cy0, m = q.S.R * 1.2; if (Math.abs(dx) < m && Math.abs(dy) < m) { rm += ruinMound(q.S, dx, dy, gx, gy) * sf; amp *= 1 - 0.5 * (1 - sstep((Math.hypot(dx, dy) - q.S.R * 0.7) / (q.S.R * 0.45))); } }
     const selC = sstep((tnoise(gx, gy, 140, 455) - 0.46) / 0.14);                           // 방향·간격이 다른 사구 지역
     let h = tnoise(gx, gy, 110, 471) * 7 + tnoise(gx, gy, 34, 473) * 1.6 + hf;              // 평지의 느린 굴곡
     if (amp > 0.01) {
@@ -5912,6 +5914,7 @@ window.PXSTYLE = {
         h += k.a * k.hh * Math.pow(m, 0.8) * (1 - sstep((u - cr) / (k.a * 0.36))) * fl;
       }
     }
+    h += rm;
     DES_AMP = amp; DES_ROCK = DES_NOROCK ? 0 : rockH(gx, gy);
     return h + DES_ROCK;
   }
@@ -5960,6 +5963,214 @@ window.PXSTYLE = {
     }
     return null;
   }
+  // ---- 사막에 묻힌 문명의 흔적 (스테이지 4): 512점 칸마다 낮은 확률로 마을 터나 작은 시가지 터 하나.
+  // 건물·도로는 터의 바닥 높이에 서 있고, 그 자리 모래 높이가 더 높으면 묻혀서 안 보임 → 사구와 모래 더미가 덮친 만큼만 드러남
+  const RUIN_CELL = 512, RUIN_CACHE = new Map(), RU_EMPTY = [];
+  const RU_WALL = ['#7c6c5c', '#b4a288', '#dccdb0'].map(C3), RU_HOLE = C3('#2c201e'), RU_ASPH = ['#39353a', '#4b4548', '#5f5753'].map(C3), RU_LINE = C3('#a2957c');
+  const RU_ROOF = [['#8d8474', '#b9ae9a', '#dad0bc'], ['#6a6662', '#8c8880', '#aeaaa0'], ['#6f8480', '#93a8a2', '#b9cac2'], ['#8a6048', '#ae7c5c', '#cf9e7a']].map((p) => p.map(C3));
+  const RU_TILE = [['#5e2c22', '#8a4430', '#b05e40', '#d48a60'], ['#3c4450', '#566270', '#74808e', '#9aa6b0'], ['#4c5038', '#6c7250', '#8c9468', '#b0b88a']].map((p) => p.map(C3));
+  const RU_RUB = ['#4c4442', '#746a64', '#a0958a', '#cdc1ae'].map(C3), RU_CAR = ['#8a4a2c', '#97a6aa', '#cfc8b8', '#56646c', '#a8823e'].map(C3), RU_METAL = ['#5e3c2c', '#8e5c40', '#c08a62'].map(C3);
+  function ruinMound(S0, dx, dy, gx, gy) {   // 터를 덮친 모래 더미
+    const m = 1 - sstep((Math.hypot(dx, dy) - S0.R * 0.75) / (S0.R * 0.4));
+    return m > 0 ? 6.5 * m * sstep((tnoise(gx, gy, 46, S0.sd) - 0.55) / 0.22) : 0;
+  }
+  function ruinBuild(qa, qb, x, y) {
+    let s = Math.floor(hash2(qa, qb, 707) * 2147483645) + 1;
+    const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+    const city = hash2(qa, qb, 709) < 0.34, an = hash2(qa, qb, 706) * Math.PI, sd = 730 + Math.floor(hash2(qa, qb, 708) * 200);
+    const S0 = { x, y, ca: Math.cos(an), sa: Math.sin(an), sd, city, bl: [], roads: [], fields: [], R: 0, base: 0 };
+    const add = (t, u, v, a, b, H, o) => {
+      if (t !== 5) for (const B of S0.bl) if (B.t !== 5 && Math.abs(B.u - u) < B.a + a + 1.5 && Math.abs(B.v - v) < B.b + b + 1.5) return;
+      if (t !== 5) for (const r of S0.roads) { const al = r.ax ? v : u, ac = (r.ax ? u : v) - r.p, ha = r.ax ? b : a, hc = r.ax ? a : b; if (Math.abs(ac) < r.hw + hc + 1 && al > r.q0 - ha && al < r.q1 + ha) return; }
+      S0.bl.push(Object.assign({ t, u, v, a, b, H, sd: sd + 3 * S0.bl.length + 7, c: 1, s: 0, hole: 0, pu: 0, pv: 0, g: 999, col: 0, m: Math.hypot(a, b) + 3 }, o));
+    };
+    const car = (u, v, along) => { const rot = (along ? 0 : Math.PI / 2) + (rnd() < 0.6 ? (rnd() - 0.5) * 0.4 : rnd() * 3); add(5, u, v, 2.1, 1.05, 0.9, { c: Math.cos(rot), s: Math.sin(rot), col: Math.floor(rnd() * 5) }); };
+    if (!city) {   // 마을: 길 하나를 따라 양쪽에 집, 뒤쪽에 밭과 물탱크
+      const L = 105 + rnd() * 45; S0.R = L + 28;
+      S0.roads.push({ ax: 0, p: 0, q0: -L, q1: L, hw: 3.5 });
+      if (rnd() < 0.7) { const su = (rnd() - 0.5) * L, len = 45 + rnd() * 30; S0.roads.push(rnd() < 0.5 ? { ax: 1, p: su, q0: -len, q1: 0, hw: 2.5 } : { ax: 1, p: su, q0: 0, q1: len, hw: 2.5 }); }
+      for (const side of [-1, 1]) for (let u = -L + 14 + rnd() * 10; u < L - 14; u += 21 + rnd() * 11) {
+        if (rnd() < 0.3) continue;
+        const a = 6.5 + rnd() * 4.5, b = 5 + rnd() * 2.6, tt = rnd(), t = tt < 0.42 ? 0 : tt < 0.8 ? 2 : tt < 0.9 ? 1 : 3;
+        add(t, u, side * (7.5 + b + rnd() * 4), a, b, 3.4 + rnd() * 2.8, { hole: 0.22 + rnd() * 0.22, pu: (rnd() - 0.5) * a, pv: (rnd() - 0.5) * b, col: Math.floor(rnd() * (t === 2 ? 3 : 4)) });
+        if (rnd() < 0.28) { const a2 = 5 + rnd() * 3, b2 = 4.2 + rnd() * 2, t2 = rnd() < 0.55 ? 0 : 2; add(t2, u + (rnd() - 0.5) * 8, side * (33 + rnd() * 12), a2, b2, 2.6 + rnd() * 2, { hole: 0.25 + rnd() * 0.2, pu: (rnd() - 0.5) * a2, pv: (rnd() - 0.5) * b2, col: Math.floor(rnd() * 3) }); }
+      }
+      add(4, (rnd() - 0.5) * L, (rnd() < 0.5 ? -1 : 1) * (24 + rnd() * 10), 4, 4, 6.5, {});
+      const nf = 1 + Math.floor(rnd() * 2); for (let i = 0; i < nf; i++) S0.fields.push({ u: (rnd() - 0.5) * L * 1.4, v: (rnd() < 0.5 ? -1 : 1) * (58 + rnd() * 16), a: 16 + rnd() * 10, b: 9 + rnd() * 6 });
+      const nc = 2 + Math.floor(rnd() * 3); for (let i = 0; i < nc; i++) car((rnd() - 0.5) * L * 1.6, (rnd() < 0.5 ? -1 : 1) * (1.2 + rnd() * 0.6), true);
+    } else {   // 시가지 조각: 네거리와 뒷길, 블록마다 큰 건물 (옥상·뼈대만 남은 건물·무너진 더미)
+      S0.R = 175;
+      const ss = rnd() < 0.5 ? -1 : 1;
+      S0.roads.push({ ax: 0, p: 0, q0: -150, q1: 150, hw: 4.5 }, { ax: 1, p: 0, q0: -115, q1: 115, hw: 4.5 }, { ax: 0, p: ss * 62, q0: -100, q1: 100, hw: 3 });
+      for (const sv of [-1, 1]) for (let row = 0; row < 2; row++) for (const su of [-1, 1]) {
+        let pos = 8.5 + rnd() * 3;
+        while (pos < 120 - row * 30) {
+          const a = 8 + rnd() * 6, b = 8 + rnd() * 4;
+          if (rnd() < 0.28) { pos += a * 2 + 4; continue; }
+          const tt = rnd(), t = tt < 0.5 ? 1 : tt < 0.78 ? 0 : 3, v = sv * (row === 0 ? 8.5 + b : 54 - b + (sv === ss ? 0 : 8 + rnd() * 10));
+          add(t, su * (pos + a), v, a, b, 7 + rnd() * rnd() * 15, { hole: 0.2 + rnd() * 0.2, pu: rnd() * 6, pv: rnd() * 6, g: 6 + rnd() * 3, col: Math.floor(rnd() * 4) });
+          pos += a * 2 + 3 + rnd() * 5;
+        }
+      }
+      const nc = 5 + Math.floor(rnd() * 4); for (let i = 0; i < nc; i++) { if (rnd() < 0.6) car((rnd() - 0.5) * 240, (rnd() < 0.5 ? -1 : 1) * (1.4 + rnd() * 1.6), true); else car((rnd() < 0.5 ? -1 : 1) * (1.4 + rnd() * 1.6), (rnd() - 0.5) * 180, false); }
+    }
+    // 돌산 위나 싱크홀에 삼켜진 건물은 뺌
+    S0.bl = S0.bl.filter((B) => { const bx = x + B.u * S0.ca - B.v * S0.sa, by = y + B.u * S0.sa + B.v * S0.ca, sk = sinkAt(bx, by); return W.height(bx * ST.S, by * ST.S) < ROCK_H - 0.035 && !(sk && sk.d < 1.2); });
+    // 바닥 높이: 터 안 모래 높이의 가운데쯤 → 절반쯤은 모래에 덮임
+    const nr = DES_NOROCK, hs = [], one = [{ cx0: x, cy0: y, S: S0 }]; DES_NOROCK = true;
+    for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const dx = i * S0.R * 0.2, dy = j * S0.R * 0.2, gx = Math.round(x + dx), gy = Math.round(y + dy); hs.push(desertH(gx, gy, RU_EMPTY, RU_EMPTY, one)); }
+    DES_NOROCK = nr; hs.sort((p, q) => p - q); S0.base = hs[Math.floor(hs.length * 0.6)];
+    return S0;
+  }
+  function ruinCell(qa, qb) {
+    const key = W.seed + ':' + qa + ',' + qb;
+    let S0 = RUIN_CACHE.get(key);
+    if (S0 !== undefined) return S0;
+    S0 = null;
+    if (hash2(qa, qb, 701) < 0.45) {
+      const x = qa * RUIN_CELL + 170 + hash2(qa, qb, 702) * (RUIN_CELL - 340), y = qb * RUIN_CELL + 170 + hash2(qa, qb, 703) * (RUIN_CELL - 340);
+      let ok = W.height(x * ST.S, y * ST.S) < ROCK_H - 0.07;
+      for (let a = 0; a < 8 && ok; a++) if (W.height((x + Math.cos(a * 0.785) * 90) * ST.S, (y + Math.sin(a * 0.785) * 90) * ST.S) > ROCK_H - 0.03) ok = false;
+      if (ok) S0 = ruinBuild(qa, qb, x, y);
+    }
+    if (RUIN_CACHE.size > 400) RUIN_CACHE.clear();
+    RUIN_CACHE.set(key, S0);
+    return S0;
+  }
+  function gatherRuins(x0, y0, x1, y1) {
+    const out = [];
+    for (let vy = Math.floor(y0 / RUIN_CELL) - 1; vy <= Math.floor(y1 / RUIN_CELL) + 1; vy++) for (let vx = Math.floor(x0 / RUIN_CELL) - 1; vx <= Math.floor(x1 / RUIN_CELL) + 1; vx++) {
+      const S0 = ruinCell(wrapC(vx, RUIN_CELL), wrapC(vy, RUIN_CELL));
+      if (!S0) continue;
+      const cx0 = vx * RUIN_CELL + (S0.x - wrapC(vx, RUIN_CELL) * RUIN_CELL), cy0 = vy * RUIN_CELL + (S0.y - wrapC(vy, RUIN_CELL) * RUIN_CELL), m = S0.R * 1.2;
+      if (cx0 + m < x0 || cx0 - m > x1 || cy0 + m < y0 || cy0 - m > y1) continue;
+      out.push({ cx0, cy0, S: S0 });
+    }
+    return out;
+  }
+  // 건물의 그 자리 꼭대기 높이 (바닥 기준). 0 = 벽·지붕이 없는 곳
+  function ruinSolid(B, lu, lv, e, gx, gy) {
+    switch (B.t) {
+      case 0: {   // 지붕이 날아가고 벽만 남은 집: 벽 군데군데가 무너져 끊김
+        const g = B.g, wall = e < 1.7 || (((lu - B.pu) % g) + g) % g < 1.3 || (((lv - B.pv) % g) + g) % g < 1.3;
+        if (!wall || tnoise(gx, gy, 9, B.sd) < 0.27) return 0;
+        return B.H * (0.55 + 0.45 * tnoise(gx, gy, 5, B.sd + 1));
+      }
+      case 1: return e > 1.4 && tnoise(gx, gy, 10, B.sd) < B.hole ? 0 : B.H;                               // 평지붕 (내려앉은 구멍)
+      case 2: return e > 1 && tnoise(gx, gy, 8, B.sd) < B.hole ? 0 : B.H * (1 - 0.3 * Math.abs(lv) / B.b);   // 박공지붕
+      case 3: { const r = (lu / B.a) * (lu / B.a) + (lv / B.b) * (lv / B.b) + (tnoise(gx, gy, 6, B.sd) - 0.5) * 0.9; return r < 1 ? B.H * 0.4 * (1 - r) + 0.5 : 0; }   // 무너진 더미
+      case 4: return lu * lu + lv * lv < B.a * B.a ? B.H : 0;                                              // 물탱크
+      default: return B.H;                                                                                 // 버려진 차
+    }
+  }
+  const RH = { B: null, S: null, lu: 0, lv: 0, e: 0, top: 0, near: null };
+  function ruinHit(gx, gy, LRU) {   // 이 점이 건물 터 안이면 RH 를 채우고 true
+    RH.near = null;
+    for (const q of LRU) {
+      const S0 = q.S, dx = gx + 0.5 - q.cx0, dy = gy + 0.5 - q.cy0;
+      if (Math.abs(dx) > S0.R || Math.abs(dy) > S0.R) continue;
+      const u = dx * S0.ca + dy * S0.sa, v = -dx * S0.sa + dy * S0.ca;
+      for (const B of S0.bl) {
+        const du = u - B.u, dv = v - B.v;
+        if (Math.abs(du) > B.m || Math.abs(dv) > B.m) continue;
+        const lu = du * B.c + dv * B.s, lv = -du * B.s + dv * B.c, e = Math.min(B.a - Math.abs(lu), B.b - Math.abs(lv));
+        if (e < 0) { if (e > -3 && (B.t === 0 || B.t === 3)) RH.near = S0; continue; }
+        RH.B = B; RH.S = S0; RH.lu = lu; RH.lv = lv; RH.e = e; RH.top = ruinSolid(B, lu, lv, e, gx, gy);
+        return true;
+      }
+    }
+    return false;
+  }
+  // 흔적의 색. vis = 모래 위로 솟은 높이(0 이면 벽·지붕 아님), hs = 그 자리 모래 높이, c = 원래 모래 색. 흔적이 없으면 null
+  function ruinPaint(gx, gy, LRU, vis, hs, bay, fine, c, shd) {
+    const dk = (o) => (shd ? [o[0] * 0.62, o[1] * 0.6, o[2] * 0.66] : o);
+    if (ruinHit(gx, gy, LRU)) {
+      const B = RH.B, S0 = RH.S, lu = RH.lu, lv = RH.lv, e = RH.e, t = B.t;
+      const ux = S0.ca * B.c - S0.sa * B.s, uy = S0.sa * B.c + S0.ca * B.s, nU = -(ux + uy) * 0.707, nV = (uy - ux) * 0.707;   // 건물 축의 실제 방향과, +u·+v 쪽 면이 빛(왼쪽 위)을 받는 정도
+      if (vis > 0) {
+        let o;
+        if (t === 0) o = RU_WALL[fine < 0.1 ? 0 : tnoise(gx, gy, 4, B.sd + 2) < 0.4 ? 1 : 2];
+        else if (t === 1) {
+          const P = RU_ROOF[B.col];
+          o = P[1];
+          if (e < 1) o = ((B.a - Math.abs(lu) < B.b - Math.abs(lv)) ? Math.sign(lu) * nU : Math.sign(lv) * nV) > 0 ? P[2] : P[0];   // 난간: 빛 쪽은 밝게
+          else {
+            const qx = Math.floor((lu + B.a) / 5), qy = Math.floor((lv + B.b) / 5), fu = lu + B.a - qx * 5 - 2.5, fv = lv + B.b - qy * 5 - 2.5;
+            if (hash2(qx + B.sd, qy, 721) < 0.28 && Math.abs(fu) < 1 && Math.abs(fv) < 1) o = P[0].map((w) => w * 0.78);   // 옥상 설비
+            else if (Math.abs(tnoise(gx, gy, 12, B.sd + 4) - 0.5) < 0.018) o = P[0];                                         // 금
+            else if (tnoise(gx, gy, 11, B.sd + 3) > 0.6 + bay * 0.1) o = DUNE_V[2];                                          // 옥상에 쌓인 모래
+            else if (fine < 0.08) o = o.map((w) => w * 0.92);
+          }
+        } else if (t === 2) {
+          const P = RU_TILE[B.col], lit = Math.sign(lv) * nV > 0;
+          o = P[lit ? 2 : 1];
+          if (Math.abs(lv) < 0.6) o = P[3];                                             // 용마루
+          else if (e < 0.9) o = P[lit ? 3 : 0];                                         // 처마
+          else if ((Math.floor(Math.abs(lv) + 0.4) & 1) === 0) o = o.map((w) => w * 0.93);   // 기와 줄
+          if (tnoise(gx, gy, 10, B.sd + 3) > 0.64 + bay * 0.1) o = DUNE_V[lit ? 2 : 1];
+          else if (fine < 0.07) o = o.map((w) => w * 0.88);
+        } else if (t === 3) {
+          const v = 1.6 - (tnoise(gx + 1, gy + 1, 5, B.sd) - tnoise(gx - 1, gy - 1, 5, B.sd)) * 9 + (fine - 0.5) * 1.6;
+          o = hash2(gx, gy, 745) < 0.04 ? RU_METAL[1] : RU_RUB[Math.max(0, Math.min(3, Math.floor(v)))];
+        } else if (t === 4) {
+          const dw = lu * (ux + uy) + lv * (ux - uy), r = Math.hypot(lu, lv);   // 빛 반대쪽으로 얼마나 갔는지
+          o = RU_METAL[r > B.a - 0.9 ? (dw < 0 ? 2 : 0) : r < 0.9 ? 0 : dw < -B.a * 0.5 ? 2 : 1];
+        } else { o = RU_CAR[B.col]; if (lu > B.a * 0.1 && lu < B.a * 0.55) o = o.map((w) => w * 0.45); else if (fine < 0.2) o = RU_METAL[0]; }
+        return dk(o);
+      }
+      if (RH.top === 0 && t < 3) {   // 벽 안쪽 바닥 / 지붕이 내려앉은 속
+        if (t === 0) { if (S0.base + B.H * 0.6 - hs > 0.35) return hash2(gx, gy, 747) < 0.07 ? dk(RU_WALL[1]) : lerpC(c, RU_WALL[0], 0.3); }
+        else if (S0.base + B.H - hs > 0.35) return hash2(gx, gy, 747) < 0.1 ? RU_RUB[1] : bay < 0.3 ? lerpC(RU_HOLE, c, 0.45) : RU_HOLE;
+      }
+    }
+    if (RH.near && hs < RH.near.base + 3 && hash2(gx, gy, 749) < 0.09) return dk(RU_WALL[1]);   // 건물 둘레에 흩어진 잔해
+    for (const q of LRU) {
+      const S0 = q.S, dx = gx + 0.5 - q.cx0, dy = gy + 0.5 - q.cy0;
+      if (Math.abs(dx) > S0.R || Math.abs(dy) > S0.R) continue;
+      const cov = (S0.base + 0.55 - hs) / 1.3 + (tnoise(gx, gy, 6, S0.sd + 5) - 0.5) * 0.6 + (tnoise(gx, gy, 24, S0.sd + 8) - 0.52) * 1.2;   // 모래에 덮이지 않은 정도
+      if (cov <= 0) continue;
+      const u = dx * S0.ca + dy * S0.sa, v = -dx * S0.sa + dy * S0.ca;
+      for (const r of S0.roads) {   // 아스팔트 길: 양 끝은 모래 속으로 사라짐
+        const al = r.ax ? v : u, ac = (r.ax ? u : v) - r.p;
+        if (Math.abs(ac) >= r.hw || al < r.q0 || al > r.q1) continue;
+        const endF = Math.min(al - r.q0, r.q1 - al);
+        if (cov - (endF < 36 ? (1 - endF / 36) * 0.9 : 0) + (bay - 0.5) * 0.45 < 0.22) continue;
+        let o = RU_ASPH[tnoise(gx, gy, 7, S0.sd + 6) < 0.42 ? 0 : 1];
+        if (Math.abs(ac) < 0.5 && r.hw > 2.8 && ((al % 9) + 9) % 9 < 4 && hash2(gx, gy, 751) > 0.3) o = RU_LINE;          // 바랜 중앙선
+        else if (Math.abs(tnoise(gx, gy, 9, S0.sd + 7) - 0.5) < 0.02) o = RU_ASPH[0].map((w) => w * 0.75);                  // 갈라진 금
+        else if (Math.abs(ac) > r.hw - 1 && bay < 0.5) o = lerpC(o, c, 0.5);                                               // 가장자리에 쌓인 모래
+        else if (fine < 0.05) o = RU_ASPH[2];
+        return dk(o);
+      }
+      for (const f of S0.fields) {   // 밭 터: 옅은 이랑 자국과 둘레
+        const fu = Math.abs(u - f.u), fv = Math.abs(v - f.v);
+        if (fu >= f.a || fv >= f.b || cov + (bay - 0.5) * 0.4 < 0.3) continue;
+        const o = lerpC(c, DUNE_V[0], 0.26);
+        if (Math.min(f.a - fu, f.b - fv) < 1) return hash2(gx, gy, 753) > 0.3 ? o.map((w) => w * 0.8) : o;
+        return (((Math.floor(v - f.v) % 3) + 3) % 3) === 0 ? o.map((w) => w * 0.86) : o;
+      }
+    }
+    return null;
+  }
+  function ruinSites() {   // 맵 전체의 터 (미니맵·점검용)
+    const P = Math.round(Math.round(C.world.size / ST.S) / RUIN_CELL), out = [];
+    for (let qb = 0; qb < P; qb++) for (let qa = 0; qa < P; qa++) { const S0 = ruinCell(qa, qb); if (S0) out.push(S0); }
+    return out;
+  }
+  // 그 자리가 건물이나 길 위인지 (선인장을 세우지 않으려고)
+  function ruinBlocked(gx, gy) {
+    const ux = Math.floor(gx / RUIN_CELL), uy = Math.floor(gy / RUIN_CELL);
+    for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
+      const S0 = ruinCell(wrapC(vx, RUIN_CELL), wrapC(vy, RUIN_CELL));
+      if (!S0) continue;
+      const dx = gx - (vx * RUIN_CELL + (S0.x - wrapC(vx, RUIN_CELL) * RUIN_CELL)), dy = gy - (vy * RUIN_CELL + (S0.y - wrapC(vy, RUIN_CELL) * RUIN_CELL));
+      if (Math.abs(dx) > S0.R || Math.abs(dy) > S0.R) continue;
+      const u = dx * S0.ca + dy * S0.sa, v = -dx * S0.sa + dy * S0.ca;
+      for (const B of S0.bl) if (Math.abs(u - B.u) < B.a + 2.5 && Math.abs(v - B.v) < B.b + 2.5) return true;
+      for (const r of S0.roads) { const al = r.ax ? v : u, ac = (r.ax ? u : v) - r.p; if (Math.abs(ac) < r.hw + 1.5 && al > r.q0 && al < r.q1) return true; }
+    }
+    return false;
+  }
   const PIT = ['#140806', '#2a120c', '#4a2216', '#6e3a24'].map(C3);
   // 싱크홀로 흘러드는 모래 알갱이와 구멍에서 피어오르는 먼지 (움직임)
   function sinkFx() {
@@ -5994,7 +6205,7 @@ window.PXSTYLE = {
     const patch = tnoise(bx, by, 90, 483), pr = patch > 0.55 ? 0.62 : patch > 0.4 ? 0.3 : 0.08;
     if (hash2(qa, qb, 484) < pr) {
       const hb = W.height(bx * ST.S, by * ST.S), sk = sinkAt(bx, by);
-      if (hb < ROCK_H - 0.045 && !(sk && sk.d < 1.2)) {
+      if (hb < ROCK_H - 0.045 && !(sk && sk.d < 1.2) && !ruinBlocked(bx, by)) {
         const kind = hash2(qa, qb, 485) < 0.62 ? 0 : 1;
         if (kind === 0) {
           const H = 5 + hash2(qa, qb, 486) * 5, na = hash2(qa, qb, 487) < 0.2 ? 0 : hash2(qa, qb, 488) < 0.55 ? 1 : 2, ph = hash2(qa, qb, 489) * Math.PI * 2;
@@ -6107,14 +6318,19 @@ window.PXSTYLE = {
     const st = rt.st, S = st.S, T = st.terr, size = C.world.size, DS = isDesert(), GR = DS ? GRADE_D : GRADE;
     const DX0 = cx * N - 2, DY0 = cy * N - 3, DX1 = cx * N + N + 1, DY1 = cy * N + N + 1;
     const DP = 16, DW = N + DP + 1;
-    const LC = DS ? gatherCacti(DX0, DY0, DX1, DY1) : null, LS = DS ? gatherSinks(DX0 - DP, DY0 - DP, DX1, DY1) : null, LB = DS ? gatherBones(DX0, DY0, DX1, DY1) : null;
-    let DH = null, DA = null, DR = null;
+    const LC = DS ? gatherCacti(DX0, DY0, DX1, DY1) : null, LS = DS ? gatherSinks(DX0 - DP, DY0 - DP, DX1, DY1) : null, LB = DS ? gatherBones(DX0, DY0, DX1, DY1) : null, LRU = DS ? gatherRuins(DX0 - DP, DY0 - DP, DX1, DY1) : null;
+    let DH = null, DA = null, DR = null, DB = null;
     if (DS) {
       const LBR = gatherBars(DX0 - DP, DY0 - DP, DX1, DY1);
       { let mx = 0; for (let a = 0; a <= 4; a++) for (let b2 = 0; b2 <= 4; b2++) mx = Math.max(mx, W.height((cx * N - DP + (a / 4) * (N + DP)) * S, (cy * N - DP + (b2 / 4) * (N + DP)) * S)); DES_NOROCK = mx < ROCK_H - 0.09; } DH = new Float32Array(DW * DW); DA = new Float32Array(DW * DW); DR = new Float32Array(DW * DW);
-      for (let jj = 0; jj < DW; jj++) for (let ii = 0; ii < DW; ii++) { DH[jj * DW + ii] = desertH(cx * N + ii - DP, cy * N + jj - DP, LS, LBR); DA[jj * DW + ii] = DES_AMP; DR[jj * DW + ii] = DES_ROCK; }
+      for (let jj = 0; jj < DW; jj++) for (let ii = 0; ii < DW; ii++) { DH[jj * DW + ii] = desertH(cx * N + ii - DP, cy * N + jj - DP, LS, LBR, LRU); DA[jj * DW + ii] = DES_AMP; DR[jj * DW + ii] = DES_ROCK; }
+      if (LRU.length) {   // 모래 위로 솟은 건물 높이 (그림자를 드리움)
+        DB = new Float32Array(DW * DW);
+        for (let jj = 0; jj < DW; jj++) for (let ii = 0; ii < DW; ii++) { const k = jj * DW + ii, gx = cx * N + ii - DP, gy = cy * N + jj - DP; if (DR[k] <= 0.6 && ruinHit(gx, gy, LRU) && RH.top > 0) { const pr = RH.S.base + RH.top - DH[k] + (hash2(gx, gy, 741) - 0.5) * 0.6; if (pr > 0.35) DB[k] = pr; } }
+      }
     }
     const dh = (ii, jj) => DH[(jj + DP) * DW + ii + DP];
+    const occ = (ii, jj) => { const k = (jj + DP) * DW + ii + DP; return DH[k] + DB[k]; };
     cv = mkCanvas(N, N);
     const c = cv.getContext('2d'), img = c.createImageData(N, N), d = new Uint32Array(img.data.buffer);
     const M = N + PAD * 2, MR = N + PAD + PADN, Hh = new Float32Array(M * MR);
@@ -6160,7 +6376,7 @@ window.PXSTYLE = {
         let c, shade = 1;
         const ix = (j + DP) * DW + i + DP, h0 = DH[ix], sl = (dh(i + 1, j) - dh(i - 1, j) + dh(i, j + 1) - dh(i, j - 1)) * 0.3536;
         const lap = dh(i + 1, j) + dh(i - 1, j) + dh(i, j + 1) + dh(i, j - 1) - 4 * h0;
-        let shd = false; for (let q = 1; q <= DP; q++) if (dh(i - q, j - q) - q * 0.8 > h0 + 0.3) { shd = true; break; }   // 높은 곳이 드리운 그림자
+        let shd = false; if (DB) { const hb0 = h0 + DB[ix]; for (let q = 1; q <= DP; q++) if (occ(i - q, j - q) - q * 0.8 > hb0 + 0.3) { shd = true; break; } } else for (let q = 1; q <= DP; q++) if (dh(i - q, j - q) - q * 0.8 > h0 + 0.3) { shd = true; break; }   // 높은 곳이 드리운 그림자
         if (DR[ix] > 0.6) {   // 돌산: 빛 받는 면과 그늘진 면이 날카롭게 갈리는 바위, 금과 잔돌
           let v = 2.6 + Math.max(-2.6, Math.min(2.6, sl * 3.4)) + Math.max(-0.9, Math.min(1.2, -lap * 0.55));
           if (shd) v = Math.min(v, 1.5);
@@ -6195,8 +6411,10 @@ window.PXSTYLE = {
               else if (sl > 0.07 && (((h0 / 0.8) % 1) + 1) % 1 < 0.2) c = c.map((w) => w * 0.96);   // 비탈의 바람 잔물결 (높이 결을 따라감)
             }
             shade = 1;
+            const ruC = DB && !pit && !inSink ? ruinPaint(gx, gy, LRU, DB[ix], h0, bay, fine, c, shd) : null;
+            if (ruC) c = ruC;
             const ca = LC.length && cacShadow(gx, gy, LC) ? 1 : 0;
-            if (!pit) {
+            if (!pit && !ruC) {
               if (ca === 1) shade *= 0.66;
               const bh0 = LB.length ? boneAt(gx, gy, LB) : 0;
               if (bh0) { c = bh0 === 4 ? BONE[0] : bh0 === 2 ? BONE[1] : hash2(gx, gy, 373) < 0.3 ? BONE[1] : BONE[2]; shade = 1; }
@@ -6375,6 +6593,15 @@ window.PXSTYLE = {
     const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6c6266');
     for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
     c.putImageData(img, 0, 0);
+    if (DSm) {   // 묻힌 마을·시가지 터: 길 자국만 옅게
+      const k = mm / Math.round(size / rt.st.S);
+      c.strokeStyle = '#4e4648'; c.globalAlpha = 0.75; c.lineWidth = 1;
+      for (const S0 of ruinSites()) for (const r of S0.roads) {
+        const a0 = r.ax ? [r.p, r.q0] : [r.q0, r.p], a1 = r.ax ? [r.p, r.q1] : [r.q1, r.p];
+        c.beginPath(); c.moveTo((S0.x + a0[0] * S0.ca - a0[1] * S0.sa) * k, (S0.y + a0[0] * S0.sa + a0[1] * S0.ca) * k); c.lineTo((S0.x + a1[0] * S0.ca - a1[1] * S0.sa) * k, (S0.y + a1[0] * S0.sa + a1[1] * S0.ca) * k); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
     return (rt.mm = cv);
   }
 
@@ -6389,6 +6616,7 @@ window.PXSTYLE = {
     glyphs = new Map();
   };
   PX.pixelFont = () => pixelFont;
+  W.ruinSites = ruinSites;
   function glyph(font, ch, color) {
     const key = font + '|' + color + '|' + ch;
     let gl = glyphs.get(key);
