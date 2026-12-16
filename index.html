@@ -2881,16 +2881,19 @@ window.CFG = {
         os({ type: 'sine', f0: f / 2, f1: f / 2, dur: 0.042, vol: 0.14, att: 0.002, delay: dl }); }
       os({ type: 'sine', f0: 150, f1: 90, dur: 0.25, vol: 0.2, att: 0.004 });
     } },
-    boss: { gap: 3, play() {
-      const hit = (d, v) => { os({ type: 'sine', f0: 100, f1: 40, dur: 0.65, vol: v, att: 0.004, delay: d, rv: 0.45 }); nz({ type: 'lowpass', f0: 600, f1: 80, dur: 0.4, vol: v * 0.55, att: 0.003, buf: 'brown', delay: d, rv: 0.3 }); };
-      const chord = (d, fs, dur, v) => fs.forEach((f) => { os({ type: 'sawtooth', f0: f, f1: f * 0.996, dur, vol: v, att: 0.025, delay: d, rv: 0.55 }); os({ type: 'triangle', f0: f * 2, f1: f * 2, dur: dur * 0.85, vol: v * 0.55, att: 0.02, delay: d, rv: 0.55 }); });
-      os({ type: 'sawtooth', f0: 36.7, f1: 36.4, dur: 3.8, vol: 0.12, att: 0.9, rv: 0.3 });   // 밑에 깔리는 낮은 울림
-      hit(0, 0.5); chord(0, [146.8, 174.6, 220], 0.34, 0.06);
-      hit(0.42, 0.45); chord(0.42, [138.6, 164.8, 207.7], 0.34, 0.06);
-      hit(0.84, 0.5); chord(0.84, [146.8, 174.6, 220], 0.3, 0.06);
-      hit(1.5, 0.8); hit(1.53, 0.4); chord(1.5, [73.4, 110, 146.8, 155.6], 2.5, 0.07);   // 쿵! 불길한 화음 (단2도가 섞여 섬뜩)
-      os({ type: 'triangle', f0: 880, f1: 784, dur: 2.3, vol: 0.05, att: 0.45, delay: 1.5, rv: 0.9 });   // 높은 울음
-      nz({ type: 'lowpass', f0: 180, f1: 700, dur: 1.6, vol: 0.22, att: 0.7, buf: 'brown', delay: 1.6, rv: 0.4 });   // 살덩이 으르렁
+    boss: { gap: 4, play() {
+      const siren = (d) => { os({ type: 'sawtooth', f0: 260, f1: 820, dur: 0.55, vol: 0.17, att: 0.08, delay: d, rv: 0.5 }); os({ type: 'square', f0: 262, f1: 826, dur: 0.55, vol: 0.09, att: 0.08, delay: d, rv: 0.5 }); os({ type: 'triangle', f0: 520, f1: 1640, dur: 0.5, vol: 0.09, att: 0.08, delay: d, rv: 0.6 }); };
+      const braam = (d, root, len, v) => {
+        [1, 1.006, 0.994, 2, 3, 4.003].forEach((m, k) => os({ type: 'sawtooth', f0: root * m * 0.97, f1: root * m, dur: len, vol: v * (k < 3 ? 1 : 0.55), att: 0.12, delay: d, rv: 0.6, dist: k < 3 }));
+        os({ type: 'sine', f0: 70, f1: 28, dur: 1.6, vol: 0.75, att: 0.01, delay: d, rv: 0.3 });   // 땅 울림
+        nz({ type: 'lowpass', f0: 1800, f1: 90, dur: 1.2, vol: 0.5, att: 0.004, buf: 'brown', delay: d, rv: 0.6 });   // 충격
+        nz({ type: 'bandpass', f0: 3000, f1: 400, dur: 0.6, vol: 0.12, att: 0.003, q: 1.5, delay: d, rv: 0.8 });
+      };
+      siren(0); siren(0.6);
+      braam(1.25, 36.7, 2.2, 0.09);
+      braam(2.55, 38.9, 2.6, 0.1);   // 반음 위: 더 불안하게
+      os({ type: 'sawtooth', f0: 820, f1: 260, dur: 1.2, vol: 0.05, att: 0.05, delay: 2.6, rv: 0.8 });   // 가라앉는 경보 꼬리
+      os({ type: 'triangle', f0: 1175, f1: 1109, dur: 2.4, vol: 0.04, att: 0.5, delay: 2.6, rv: 1 });   // 높은 울음
     } },
     // 진행·메뉴
     levelup: { gap: 0.3, play() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.16, 0.16, i * 0.07)); } },
@@ -6775,6 +6778,42 @@ window.PXSTYLE = {
     if (t > end - 0.4) { const k = (end - t) / 0.4; return k * k * (3 - 2 * k); }
     return 1 + 0.04 * Math.sin(t * 22);   // 벌린 채 떨림
   }
+  function bossEye(e, x, y) {
+    const P = st.pal, p = G.player;
+    const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB;
+    if (G.t - (e.eyeShot || -9) < 0.08) glow(x + 0.5, y + 0.5, r * 0.45, '#ffffff', 0.7);   // 가운데 눈에서 쏠 때 번쩍
+    const ex = x + Math.round(Math.cos(a) * r * 0.12), ey = y + Math.round(Math.sin(a) * r * 0.12), rg = e.hp < e.maxHp * 0.5;
+    const blink = (now * 0.37 + (e.x || 0) * 0.001) % 1 < 0.035;   // 가끔 눈을 가늘게 뜸
+    disc(ex, ey, Math.max(2, Math.round(r * 0.145)), rg ? '#5a0a08' : '#4a2a06');   // 홍채: 어두운 테 → 호박색 → 안쪽 밝은 고리
+    disc(ex, ey, Math.max(2, Math.round(r * 0.12)), rg ? '#ff4a1a' : '#ffb21e');
+    disc(ex, ey, Math.max(1, Math.round(r * 0.07)), rg ? '#ffa060' : '#ffe27a');
+    const sh = Math.round(r * (blink ? 0.04 : 0.12)), sw = r * (rg ? 0.065 : 0.045);   // 세로 동공 (분노하면 넓어짐)
+    for (let k = -sh; k <= sh; k++) { const hw = Math.round(sw * Math.sqrt(Math.max(0, 1 - (k / (sh + 0.5)) ** 2))); rect(ex - hw, ey + k, hw * 2 + 1, 1, P.K); }
+    rect(ex - Math.round(r * 0.07), ey - Math.round(r * 0.08), 2, 1, P.W); rect(ex - Math.round(r * 0.07), ey - Math.round(r * 0.08) + 1, 1, 1, P.W);   // 젖은 반사광
+    glow(ex + 0.5, ey + 0.5, r * 0.5, e.hp < e.maxHp * 0.5 ? '#ff3d3d' : '#b6ff4a', 0.4 + 0.2 * Math.sin(now * 4));
+  }
+  // 모체 높이: 천천히 땅 쪽으로 내려갔다(작아지고 그림자가 몸 밑으로 다가와 진해짐) 하늘로 떠오름(커지고 그림자가 멀어져 옅어짐)
+  const bossAlt = () => Math.sin((now * TAU) / 4.8) * 0.8 + Math.sin(now * 0.55 + 1) * 0.2;
+  function bossShadow(cv, x, y) {
+    if (!PX.shadows) return;
+    const h = bossAlt(), H = st.shadow, t = tint(cv, st.shadow.col), k = 1.6 * (1 + 0.55 * h), sc = H.airScale * (1 - 0.14 * h);
+    const w = Math.max(1, Math.round(cv.width * sc)), hh = Math.max(1, Math.round(cv.height * sc));
+    ctx.globalAlpha = Math.min(0.6, H.airAlpha * (1 - 0.4 * h));
+    ctx.drawImage(t, Math.round(x + (H.airDX * k) / S - w / 2), Math.round(y + (H.airDY * k) / S - hh / 2), w, hh);
+    ctx.globalAlpha = 1;
+  }
+  const BALT = { cv: null, c: null, W: 200 };
+  function bossAltDraw(e, cv, x, y) {   // 몸·혹·포드·상처·눈(또는 턱)을 한 장에 그린 뒤 높이에 따라 키워/줄여 그림. 증기는 그 위에 원래 크기로
+    if (!BALT.cv) { BALT.cv = mkCanvas(BALT.W, BALT.W); BALT.c = BALT.cv.getContext('2d'); BALT.c.imageSmoothingEnabled = false; }
+    const W = BALT.W, h = bossAlt(), sc = 1 + 0.085 * h, main = ctx;
+    BALT.c.setTransform(1, 0, 0, 1, 0, 0); BALT.c.clearRect(0, 0, W, W); BALT.c.setTransform(1, 0, 0, 1, W / 2 - x, W / 2 - y);
+    ctx = BALT.c;
+    try { bossDraw(e, x, y); bossDamage(e, cv, x, y); if (!bossMaw(e, cv, x, y)) bossEye(e, x, y); }
+    finally { ctx = main; BALT.c.setTransform(1, 0, 0, 1, 0, 0); }
+    const D = Math.round(W * sc), lift = Math.round(-h * 1.5);   // 높이 뜰수록 화면에서도 살짝 위로
+    ctx.drawImage(BALT.cv, 0, 0, W, W, Math.round(x - D / 2), Math.round(y + lift - D / 2), D, D);
+    bossSteam(e, x, y + lift);
+  }
   function bossMaw(e, cv, x, y) {
     const o = mawOpen(e); if (o <= 0.02) return false;
     const R = Math.ceil(sp.rB * 0.5), ox = Math.round(x - cv.width / 2) + Math.floor(cv.width / 2) - R, oy = Math.round(y - cv.height / 2) + Math.floor(cv.height / 2) - R;
@@ -6840,13 +6879,13 @@ window.PXSTYLE = {
     for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) { const j = dmgStage(e) === 3 && G.state === 'playing' && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) : 0; list.push([e, airCv(e), X(e.x) + j, Y(e.y)]); if (e.type !== 'gnat') dmgFx(e); }   // 3단계: 경련하듯 떨림
     const emk = (e) => (e.emerge && G.t - e.born < e.emerge ? (G.t - e.born) / e.emerge : 1);
     waspBeams();
-    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) shadow(cv, x, y, e.type === 'boss' || e.type === 'carrier' ? 1.6 : e.type === 'gnat' ? 0.9 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : e.type === 'wasp' ? 1.15 + 0.12 * Math.sin((e._wp || 0) - 1) : 1);
+    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) if (e.type === 'boss') bossShadow(cv, x, y); else shadow(cv, x, y, e.type === 'boss' || e.type === 'carrier' ? 1.6 : e.type === 'gnat' ? 0.9 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : e.type === 'wasp' ? 1.15 + 0.12 * Math.sin((e._wp || 0) - 1) : 1);
     if (G.state === 'playing') for (const [e] of list) {
       if (e.type === 'boss' || e.type === 'gnat' || !e.maxHp || e.hp >= e.maxHp * 0.65) continue;
       if (Math.random() < (1 - e.hp / e.maxHp) * 0.22) airBlood(e.x + rnd(-e.r, e.r) * 0.4, e.y + rnd(-e.r, e.r) * 0.4, rnd(0, TAU), 1, 20, Math.PI);
     }
     for (const [e, cv, x, y0] of list) {
-      const y = e.type === 'boss' ? y0 + Math.round(Math.sin(now * 2.2) * 2.2 + Math.sin(now * 0.9) * 0.6) : y0;   // 모체: 숨 쉬듯 아주 살짝 위아래로 떠다님 (그림자는 그대로)
+      const y = y0;
       const ek = emk(e);
       if (ek < 1) {   // 아가리에서 솟아오름: 35% → 100% 크기, 살짝 끈적한 녹색 빛
         const sc = 0.35 + 0.65 * (1 - Math.pow(1 - ek, 2)), w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc));
@@ -6858,22 +6897,9 @@ window.PXSTYLE = {
       if (e.type === 'carrier') { carrierDraw(e, cv, x, y); continue; }
       if (e.type === 'gnat') { gnatDraw(e, cv, x, y); continue; }
       if (e.type === 'wasp') { waspDraw(e, x, y); waspCharge(e); hpBar(e, x, y); continue; }
-      if (e.type === 'boss') { bossDraw(e, x, y); bossSteam(e, x, y); } else hitBlit(cv, e, x, y);
-      if (e.type === 'boss') {
-        bossDamage(e, cv, x, y);
-        if (bossMaw(e, cv, x, y)) continue;   // 턱이 열린 동안은 눈 대신 목구멍
-        const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB;
-        if (G.t - (e.eyeShot || -9) < 0.08) glow(x + 0.5, y + 0.5, r * 0.45, '#ffffff', 0.7);   // 가운데 눈에서 쏠 때 번쩍
-        const ex = x + Math.round(Math.cos(a) * r * 0.12), ey = y + Math.round(Math.sin(a) * r * 0.12), rg = e.hp < e.maxHp * 0.5;
-        const blink = (now * 0.37 + (e.x || 0) * 0.001) % 1 < 0.035;   // 가끔 눈을 가늘게 뜸
-        disc(ex, ey, Math.max(2, Math.round(r * 0.145)), rg ? '#5a0a08' : '#4a2a06');   // 홍채: 어두운 테 → 호박색 → 안쪽 밝은 고리
-        disc(ex, ey, Math.max(2, Math.round(r * 0.12)), rg ? '#ff4a1a' : '#ffb21e');
-        disc(ex, ey, Math.max(1, Math.round(r * 0.07)), rg ? '#ffa060' : '#ffe27a');
-        const sh = Math.round(r * (blink ? 0.04 : 0.12)), sw = r * (rg ? 0.065 : 0.045);   // 세로 동공 (분노하면 넓어짐)
-        for (let k = -sh; k <= sh; k++) { const hw = Math.round(sw * Math.sqrt(Math.max(0, 1 - (k / (sh + 0.5)) ** 2))); rect(ex - hw, ey + k, hw * 2 + 1, 1, P.K); }
-        rect(ex - Math.round(r * 0.07), ey - Math.round(r * 0.08), 2, 1, P.W); rect(ex - Math.round(r * 0.07), ey - Math.round(r * 0.08) + 1, 1, 1, P.W);   // 젖은 반사광
-        glow(ex + 0.5, ey + 0.5, r * 0.5, e.hp < e.maxHp * 0.5 ? '#ff3d3d' : '#b6ff4a', 0.4 + 0.2 * Math.sin(now * 4));
-      } else if (e.type === 'shooter') { hpBar(e, x, y); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
+      if (e.type === 'boss') { bossAltDraw(e, cv, x, y); if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30)); continue; }
+      hitBlit(cv, e, x, y);
+      if (e.type === 'shooter') { hpBar(e, x, y); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
       else { glow(x + 0.5, y + 0.5, 3, '#b6ff4a', 0.18); hpBar(e, x, y); }
       if (e.flash > 0 && e.type !== 'boss') glow(x + 0.5, y + 0.5, (e.r + 8) / S, '#ffffff', 0.5);
       if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
