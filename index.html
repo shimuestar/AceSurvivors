@@ -5685,7 +5685,7 @@ window.PXSTYLE = {
   }
   // 보이는 구름 목록: [그림, 구름 화면 x, y, 그림자 화면 x, y]
   function cloudList() {
-    const K = isDesert() ? Object.assign({}, st.cloud, { chance: 0.16 }) : st.cloud, cell = K.cell, drift = G.t * K.wind, par = K.parallax, out = [];
+    const K = isDesert() ? Object.assign({}, st.cloud, { chance: 0.05 }) : st.cloud, cell = K.cell, drift = G.t * K.wind, par = K.parallax, out = [];
     const halfW = (bw * S) / 2 / par + 260, halfH = (bh * S) / 2 / par + 260;
     for (let iy = Math.floor((G.cam.y - halfH) / cell); iy <= Math.floor((G.cam.y + halfH) / cell); iy++)
       for (let ix = Math.floor((G.cam.x - drift - halfW) / cell); ix <= Math.floor((G.cam.x - drift + halfW) / cell); ix++) {
@@ -5797,7 +5797,7 @@ window.PXSTYLE = {
   const MESA = ['#6e3424', '#8a4630', '#a65c3c'].map(C3);
   const STRATA = ['#5a281a', '#82402a', '#ad5a34', '#cc7a44', '#e4a264', '#f2c890'].map(C3), STRATA_SEQ = [3, 4, 2, 3, 5, 1, 2, 4, 3, 0, 2, 5];
   const CACT = ['#25301f', '#3f5a33', '#62804a', '#9ab86a'].map(C3), CACT_P = C3('#b04cc0'), BONE = ['#a8987a', '#d8ccb0', '#f4ecd8'].map(C3), WEED = ['#6a4a26', '#9a7240', '#c49a5c'].map(C3);
-  const GRADE_D = { sat: 0.96, val: 0.82, haze: C3('#5a3628'), hz: 0.1 };
+  const GRADE_D = { sat: 1.02, val: 0.86, haze: C3('#5a3628'), hz: 0.1 };
   const isDesert = () => W.theme === 'desert';
   // 보로노이 금 (맵 한 바퀴로 감음): 가장 가까운 점과 두 번째 점까지 거리 차. 작으면 금 위
   function vorEdge(gx, gy, cs, seed) {
@@ -5817,7 +5817,7 @@ window.PXSTYLE = {
     const ux = Math.floor(gx / 64), uy = Math.floor(gy / 48);
     for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
       const qa = wrapC(vx, 64), qb = wrapC(vy, 48), hb = hash2(qa, qb, 331);
-      if (hb > 0.09) continue;
+      if (hb > 0.035) continue;
       const cx0 = vx * 64 + 16 + hash2(qa, qb, 332) * 32, cy0 = vy * 48 + 12 + hash2(qa, qb, 333) * 24, an = hash2(qa, qb, 334) * Math.PI * 2, sc = 0.8 + hash2(qa, qb, 335) * 0.5;
       const lx = (gx + 0.5 - cx0) / sc, ly = (gy + 0.5 - cy0) / sc, u = lx * Math.cos(an) + ly * Math.sin(an), v = -lx * Math.sin(an) + ly * Math.cos(an);
       if (Math.abs(u) > 24 || Math.abs(v) > 12) continue;
@@ -5832,6 +5832,93 @@ window.PXSTYLE = {
       if (hit) return hit;
     }
     return 0;
+  }
+  const ROCK_H = 0.8, DUNE_V = ['#b2603a', '#d2844a', '#eaa862', '#f8c886', '#fde2b0'].map(C3), DUNE_LEE = ['#4e2628', '#6a3630', '#874a36'].map(C3);
+  // 사구 색: 굽이치는 큰 사구 등성이 (바람 부는 쪽은 길고 완만하게 밝아지다 날카로운 능선, 반대쪽은 짧고 가파른 그늘)
+  // + 그 사이 골짜기의 잔 사구 + 바람 잔물결
+  function duneCol(gx, gy, bay) {
+    const D1 = gx * 0.9 + gy * 0.45 + tnoise(gx, gy, 96, 431) * 90 + tnoise(gx, gy, 32, 433) * 18, f1 = ((D1 / 128) % 1 + 1) % 1;
+    const amp = 0.4 + 0.6 * Math.max(0, Math.min(1, (tnoise(gx, gy, 120, 435) - 0.22) / 0.35));
+    const LEE = 0.78;
+    if (f1 >= LEE + 0.008) {   // 미끄럼 면: 깊은 그늘, 아래로 갈수록 반사광
+      const u = (f1 - LEE) / (1 - LEE), q = Math.min(2, Math.floor(u * 2.6 + bay * 0.8 - 0.3));
+      const sh = DUNE_LEE[Math.max(0, q)];
+      return amp > 0.62 ? sh : lerpC(sh, DUNE_V[1], (0.62 - amp) * 1.7);
+    }
+    if (f1 >= LEE) return DUNE_V[4];                                            // 능선: 밝은 선
+    const u = f1 / LEE;                                                          // 바람 부는 쪽: 골짜기 → 능선으로 길게 밝아짐
+    let v = 0.3 + Math.pow(u, 1.25) * 3.4 * amp + (1 - amp) * 1.3;
+    if (u < 0.45) {   // 골짜기의 잔 사구 (불규칙)
+      const D2 = gx * 0.6 - gy * 0.8 + tnoise(gx, gy, 48, 437) * 40 + tnoise(gx, gy, 12, 441) * 6, f2 = ((D2 / 32) % 1 + 1) % 1, w = (1 - u / 0.45) * tnoise(gx, gy, 64, 443);
+      v += (f2 < 0.8 ? (f2 / 0.8) * 0.7 - 0.2 : -0.8) * w;
+    }
+    let c = DUNE_V[Math.max(0, Math.min(4, Math.floor(v + bay * 0.9)))];
+    if (((((D1 + tnoise(gx, gy, 10, 439) * 4) / 4) % 1 + 1) % 1) < 0.17 && u > 0.2) c = c.map((q) => q * 0.95);   // 잔물결
+    return c;
+  }
+  // 싱크홀: 160점 칸마다 일정 확률로 하나 (바위 언덕 위는 피함). 맵 한 바퀴로 감아 같은 자리에 다시 나옴
+  const SINK_CELL = 160, SINK_CACHE = new Map();
+  function sinkCell(qa, qb) {
+    const key = W.seed + ':' + qa + ',' + qb;
+    let v = SINK_CACHE.get(key);
+    if (v !== undefined) return v;
+    v = null;
+    if (hash2(qa, qb, 461) < 0.34) {
+      const R = 18 + hash2(qa, qb, 462) * 18, x = qa * SINK_CELL + 30 + hash2(qa, qb, 463) * (SINK_CELL - 60), y = qb * SINK_CELL + 30 + hash2(qa, qb, 464) * (SINK_CELL - 60);
+      if (W.height(x * ST.S, y * ST.S) < ROCK_H - 0.05) v = { x, y, R, ph: hash2(qa, qb, 465) };
+    }
+    if (SINK_CACHE.size > 4000) SINK_CACHE.clear();
+    SINK_CACHE.set(key, v);
+    return v;
+  }
+  function sinkAt(gx, gy) {
+    const ux = Math.floor(gx / SINK_CELL), uy = Math.floor(gy / SINK_CELL);
+    for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
+      const k = sinkCell(wrapC(vx, SINK_CELL), wrapC(vy, SINK_CELL));
+      if (!k) continue;
+      const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL), cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL);
+      const dx = gx + 0.5 - cx0, dy = gy + 0.5 - cy0, d = Math.hypot(dx, dy) / k.R;
+      if (d < 1.3) return { dx, dy, d, R: k.R };
+    }
+    return null;
+  }
+  const PIT = ['#140806', '#2a120c', '#4a2216', '#6e3a24'].map(C3);
+  // 싱크홀 색: 깔때기 모양으로 꺼진 모래 (오른쪽 아래 비탈은 빛을 받고 왼쪽 위 비탈은 그늘), 흘러내린 골, 가운데는 검은 구멍
+  function sinkCol(k, base, gx, gy, bay) {
+    const { dx, dy, d } = k, dl = Math.hypot(dx, dy) || 1, dot = (dx + dy) / (dl * 1.414);
+    if (d < 0.24) return PIT[d < 0.15 ? 0 : 1];
+    if (d < 0.36) { const q = Math.max(0, Math.min(3, Math.floor(1.3 + dot * 1.8 + bay * 0.7))); return PIT[q]; }   // 구멍 안쪽 벽
+    if (d < 1) {
+      const t = (d - 0.36) / 0.64, steep = Math.pow(1 - t, 0.6), ang = Math.atan2(dy, dx);
+      let v = 2.1 + dot * 2.2 * steep - (1 - t) * 1.3;                         // 오른쪽 아래 비탈은 밝고 왼쪽 위는 그늘, 깊을수록 어두움
+      if (Math.abs(Math.sin(ang * 11 + tnoise(gx, gy, 6, 467) * 3)) < 0.14 && t < 0.85) v -= 0.7;   // 흘러내린 골
+      if ((((t * 5) % 1) + 1) % 1 < 0.1) v -= 0.5;                                                  // 무너진 계단 테
+      const q = Math.floor(v + bay * 0.9);
+      return q <= 0 ? DUNE_LEE[Math.max(0, Math.min(2, q + 2))] : DUNE_V[Math.min(4, q - 1)];
+    }
+    if (d < 1.12 && dot < -0.2 && bay < (1.12 - d) * 6) return DUNE_LEE[2];   // 왼쪽 위 바깥 둘레: 꺼진 가장자리 그늘
+    return null;
+  }
+  // 싱크홀로 흘러드는 모래 알갱이와 구멍에서 피어오르는 먼지 (움직임)
+  function sinkFx() {
+    if (!isDesert()) return;
+    const x0 = Math.floor(ox / SINK_CELL) - 1, x1 = Math.floor((ox + bw) / SINK_CELL) + 1, y0 = Math.floor(oy / SINK_CELL) - 1, y1 = Math.floor((oy + bh) / SINK_CELL) + 1;
+    for (let vy = y0; vy <= y1; vy++) for (let vx = x0; vx <= x1; vx++) {
+      const k = sinkCell(wrapC(vx, SINK_CELL), wrapC(vy, SINK_CELL));
+      if (!k) continue;
+      const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL) - ox, cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL) - oy;
+      if (cx0 < -k.R * 1.5 || cx0 > bw + k.R * 1.5 || cy0 < -k.R * 1.5 || cy0 > bh + k.R * 1.5) continue;
+      const n = Math.round(k.R * 0.9);
+      for (let i = 0; i < n; i++) {
+        const a = hash2(i, 1, 471 + (k.ph * 50 | 0)) * Math.PI * 2, sp0 = 0.25 + hash2(i, 2, 473) * 0.3, u = ((G.t * sp0 + hash2(i, 3, 475)) % 1);
+        const rr = k.R * (1.02 - u * 0.78), sw = a + u * 0.6;   // 안쪽으로 빨려 들며 살짝 휘어 돎
+        ctx.globalAlpha = 0.25 + 0.5 * Math.sin(u * Math.PI);
+        rect(Math.round(cx0 + Math.cos(sw) * rr), Math.round(cy0 + Math.sin(sw) * rr), 1, 1, u > 0.7 ? '#a8653e' : '#f6d7a4');
+      }
+      const pf = (G.t * 0.5 + k.ph) % 1;   // 구멍 먼지
+      ctx.globalAlpha = 0.1 * pf * (1 - pf) * 4; disc(cx0, cy0 - 2 - pf * 7, k.R * (0.12 + pf * 0.3), '#d9a774');
+      ctx.globalAlpha = 1;
+    }
   }
   function chunk(rt, cx0, cy0) {
     const NC = Math.round(C.world.size / rt.st.S / N), cx = ((cx0 % NC) + NC) % NC, cy = ((cy0 % NC) + NC) % NC;
@@ -5880,26 +5967,37 @@ window.PXSTYLE = {
       // 언덕 음영: 이웃 높이 차로 빛(왼쪽 위)을 받는 정도를 연속으로
       const sx = hAt(i + 1, j) - hAt(i - 1, j), sy = hAt(i, j + 1) - hAt(i, j - 1);
       let r, g, b, onTreeG = 0;
-      if (h < W.LAND && DS) {
-        // 마른 호수: 물가는 갈라진 붉은 진흙, 가운데는 다각형 결이 진 하얀 소금 평원, 가장 깊은 곳만 탁한 청록 소금물
-        const t = Math.max(0, Math.min(1, (W.LAND - h) / (W.LAND - 0.36))), bay = BAY16[(gy & 3) * 4 + (gx & 3)];
-        let c;
-        if (t + (bay - 0.5) * 0.04 < 0.16) {
-          const e = vorEdge(gx, gy, 8, 341), m0 = lerpC(MUD[0], MUD[1], Math.min(1, t / 0.16));
-          c = e < 0.8 ? MUD_K : e < 1.7 ? lerpC(m0, MUD_L, 0.5) : m0;
-          if (hash2(gx, gy, 343) < 0.05) c = c.map((q) => q * 0.9);
-        } else if (t < 0.9) {
-          const n = tnoise(gx, gy, 22, 345), e = vorEdge(gx, gy, 16, 347);
-          c = lerpC(SALT[0], SALT[1], Math.round(n * 3) / 3);
-          if (tnoise(gx, gy, 60, 349) > 0.66) c = lerpC(c, SALT_P, 0.32);
-          if (e < 1.1) c = lerpC(c, SALT_R, 0.6); else if (e < 2) c = c.map((q) => q * 0.96);
-          if (t < 0.22 && bay < (0.22 - t) * 12) c = lerpC(c, MUD[0], 0.55);
-        } else if (t < 0.925) c = SALT_R;
-        else {
-          c = lerpC(BRINE[0], BRINE[1], Math.min(1, (t - 0.925) / 0.06));
-          if (hash2(gx >> 1, gy, 351) < 0.006) c = SALT_R;
+      if (DS) {
+        const bay = BAY16[(gy & 3) * 4 + (gx & 3)], fine = hash2(gx, gy, 83);
+        let c, shade = 1;
+        if (h > ROCK_H) {   // 모래 위로 솟은 검은 바위 언덕: 가로 결, 가장자리는 어둡게
+          const n = tnoise(gx, gy, 11, 361), sv = Math.sin(gy * 0.9 + tnoise(gx, gy, 24, 365) * 9);
+          c = MESA[Math.min(2, Math.floor(n * 2.2 + bay * 0.5 + 0.5))];
+          if (sv > 0.82) c = c.map((q) => Math.min(255, q * 1.08)); else if (sv < -0.86) c = c.map((q) => q * 0.9);
+          if (fine < 0.05) c = c.map((q) => q * 0.86);
+          shade = Math.max(0.8, Math.min(1.2, 1 + (sx + sy) * 140));
+          if (hAt(i + 1, j) <= ROCK_H || hAt(i, j + 1) <= ROCK_H) shade *= 0.72;
+        } else {
+          let fd = 0, fh = 0;   // 바위 언덕 남쪽 절벽 면 (위에서 비스듬히 보임)
+          for (let dd = 1; dd <= 16; dd++) if (hAt(i, j - dd) > ROCK_H) { fd = dd; fh = 6 + Math.floor(tnoise(gx, gy - dd, 20, 451) * 10); break; }
+          if (fd && fd <= fh) {
+            const sI = Math.floor((fd + Math.floor(tnoise(gx, gy - fd, 40, 391) * 3)) / 2);
+            c = STRATA[STRATA_SEQ[((sI % 12) + 12) % 12]].map((q) => q * (fd >= fh - 1 ? 0.55 : 0.78 + hash2(gx >> 2, sI, 453) * 0.25));
+          } else {
+            c = duneCol(gx, gy, bay);
+            shade = Math.max(0.92, Math.min(1.08, 1 + (sx + sy) * 50));          // 큰 언덕 굴곡
+            if (fd && fd <= fh + 5) shade *= 0.66;                              // 바위가 드리운 그림자
+            const sk = sinkAt(gx, gy);
+            if (sk) { const sc = sinkCol(sk, c, gx, gy, bay); if (sc) { c = sc; shade = 1; } }
+            else {
+              const bh0 = boneAt(gx, gy);
+              if (bh0) { c = bh0 === 4 ? BONE[0] : bh0 === 2 ? BONE[1] : hash2(gx, gy, 373) < 0.3 ? BONE[1] : BONE[2]; shade = 1; }
+              else if (boneAt(gx - 1, gy - 2)) shade *= 0.72;
+              else if (fine < 0.006) c = c.map((v) => v * 0.8);                 // 드문 자갈
+            }
+          }
         }
-        r = c[0]; g = c[1]; b = c[2];
+        r = c[0] * shade; g = c[1] * shade; b = c[2] * shade;
       } else if (h < W.LAND) {
         // 바다: 깊이에 따라 부드럽게 이어지는 색 + 큰 물결 얼룩 + 반짝임 + 해안 거품
         const t = Math.max(0, Math.min(1, (h - 0.36) / (W.LAND - 0.36))), tt = Math.min(1, Math.floor(t * t * (3 - 2 * t) * 7 + BAY16[(gy & 3) * 4 + (gx & 3)]) / 7);   // 깊이 8단계, 경계는 점을 섞어 부드럽게
@@ -5915,76 +6013,7 @@ window.PXSTYLE = {
       } else {
         const k = band(h), L = lvl(h), n1 = tnoise(gx, gy, 20, 81), fine = hash2(gx, gy, 83);
         let c, hs = 70, onTree = 0;
-        if (DS) {
-          const bay = BAY16[(gy & 3) * 4 + (gx & 3)];
-          if (k === 8) {   // 메사 꼭대기: 검붉은 바위, 결과 금
-            const n = tnoise(gx, gy, 11, 361), e = vorEdge(gx, gy, 32, 363), sv = Math.sin(gy * 0.9 + tnoise(gx, gy, 24, 365) * 9);
-            c = MESA[Math.min(2, Math.floor(n * 2.2 + bay * 0.5 + 0.5))]; hs = 120;   // 평평한 바위 판: 가로 결 + 드문 큰 금
-            if (sv > 0.82) c = c.map((q) => Math.min(255, q * 1.08)); else if (sv < -0.86) c = c.map((q) => q * 0.9);
-            if (e < 0.7) c = c.map((q) => q * 0.74); else if (fine < 0.05) c = c.map((q) => q * 0.88);
-          } else if (k === 4) {   // 호숫가 모래: 옅은 모래, 잔물결
-            c = DSAND;
-            if (((gy + Math.round(Math.sin(gx * 0.21 + tnoise(gx, gy, 30, 161) * 4) * 2)) % 5 + 5) % 5 === 0) c = c.map((q) => q * 0.93);
-            if (fine < 0.05) c = c.map((q) => q * 0.9);
-          } else {   // 사구: 바람 부는 쪽은 완만하고 밝게, 반대쪽 미끄럼 면은 그늘
-            const t = Math.max(0, Math.min(1, (h - 0.555) / 0.2));
-            c = t < 0.5 ? lerpC(DUNE[0], DUNE[1], t * 2) : lerpC(DUNE[1], DUNE[2], (t - 0.5) * 2);
-            const D = gx * 0.94 + gy * 0.34 + tnoise(gx, gy, 48, 365) * 38 + tnoise(gx, gy, 14, 367) * 7, f = ((D / 30) % 1 + 1) % 1;
-            const amp = Math.max(0, Math.min(1, (tnoise(gx, gy, 70, 369) - 0.28) / 0.3));
-            let lit;
-            if (f < 0.7) lit = 0.93 + 0.14 * (f / 0.7);
-            else if (f < 0.745) lit = 1.16;
-            else lit = 0.74 + 0.1 * ((f - 0.745) / 0.255);
-            lit = 1 + (lit - 1) * amp;
-            const q = Math.round((lit - 1) / 0.06 + (bay - 0.5) * 0.9) * 0.06 + 1;   // 단계 + 점 섞기
-            c = f >= 0.745 && amp > 0.45 ? lerpC(c, DUNE_SH, (1 - q) * 1.3) : f >= 0.7 && f < 0.745 && amp > 0.45 ? lerpC(c, DUNE_CR, 0.4) : c.map((v) => Math.min(255, v * q));
-            if (f < 0.68 && ((((gx * 0.32 + gy * 0.95 + tnoise(gx, gy, 12, 371) * 9) / 4) % 1 + 1) % 1) < 0.16) c = c.map((v) => v * 0.95);   // 잔물결
-            if (fine < 0.012) c = c.map((v) => v * 0.78);                                                                                   // 자갈
-            // 소품: 뼈 > 선인장 유기체 > 마른 덤불 > 바위 (긴 그림자는 오른쪽 아래)
-            const bh0 = boneAt(gx, gy), bs0 = bh0 ? 0 : boneAt(gx - 1, gy - 2);
-            if (bh0) { c = bh0 === 4 ? BONE[0] : bh0 === 2 ? BONE[1] : hash2(gx, gy, 373) < 0.3 ? BONE[1] : BONE[2]; onTree = 1; }
-            else {
-              if (bs0) c = c.map((v) => v * 0.72);
-              const ux = Math.floor(gx / 22), uy = Math.floor(gy / 18);
-              let ch = 0, cdx = 0, cdy = 0, cdd = 0, csh = false, cr0 = 1;
-              for (let vy = uy - 1; vy <= uy + 1; vy++) for (let vx = ux - 1; vx <= ux + 1; vx++) {
-                const qa = wrapC(vx, 22), qb = wrapC(vy, 18), hc = hash2(qa, qb, 375);
-                if (hc > 0.06) continue;
-                const pcx = vx * 22 + 5 + hash2(qa, qb, 376) * 12, pcy = vy * 18 + 4 + hash2(qa, qb, 377) * 10;
-                const parts = [[pcx, pcy, 2.6 + hash2(qa, qb, 378) * 1.4]];
-                if (hc < 0.04) parts.push([pcx + (hash2(qa, qb, 379) < 0.5 ? -3.6 : 3.4), pcy + 1.5, 1.7]);
-                if (hc < 0.02) parts.push([pcx + 0.6, pcy - 3.4, 1.5]);
-                for (const P of parts) {
-                  const dx = gx + 0.5 - P[0], dy = gy + 0.5 - P[1], dd = Math.hypot(dx, dy) / P[2];
-                  if (dd <= 1 && (!ch || P[1] > cdy)) { ch = 1; cdx = dx / P[2]; cdy = dy / P[2]; cdd = dd; cr0 = P[2]; }
-                  if (Math.hypot(gx + 0.5 - P[0] - P[2] * 1.3, (gy + 0.5 - P[1] - P[2] * 0.9) * 1.25) < P[2] * 1.05) csh = true;
-                }
-              }
-              if (ch) {   // 위에서 본 기둥 선인장: 둥근 갓에 세로 골(방사선), 왼쪽 위 빛, 꼭대기에 보랏빛 혹
-                const ang = Math.atan2(cdy, cdx), rib = Math.abs(Math.sin(ang * 4)) < 0.22 && cdd > 0.35;
-                const lf = 0.55 - (cdx + cdy) * 0.5 + (1 - cdd) * 0.2;
-                c = CACT[lf < 0.3 ? 1 : lf < 0.62 ? 2 : 3];
-                if (rib) c = CACT[1]; if (cdd > 0.86 && cdx + cdy > -0.2) c = CACT[0];
-                if (cdd < 0.3 && cr0 > 2.4) c = CACT_P;
-                onTree = 1;
-              } else if (csh) c = c.map((v) => v * 0.7);
-              else {
-                const wx2 = Math.floor(gx / 12), wy2 = Math.floor(gy / 10), qa = wrapC(wx2, 12), qb = wrapC(wy2, 10), hw = hash2(qa, qb, 381);
-                if (hw < 0.1) {
-                  const pcx = wx2 * 12 + 3 + hash2(qa, qb, 382) * 6, pcy = wy2 * 10 + 3 + hash2(qa, qb, 383) * 4, rr = hw < 0.06 ? 2.2 : 1.8;
-                  const dx = gx + 0.5 - pcx, dy = gy + 0.5 - pcy, d0 = Math.hypot(dx, dy) / rr, ds = Math.hypot(dx - 1.3, dy - 1.2) / rr;
-                  if (hw < 0.06) {   // 마른 덤불 (엉킨 가지)
-                    if (d0 <= 1 && hash2(gx, gy, 385) > 0.3) { const lf = 0.5 - (dx + dy) / rr * 0.4; c = WEED[lf < 0.3 ? 0 : lf < 0.7 ? 1 : 2]; }
-                    else if (ds <= 1 && d0 > 0.8) c = c.map((v) => v * 0.78);
-                  } else {           // 붉은 바위
-                    if (d0 <= 1) { const lf = 0.55 - (dx + dy) / rr * 0.45; c = MESA[lf < 0.3 ? 0 : lf < 0.7 ? 1 : 2]; if (lf > 0.85) c = lerpC(c, DUNE[0], 0.4); }
-                    else if (ds <= 1) c = c.map((v) => v * 0.72);
-                  }
-                }
-              }
-            }
-          }
-        } else if (k === 4) {   // 모래: 물가는 젖은 색으로 부드럽게
+        if (k === 4) {   // 모래: 물가는 젖은 색으로 부드럽게
           const t = Math.min(1, (h - W.LAND) / 0.012);
           c = lerpC(WET, SAND, t < 0.5 ? 0 : 1);
           if (fine < 0.1) c = c.map((q) => q * 0.94);
@@ -6062,16 +6091,10 @@ window.PXSTYLE = {
             if (fd >= fh - 1) ti = 0;                                            // 바닥 그늘
             else if (fd >= fh - 3) ti = Math.max(0, ti - 1);
             let fc = PAL[ti];
-            if (DS) {   // 지층: 같은 높이에서 이어지는 가로 띠 (판마다 밝기만 다름)
-              const sI = Math.floor((fd + Lu * 3 + Math.floor(tnoise(gx, gy - fd, 40, 391) * 3)) / 2);
-              const base = rockF ? MESA[Math.min(2, Math.floor(hash2(sI, Lu, 393) * 3))] : STRATA[STRATA_SEQ[((sI % 12) + 12) % 12]];
-              fc = base.map((q) => q * [0.6, 0.8, 1, 1.12][ti]);
-            }
             if (hash2(gx, gy, 137) < 0.05) fc = fc.map((q) => q * 0.86);          // 잔돌
             // 꼭대기: 풀이 늘어진 테 (판 사이로 덩굴처럼 흘러내림)
             const hang = 1 + top + (hash2(gx, Lu, 141) < 0.22 ? 1 : 0) + (px === 0 && hash2(st0, Lu, 209) < 0.35 ? 2 : 0);
-            if (DS && fd <= 1 + top) fc = fd === 1 + top ? (rockF ? MESA[0] : DUNE[2]) : (rockF ? MESA[2] : DUNE[0]);   // 사막: 모래·바위 턱
-            else if (!rockF && fd <= hang) fc = fd === hang ? GRASS_EDGE[0] : GRASS_EDGE[1];
+            if (!rockF && fd <= hang) fc = fd === hang ? GRASS_EDGE[0] : GRASS_EDGE[1];
             else if (rockF && fd <= 1 + top) fc = fd === 1 + top ? PAL[1] : PAL[3];
             c = fc; shade = 1;
           } else {
@@ -6084,7 +6107,7 @@ window.PXSTYLE = {
             if (k >= 5) shade *= 1 + Math.max(0, Math.min(6, L)) * 0.02;            // 높은 단일수록 살짝 밝게
             if (onTree) shade = 1 + Math.max(0, Math.min(6, L)) * 0.02;            // 나무는 단 가장자리 음영을 받지 않음
             // 덤불·바위 소품 (숲 밖 풀밭): 둥근 덤불은 빛을 받는 왼쪽 위가 밝고 오른쪽 아래로 그림자
-            if (!DS && k >= 5 && k < 8 && shade >= 0.95) {
+            if (k >= 5 && k < 8 && shade >= 0.95) {
               const bx = Math.floor(gx / 10), by = Math.floor(gy / 8), bh = hash2(bx, by, 221);
               if (!onTree && bh < 0.16 && tnoise(gx, gy, 30, 87) <= 0.53) {
                 const cx0 = bx * 10 + 3 + hash2(bx, by, 222) * 4, cy0 = by * 8 + 3 + hash2(bx, by, 223) * 2, rr = bh < 0.11 ? 2.6 : 1.9;
@@ -6141,7 +6164,8 @@ window.PXSTYLE = {
   function minimapCv(rt, mm) {
     if (rt.mm && rt.mm.width === mm) return rt.mm;
     const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands).map(u32), size = C.world.size;
-    for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) d[j * mm + i] = B[band(W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size))];
+    const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6e3a2a');
+    for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
     c.putImageData(img, 0, 0);
     return (rt.mm = cv);
   }
@@ -9569,7 +9593,7 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    terrain(); ground(); fog(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
+    terrain(); sinkFx(); ground(); fog(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     shots(); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
