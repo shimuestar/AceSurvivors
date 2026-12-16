@@ -4648,6 +4648,81 @@ window.PXSTYLE = {
     ell(g, c, c, r * 0.3, r * 0.3, sphere(rage ? ['#a01f4f', '#ff8fb0', '#ffe0ea', '#ffffff'] : [GW[1], GW[3], GW[4], '#ffffff'], c, c, r * 0.3));
     return g;
   }
+  // 모체 2: 같은 배치(혹 6개 · 뼈 뿔 · 발광 마디 · 가운데 눈)를 높이 지도로 다시 그림 — 주름진 혹, 갑판처럼 나뉜 몸통 근육, 솟은 핏줄, 숨구멍, 굽은 뿔, 살 눈꺼풀, 젖은 눈
+  function bossSprite(r, pulse, rage) {
+    const sz = Math.ceil(r * 1.3) * 2 + 3, c = sz / 2, GW = ST.glow, BN = ST.bone;
+    const R = (a) => a.map(C3);
+    const LOBE = R(rage ? ['#1a0410', '#3a0a1e', '#6a1430', '#a01f4f', '#d6336c', '#f07090'] : ['#0a0516', '#140a24', '#2a1347', '#45226e', '#663a9c', '#9a70d0']);
+    const BODY = R(rage ? ['#22040f', '#3a0a1e', '#6a1430', '#a01f4f', '#d6336c', '#ff8fb0', '#ffd0de'] : ['#100720', '#1e0e33', '#36195a', '#542a85', '#7c45b5', '#a874dc', '#d6b4f6']);
+    const LID = R(rage ? ['#2a0610', '#5a1020', '#8a2438', '#c04a5c', '#f08a98'] : ['#200a1e', '#4a1840', '#7a2e66', '#aa5090', '#d890c0']);
+    const EYE = R(rage ? ['#5a0a1e', '#a01f4f', '#ff6a8a', '#ffc0d0', '#ffffff'] : [GW[0], GW[1], GW[2], GW[3], GW[4]]);
+    const BONE = R(['#1e1828', BN[0], BN[1], BN[2], BN[3], '#f2ecfa']);
+    const NODE = R(rage ? ['#6a1010', '#c02a2a', '#ff6a4a', '#ffc0a0', '#ffffff'] : [GW[1], GW[2], GW[3], GW[4], '#ffffff']);
+    const VEIN = C3(rage ? '#ff5a7a' : '#c86aff');
+    const lobes = [], horns = [], spines = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i * TAU) / 6 + TAU / 12;
+      lobes.push([c + Math.cos(a) * r * 0.74, c + Math.sin(a) * r * 0.74, r * 0.44 * pulse, a]);
+      const hp = []; for (let k = 0; k <= 7; k++) { const u = k / 7, aa = a + 0.26 * u * u, d = r * (0.9 + 0.38 * u); hp.push([c + Math.cos(aa) * d, c + Math.sin(aa) * d, 2.8 - 2.2 * u]); }
+      horns.push(hp);
+      const b = (i * TAU) / 6, sp2 = []; for (let k = 0; k <= 5; k++) { const u = k / 5, d = r * (0.7 + 0.38 * u); sp2.push([c + Math.cos(b) * d, c + Math.sin(b) * d, 1.8 - 1.4 * u]); }
+      spines.push(sp2);
+    }
+    const tube = (pts, x, y) => {   // 굵기가 줄어드는 관: 가장 가까운 마디까지의 거리로 높이
+      let best = 0;
+      for (let k = 1; k < pts.length; k++) {
+        const [ax, ay, ar] = pts[k - 1], [bx, by, br] = pts[k], [dd, t] = segDist(x, y, ax, ay, bx, by), rr = ar + (br - ar) * t;
+        if (dd < rr) best = Math.max(best, Math.sqrt(1 - (dd / rr) ** 2) * rr + 0.5);
+      }
+      return best;
+    };
+    const rB0 = r * 0.74, rE = r * 0.3;
+    return hfSprite(sz, sz, (x, y) => {
+      const dx = x - c, dy = y - c, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx);
+      let H = 0, m = 0;
+      for (const [lx, ly, lr] of lobes) {   // 혹: 주름진 돔, 가운데 고리 홈, 숨구멍
+        const ddx = x - lx, ddy = y - ly, dd = Math.hypot(ddx, ddy) / lr + (vnoise(x / 2.2, y / 2.2, 601) - 0.5) * 0.08;
+        if (dd >= 1) continue;
+        const la = Math.atan2(ddy, ddx);
+        let h = r * 0.22 + Math.sqrt(1 - dd * dd) * lr * 0.8 + (vnoise(x / 3, y / 3, 602) - 0.5) * 0.5 + 0.55 * Math.sin(la * 5 + lx) * Math.min(1, dd * 1.6);   // 바깥으로 뻗는 굵은 주름
+        h -= 1.8 * Math.exp(-(((dd - 0.62) / 0.06) ** 2));
+        if (hash2(Math.floor(x), Math.floor(y), 603) > 0.965 && dd > 0.3) h -= 1.2;
+        if (h > H) { H = h; m = 1; }
+      }
+      for (const pts of spines) { const t = tube(pts, x, y); if (t > 0) { const h = r * 0.3 + t * 1.3; if (h > H) { H = h; m = 3; } } }
+      if (d < rB0) {   // 몸통: 12장 근육 판(판 사이 깊은 주름), 판마다 부풂, 솟은 핏줄
+        const q = d / rB0, f = ((an / TAU) * 12 + 10) % 1;
+        let h = r * 0.5 + Math.sqrt(1 - q * q) * r * 0.38 + 2.2 * Math.exp(-(((q - 0.9) / 0.07) ** 2));   // 가장자리 두툼한 테
+        if (q > 0.45) { const w = Math.min(1, (q - 0.45) / 0.1); h += w * (2.2 * Math.sin(Math.PI * f) - 2.4 * Math.exp(-((f / 0.06) ** 2)) - 2.4 * Math.exp(-(((f - 1) / 0.06) ** 2))); }
+        h += (vnoise(x / 3, y / 3, 611) - 0.5) * 0.4;
+        let mm = 2;
+        const vn = Math.abs(vnoise(x / 3.2, y / 3.2, 612) - 0.5);
+        if (vn < 0.035 && q > 0.42 && q < 0.95) { h += 0.9; mm = 7; }
+        if (h > H) { H = h; m = mm; }
+      }
+      if (d < r * 0.42) {   // 눈꺼풀: 두툼한 살 테
+        const k = (d - r * 0.27) / (r * 0.15);
+        if (k > 0 && k < 1) { const h = r * 0.84 + 2.6 * Math.sin(Math.PI * k) + (vnoise(an * 4, k * 3, 621) - 0.5) * 0.8; if (h > H) { H = h; m = 6; } }
+      }
+      if (d < rE) { const q = d / rE, h = r * 0.74 + Math.sqrt(1 - q * q) * r * 0.24; if (h > H || d < r * 0.27) { H = h; m = 5; } }   // 눈알
+      for (const [lx, ly, , a] of lobes) {   // 발광 마디
+        const nx = c + Math.cos(a) * r * 0.86, ny = c + Math.sin(a) * r * 0.86, nr = r * 0.1, dd = Math.hypot(x - nx, y - ny);
+        if (dd < nr) { const h = H + Math.sqrt(1 - (dd / nr) ** 2) * nr * 0.9; H = h; m = 4; }
+      }
+      for (const pts of horns) { const t = tube(pts, x, y); if (t > 0) { const h = r * 0.46 + t * 1.8; if (h > H) { H = h; m = 3; } } }
+      HM.m = m; return H;
+    }, (m, lv, lap, x, y) => {
+      const cave = Math.max(0, lap) * 0.12;
+      if (m === 1) { let col = rp(LOBE, lv * 0.85 + 0.02 - cave); const sp2 = vnoise(x / 2.4, y / 2.4, 631); if (sp2 > 0.7) col = lerpC(col, LOBE[0], 0.35); else if (sp2 < 0.14) col = lerpC(col, LOBE[5], 0.25); return col; }
+      if (m === 2) { let col = rp(BODY, lv * 0.9 + 0.12 - cave); const sp2 = vnoise(x / 2.8, y / 2.8, 632); if (sp2 > 0.72) col = lerpC(col, BODY[1], 0.3); return col; }
+      if (m === 7) return lerpC(rp(BODY, lv * 0.9 + 0.1), VEIN, 0.45);
+      if (m === 6) return rp(LID, lv * 0.95 + 0.05 - cave);
+      if (m === 5) return rp(EYE, lv * 0.8 + 0.2);
+      if (m === 3) return rp(BONE, lv * 0.95 + 0.05 - cave * 0.5);
+      if (m === 4) return rp(NODE, lv * 0.55 + 0.4);
+      return C3('#000000');
+    }, true);
+  }
   const BOSS_L = [-0.55, -0.62, 0.56];
   const pxv = (c) => ((255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0])) >>> 0;
   const rp = (ramp, v) => ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v * ramp.length)))];
@@ -4905,8 +4980,8 @@ window.PXSTYLE = {
     sp.rB = rB;
     sp.hive = [0, 1, 2].map((i) => fin(hiveGrid(rH, 0.93 + i * 0.07)));
     sp.petalOut = petalCv(Math.round(rH * 0.85), 15, false); sp.petalIn = petalCv(Math.round(rH * 0.85), 15, true);   // 둥지 꽃잎
-    sp.boss = [0, 1, 2].map((i) => fin(bossGrid(rB, 0.95 + i * 0.05, false)));
-    sp.bossRage = [0, 1, 2].map((i) => fin(bossGrid(rB, 0.95 + i * 0.05, true)));
+    sp.boss = [0, 1, 2].map((i) => bossSprite(rB, 0.95 + i * 0.05, false));
+    sp.bossRage = [0, 1, 2].map((i) => bossSprite(rB, 0.95 + i * 0.05, true));
     sp.turret = fin(moundGrid(rT * 1.2, st.alien.slice(1), 8));
     sp.turretHead = toCanvas(turretHeadGrid(Math.round(rT * 1.15)));
     sp.sam = [false, true].map((armed) => fin(samGrid(rS * 1.2, armed)));
@@ -6606,9 +6681,14 @@ window.PXSTYLE = {
         if (bossMaw(e, cv, x, y)) continue;   // 턱이 열린 동안은 눈 대신 목구멍
         const a = Math.atan2(p.y - e.y, p.x - e.x), r = sp.rB;
         if (G.t - (e.eyeShot || -9) < 0.08) glow(x + 0.5, y + 0.5, r * 0.45, '#ffffff', 0.7);   // 가운데 눈에서 쏠 때 번쩍
-        const ex = x + Math.round(Math.cos(a) * r * 0.13), ey = y + Math.round(Math.sin(a) * r * 0.13);
-        disc(ex, ey, Math.max(1, Math.round(r * 0.11)), P.K);
-        rect(ex - 1, ey - 1, 1, 1, P.W);
+        const ex = x + Math.round(Math.cos(a) * r * 0.12), ey = y + Math.round(Math.sin(a) * r * 0.12), rg = e.hp < e.maxHp * 0.5;
+        const blink = (now * 0.37 + (e.x || 0) * 0.001) % 1 < 0.035;   // 가끔 눈을 가늘게 뜸
+        disc(ex, ey, Math.max(2, Math.round(r * 0.145)), rg ? '#5a0a08' : '#4a2a06');   // 홍채: 어두운 테 → 호박색 → 안쪽 밝은 고리
+        disc(ex, ey, Math.max(2, Math.round(r * 0.12)), rg ? '#ff4a1a' : '#ffb21e');
+        disc(ex, ey, Math.max(1, Math.round(r * 0.07)), rg ? '#ffa060' : '#ffe27a');
+        const sh = Math.round(r * (blink ? 0.04 : 0.12)), sw = r * (rg ? 0.065 : 0.045);   // 세로 동공 (분노하면 넓어짐)
+        for (let k = -sh; k <= sh; k++) { const hw = Math.round(sw * Math.sqrt(Math.max(0, 1 - (k / (sh + 0.5)) ** 2))); rect(ex - hw, ey + k, hw * 2 + 1, 1, P.K); }
+        rect(ex - Math.round(r * 0.07), ey - Math.round(r * 0.08), 2, 1, P.W); rect(ex - Math.round(r * 0.07), ey - Math.round(r * 0.08) + 1, 1, 1, P.W);   // 젖은 반사광
         glow(ex + 0.5, ey + 0.5, r * 0.5, e.hp < e.maxHp * 0.5 ? '#ff3d3d' : '#b6ff4a', 0.4 + 0.2 * Math.sin(now * 4));
       } else if (e.type === 'shooter') { hpBar(e, x, y); glow(x + 0.5, y + 1.5, 5, '#ff4dd2', 0.35 + 0.15 * Math.sin(now * 6 + e.x)); }
       else { glow(x + 0.5, y + 0.5, 3, '#b6ff4a', 0.18); hpBar(e, x, y); }
