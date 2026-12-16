@@ -2225,7 +2225,7 @@ window.CFG = {
       const y = p.y + Math.sin(p.a) * dist + Math.sin(p.a + Math.PI / 2) * side;
       if (type === 'boss') {
         if (G.boss && !G.boss.dead) return;
-        G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
+        G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 }); G.sfx('boss');
       } else {
         const e = mk(type, x, y, type === 'hive' ? { kids: 0 } : d.ground ? { sea: !W.isLand(x, y) } : null);
         if (!e.ground) e.a = Math.atan2(p.y - y, p.x - x);
@@ -2881,7 +2881,17 @@ window.CFG = {
         os({ type: 'sine', f0: f / 2, f1: f / 2, dur: 0.042, vol: 0.14, att: 0.002, delay: dl }); }
       os({ type: 'sine', f0: 150, f1: 90, dur: 0.25, vol: 0.2, att: 0.004 });
     } },
-    boss: { gap: 1, play() { tone('sawtooth', 50, 70, 1.6, 0.22); tone('sawtooth', 53, 75, 1.6, 0.18); noise('lowpass', 300, 100, 1.4, 0.3); } },
+    boss: { gap: 3, play() {
+      const hit = (d, v) => { os({ type: 'sine', f0: 100, f1: 40, dur: 0.65, vol: v, att: 0.004, delay: d, rv: 0.45 }); nz({ type: 'lowpass', f0: 600, f1: 80, dur: 0.4, vol: v * 0.55, att: 0.003, buf: 'brown', delay: d, rv: 0.3 }); };
+      const chord = (d, fs, dur, v) => fs.forEach((f) => { os({ type: 'sawtooth', f0: f, f1: f * 0.996, dur, vol: v, att: 0.025, delay: d, rv: 0.55 }); os({ type: 'triangle', f0: f * 2, f1: f * 2, dur: dur * 0.85, vol: v * 0.55, att: 0.02, delay: d, rv: 0.55 }); });
+      os({ type: 'sawtooth', f0: 36.7, f1: 36.4, dur: 3.8, vol: 0.12, att: 0.9, rv: 0.3 });   // 밑에 깔리는 낮은 울림
+      hit(0, 0.5); chord(0, [146.8, 174.6, 220], 0.34, 0.06);
+      hit(0.42, 0.45); chord(0.42, [138.6, 164.8, 207.7], 0.34, 0.06);
+      hit(0.84, 0.5); chord(0.84, [146.8, 174.6, 220], 0.3, 0.06);
+      hit(1.5, 0.8); hit(1.53, 0.4); chord(1.5, [73.4, 110, 146.8, 155.6], 2.5, 0.07);   // 쿵! 불길한 화음 (단2도가 섞여 섬뜩)
+      os({ type: 'triangle', f0: 880, f1: 784, dur: 2.3, vol: 0.05, att: 0.45, delay: 1.5, rv: 0.9 });   // 높은 울음
+      nz({ type: 'lowpass', f0: 180, f1: 700, dur: 1.6, vol: 0.22, att: 0.7, buf: 'brown', delay: 1.6, rv: 0.4 });   // 살덩이 으르렁
+    } },
     // 진행·메뉴
     levelup: { gap: 0.3, play() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.16, 0.16, i * 0.07)); } },
     clear: { gap: 1, play() { [392, 523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.3, 0.18, i * 0.11)); } },
@@ -6835,7 +6845,8 @@ window.PXSTYLE = {
       if (e.type === 'boss' || e.type === 'gnat' || !e.maxHp || e.hp >= e.maxHp * 0.65) continue;
       if (Math.random() < (1 - e.hp / e.maxHp) * 0.22) airBlood(e.x + rnd(-e.r, e.r) * 0.4, e.y + rnd(-e.r, e.r) * 0.4, rnd(0, TAU), 1, 20, Math.PI);
     }
-    for (const [e, cv, x, y] of list) {
+    for (const [e, cv, x, y0] of list) {
+      const y = e.type === 'boss' ? y0 + Math.round(Math.sin(now * 2.2) * 2.2 + Math.sin(now * 0.9) * 0.6) : y0;   // 모체: 숨 쉬듯 아주 살짝 위아래로 떠다님 (그림자는 그대로)
       const ek = emk(e);
       if (ek < 1) {   // 아가리에서 솟아오름: 35% → 100% 크기, 살짝 끈적한 녹색 빛
         const sc = 0.35 + 0.65 * (1 - Math.pow(1 - ek, 2)), w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc));
