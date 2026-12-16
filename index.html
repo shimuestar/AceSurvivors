@@ -420,7 +420,7 @@ window.CFG = {
     carrier: { elite: true, hp: 1100, r: 58, speed: 48, turn: 0.5, orbit: 470, touch: 20, stock: 40, start: 20, make: 0.2, launch: 24, windup: 0.9, rate: 0.025, rest: 1.6, first: 100, every: 110, xp: 30 },   // 군체 모함
     gnat:    { hp: 3, r: 6, speed: 660, back: 400, out: 230, fly: 470, gap: 10, aim: 0.6, over: 280, cruise: [1.7, 1.2], touch: 6, xp: 0 },   // 날파리: 무리 비행 470 · 돌진 660 · 줄 간격 15 · 겨눔 0.6초 · 기체 뒤로 280 더 날아감   // 날파리: 한 방에 터짐, 경험치 없음
     jelly:   { elite: true, hp: 150, r: 30, speed: 62, turn: 0.7, orbit: 290, touch: 14, bulletSpeed: 118, dmg: 8, charge: 0.75, rest: 2, first: 75, every: 70, xp: 24 },   // 미니 보스: 75초부터 70초마다 한 마리 (한 번에 하나)
-    kraken:  { elite: true, hp: 900, r: 46, speed: 70, orbit: 440, touch: 16, detect: 1000, range: 700, gather: 5, condense: 1.5, lockT: 0.35, fire: 5, vent: 1.6, cd: 1.4, sweep: 0.34, len: 1250, width: 26, dmg: 3, tick: 0.2, mouth: 19, first: 150, every: 120, xp: 30 },   // 광선 문어: 입에서 쏘는 회전 광선
+    kraken:  { elite: true, hp: 900, r: 46, speed: 70, orbit: 440, touch: 16, detect: 1000, range: 700, gather: 5, condense: 1.5, lockT: 0.35, fire: 5, vent: 1.6, cd: 1.4, sweep: 0.34, len: 1250, width: 26, dmg: 3, tick: 0.2, mouth: 23, first: 150, every: 120, xp: 30 },   // 광선 문어: 입에서 쏘는 회전 광선
     wasp:    { hp: 70, r: 22, speed: 125, turn: 2.4, orbit: 340, touch: 12, dmg: 5, tick: 0.2, aim: 1.2, lock: 0.3, fire: 1.3, cd: 3.4, len: 1100, detect: 760, width: 14, range: 600, first: 50, max: 3, xp: 8 },   // 광선 갑충: 앞으로 말린 꼬리 끝 꽃잎 기관에서 레이저 (50초부터, 한 번에 최대 3마리)
     hive:    { ground: true, hp: 600, r: 46, aggro: 900, cd: 4, brood: 2, cap: 10, creep: 225, xp: 18 },
     boss:    { hp: 4200, r: 62, speed: 95, turn: 1.1, orbit: 380, touch: 20, ringSpeed: 105, fanSpeed: 160, xp: 0, spinEvery: 9, spinClick: 0.34 }
@@ -6843,19 +6843,19 @@ window.PXSTYLE = {
   const KR_COL = '#ff3ad8', KR_HI = '#ffc6f4';
   const KRK = ['#14030a', '#360816', '#5c1222', '#8a2230', '#b8403e', '#e0705a', '#ffb090'].map(C3);
   const KR_RAW = ['#2a000c', '#7a1028', '#d03a50', '#ff8a8a'].map(C3);
-  const KR_MU = -7, KR_CU = 9.5, KR_LV = [1.05, 1.2, 1.28, 1.37, 1.45];
+  const KR_MU = -3.5, KR_CU = 11.5, KR_LV = [1.05, 1.2, 1.28, 1.37, 1.45];
   const KR_WOUND = [[-3, 3.2, 2.6], [3, -4, 2.1], [-9, -1.5, 2.4], [0, 5.5, 1.8], [-6, -5, 2.1]];
   const krCl = (v) => Math.max(0, Math.min(1, v));
   // 머리 모양 (몸 기준 u 앞 · v 오른쪽, 머리 가운데가 원점): 앞이 넓고 뒤가 갸름한 알, 앞쪽 양옆에 눈두덩
   function krShape(u, v, sc) {
-    const a = 12.5 * sc, b = 9.6 * sc, t = u / a, bb = b * (1 + 0.16 * t), q = t * t + (v * v) / (bb * bb);
-    let h = q < 1 ? Math.sqrt(1 - q) * b * 0.95 : 0;
-    for (const sg of [-1, 1]) { const eu = 8.2 * sc, ev = sg * 7.1 * sc, d2 = ((u - eu) ** 2 + (v - ev) ** 2) / (2.7 * 2.7); if (d2 < 1) h = Math.max(h, Math.sqrt(1 - d2) * 2.7 + 3.2); }
+    const a = 10.2 * sc, b = 10 * sc, t = u / a, bb = b * (1 + 0.08 * t), q = t * t + (v * v) / (bb * bb);
+    let h = q < 1 ? Math.sqrt(1 - q) * b * 1.25 * (1 - 0.28 * t) : 0;   // 선 머리: 뒤(위쪽)가 높이 솟음
+    for (const sg of [-1, 1]) { const eu = 6.6 * sc, ev = sg * 6.8 * sc, d2 = ((u - eu) ** 2 + (v - ev) ** 2) / (2.8 * 2.8); if (d2 < 1) h = Math.max(h, Math.sqrt(1 - d2) * 2.8 + 4.2); }
     return [h, q, t, bb];
   }
   function krMantle(di, lv, ds) {
     const M = sp.krM || (sp.krM = new Map()), key = di * 100 + lv * 10 + ds; let cv = M.get(key); if (cv) return cv;
-    const A = (di / 64) * TAU, ca = Math.cos(A), sa = Math.sin(A), sc = KR_LV[lv], n = Math.ceil(12.5 * sc + 4) * 2 + 1, c = n / 2;
+    const A = (di / 64) * TAU, ca = Math.cos(A), sa = Math.sin(A), sc = KR_LV[lv], n = Math.ceil(12.5 * sc + 2) * 2 + 1, c = n / 2;
     const wounds = KR_WOUND.slice(0, ds === 0 ? 0 : ds === 1 ? 1 : ds === 2 ? 3 : 5);
     cv = hfSprite(n, n, (x, y) => {
       const dx = x - c, dy = y - c, u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
@@ -6866,7 +6866,7 @@ window.PXSTYLE = {
         h += 0.35 * Math.sin(u * 1.25 + Math.sin(v * 0.5)) * (1 - q) * (u < 0 ? 1 : 0.4);         // 뒤쪽 가로 주름
         const wt = vnoise(u / 1.5, v / 1.5, 701); if (wt > 0.62) h += (wt - 0.62) * 3.2;            // 오돌토돌한 돌기
         if (vnoise(u / 2.6, v / 2.6, 711) > 0.66) HM.m = 2;                                          // 짙은 반점
-        if (Math.abs(v) < 0.7 && u < 4 && u > -10) h += 0.4;                                         // 등줄기
+        if (Math.abs(v) < 0.7 && u < 3 && u > -8) h += 0.4;                                         // 등줄기
       }
       for (const [wu, wv, wr] of wounds) { const d = Math.hypot(u - wu * sc, v - wv * sc) / wr; if (d < 1) { h -= (1 - d) * 2.4; HM.m = d < 0.55 ? 5 : 4; } }
       return Math.max(0.2, h);
@@ -6882,7 +6882,7 @@ window.PXSTYLE = {
   // 빛나는 핏줄 · 발광점 · 에너지 주머니 (같은 크기의 흰 그림 → 자홍으로 물들여 겹침)
   function krVeins(di, lv) {
     const M = sp.krV || (sp.krV = new Map()), key = di * 10 + lv; let cv = M.get(key); if (cv) return cv;
-    const A = (di / 64) * TAU, ca = Math.cos(A), sa = Math.sin(A), sc = KR_LV[lv], n = Math.ceil(12.5 * sc + 4) * 2 + 1, c = n / 2;
+    const A = (di / 64) * TAU, ca = Math.cos(A), sa = Math.sin(A), sc = KR_LV[lv], n = Math.ceil(12.5 * sc + 2) * 2 + 1, c = n / 2;
     cv = mkCanvas(n, n); const g = cv.getContext('2d'), img = g.createImageData(n, n), d = new Uint32Array(img.data.buffer);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const dx = x + 0.5 - c, dy = y + 0.5 - c, u = dx * ca + dy * sa, v = -dx * sa + dy * ca, [, q, t, bb] = krShape(u, v, sc);
@@ -6909,7 +6909,7 @@ window.PXSTYLE = {
     const arms = [], cut = ds >= 3 ? [5, 2, 7] : ds >= 2 ? [5] : [];
     for (let i = 0; i < 8; i++) {
       const sg = i < 4 ? -1 : 1, k = i % 4, [th, bend, curl, lf] = e._ar[i];
-      const bb = sg * (0.45 + k * 0.62), bu = KR_CU + 3.8 * Math.cos(bb), bv = 3.8 * Math.sin(bb);
+      const bb = sg * (0.45 + k * 0.62), bu = KR_CU + 4.4 * Math.cos(bb), bv = 4.4 * Math.sin(bb);
       const cutK = cut.includes(i) ? 0.5 : 1, L = (23 + 2.2 * k) * lf * cutK, n = Math.max(5, Math.round(L / 1.1)), ph = i * 1.9 + sd * 6;
       const r0 = 3.5 - 0.2 * k, r1 = cutK < 1 ? 1.8 : 0.7, pts = [];
       let u = bu, v = bv;
@@ -6963,7 +6963,7 @@ window.PXSTYLE = {
       for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.2, p2 = P(KR_CU + Math.cos(a) * (mo + 1.2), Math.sin(a) * (mo + 1.2)); rect(Math.round(p2[0] - 0.5), Math.round(p2[1] - 0.5), 1, 1, i & 1 ? '#d8c8b0' : '#8a7a68'); }
       disc(Math.round(q[0]), Math.round(q[1]), Math.max(0, Math.round(mo - 0.6)), ks === 'fire' ? '#ffffff' : ks === 'condense' ? KR_HI : '#0a0206'); }
     // 3) 숨구멍 (왼쪽 옆구리, 뒤를 향한 짧은 관)
-    chain(bx, [P(-3, -9.2 * KR_LV[lv]).concat(1.5), P(-5, -10 * KR_LV[lv]).concat(1.3), P(-6.6, -10.4 * KR_LV[lv]).concat(1.1)], KRK, 'kr', 0);
+    chain(bx, [P(-0.5, -10.3 * KR_LV[lv]).concat(1.5), P(-2.5, -11.1 * KR_LV[lv]).concat(1.3), P(-4.2, -11.5 * KR_LV[lv]).concat(1.1)], KRK, 'kr', 0);
     // 4) 머리 + 달아오르는 핏줄
     const mc = P(KR_MU, 0), mv = krMantle(di, lv, ds); blit(mv, mc[0], mc[1]);
     const va = ks === 'gather' ? 0.12 + 0.7 * gk + 0.25 * hb : ks === 'condense' ? 0.95 : ks === 'fire' ? 0.2 + 0.7 * fk : ks === 'vent' ? 0.25 * (1 - vk) * (Math.random() < 0.3 ? 1.6 : 1) : 0.1 + 0.05 * Math.sin(now * 2 + sd);
@@ -6971,7 +6971,7 @@ window.PXSTYLE = {
     // 5) 눈: 가로로 긴 눈동자. 쏠 때는 가늘게 찡그림, 고갈되면 반쯤 감김, 가끔 깜빡
     const blink = (now + sd * 7) % 4.3 < 0.12, sq = ks === 'fire' ? 1 : ks === 'condense' ? 0.5 : ks === 'vent' ? 0.6 : 0;
     for (const sg of [-1, 1]) {
-      const eu = KR_MU + 8.2 * KR_LV[lv], ev = sg * 7.1 * KR_LV[lv], q = P(eu + 0.4, ev);
+      const eu = KR_MU + 6.6 * KR_LV[lv], ev = sg * 6.8 * KR_LV[lv], q = P(eu + 0.4, ev);
       if (blink || sq >= 1) { const a2 = P(eu - 1.2, ev), b2 = P(eu + 1.6, ev); line(Math.round(a2[0] - 0.5), Math.round(a2[1] - 0.5), Math.round(b2[0] - 0.5), Math.round(b2[1] - 0.5), '#14030a', 1); continue; }
       disc(Math.round(q[0] - 0.5), Math.round(q[1] - 0.5), sq > 0.4 ? 0 : 1, ks === 'gather' || ks === 'condense' ? '#ffd0f0' : '#f0c860');
       for (let j = -1; j <= 1; j++) { const p2 = P(eu + 0.4 + j, ev); rect(Math.round(p2[0] - 0.5), Math.round(p2[1] - 0.5), 1, 1, '#14030a'); }
@@ -6985,7 +6985,7 @@ window.PXSTYLE = {
     if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
     // 효과용 화면 좌표
     const sc = (q) => [q[0] + ox, q[1] + oy];
-    e._kM = sc(P(KR_CU, 0)); e._kC = sc(P(KR_MU - 1, 0)); e._kS = sc(P(-7.5, -10.6 * KR_LV[lv]));
+    e._kM = sc(P(KR_CU, 0)); e._kC = sc(P(KR_MU - 1, 0)); e._kS = sc(P(-4.5, -11.6 * KR_LV[lv]));
     e._kArms = arms.map((pts) => { const o = pts.map(sc); o.ph = pts.ph; o.cut = pts.cut; return o; });
     e._kTips = e._kArms.map((a) => a[a.length - 1]);
   }
