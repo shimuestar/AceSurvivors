@@ -2285,6 +2285,90 @@ window.CFG = {
   }
 
   // ---------------------------------------------------------------- 경험치와 레벨업
+  // 숨쉬는 싱크홀. reach: 끌림이 미치는 거리(반지름 배수) · core: 피해를 입는 중심부(반지름 배수)
+  // pull: 가장자리(구멍 테두리)에서 끌리는 속도 · corePull: 한가운데에서 끌리는 속도 (기체 최고 속도 250, 부스터 400)
+  C.sink = { reach: 1.9, core: 0.3, pull: 115, corePull: 340, dmg: 3, tick: 0.4, blast: 560, small: { swarm: 1, shooter: 1, gnat: 1 } };
+  let sinkKey = null;
+  function sinkList() {
+    const key = W.seed + ':' + W.theme;
+    if (sinkKey !== key) { sinkKey = key; G.sinks = W.theme === 'desert' && W.sinkholes ? W.sinkholes().map((k) => ({ x: k.x, y: k.y, R: k.R, ph: k.ph, mode: -1, tick: 0 })) : []; }
+    return G.sinks;
+  }
+  function updateSinks(dt) {
+    const L = sinkList();
+    if (!L.length) return;
+    const p = G.player, S = C.world.size, K = C.sink, alive = p.crash == null && G.state === 'playing';
+    p.sinkPull = 0;
+    for (const k of L) {
+      const st = W.sinkState(k.ph, G.t), reach = k.R * K.reach, prev = k.mode;
+      k.mode = st.mode;
+      const pdx = U.wrapD(k.x - p.x, S), pdy = U.wrapD(k.y - p.y, S), pd = Math.hypot(pdx, pdy);
+      if (pd > 1300) continue;   // 화면 밖 먼 구멍은 건너뜀
+      if (st.mode === 1) {
+        if (prev !== 1) G.sfx('sinkInhale', k.x, k.y);
+        const ramp = Math.min(1, st.k / 0.2);
+        if (alive && pd < reach) {
+          // 기체: 테두리까지는 약하게, 구멍 안으로 들어갈수록 세게. 중심부에선 부스터 없이는 못 빠져나옴
+          const v = (pd < k.R ? K.pull + (K.corePull - K.pull) * Math.pow(1 - pd / k.R, 1.6) : K.pull * (1 - (pd - k.R) / (reach - k.R))) * ramp * (p.grab ? 0.3 : 1);
+          if (pd > 2) { const mv = Math.min(pd - 1, v * dt); p.x += (pdx / pd) * mv; p.y += (pdy / pd) * mv; }
+          p.sinkPull = Math.max(p.sinkPull, v / K.corePull);
+          if (pd < k.R && !G.sinkHint) { G.sinkHint = true; G.say('싱크홀이 숨을 들이쉰다 — 부스터로 벗어나라', 2.6); }
+          if (pd < k.R * K.core) {
+            k.tick -= dt;
+            if (k.tick <= 0) { k.tick = K.tick; if (hurt(K.dmg, 'sink', k.x, k.y)) { G.sfx('sinkGrind', p.x, p.y); for (let i = 0; i < 3; i++) spark(p.x + U.rand(-12, 12), p.y + U.rand(-12, 12), '#f6d7a4'); } }
+          }
+        }
+        // 적 탄: 구멍 쪽으로 휘다가 빨려 들어가 사라짐
+        for (const b of G.ebullets) {
+          const dx = U.wrapD(k.x - b.x, S), dy = U.wrapD(k.y - b.y, S), d = Math.hypot(dx, dy);
+          if (d > reach) continue;
+          if (d < k.R * 0.25) { b.dead = true; continue; }
+          const f = (90 + 330 * (1 - d / reach)) * ramp * dt; b.vx += (dx / d) * f; b.vy += (dy / d) * f;
+        }
+        // 작은 공중 적: 끌려가다 구멍에 먹힘
+        for (const e of G.enemies) {
+          if (e.dead || !K.small[e.type]) continue;
+          const dx = U.wrapD(k.x - e.x, S), dy = U.wrapD(k.y - e.y, S), d = Math.hypot(dx, dy);
+          if (d > reach) continue;
+          if (d < k.R * 0.2) { for (let i = 0; i < 4; i++) spark(e.x + U.rand(-8, 8), e.y + U.rand(-8, 8), '#e8c08a'); G.sfx('sinkGulp', k.x, k.y); kill(e); continue; }
+          const v = (50 + 125 * (1 - d / reach)) * ramp * dt; e.x += (dx / d) * v; e.y += (dy / d) * v;
+        }
+        // 경험치: 구멍 속에 모였다가 날숨에 뿜어져 나옴
+        for (const g of G.gems) {
+          if (g.pull) continue;
+          const dx = U.wrapD(k.x - g.x, S), dy = U.wrapD(k.y - g.y, S), d = Math.hypot(dx, dy);
+          if (d > reach || d < 5) continue;
+          const mv = Math.min(d - 4, (40 + 150 * (1 - d / reach)) * ramp * dt); g.x += (dx / d) * mv; g.y += (dy / d) * mv;
+        }
+      } else if (st.mode === 3 && prev !== 3 && prev !== -1) {
+        // 날숨: 한 번에 터져 나오는 모래 폭풍
+        G.sfx('sinkBlast', k.x, k.y);
+        const br = reach * 1.05;
+        if (pd < br) {
+          G.shake = Math.max(G.shake, 5 + 6 * (1 - pd / br)); G.rumble(0.7, 0.5, 260);
+          if (alive && !p.grab) { const a = pd > 2 ? Math.atan2(-pdy, -pdx) : p.a, f = K.blast * (0.45 + 0.55 * (1 - pd / br)); p.vx += Math.cos(a) * f; p.vy += Math.sin(a) * f; p.sinkBoost = 0.5; }
+        }
+        let n = 0;
+        for (const b of G.ebullets) {
+          const dx = U.wrapD(b.x - k.x, S), dy = U.wrapD(b.y - k.y, S);
+          if (dx * dx + dy * dy < br * br) { b.dead = true; if (n++ < 24) spark(b.x, b.y, '#fbe3b4'); }
+        }
+        for (const e of G.enemies) {
+          if (e.dead || !K.small[e.type]) continue;
+          const dx = U.wrapD(e.x - k.x, S), dy = U.wrapD(e.y - k.y, S), d = Math.hypot(dx, dy);
+          if (d < br && d > 1) { const f = 150 * (1 - d / br) + 40; e.x += (dx / d) * f; e.y += (dy / d) * f; }
+        }
+        for (const g of G.gems) {
+          if (g.pull) continue;
+          const dx = U.wrapD(g.x - k.x, S), dy = U.wrapD(g.y - k.y, S), d = Math.hypot(dx, dy);
+          if (d < br) { const a = d > 6 ? Math.atan2(dy, dx) + U.rand(-0.5, 0.5) : U.rand(TAU), v = k.R * U.rand(3.4, 5.2) * (1 - 0.5 * d / br); g.vx = Math.cos(a) * v; g.vy = Math.sin(a) * v; }
+        }
+      }
+    }
+    if (p.sinkBoost > 0) p.sinkBoost -= dt;
+  }
+  G.updateSinks = updateSinks;
+
   function updateGems(dt) {
     const p = G.player, mr = C.player.magnet * p.mods.magnet;
     for (const g of G.gems) {
@@ -2399,6 +2483,7 @@ window.CFG = {
     for (const tm of timers) { tm.t -= dt; if (tm.t <= 0) tm.fn(); else G.timers.push(tm); }
 
     updatePlayer(dt);
+    updateSinks(dt);
     wrapWorld();
     if (G.updateSkills && G.player.crash == null) G.updateSkills(dt);
     if (G.player.crash == null) updateParts(dt);
@@ -3170,6 +3255,25 @@ window.CFG = {
     } },
     timeWarn: { gap: 1, play() {
       for (let i = 0; i < 3; i++) { os({ type: 'square', f0: 880, f1: 880, dur: 0.12, vol: 0.07, att: 0.004, delay: i * 0.32 }); os({ type: 'square', f0: 660, f1: 660, dur: 0.12, vol: 0.07, att: 0.004, delay: i * 0.32 + 0.14 }); }
+    } },
+    sinkInhale: { gap: 0.3, play() {
+      nz({ type: 'bandpass', f0: 140, f1: 520, dur: 4.0, vol: 0.5, att: 1.6, q: 1.4, buf: 'brown' });
+      nz({ type: 'highpass', f0: 1800, f1: 3600, dur: 3.8, vol: 0.12, att: 2.2, q: 0.7, delay: 0.3 });
+      os({ type: 'sine', f0: 46, f1: 78, dur: 4.0, vol: 0.3, att: 1.8 });
+    } },
+    sinkBlast: { gap: 0.15, play() {
+      nz({ type: 'lowpass', f0: 2600, f1: 160, dur: 0.9, vol: 0.95, att: 0.004, q: 0.8, buf: 'brown', dist: 2 });
+      nz({ type: 'bandpass', f0: 3200, f1: 900, dur: 1.3, vol: 0.4, att: 0.02, q: 0.8, delay: 0.05, rv: 0.4 });
+      os({ type: 'sine', f0: 120, f1: 34, dur: 0.6, vol: 0.85, att: 0.003 });
+      os({ type: 'triangle', f0: 70, f1: 40, dur: 0.9, vol: 0.4, att: 0.01, delay: 0.05 });
+    } },
+    sinkGrind: { gap: 0.2, play() {
+      nz({ type: 'bandpass', f0: 1400, f1: 500, dur: 0.22, vol: 0.5, att: 0.004, q: 1.6, dist: 3 });
+      os({ type: 'sawtooth', f0: 90, f1: 60, dur: 0.18, vol: 0.25, att: 0.004 });
+    } },
+    sinkGulp: { gap: 0.08, play() {
+      nz({ type: 'lowpass', f0: 900, f1: 180, dur: 0.2, vol: 0.4, att: 0.005, q: 1.2, buf: 'brown' });
+      os({ type: 'sine', f0: 260, f1: 70, dur: 0.18, vol: 0.35, att: 0.004 });
     } },
     timeTick: { gap: 0.5, play() { os({ type: 'square', f0: 1046, f1: 1046, dur: 0.07, vol: 0.08, att: 0.003 }); os({ type: 'sine', f0: 523, f1: 523, dur: 0.12, vol: 0.1, att: 0.003 }); } },
     mslEmpty: { gap: 0.22, play() {
@@ -6189,25 +6293,108 @@ window.PXSTYLE = {
   }
   const PIT = ['#140806', '#2a120c', '#4a2216', '#6e3a24'].map(C3);
   // 싱크홀로 흘러드는 모래 알갱이와 구멍에서 피어오르는 먼지 (움직임)
-  function sinkFx() {
-    if (!isDesert()) return;
+  // 숨쉬는 싱크홀: 쉼(4.2초) → 들숨(4.2초, 빨아들임) → 멈춤(0.6초, 먼지가 부풂) → 날숨(1초, 모래 분출). 구멍마다 박자가 다름
+  // flow = 모래알이 흘러든 누적량 (들숨에 빨라지고 날숨에 거꾸로 감) — 알갱이 위치가 끊기지 않게 적분해 둠
+  function sinkState(ph, t) {
+    const tt = t + ph * 10, n = Math.floor(tt / 10), u = tt - n * 10;
+    let mode, k, F;
+    if (u < 4.2) { mode = 0; k = u / 4.2; F = u; }
+    else if (u < 8.4) { mode = 1; k = (u - 4.2) / 4.2; F = 4.2 + 4.2 * (k + 1.5 * k * k); }
+    else if (u < 9) { mode = 2; k = (u - 8.4) / 0.6; F = 14.7 + 0.2 * (u - 8.4); }
+    else { mode = 3; k = u - 9; F = 14.82 - 5 * (k - k * k / 2); }
+    return { mode, k, n, flow: n * 12.32 + F };
+  }
+  function sinkholes() {   // 맵 전체의 싱크홀 (월드 좌표) — 게임 로직용
+    const P = Math.round(Math.round(C.world.size / ST.S) / SINK_CELL), out = [];
+    for (let qb = 0; qb < P; qb++) for (let qa = 0; qa < P; qa++) { const k = sinkCell(qa, qb); if (k) out.push({ x: k.x * ST.S, y: k.y * ST.S, R: k.R * ST.S, ph: k.ph }); }
+    return out;
+  }
+  W.sinkState = sinkState; W.sinkholes = sinkholes;
+  const SINK_REACH = 1.9, frac1 = (x) => x - Math.floor(x);
+  function sinkEach(fn) {
     const x0 = Math.floor(ox / SINK_CELL) - 1, x1 = Math.floor((ox + bw) / SINK_CELL) + 1, y0 = Math.floor(oy / SINK_CELL) - 1, y1 = Math.floor((oy + bh) / SINK_CELL) + 1;
     for (let vy = y0; vy <= y1; vy++) for (let vx = x0; vx <= x1; vx++) {
       const k = sinkCell(wrapC(vx, SINK_CELL), wrapC(vy, SINK_CELL));
       if (!k) continue;
-      const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL) - ox, cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL) - oy;
-      if (cx0 < -k.R * 1.5 || cx0 > bw + k.R * 1.5 || cy0 < -k.R * 1.5 || cy0 > bh + k.R * 1.5) continue;
-      const n = Math.round(k.R * 1.1);
+      const cx0 = vx * SINK_CELL + (k.x - wrapC(vx, SINK_CELL) * SINK_CELL) - ox, cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL) - oy, m = k.R * 2.3;
+      if (cx0 < -m || cx0 > bw + m || cy0 < -m || cy0 > bh + m) continue;
+      fn(k, cx0, cy0, sinkState(k.ph, G.t));
+    }
+  }
+  function sandRing(cx, cy, r, n, rot, col, w) {   // 듬성듬성한 모래 고리
+    for (let i = 0; i < n; i++) { const a = rot + (i / n) * Math.PI * 2 + hash2(i, 7, 477) * 0.12, rr = r * (0.97 + hash2(i, 8, 478) * 0.06); rect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), w, 1, col); }
+  }
+  function sinkFx() {
+    if (!isDesert()) return;
+    sinkEach((k, cx0, cy0, S0) => {
+      const R = k.R, m = S0.mode, pull = m === 1 ? Math.min(1, S0.k / 0.2) * (0.55 + 0.45 * S0.k) : 0, hs = 471 + (k.ph * 50 | 0);
+      // 구멍 안으로 흘러드는 모래알 (날숨에는 거꾸로 튀어 나옴)
+      const n = Math.round(R * 1.1);
       for (let i = 0; i < n; i++) {
-        const a = hash2(i, 1, 471 + (k.ph * 50 | 0)) * Math.PI * 2, sp0 = 0.25 + hash2(i, 2, 473) * 0.3, u = ((G.t * sp0 + hash2(i, 3, 475)) % 1);
-        const rr = k.R * (1.02 - u * 0.78), sw = a + u * 0.6;   // 안쪽으로 빨려 들며 살짝 휘어 돎
+        const a = hash2(i, 1, hs) * Math.PI * 2, sp0 = 0.25 + hash2(i, 2, 473) * 0.3, u = frac1(S0.flow * sp0 + hash2(i, 3, 475));
+        const rr = R * (1.02 - u * 0.78), sw = a + u * (0.6 + pull * 0.9);   // 안쪽으로 빨려 들며 휘어 돎 (들숨에는 더 세게 감김)
         ctx.globalAlpha = 0.25 + 0.5 * Math.sin(u * Math.PI);
         rect(Math.round(cx0 + Math.cos(sw) * rr), Math.round(cy0 + Math.sin(sw) * rr), 1, 1, u > 0.7 ? '#a8653e' : '#f6d7a4');
       }
-      const pf = (G.t * 0.5 + k.ph) % 1;   // 구멍 먼지
-      ctx.globalAlpha = 0.1 * pf * (1 - pf) * 4; disc(cx0, cy0 - 2 - pf * 7, k.R * (0.12 + pf * 0.3), '#d9a774');
+      if (pull > 0) {
+        // 들숨: 구멍이 검게 깊어지고, 밖의 모래가 긴 줄기를 그리며 소용돌이쳐 끌려오고, 물결 고리가 오므라듦
+        for (let j = 0; j < 4; j++) { ctx.globalAlpha = pull * 0.085; disc(cx0, cy0, R * (0.95 - j * 0.2), '#2c1408'); }
+        const n2 = Math.round(R * 2.3);
+        for (let i = 0; i < n2; i++) {
+          const a = hash2(i, 4, hs) * Math.PI * 2, u = frac1(S0.flow * (0.1 + hash2(i, 5, 474) * 0.09) + hash2(i, 6, 476)), al = pull * Math.min(1, Math.sin(u * Math.PI) * 1.6);
+          const r0 = R * (SINK_REACH - u * (SINK_REACH - 0.6)), len = 4 + Math.round(pull * 9 * (0.4 + u)), lite = hash2(i, 7, 472) < 0.6;
+          for (let j = 0; j < len; j++) {
+            const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5;   // 안쪽일수록 더 감기는 나선
+            ctx.globalAlpha = al * (1 - j / len) * 0.95;
+            rect(Math.round(cx0 + Math.cos(sw) * rr), Math.round(cy0 + Math.sin(sw) * rr), j === 0 && lite ? 2 : 1, 1, j < 3 ? (lite ? '#fffbe8' : '#f6d7a4') : lite ? '#f1d3a0' : '#b97a4a');
+          }
+        }
+        for (let j = 0; j < 3; j++) { const u = frac1(S0.flow * 0.085 + j / 3); ctx.globalAlpha = pull * 0.65 * Math.sin(u * Math.PI); sandRing(cx0, cy0, R * (SINK_REACH - u * (SINK_REACH - 0.9)), Math.round(R * 0.8), u * 2.2 + j, j === 1 ? '#fffbe8' : '#f6d7a4', 3); }
+      }
+      if (m === 2) {
+        // 멈춤: 구멍 속 먼지가 뭉게뭉게 부풀어 오르고 가장자리 모래가 떪 (곧 뿜는다는 신호)
+        const g = S0.k;
+        for (let i = 0; i < 7; i++) { const a = i * 0.9 + k.ph * 6, d = R * 0.3 * g * (0.4 + hash2(i, 13, 463) * 0.6); sandPuff(cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d * 0.8 - 1, R * (0.1 + 0.2 * g) * (0.7 + hash2(i, 14, 462) * 0.5), 0.3 + 0.5 * g); }
+        const nq = Math.round(R * 1.2);
+        for (let i = 0; i < nq; i++) { if (hash2(i, FRAMENO >> 1, 461) < 0.5) continue; const a = hash2(i, 15, hs) * Math.PI * 2, rr = R * (0.55 + hash2(i, 16, 460) * 0.6); ctx.globalAlpha = 0.5 + 0.4 * g; rect(Math.round(cx0 + Math.cos(a) * rr), Math.round(cy0 + Math.sin(a) * rr) - (FRAMENO & 1), 1, 1, '#fffbe8'); }
+      } else if (m === 3) {
+        // 날숨: 모래 충격파가 띠를 이뤄 퍼지고, 알갱이가 사방으로 뿌려짐
+        const e = 1 - Math.pow(1 - S0.k, 3), fade = 1 - S0.k, rf = R * (0.35 + (SINK_REACH - 0.25) * e);
+        ctx.globalAlpha = 0.2 * fade; disc(cx0, cy0, rf * 0.96, '#f1d3a0');
+        const nb = Math.round(R * 3.2);
+        for (let i = 0; i < nb; i++) {
+          const a = hash2(i, 9, hs + S0.n % 7) * Math.PI * 2, back = hash2(i, 10, 479), rr = rf * (1 - back * back * 0.3);   // 앞머리에 몰리고 뒤로 꼬리를 끎
+          ctx.globalAlpha = fade * (1 - back * 0.7);
+          rect(Math.round(cx0 + Math.cos(a) * rr), Math.round(cy0 + Math.sin(a) * rr), back < 0.3 ? 2 : 1, back < 0.12 ? 2 : 1, back < 0.25 ? '#fffbe8' : back < 0.6 ? '#f6d7a4' : '#b97a4a');
+        }
+        for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + k.ph * 6 + hash2(i, 11, 480) * 0.3; sandPuff(cx0 + Math.cos(a) * rf * 0.97, cy0 + Math.sin(a) * rf * 0.97, R * (0.07 + 0.09 * hash2(i, 12, 469)) * (0.5 + fade), fade * 0.75); }
+      } else {
+        const pf = (G.t * 0.5 + k.ph) % 1;   // 평소 구멍 먼지
+        ctx.globalAlpha = 0.1 * pf * (1 - pf) * 4; disc(cx0, cy0 - 2 - pf * 7, R * (0.12 + pf * 0.3), '#d9a774');
+      }
       ctx.globalAlpha = 1;
-    }
+    });
+  }
+  // 모래 먼지 덩이: 어두운 밑, 밝은 몸, 왼쪽 위 하이라이트
+  function sandPuff(x, y, r, a) {
+    if (r < 0.8 || a <= 0.02) return;
+    x = Math.round(x); y = Math.round(y);
+    ctx.globalAlpha = a * 0.7; discFast(x + Math.round(r * 0.18), y + Math.round(r * 0.2), r, '#b9824e');
+    ctx.globalAlpha = a; discFast(x, y, r * 0.86, '#e2b67c');
+    ctx.globalAlpha = a * 0.9; discFast(x - Math.round(r * 0.28), y - Math.round(r * 0.3), r * 0.48, '#fbe6b8');
+  }
+  // 날숨 때 솟구치는 모래 기둥 (지상 적·안개 위, 기체 아래)
+  function sinkTop() {
+    if (!isDesert()) return;
+    sinkEach((k, cx0, cy0, S0) => {
+      if (S0.mode !== 3) return;
+      const R = k.R, e = 1 - Math.pow(1 - S0.k, 2.5), fade = 1 - S0.k;
+      for (let i = 0; i < 16; i++) {
+        const a = hash2(i, 13, 466 + S0.n % 5) * Math.PI * 2, d = R * (0.08 + hash2(i, 14, 467) * 0.7) * e, up = R * (0.15 + hash2(i, 15, 468) * 0.55) * e;
+        sandPuff(cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d * 0.8 - up, R * (0.1 + 0.2 * e) * (0.5 + hash2(i, 17, 464) * 0.7), fade * (0.45 + hash2(i, 16, 465) * 0.4));
+      }
+      ctx.globalAlpha = 1;
+    });
   }
   // 선인장: 32×20점 칸마다 (군락 노이즈로 몰려 남). 비스듬히 내려다본 모습 — 기둥 선인장(팔 0~2개)과 둥근 술통 선인장(꽃),
   // 왼쪽은 빛, 오른쪽은 그늘, 세로 골, 땅에는 오른쪽 아래로 긴 그림자
@@ -10078,7 +10265,7 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    terrain(); sinkFx(); cactiDraw(); ground(); fog(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
+    terrain(); sinkFx(); cactiDraw(); ground(); fog(); sinkTop(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     shots(); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
