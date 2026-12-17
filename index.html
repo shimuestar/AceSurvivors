@@ -6285,16 +6285,17 @@ window.PXSTYLE = {
   }
   const PIT = ['#140806', '#2a120c', '#4a2216', '#6e3a24'].map(C3);
   // 싱크홀로 흘러드는 모래 알갱이와 구멍에서 피어오르는 먼지 (움직임)
-  // 숨쉬는 싱크홀: 쉼(4.2초) → 들숨(4.2초, 빨아들임) → 멈춤(0.6초, 먼지가 부풂) → 날숨(1초, 모래 분출). 구멍마다 박자가 다름
+  // 숨쉬는 싱크홀: 쉼(4.6초) → 들숨(4.2초, 빨아들임) → 멈춤(0.2초) → 날숨(1초, 모래 분출). 구멍마다 박자가 다름
   // flow = 모래알이 흘러든 누적량 (들숨에 빨라지고 날숨에 거꾸로 감) — 알갱이 위치가 끊기지 않게 적분해 둠
+  const SK_REST = 4.6, SK_INH = 4.2, SK_HOLD = 0.2;
   function sinkState(ph, t) {
-    const tt = t + ph * 10, n = Math.floor(tt / 10), u = tt - n * 10;
+    const tt = t + ph * 10, n = Math.floor(tt / 10), u = tt - n * 10, t1 = SK_REST + SK_INH, t2 = t1 + SK_HOLD, F1 = SK_REST + SK_INH * 2.5, F2 = F1 + 0.2 * SK_HOLD;
     let mode, k, F;
-    if (u < 4.2) { mode = 0; k = u / 4.2; F = u; }
-    else if (u < 8.4) { mode = 1; k = (u - 4.2) / 4.2; F = 4.2 + 4.2 * (k + 1.5 * k * k); }
-    else if (u < 9) { mode = 2; k = (u - 8.4) / 0.6; F = 14.7 + 0.2 * (u - 8.4); }
-    else { mode = 3; k = u - 9; F = 14.82 - 5 * (k - k * k / 2); }
-    return { mode, k, n, flow: n * 12.32 + F };
+    if (u < SK_REST) { mode = 0; k = u / SK_REST; F = u; }
+    else if (u < t1) { mode = 1; k = (u - SK_REST) / SK_INH; F = SK_REST + SK_INH * (k + 1.5 * k * k); }
+    else if (u < t2) { mode = 2; k = (u - t1) / SK_HOLD; F = F1 + 0.2 * (u - t1); }
+    else { mode = 3; k = (u - t2) / (10 - t2); F = F2 - 5 * (k - k * k / 2); }
+    return { mode, k, n, flow: n * (F2 - 2.5) + F };
   }
   function sinkholes() {   // 맵 전체의 싱크홀 (월드 좌표) — 게임 로직용
     const P = Math.round(Math.round(C.world.size / ST.S) / SINK_CELL), out = [];
@@ -6312,6 +6313,36 @@ window.PXSTYLE = {
       if (cx0 < -m || cx0 > bw + m || cy0 < -m || cy0 > bh + m) continue;
       fn(k, cx0, cy0, sinkState(k.ph, G.t));
     }
+  }
+  // 땅 자체가 숨에 반응: 구멍 둘레의 지형(선인장 포함)을 고리별로 조금씩 돌리고 늘려 다시 그림.
+  // 들숨 — 모래가 소용돌이로 감기고 구멍이 벌어지며 잔물결이 안으로 흘러듦 / 날숨 — 감긴 땅이 튕겨 풀리고 충격 물결이 밖으로 퍼짐
+  function sinkWarp() {
+    if (!isDesert()) return;
+    sinkEach((k, cx0, cy0, S0) => {
+      const m = S0.mode;
+      if (m === 0) return;
+      const R = k.R, RR = Math.ceil(R * 1.6) + 2, sz = RR * 2, N = 18, TW = 0.8;
+      let T = 0, D = 0, inRip = 0, shock = -1, shockA = 0;
+      if (m === 1) { const ramp = Math.min(1, S0.k / 0.15); T = TW * Math.pow(S0.k, 1.15); D = 0.15 * ramp * (0.55 + 0.45 * S0.k) + 0.012 * Math.sin(G.t * 5.2) * ramp; inRip = ramp; }
+      else if (m === 2) { T = TW; D = 0.15 - 0.07 * S0.k; inRip = 1; }
+      else { const e = 1 - Math.pow(1 - S0.k, 3); T = TW * Math.pow(1 - S0.k, 3) * Math.cos(S0.k * 7); D = -0.2 * Math.sin(Math.min(1, S0.k * 2.2) * Math.PI) * (1 - S0.k); shock = R * (0.35 + (SINK_REACH - 0.25) * e); shockA = 5 * Math.pow(1 - S0.k, 1.3); }
+      if (!sp.sinkTmp || sp.sinkTmp.width < sz) { sp.sinkTmp = mkCanvas(sz + 8, sz + 8); sp.sinkTx = sp.sinkTmp.getContext('2d'); }
+      const bx = Math.round(cx0) - RR, by = Math.round(cy0) - RR, tx = sp.sinkTx;
+      tx.clearRect(0, 0, sz, sz); tx.drawImage(ctx.canvas, bx, by, sz, sz, 0, 0, sz, sz);
+      const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+      for (let i = N - 2; i >= 0; i--) {   // 바깥 고리는 그대로 두고, 안쪽으로 갈수록 더 크게 뒤틂
+        const q = (i + 1) / N, r = RR * q, w = (1 - q) * (1 - q);
+        let ds = D * w;
+        if (inRip) ds += (1.6 * inRip * Math.sin(r * 0.17 + G.t * 6.5) * (1 - q)) / r;   // 안으로 흘러드는 잔물결
+        if (shock >= 0) { const dd = (r - shock) / 13; ds += (shockA * Math.exp(-dd * dd)) / r; }   // 밖으로 퍼지는 충격 물결
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx0, cy0, r, 0, Math.PI * 2); ctx.clip();
+        ctx.translate(cx0, cy0); ctx.rotate(T * Math.pow(1 - q, 1.7)); ctx.scale(1 + ds, 1 + ds);
+        ctx.drawImage(sp.sinkTmp, 0, 0, sz, sz, bx - cx0, by - cy0, sz, sz);
+        ctx.restore();
+      }
+      ctx.imageSmoothingEnabled = sm;
+    });
   }
   function sandRing(cx, cy, r, n, rot, col, w) {   // 듬성듬성한 모래 고리
     for (let i = 0; i < n; i++) { const a = rot + (i / n) * Math.PI * 2 + hash2(i, 7, 477) * 0.12, rr = r * (0.97 + hash2(i, 8, 478) * 0.06); rect(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), w, 1, col); }
@@ -6343,13 +6374,15 @@ window.PXSTYLE = {
         }
         for (let j = 0; j < 3; j++) { const u = frac1(S0.flow * 0.085 + j / 3); ctx.globalAlpha = pull * 0.65 * Math.sin(u * Math.PI); sandRing(cx0, cy0, R * (SINK_REACH - u * (SINK_REACH - 0.9)), Math.round(R * 0.8), u * 2.2 + j, j === 1 ? '#fffbe8' : '#f6d7a4', 3); }
       }
-      if (m === 2) {
-        // 멈춤: 구멍 속에서 먼지가 배어 올라오고 가장자리 모래가 떪 (곧 뿜는다는 신호)
-        const g = S0.k;
-        for (let i = 0; i < 6; i++) { const a = i * 1.1 + k.ph * 6, d = R * 0.22 * g * (0.3 + hash2(i, 13, 463) * 0.7), w = R * (0.3 + 0.5 * g) * (0.7 + hash2(i, 14, 462) * 0.5); dustBlit(i % 4, cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d * 0.8 - 1, w, w * 0.85, (0.18 + 0.4 * g) * (0.6 + hash2(i, 12, 459) * 0.4)); }
+      const warn = m === 2 ? 0.6 + 0.4 * S0.k : m === 1 && S0.k > 0.82 ? ((S0.k - 0.82) / 0.18) * 0.6 : 0;
+      if (warn > 0) {
+        // 들숨 끝자락~멈춤: 구멍 속에서 먼지가 배어 올라오고 가장자리 모래가 떪 (곧 뿜는다는 신호)
+        const g = warn;
+        for (let i = 0; i < 7; i++) { const a = i * 1.1 + k.ph * 6 + G.t * 0.8, d = R * 0.3 * (0.25 + hash2(i, 13, 463) * 0.75), w = R * (0.4 + 0.45 * g) * (0.6 + hash2(i, 14, 462) * 0.6); dustBlit(i % 4, cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d * 0.8 - 1, w, w * 0.8, (0.06 + 0.34 * g * g) * (0.6 + hash2(i, 12, 459) * 0.4)); }
         const nq = Math.round(R * 1.2);
         for (let i = 0; i < nq; i++) { if (hash2(i, FRAMENO >> 1, 461) < 0.5) continue; const a = hash2(i, 15, hs) * Math.PI * 2, rr = R * (0.55 + hash2(i, 16, 460) * 0.6); ctx.globalAlpha = 0.5 + 0.4 * g; rect(Math.round(cx0 + Math.cos(a) * rr), Math.round(cy0 + Math.sin(a) * rr) - (FRAMENO & 1), 1, 1, '#fffbe8'); }
-      } else if (m === 3) {
+      }
+      if (m === 3) {
         // 날숨: 땅을 따라 번지는 먼지 물결(울퉁불퉁한 띠) + 포물선으로 튀는 모래 줄기 + 흩어지는 알갱이
         const e = 1 - Math.pow(1 - S0.k, 3), fade = Math.pow(1 - S0.k, 1.2), rf = R * (0.35 + (SINK_REACH - 0.25) * e), sd = hs + S0.n % 7;
         for (let i = 0; i < 9; i++) { const a = hash2(i, 21, sd) * Math.PI * 2, w = R * (0.5 + 0.6 * e) * (0.7 + hash2(i, 22, 458) * 0.6); dustBlit(i % 4, cx0 + Math.cos(a) * rf * 0.5, cy0 + Math.sin(a) * rf * 0.5, w, w * 0.8, fade * 0.22); }   // 고리 안쪽에 남는 옅은 먼지
@@ -6368,7 +6401,7 @@ window.PXSTYLE = {
           ctx.globalAlpha = fade * (1 - back * 0.7);
           rect(Math.round(cx0 + Math.cos(a) * rr), Math.round(cy0 + Math.sin(a) * rr), 1, 1, back < 0.25 ? '#fffbe8' : back < 0.6 ? '#f6d7a4' : '#b97a4a');
         }
-      } else {
+      } else if (m === 0) {
         const pf = (G.t * 0.5 + k.ph) % 1;   // 평소 구멍 먼지
         ctx.globalAlpha = 0.1 * pf * (1 - pf) * 4; disc(cx0, cy0 - 2 - pf * 7, R * (0.12 + pf * 0.3), '#d9a774');
       }
@@ -6413,7 +6446,7 @@ window.PXSTYLE = {
     if (!isDesert()) return;
     sinkEach((k, cx0, cy0, S0) => {
       // age: 뿜기 시작한 뒤 흐른 시간(초). 날숨 1초 동안 치솟고, 그 뒤 2.6초 동안 바람에 밀리며 옅어짐
-      const age = S0.mode === 3 ? S0.k : S0.mode === 0 && S0.k * 4.2 < 2.6 ? 1 + S0.k * 4.2 : -1;
+      const age = S0.mode === 3 ? S0.k : S0.mode === 0 && S0.k * SK_REST < 2.6 ? 1 + S0.k * SK_REST : -1;
       if (age < 0) return;
       const R = k.R, nn = S0.mode === 0 ? S0.n - 1 : S0.n, sd = 466 + ((nn % 5) + 5) % 5;
       const g = 1 - Math.exp(-age * 3.4), A = age < 0.1 ? age / 0.1 : age < 0.8 ? 1 : Math.pow(Math.max(0, 1 - (age - 0.8) / 2.8), 1.6), drift = Math.max(0, age - 0.25) * 7;
@@ -10295,7 +10328,7 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    terrain(); sinkFx(); cactiDraw(); ground(); fog(); sinkTop(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
+    terrain(); cactiDraw(); sinkWarp(); sinkFx(); ground(); fog(); sinkTop(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     shots(); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
