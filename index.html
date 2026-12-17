@@ -712,6 +712,7 @@ window.CFG = {
     G.t = 0; G.jellyNext = null; G.carrierNext = null; G.krakenNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
+    G.gusts = []; G.gustT = null;
     G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = []; G.cfalls = [];
     G.choices = [];
     G.player = {
@@ -2133,7 +2134,8 @@ window.CFG = {
     for (const m of G.missiles) {
       m.life -= dt;
       if (m.life <= 0) { m.dead = true; boom(m.x, m.y, m.mini ? 9 : 22, '#d8d8d8'); G.sfx('pop', m.x, m.y); continue; }   // 연료가 다하면 공중 폭발
-      if (!m.target || m.target.dead) { m.target = nearestEnemy(m.x, m.y, 520); m.counter = false; }
+      if (m.blind > 0) { m.blind -= dt; m.target = null; m.counter = false; }
+      else if (!m.target || m.target.dead) { m.target = nearestEnemy(m.x, m.y, 520); m.counter = false; }
       if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * (m.counter ? 1.6 : 1) * dt);
       m.speed = Math.min(m.max, m.speed + C.missile.accel * dt);
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
@@ -2385,6 +2387,69 @@ window.CFG = {
   }
   G.updateSinks = updateSinks;
 
+  // 모래 돌풍. first: 첫 돌풍까지(초) · every: 돌풍 사이 간격(초) · speed: 띠가 나아가는 속도 · thick: 띠 두께(바람 방향) · len: 띠 길이(바람에 수직)
+  // lead: 기체에서 이만큼 바람 위쪽에서 생김 · travel: 나아가는 총 거리 · push: 기체가 밀리는 속도 · shotPush: 탄·미사일이 밀리는 속도 · enemyPush: 작은 적이 밀리는 속도
+  C.gust = { first: 12, every: [15, 23], speed: 300, thick: 560, len: 1600, lead: 1150, travel: 2700, push: 170, shotPush: 150, enemyPush: 110, accel: 600, small: { swarm: 1, shooter: 1, gnat: 1 } };
+  function spawnGust(a, off) {
+    const p = G.player, K = C.gust;
+    a = a == null ? U.rand(-0.32, 0.32) : a; off = off == null ? U.rand(-320, 320) : off;   // 바람은 늘 서쪽에서 동쪽으로 (평소 흩날리는 모래와 같은 방향), 조금씩 비스듬히
+    const dx = Math.cos(a), dy = Math.sin(a);
+    G.gusts.push({ x: p.x - dx * K.lead - dy * off, y: p.y - dy * K.lead + dx * off, dx, dy, t: 0, T: K.travel / K.speed, env: 0, seed: Math.floor(U.rand(1000)), hit: false });
+    G.sfx('gustCome');
+  }
+  // 그 자리의 돌풍 세기 0~1: 앞머리는 벽처럼 급하게, 꼬리는 길게 옅어짐
+  function gustAt(g, x, y) {
+    const S = C.world.size, K = C.gust, rx = U.wrapD(x - g.x, S), ry = U.wrapD(y - g.y, S), al = rx * g.dx + ry * g.dy, h = K.thick / 2;
+    if (al > h || al < -h) return 0;
+    const ac = Math.abs(ry * g.dx - rx * g.dy);
+    if (ac > K.len / 2) return 0;
+    return (al > 0 ? Math.min(1, (h - al) / 70) : Math.min(1, (h + al) / 260)) * Math.min(1, (K.len / 2 - ac) / 200) * g.env;
+  }
+  function updateGusts(dt) {
+    const p = G.player, K = C.gust;
+    if (!G.gusts) G.gusts = [];
+    if (W.theme !== 'desert') { G.gusts.length = 0; p.gustIn = 0; return; }
+    G.gustT = (G.gustT == null ? K.first : G.gustT) - dt;
+    if (G.gustT <= 0 && G.state === 'playing' && p.crash == null) { G.gustT = U.rand(K.every[0], K.every[1]); spawnGust(); }
+    let tvx = 0, tvy = 0, inP = 0, any = false;
+    for (const g of G.gusts) {
+      g.t += dt;
+      if (g.t >= g.T) { g.dead = true; continue; }
+      any = true;
+      g.x += g.dx * K.speed * dt; g.y += g.dy * K.speed * dt;
+      g.env = Math.max(0, Math.min(1, g.t / 0.8, (g.T - g.t) / 1.2));
+      const I = gustAt(g, p.x, p.y);
+      if (I > 0) {
+        const w = 1 + 0.25 * Math.sin(G.t * 6.3 + g.seed), sd = 40 * Math.sin(G.t * 3.1 + g.seed) * I, f = K.push * I * w * (p.boosting ? 0.6 : 1);
+        tvx += g.dx * f - g.dy * sd; tvy += g.dy * f + g.dx * sd; inP = Math.max(inP, I);
+        if (I > 0.4 && !g.hit) { g.hit = true; G.sfx('gustHit'); if (!G.gustHint) { G.gustHint = true; G.say('모래 돌풍 — 유도 미사일이 조준을 잃는다', 2.8); } }
+      }
+      const sx = g.dx * K.shotPush * dt, sy = g.dy * K.shotPush * dt;
+      for (const b of G.ebullets) { const q = gustAt(g, b.x, b.y); if (q > 0) { b.x += sx * q; b.y += sy * q; } }
+      for (const b of G.pbullets) { const q = gustAt(g, b.x, b.y); if (q > 0) { b.x += sx * q; b.y += sy * q; } }
+      for (const m of G.missiles) { const q = gustAt(g, m.x, m.y); if (q > 0) { m.x += sx * q; m.y += sy * q; if (q > 0.35) m.blind = 0.45; } }   // 아군 유도탄: 돌풍 속에선 표적을 놓치고 곧게 날아감
+      for (const m of G.emissiles) {
+        const q = gustAt(g, m.x, m.y);
+        if (q <= 0) continue;
+        m.x += sx * q; m.y += sy * q;
+        if (q > 0.35 && m.homing && !m.prox && !m.decoy) { m.homing = false; m.life = C.emissile.fallTime; m.a += (Math.random() < 0.5 ? -1 : 1) * U.rand(0.6, 1.0); spark(m.x, m.y, '#fbe3b4'); }   // 적 유도탄: 추적을 잃고 떨어짐
+      }
+      const ex = g.dx * K.enemyPush * dt, ey = g.dy * K.enemyPush * dt;
+      for (const e of G.enemies) { if (e.dead || !K.small[e.type]) continue; const q = gustAt(g, e.x, e.y); if (q > 0) { e.x += ex * q; e.y += ey * q; } }
+      for (const gm of G.gems) { if (gm.pull) continue; const q = gustAt(g, gm.x, gm.y); if (q > 0) { gm.x += ex * q * 0.6; gm.y += ey * q * 0.6; } }
+    }
+    if (any) G.gusts = G.gusts.filter((g) => !g.dead); else if (G.gusts.length) G.gusts.length = 0;
+    p.gustIn = inP;
+    if (inP > 0.3) G.shake = Math.max(G.shake, 1.6 * inP);
+    // 밀리는 속도는 서서히 붙고 서서히 풀림
+    const alive = p.crash == null && G.state === 'playing';
+    if (!alive) { p.gvx = p.gvy = 0; return; }
+    const dvx = tvx - (p.gvx || 0), dvy = tvy - (p.gvy || 0), dl = Math.hypot(dvx, dvy), stp = Math.min(dl, K.accel * dt);
+    p.gvx = (p.gvx || 0) + (dl > 0 ? (dvx / dl) * stp : 0); p.gvy = (p.gvy || 0) + (dl > 0 ? (dvy / dl) * stp : 0);
+    p.x += p.gvx * dt; p.y += p.gvy * dt;
+  }
+  G.updateGusts = updateGusts; G.spawnGust = spawnGust; G.gustAt = gustAt;
+
   function updateGems(dt) {
     const p = G.player, mr = C.player.magnet * p.mods.magnet;
     for (const g of G.gems) {
@@ -2500,6 +2565,7 @@ window.CFG = {
 
     updatePlayer(dt);
     updateSinks(dt);
+    updateGusts(dt);
     wrapWorld();
     if (G.updateSkills && G.player.crash == null) G.updateSkills(dt);
     if (G.player.crash == null) updateParts(dt);
@@ -3271,6 +3337,17 @@ window.CFG = {
     } },
     timeWarn: { gap: 1, play() {
       for (let i = 0; i < 3; i++) { os({ type: 'square', f0: 880, f1: 880, dur: 0.12, vol: 0.07, att: 0.004, delay: i * 0.32 }); os({ type: 'square', f0: 660, f1: 660, dur: 0.12, vol: 0.07, att: 0.004, delay: i * 0.32 + 0.14 }); }
+    } },
+    gustCome: { gap: 1, play() {
+      nz({ type: 'bandpass', f0: 220, f1: 900, dur: 3.6, vol: 0.5, att: 2.6, q: 1.1, buf: 'brown' });
+      nz({ type: 'bandpass', f0: 700, f1: 1700, dur: 3.4, vol: 0.16, att: 2.4, q: 3.5, delay: 0.4 });
+      os({ type: 'sine', f0: 60, f1: 95, dur: 3.4, vol: 0.2, att: 2.4 });
+    } },
+    gustHit: { gap: 0.5, play() {
+      nz({ type: 'bandpass', f0: 1100, f1: 420, dur: 2.2, vol: 0.75, att: 0.12, q: 0.9, buf: 'brown', dist: 1.5 });
+      nz({ type: 'highpass', f0: 2600, f1: 1800, dur: 2.0, vol: 0.22, att: 0.2, q: 0.7 });
+      nz({ type: 'bandpass', f0: 900, f1: 1500, dur: 1.8, vol: 0.14, att: 0.5, q: 5, delay: 0.2 });
+      os({ type: 'sine', f0: 70, f1: 48, dur: 1.6, vol: 0.3, att: 0.1 });
     } },
     sinkInhale: { gap: 0.3, play() {
       nz({ type: 'bandpass', f0: 140, f1: 520, dur: 4.0, vol: 0.5, att: 1.6, q: 1.4, buf: 'brown' });
@@ -5852,6 +5929,70 @@ window.PXSTYLE = {
   }
   const FOG_D = { thin: '#b07848', thick: '#f0cc98', lo: 0.52, hi: 0.82, layers: [{ seed: 401, vx: 30, vy: 4, alpha: 0.3 }, { seed: 407, vx: 18, vy: -3, alpha: 0.2 }] };
   // 모래바람: 땅에 붙어 바람 따라 흘러가는 가는 모래 줄기 (화면에 고르게, 지형과 함께 움직임)
+  // 모래 돌풍: 바람 방향으로 밀려가는 모래 띠. 아래 겹(기체 밑) — 앞머리의 먼지 벽과 띠를 채운 먼지 / 위 겹(모든 것 위) — 빠르게 흐르는 모래 줄기와 옅은 먼지
+  function gustEach(fn) {
+    if (!isDesert() || !G.gusts || !G.gusts.length) return;
+    const K = C.gust, WS = C.world.size, hT = K.thick / 2 / S, hL = K.len / 2 / S;
+    for (const g of G.gusts) {
+      if (g.dead || g.env <= 0) continue;
+      let wx = g.x - G.cam.x, wy = g.y - G.cam.y; wx -= Math.round(wx / WS) * WS; wy -= Math.round(wy / WS) * WS;
+      const cx = wx / S + (bw >> 1) - shx, cy = wy / S + (bh >> 1) - shy;
+      if (cx < -hT - hL || cx > bw + hT + hL || cy < -hT - hL || cy > bh + hT + hL) continue;
+      fn(g, cx, cy, hT, hL);
+    }
+  }
+  // 띠 안 좌표(al: 바람 방향, ac: 수직, 점 단위)의 세기 — 게임 로직의 gustAt 과 같은 모양
+  const gustI = (g, al, ac, hT, hL) => (al > 0 ? Math.min(1, (hT - al) / 35) : Math.min(1, (hT + al) / 130)) * Math.min(1, (hL - Math.abs(ac)) / 100) * g.env;
+  function gustLow() {
+    gustEach((g, cx, cy, hT, hL) => {
+      const px = -g.dy, py = g.dx;
+      // 띠가 땅에 드리운 그늘 (모래와 색이 같아 묻히지 않게) + 띠를 채운 먼지: 띠보다 조금 빠르게 앞으로 흘러감
+      for (let i = 0; i < 26; i++) {
+        const u = frac1(hash2(i, 1, 631 + g.seed) + G.t * 0.05), al = (u - 0.5) * 2 * hT, ac = (hash2(i, 3, 633 + g.seed) - 0.5) * 2 * hL;
+        const x = cx + g.dx * al + px * ac + 9, y = cy + g.dy * al + py * ac + 7, w = 120 + hash2(i, 4, 634) * 90;
+        if (x < -w || x > bw + w || y < -w || y > bh + w) continue;
+        dustBlit(4 + (i % 4), x, y, w * 1.5, w * 0.85, gustI(g, al, ac, hT, hL) * 0.2);
+      }
+      for (let i = 0; i < 60; i++) {
+        const u = frac1(hash2(i, 1, 601 + g.seed) + G.t * (0.1 + hash2(i, 2, 602) * 0.12)), al = (u - 0.5) * 2 * hT, ac = (hash2(i, 3, 603 + g.seed) - 0.5) * 2 * hL;
+        const x = cx + g.dx * al + px * ac, y = cy + g.dy * al + py * ac, w = 70 + hash2(i, 4, 604) * 80;
+        if (x < -w || x > bw + w || y < -w || y > bh + w) continue;
+        dustBlit(i % 4, x, y + Math.sin(G.t * 1.7 + i) * 3, w * 1.5, w * 0.8, gustI(g, al, ac, hT, hL) * (0.34 + hash2(i, 5, 605) * 0.28));
+      }
+      // 앞머리: 굴러오는 먼지 벽 — 앞에 그늘을 깔고, 두 줄로 겹쳐 두껍게
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 30; i++) {
+        const ac = ((i + 0.5 + row * 0.33) / 30 - 0.5) * 2 * hL + Math.sin(G.t * 1.3 + i * 2.1 + row) * 8, al = hT - (row === 1 ? 34 : 12) - hash2(i, 6 + row, 606 + g.seed) * 22 + Math.sin(G.t * 2.2 + i * 1.7 + row * 2) * 6;
+        const w = (row === 1 ? 74 : 58) + hash2(i, 7 + row, 607) * 44 + Math.sin(G.t * 3 + i + row) * 6, x = cx + g.dx * al + px * ac + (row ? 0 : 12), y = cy + g.dy * al + py * ac + (row ? 0 : 9);
+        if (x < -w || x > bw + w || y < -w || y > bh + w) continue;
+        const ed = Math.min(1, (hL - Math.abs(ac)) / 100) * g.env;
+        if (row === 0) dustBlit(4 + (i % 4), x, y, w * 1.1, w, ed * 0.34);
+        else dustBlit((i + row + (G.t * 2 | 0)) % 4, x, y, w, w * 0.95, ed * (0.62 + hash2(i, 8 + row, 608) * 0.3));
+      }
+      ctx.globalAlpha = 1;
+    });
+  }
+  function gustTop() {
+    gustEach((g, cx, cy, hT, hL) => {
+      const px = -g.dy, py = g.dx;
+      for (let i = 0; i < 20; i++) {   // 기체 위를 덮는 옅은 먼지
+        const u = frac1(hash2(i, 9, 611 + g.seed) + G.t * (0.16 + hash2(i, 10, 612) * 0.14)), al = (u - 0.5) * 2 * hT, ac = (hash2(i, 11, 613 + g.seed) - 0.5) * 2 * hL;
+        const x = cx + g.dx * al + px * ac, y = cy + g.dy * al + py * ac, w = 90 + hash2(i, 12, 614) * 90;
+        if (x < -w || x > bw + w || y < -w || y > bh + w) continue;
+        dustBlit(i % 4, x, y, w * 1.6, w * 0.7, gustI(g, al, ac, hT, hL) * 0.24);
+      }
+      for (let i = 0; i < 420; i++) {   // 모래 줄기: 띠를 가로질러 빠르게 흐름
+        const u = frac1(hash2(i, 13, 621 + g.seed) + G.t * (0.55 + hash2(i, 14, 622) * 0.7)), al = (u - 0.5) * 2 * hT, ac = (hash2(i, 15, 623 + g.seed) - 0.5) * 2 * hL + Math.sin(G.t * 2 + i) * 2;
+        const x = cx + g.dx * al + px * ac, y = cy + g.dy * al + py * ac;
+        if (x < -30 || x > bw + 6 || y < -8 || y > bh + 8) continue;
+        const I = gustI(g, al, ac, hT, hL);
+        if (I <= 0.03) continue;
+        const len = 7 + Math.floor(hash2(i, 16, 624) * 16), col = hash2(i, 17, 625) < 0.45 ? '#fff3d2' : hash2(i, 17, 625) < 0.8 ? '#f0cf9c' : '#c08a56', h2 = len >> 1;
+        ctx.globalAlpha = I * (0.45 + hash2(i, 18, 626) * 0.5);
+        rect(Math.round(x - len), Math.round(y - g.dy * len), h2, 1, col); rect(Math.round(x - len + h2), Math.round(y - g.dy * (len - h2)), len - h2, 1, col);
+      }
+      ctx.globalAlpha = 1;
+    });
+  }
   function sandWind() {
     if (!isDesert()) return;
     const gust = 0.6 + 0.4 * Math.sin(G.t * 0.23) * Math.sin(G.t * 0.071 + 1), n = Math.round(70 * gust), PW = bw + 80, PH = bh + 40;
@@ -6425,7 +6566,7 @@ window.PXSTYLE = {
     });
   }
   // 모래 먼지 텍스처 (64점, 4종): 노이즈로 뭉친 구름 — 윤곽이 울퉁불퉁하고 가장자리는 점 섞기로 흩어지며, 왼쪽 위가 밝고 오른쪽 아래가 그늘
-  const DUST_C = ['#8a5a34', '#b5824f', '#d8b07c', '#f4dfb6'].map(C3);
+  const DUST_C = ['#8a5a34', '#b5824f', '#d8b07c', '#f4dfb6'].map(C3), DUST_SH = C3('#3e2412');
   function dustTex(v) {
     sp.dust = sp.dust || [];
     if (sp.dust[v]) return sp.dust[v];
@@ -6437,16 +6578,16 @@ window.PXSTYLE = {
     };
     const den = (x, y) => {
       const ux = ((x + 0.5) / T) * 2 - 1, uy = ((y + 0.5) / T) * 2 - 1, ang = Math.atan2(uy, ux);
-      const r = Math.hypot(ux, uy) / (0.66 + 0.34 * vn(Math.cos(ang) * 1.6 + 9, Math.sin(ang) * 1.6 + 9, 1, 520 + v));   // 울퉁불퉁한 윤곽
+      const r = Math.hypot(ux, uy) / (0.66 + 0.34 * vn(Math.cos(ang) * 1.6 + 9, Math.sin(ang) * 1.6 + 9, 1, 520 + (v & 3)));   // 울퉁불퉁한 윤곽
       if (r >= 1) return 0;
-      const n = vn(x, y, 15, 530 + v) * 0.48 + vn(x, y, 7, 540 + v) * 0.32 + vn(x, y, 3.2, 550 + v) * 0.2;
+      const n = vn(x, y, 15, 530 + (v & 3)) * 0.48 + vn(x, y, 7, 540 + (v & 3)) * 0.32 + vn(x, y, 3.2, 550 + (v & 3)) * 0.2;
       return Math.max(0, (1 - r * r * r) * (n * 1.9 - 0.42));
     };
     for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
       const dn = den(x, y), q = Math.min(4, Math.floor(Math.min(1, dn * 1.35) * 4 + BAY16[(y & 3) * 4 + (x & 3)] * 0.999));
       if (!q) continue;
       const li = 0.42 + (den(x + 2, y + 2) - den(x - 2, y - 2)) * 1.6 + dn * 0.25;   // 두께의 기울기로 음영 (왼쪽 위에서 빛)
-      const ci = Math.max(0, Math.min(3, Math.floor(li * 4 + (BAY16[((y + 2) & 3) * 4 + ((x + 1) & 3)] - 0.5) * 0.8))), col = DUST_C[ci], al = Math.round((q / 4) * 230);
+      const ci = Math.max(0, Math.min(3, Math.floor(li * 4 + (BAY16[((y + 2) & 3) * 4 + ((x + 1) & 3)] - 0.5) * 0.8))), col = v >= 4 ? DUST_SH : DUST_C[ci], al = Math.round((q / 4) * 230);   // 4번부터는 그림자용 (어두운 단색)
       d[y * T + x] = ((al << 24) | (col[2] << 16) | (col[1] << 8) | col[0]) >>> 0;
     }
     c.putImageData(img, 0, 0);
@@ -10344,9 +10485,9 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    terrain(); cactiDraw(); sinkWarp(); sinkFx(); ground(); fog(); sinkTop(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
+    terrain(); cactiDraw(); sinkWarp(); sinkFx(); ground(); fog(); sinkTop(); gustLow(); sandWind(); leechTop(); gems(); sights(); air(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
-    shots(); fx();
+    shots(); gustTop(); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
     RISEQ.length = 0;
     for (const f of BURNQ) f(); BURNQ.length = 0;   // 광선에 지져지는 기체: 빛 레이어에서 기체 자리를 비우고 달궈진 빛만
