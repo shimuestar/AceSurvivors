@@ -2701,8 +2701,8 @@ window.CFG = {
   C.enemy.larva = { hp: 1, r: 8, xp: 0, speed: 122, turn: 2.6, out: 200, life: 15, sense: 840, wob: 0.7 };
   // 기체에 붙은 유생 — max: 최대 수 · slow/turn: 한 마리당 속도·선회 감소 · boreAt: 이 수부터 파고듦 · boreDmg/boreEvery: 파고드는 피해와 간격 (boreMore: 한 마리 더 붙을 때마다 피해 증가율) · burn: 부스터로 한 마리 태우는 데 걸리는 시간 · cap: 떠다니는 유생 전체 한도
   C.larva = { max: 8, slow: 0.06, turn: 0.07, boreAt: 5, boreDmg: 1.5, boreMore: 0.25, boreEvery: 0.9, burn: 0.26, cap: 36 };
-  // size: 공명 무리 크기(틈 규칙 때문에 3~5 유지) · brood: 유생 무리 크기를 이 순서로 돌려 씀(외톨이부터 큰 군락까지) · step: 무리 안 간격 · gap: 무리끼리 최소 거리
-  C.barnacle = { size: [3, 5], brood: [1, 6, 3, 7, 2, 5], step: 46, gap: 420 };
+  // size: 공명 무리 크기(틈 규칙 때문에 3~5 유지) · brood: 유생 무리 크기를 이 순서로 돌려 씀(외톨이부터 큰 군락까지) · step: 무리 안 간격 · gap: 무리끼리 최소 거리 · ringGap: 공명 무리끼리 최소 거리 (두 무리의 고리가 한자리에서 겹치지 않게)
+  C.barnacle = { size: [3, 5], brood: [1, 6, 3, 7, 2, 5], step: 46, gap: 420, ringGap: 950 };
   function barnCluster(mem, kind) {   // mem: [{ x, y, na }] 절벽을 따라 늘어선 순서. na: 절벽 바깥(내리막) 방향 · kind: 'ring' | 'brood'
     let cx = 0, cy = 0; for (const m of mem) { cx += m.x; cy += m.y; } cx /= mem.length; cy /= mem.length;
     const c = { kind: kind === 'brood' ? 'brood' : 'ring', list: [], x: cx, y: cy, n: mem.length, t: U.rand(1.2, 3), st: 'rest', dir: 1, dead: false, rot: U.rand(TAU), sd: Math.random(), chg: 0 };
@@ -2724,6 +2724,7 @@ window.CFG = {
       if (G.enemies.some((e) => e.ground && U.dist(x, y, e.x, e.y) < 150)) continue;
       // 등고선을 따라 양옆으로 늘어섬. 자리마다 절벽 가장자리에 다시 붙임
       const kind = cen.length % 2 ? 'ring' : 'brood', bi = cen.length >> 1;
+      if (kind === 'ring' && tries < 30000 && cen.some((q) => q.kind === 'ring' && U.dist(x, y, q.x, q.y) < K.ringGap)) continue;
       const want = kind === 'brood' ? K.brood[bi % K.brood.length] : K.size[0] + Math.floor(rnd() * (K.size[1] - K.size[0] + 1)), mem = [{ x, y, c: c0, k: 0 }];
       const need = kind === 'brood' ? (tries < 30000 ? want : 1) : K.size[0];   // 유생 무리는 정한 크기가 들어갈 절벽을 찾음 (끝내 없으면 되는 만큼)
       for (const sg of [1, -1]) {
@@ -2737,7 +2738,7 @@ window.CFG = {
       }
       if (mem.length < need) continue;
       mem.sort((a, b) => a.k - b.k);
-      cen.push({ x, y });
+      cen.push({ x, y, kind });
       barnCluster(mem.map((m) => ({ x: m.x, y: m.y, na: Math.atan2(m.c.ny, m.c.nx) })), kind);
     }
   }
