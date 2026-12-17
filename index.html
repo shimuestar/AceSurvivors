@@ -7865,12 +7865,12 @@ window.PXSTYLE = {
     if (!G.buried || !G.buried.length) return;
     for (const b of G.buried) {
       if (b.dead || !vis(b.x, b.y, 60)) continue;
-      const nr = Math.max(0, Math.min(1, b.near || 0)), imm = nr > 0.8, x = X(b.x) + (imm && (FRAMENO & 4) ? (FRAMENO & 8 ? 1 : -1) : 0), y = Y(b.y);   // 떨림은 솟아오르기 직전(발동 거리 바로 밖)에만
-      const big = imm ? (FRAMENO >> 3) & 1 : Math.sin(G.t * (1.5 + nr * 2.5) + b.ph) > 0.8 ? 1 : 0;   // 평소엔 천천히 숨을 쉬듯 부풀고, 다가갈수록 숨이 빨라짐
+      const nr = Math.max(0, Math.min(1, b.near || 0)), x = X(b.x), y = Y(b.y);   // 떨림 없음
+      const big = Math.sin(G.t * (1.5 + nr * 2.5) + b.ph) > 0.8 ? 1 : 0;   // 평소엔 천천히 숨을 쉬듯 부풀고, 다가갈수록 숨이 빨라짐
       ctx.globalAlpha = 1; blit(moundCv(big), x + 1, y + 1);
       for (let i = 0; i < 11 + Math.round(nr * 14); i++) {                                       // 비탈을 흘러내리는 모래알
         const a = hash2(i, 1, 651 + (b.ph * 7 | 0)) * Math.PI * 2, u = frac1(hash2(i, 2, 652) + G.t * (0.3 + nr * 1.7) * (0.6 + hash2(i, 3, 653))), rr = 2 + u * 13;
-        ctx.globalAlpha = 0.85 * (1 - u); rect(Math.round(x + Math.cos(a) * rr * 1.15), Math.round(y + Math.sin(a) * rr * 0.72 - (nr > 0.3 && u < 0.3 ? 1 : 0)), 1, 1, i & 1 ? '#f6dcae' : '#8a5533');
+        ctx.globalAlpha = 0.85 * (1 - u); rect(Math.round(x + Math.cos(a) * rr * 1.15), Math.round(y + Math.sin(a) * rr * 0.72), 1, 1, i & 1 ? '#f6dcae' : '#8a5533');
       }
       const bl = frac1(G.t / 3 + b.ph * 0.37);                                                  // 3초마다 틈이 열려 눈이 좌우를 살핌 (다가가면 계속 뜸)
       if (bl < 0.2 || nr > 0.3) { ctx.globalAlpha = 1; rect(x - 3, y - 2, 7, 2, '#1e0c06'); rect(x - 2 + (bl < 0.07 ? 0 : bl < 0.14 ? 3 : 1), y - 2, 2, 1, b.type === 'sam' ? '#ff5a3a' : '#ffd24a'); }
