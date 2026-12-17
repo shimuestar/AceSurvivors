@@ -1462,10 +1462,10 @@ window.CFG = {
     }
   }
   // 광선 말벌 꼬리 끝 (몸 중심에서 머리 반대쪽으로)
-  C.enemy.manta = { hp: 30, r: 22, xp: 6, touch: 12, speed: 150, turn: 1.5, orbit: 420, range: 640, windup: 0.85, dash: 475, dashT: [1.2, 1.9], over: 330, brake: 0.42, cool: [2.4, 3.8],
+  C.enemy.manta = { hp: 30, r: 27, xp: 6, touch: 12, speed: 150, turn: 1.5, orbit: 420, range: 640, windup: 0.85, dash: 475, dashT: [1.2, 1.9], over: 330, brake: 0.42, cool: [2.4, 3.8],
     barbs: 3, spread: 0.3, bulletSpeed: 185, dmg: 7, gustMul: 1.3, ramSelf: 0.34, ramKnock: 170, first: 25, max: 4, pack: 3, cap: 7, rideAt: 480,
     wake: { life: 2.4, w: 84, gap: 32, push: 150, shotPush: 190, accel: 700 } };
-  function mantaTail(e) { return { x: e.x - Math.cos(e.face) * 34, y: e.y - Math.sin(e.face) * 34 }; }
+  function mantaTail(e) { return { x: e.x - Math.cos(e.face) * 42, y: e.y - Math.sin(e.face) * 42 }; }
   G.mantaTail = mantaTail;
   function mantaAI(e, d, dt, dist, ang) {
     const p = G.player, S = C.world.size, W = d.wake;
@@ -5882,6 +5882,16 @@ window.PXSTYLE = {
   // ---------------------------------------------------------------- 모래바람 가오리: 높이 모형 파츠 (몸통 + 좌우 날개 안쪽·바깥쪽 마디)
   // 날개는 몸통 옆 경첩에서 롤로 들어 올림 → 올라가면 폭이 줄고 빛 받는 면이 바뀌어 날갯짓이 입체로 보임
   const MN_L1 = 9, MN_L2 = 11, MN_HB = 3.9, MN_U0 = 1.0, MN_TAIL = 8.5;
+  const MN_K = 1.25;   // 몸 크기 배율: 파츠 격자를 이 배율로 키워서 빚음 (윤곽·명암은 커진 크기에서 계산되어 뭉개지지 않음). 위 치수는 키우기 전 기준
+  function zup(g, K) {
+    const w = Math.round(g.w * K), h = Math.round(g.h * K), o = zgrid(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const sx = Math.floor((x + 0.5 - w / 2) / K + g.w / 2), sy = Math.floor((y + 0.5 - h / 2) / K + g.h / 2);
+      if (sx < 0 || sy < 0 || sx >= g.w || sy >= g.h) continue;
+      const a = sy * g.w + sx, b = y * w + x; o.p[b] = g.p[a]; o.zt[b] = g.zt[a] * K; o.zb[b] = g.zb[a] * K;
+    }
+    return o;
+  }
   const mnAf = (c) => Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, c)), 0.55));   // 날개 단면: 앞쪽이 두껍고 뒷전으로 얇아짐
   const MSTEEL = ['#1c2029', '#343c4a', '#566274', '#8795a8', '#bccad8', '#f4f9ff'];
   // steel: 돌진용으로 머리와 어깨가 쇳덩이처럼 굳은 모습 (머리판이 더 크고 높으며 이마에 능선이 섬)
@@ -5928,16 +5938,16 @@ window.PXSTYLE = {
   }
   function buildManta(sp) {
     const mir = (r) => { const l = zgrid(r.w, r.h); for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) { const a = y * r.w + x, b = y * r.w + (r.w - 1 - x); l.p[b] = r.p[a]; l.zt[b] = r.zt[a]; l.zb[b] = r.zb[a]; } return l; };
-    const set = (st) => { const w = (g, seed) => (st ? woundG(g, st, seed) : g), i = mWingGrid(false), o = mWingGrid(true);
-      return { body: voxPart(w(mBodyGrid(), 101)), bodyS: voxPart(w(mBodyGrid(true), 101)), inR: voxPart(w(i, 103)), inL: voxPart(w(mir(i), 107)), outR: voxPart(w(o, 109)), outL: voxPart(w(mir(o), 113)) }; };
+    const set = (st) => { const w = (g, seed) => (st ? woundG(g, st, seed) : g), i = zup(mWingGrid(false), MN_K), o = zup(mWingGrid(true), MN_K);   // 상처는 키운 뒤에 새김
+      return { body: voxPart(w(zup(mBodyGrid(), MN_K), 101)), bodyS: voxPart(w(zup(mBodyGrid(true), MN_K), 101)), inR: voxPart(w(i, 103)), inL: voxPart(w(mir(i), 107)), outR: voxPart(w(o, 109)), outL: voxPart(w(mir(o), 113)) }; };
     const M = sp.manta = set(0);
     M.dmg = [null, set(1), set(2), set(3)];
-    M.buf = mkCanvas(112, 112); M.bctx = M.buf.getContext('2d'); M.fl = mkCanvas(112, 112); M.flctx = M.fl.getContext('2d');
+    M.buf = mkCanvas(144, 144); M.bctx = M.buf.getContext('2d'); M.fl = mkCanvas(144, 144); M.flctx = M.fl.getContext('2d');
     // 그림자 · 추락용 한 장짜리 실루엣 (날개를 편 자세, 위를 향함) + 죽을 때 찢겨 날아가는 조각
-    const n = 64, c = mkCanvas(n, n), o = c.getContext('2d'), C0 = n / 2; o.imageSmoothingEnabled = false;
-    const at = (cv, u, v) => { o.drawImage(cv, Math.round(C0 + v - cv.width / 2), Math.round(C0 - u - cv.height / 2)); };
+    const n = 80, c = mkCanvas(n, n), o = c.getContext('2d'), C0 = n / 2; o.imageSmoothingEnabled = false;
+    const at = (cv, u, v) => { o.drawImage(cv, Math.round(C0 + v * MN_K - cv.width / 2), Math.round(C0 - u * MN_K - cv.height / 2)); };
     for (const sg of [-1, 1]) { at(voxView(sg > 0 ? M.outR : M.outL, 0, 0), MN_U0, sg * (MN_HB + MN_L1 + MN_L2 / 2)); at(voxView(sg > 0 ? M.inR : M.inL, 0, 0), MN_U0, sg * (MN_HB + MN_L1 / 2)); }
-    o.fillStyle = SHELL[2]; for (let i = 0; i < 13; i++) o.fillRect(C0 - (i < 5 ? 1 : 0), C0 + 8 + i, i < 5 ? 2 : 1, 1);
+    o.fillStyle = SHELL[2]; for (let i = 0; i < 16; i++) o.fillRect(C0 - (i < 6 ? 1 : 0), C0 + 10 + i, i < 6 ? 2 : 1, 1);
     at(voxView(M.body, 0, 0), 0, 0);
     M.sil = c;
     M.bits = raggedShards(c, 9, 77);
@@ -9631,9 +9641,9 @@ window.PXSTYLE = {
     const BW = M0.buf.width, c0 = BW / 2, bx = M0.bctx, main = ctx;
     bx.clearRect(0, 0, BW, BW); ctx = bx;
     const fx = Math.cos(A), fy = Math.sin(A), rx = -fy, ry = fx;
-    const P = (u, v, hz) => [c0 + fx * u + rx * v, c0 + fy * u + ry * v - (hz || 0) * 0.45];
+    const P = (u, v, hz) => [c0 + (fx * u + rx * v) * MN_K, c0 + (fy * u + ry * v) * MN_K - (hz || 0) * 0.45 * MN_K];   // 몸 기준 (앞 u · 오른쪽 v · 높이 hz) → 작업 화면
     // 1) 꼬리: 몸을 따라 끌려오는 밧줄 (돌 때 늦게 따라와 휘어짐) + 느린 출렁임 + 가시를 쏠 때 채찍질
-    const TN = 14, SEG = 1.25 * S, bxw = e.x - fx * MN_TAIL * S, byw = e.y - fy * MN_TAIL * S;
+    const TN = 14, SEG = 1.25 * S * MN_K, bxw = e.x - fx * MN_TAIL * S * MN_K, byw = e.y - fy * MN_TAIL * S * MN_K;
     let tl = e._tl;
     if (!tl || Math.hypot(tl[0].x - bxw, tl[0].y - byw) > 140) { tl = e._tl = []; for (let i = 0; i < TN; i++) tl.push({ x: bxw - fx * SEG * i, y: byw - fy * SEG * i }); }
     tl[0].x = bxw; tl[0].y = byw;
@@ -9647,7 +9657,7 @@ window.PXSTYLE = {
     const tp = [];
     for (let i = 0; i < TN; i++) {
       const k = i / (TN - 1), a = tl[Math.max(0, i - 1)], b = tl[Math.min(TN - 1, i + 1)]; let nx = -(b.y - a.y), ny = b.x - a.x; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
-      const off = Math.sin(now * 2.4 - i * 0.55 + sd * 6) * 1.1 * k * (1 - 0.7 * dk) + whip * 7 * Math.pow(k, 1.4);
+      const off = (Math.sin(now * 2.4 - i * 0.55 + sd * 6) * 1.1 * k * (1 - 0.7 * dk) + whip * 7 * Math.pow(k, 1.4)) * MN_K;
       tp.push([c0 + (tl[i].x - e.x) / S + nx * off, c0 + (tl[i].y - e.y) / S + ny * off]);
     }
     for (let i = 0; i < 4; i++) { const a = tp[i], b = tp[i + 1]; line(Math.round(a[0] - 0.5), Math.round(a[1] - 0.5), Math.round(b[0] - 0.5), Math.round(b[1] - 0.5), i < 2 ? SHELL[3] : SHELL[2], i < 3 ? 2 : 1); }
@@ -9667,14 +9677,14 @@ window.PXSTYLE = {
     for (const [P3, u, v, hz, th, phi] of parts) {
       const q = P(u, v, hz), cv = mnView(P3, A + th + Math.PI / 2, phi); blit(cv, q[0], q[1]);
       if (P3 === M.body && hk > 0.03) {
-        const uE = 11.5 - hk * 13.5, ex0 = q[0] + fx * uE, ey0 = q[1] + fy * uE;   // 굳은 경계선
+        const uE = (11.5 - hk * 13.5) * MN_K, ex0 = q[0] + fx * uE, ey0 = q[1] + fy * uE;   // 굳은 경계선
         ctx.save(); ctx.beginPath();
-        ctx.moveTo(ex0 - rx * 30, ey0 - ry * 30); ctx.lineTo(ex0 + rx * 30, ey0 + ry * 30); ctx.lineTo(ex0 + rx * 30 + fx * 40, ey0 + ry * 30 + fy * 40); ctx.lineTo(ex0 - rx * 30 + fx * 40, ey0 - ry * 30 + fy * 40); ctx.closePath(); ctx.clip();
+        ctx.moveTo(ex0 - rx * 40, ey0 - ry * 40); ctx.lineTo(ex0 + rx * 40, ey0 + ry * 40); ctx.lineTo(ex0 + rx * 40 + fx * 50, ey0 + ry * 40 + fy * 50); ctx.lineTo(ex0 - rx * 40 + fx * 50, ey0 - ry * 40 + fy * 50); ctx.closePath(); ctx.clip();
         blit(mnView(M.bodyS, A + th + Math.PI / 2, phi), q[0], q[1]);
         ctx.restore();
         if (hk < 0.97 && hT > 0) {   // 굳어 가는 경계가 하얗게 번쩍이며 뒤로 밀려감
           ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 0.9;
-          line(Math.round(ex0 - rx * 7 - 0.5), Math.round(ey0 - ry * 7 - 0.5), Math.round(ex0 + rx * 7 - 0.5), Math.round(ey0 + ry * 7 - 0.5), '#f4fbff', 1);
+          line(Math.round(ex0 - rx * 9 - 0.5), Math.round(ey0 - ry * 9 - 0.5), Math.round(ex0 + rx * 9 - 0.5), Math.round(ey0 + ry * 9 - 0.5), '#f4fbff', 1);
           ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
         }
       }
@@ -9689,11 +9699,11 @@ window.PXSTYLE = {
     const jx = wk > 0.5 ? Math.round(Math.sin(now * 47 + sd * 7) * (wk - 0.4) * 1.4) : 0;   // 덮치기 직전 부르르
     const ox0 = x - c0 + jx, oy0 = y - c0;
     // 예고: 날개 아래로 모래가 소용돌이치며 끌려 올라옴
-    if (wk > 0.05) { for (let i = 0; i < 7; i++) { const a = now * 4.2 + i * TAU / 7 + sd * 6, r = 30 - 15 * wk + 3 * Math.sin(now * 5 + i); dustBlit(i % 4, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.75 + 6, 40, 24, 0.5 * wk); }
-      for (let i = 0; i < 16; i++) { const u = frac1(hash2(i, 1, 761) + now * 1.6), a = hash2(i, 2, 762) * TAU + now * 2.2 + u * 2.4, r = (38 - 26 * u) * (0.7 + 0.3 * hash2(i, 3, 763)); ctx.globalAlpha = wk * (0.4 + 0.5 * u); rect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.75 + 5 - u * 5), 1, 1, SAND_C[i % 3]); }
+    if (wk > 0.05) { for (let i = 0; i < 7; i++) { const a = now * 4.2 + i * TAU / 7 + sd * 6, r = (30 - 15 * wk) * MN_K + 3 * Math.sin(now * 5 + i); dustBlit(i % 4, x + Math.cos(a) * r, y + Math.sin(a) * r * 0.75 + 6, 40, 24, 0.5 * wk); }
+      for (let i = 0; i < 16; i++) { const u = frac1(hash2(i, 1, 761) + now * 1.6), a = hash2(i, 2, 762) * TAU + now * 2.2 + u * 2.4, r = (38 - 26 * u) * MN_K * (0.7 + 0.3 * hash2(i, 3, 763)); ctx.globalAlpha = wk * (0.4 + 0.5 * u); rect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.75 + 5 - u * 5), 1, 1, SAND_C[i % 3]); }
       ctx.globalAlpha = 1; }
     // 그린 범위만 다룸 (몸·날개 둘레 + 꼬리가 뻗은 곳): 작업 화면 전체를 매번 칠하지 않음
-    let b0x = c0 - 29, b0y = c0 - 29, b1x = c0 + 29, b1y = c0 + 29;
+    let b0x = c0 - 37, b0y = c0 - 37, b1x = c0 + 37, b1y = c0 + 37;
     for (const q of tp.slice(0, 5)) { if (q[0] - 3 < b0x) b0x = q[0] - 3; if (q[1] - 3 < b0y) b0y = q[1] - 3; if (q[0] + 3 > b1x) b1x = q[0] + 3; if (q[1] + 3 > b1y) b1y = q[1] + 3; }
     b0x = Math.max(0, Math.floor(b0x)); b0y = Math.max(0, Math.floor(b0y)); const bw_ = Math.min(BW, Math.ceil(b1x)) - b0x, bh_ = Math.min(BW, Math.ceil(b1y)) - b0y;
     const tintBuf = (col) => { const fc = M0.flctx; fc.globalCompositeOperation = 'copy'; fc.drawImage(M0.buf, b0x, b0y, bw_, bh_, b0x, b0y, bw_, bh_); fc.globalCompositeOperation = 'source-in'; fc.fillStyle = col; fc.fillRect(b0x, b0y, bw_, bh_); fc.globalCompositeOperation = 'source-over'; };
