@@ -8078,20 +8078,32 @@ window.PXSTYLE = {
   // ---------------------------------------------------------------- 모래 잠행충: 갑옷 마디가 이어진 벌레. 땅속에서는 능선만, 뛰어오르면 마디가 포물선으로 이어짐
   const WORM_C = ['#2a0d12', '#5e1f22', '#96392c', '#cf6a3c', '#f2ae6c'].map(C3), WORM_B = ['#8a7a5a', '#d9c9a0', '#fff6dc'].map(C3), WORM_G = ['#c8421a', '#ff9a2a', '#fff0a0'].map(C3);
   const WORM_F = 1.75;   // 그림 크기 배율 (정점에서의 크기 기준으로 그려 두고, 낮을 때는 줄여서 그림)
-  function wormCv(kind) {   // 0·1 몸 마디 (뼈 돌기 배열이 엇갈림) · 2 꼬리 · 3 머리(턱 닫힘) · 4 머리(턱 벌림). 머리는 위쪽이 앞
+  const WORM_SK = ['#32281c', '#6e6046', '#a8966e', '#d9c9a0', '#fff6dc'].map(C3), WORM_HOLE = ['#8a7a5a', '#1c0d0c', '#080304'].map(C3), WORM_MAW = ['#5e1f22', '#2a0d12', '#0c0405'].map(C3);
+  function wormCv(kind) {   // 0·1 몸 마디 (뼈 돌기 배열이 엇갈림) · 2 꼬리 · 3 머리(턱 닫힘) · 4 머리(턱 벌림) · 5 해골(살이 뜯겨 나간 머리뼈). 머리는 위쪽이 앞
     sp.worm = sp.worm || [];
     if (sp.worm[kind]) return sp.worm[kind];
-    const F = WORM_F, head = kind >= 3, RX = (head ? 10 : kind === 2 ? 6.5 : 9) * F, RY = head ? 12 * F : RX, w = Math.ceil(RX * 2 + 9 * F), h = Math.ceil(RY * 2 + (head ? 13 * F : 5));
+    const F = WORM_F, head = kind >= 3, skull = kind === 5, RX = (skull ? 9 : head ? 10 : kind === 2 ? 6.5 : 9) * F, RY = head ? 12 * F : RX, w = Math.ceil(RX * 2 + 9 * F), h = Math.ceil(RY * 2 + (head ? 13 * F : 5));
     const cv = mkCanvas(w, h), c = cv.getContext('2d'), img = c.createImageData(w, h), d = new Uint32Array(img.data.buffer), cx = (w - 1) / 2, cy = head ? RY + 9 * F : (h - 1) / 2;
     const put = (x, y, col) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < w && y < h) d[y * w + x] = ((255 << 24) | (col[2] << 16) | (col[1] << 8) | col[0]) >>> 0; };
+    const WG0 = WORM_G;
     const blob = (px, py, r, pal) => { for (let y = -Math.ceil(r); y <= Math.ceil(r); y++) for (let x = -Math.ceil(r); x <= Math.ceil(r); x++) { const q = (x * x + y * y) / (r * r); if (q <= 1) put(px + x, py + y, pal[q > 0.75 && x + y > 0 ? 0 : x + y < -r * 0.4 ? 2 : 1]); } };   // 왼쪽 위가 밝은 작은 알
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const by = BAY16[(y & 3) * 4 + (x & 3)], ny = (y - cy) / RY, taper = head && ny < 0 ? 1 + ny * 0.38 : 1, nx = (x - cx) / (RX * taper), q = nx * nx + ny * ny;
       if (q >= 1) continue;
-      if (q > 0.86) { put(x, y, WORM_C[0]); continue; }                                   // 짙은 테두리
+      if (skull && ny > 0.42 && hash2(x >> 1, y >> 1, 921) < (ny - 0.42) * 1.5) continue;       // 해골: 목이 뜯긴 자리는 들쭉날쭉
+      if (q > 0.86) { put(x, y, skull ? WORM_SK[0] : WORM_C[0]); continue; }                 // 짙은 테두리
       const r = Math.sqrt(q);
       let v = -(nx + ny) * 0.8 * (0.3 + 0.7 * r) + (1 - q) * 0.3 + (by - 0.5) * 0.3;        // 둥근 갑옷: 왼쪽 위가 밝음
       if (!head) { if (Math.abs(r - 0.5) < 0.06) v -= 0.5; else if (Math.abs(r - 0.56) < 0.04) v += 0.2; if (r < 0.2) v += 0.18; }   // 갑옷 판 사이 홈과 그 턱, 가운데 돌기
+      if (skull) {   // 뼈: 정수리 봉합선, 이마 판 이음매, 금 간 자리, 목 쪽에 남은 살
+        if (Math.abs(nx + Math.sin(ny * 14) * 0.025) < 0.045) v -= 0.45;
+        if (Math.abs(ny - 0.1 - Math.abs(nx) * 0.25) < 0.035 && Math.abs(nx) > 0.12) v -= 0.4;
+        if (ny > -0.55 && ny < 0.05 && Math.abs(nx - 0.42 - Math.sin(ny * 11) * 0.07) < 0.035) v -= 0.8;
+        if (ny > 0.25 && ny < 0.7 && Math.abs(nx + 0.5 + Math.sin(ny * 13) * 0.06) < 0.03) v -= 0.7;
+        const fl = ny > 0.48 + (hash2(x >> 1, y >> 1, 922) - 0.5) * 0.22 || hash2(x >> 2, y >> 2, 923) < 0.05;
+        put(x, y, fl ? WORM_C[v > 0.2 ? 3 : v > -0.3 ? 2 : 1] : WORM_SK[v > 0.5 ? 4 : v > 0.1 ? 3 : v > -0.35 ? 2 : 1]);
+        continue;
+      }
       if (head) {
         if (Math.abs(nx) < 0.1) v += 0.32;                                                 // 머리 한가운데 능선
         if (Math.abs(ny - 0.4) < 0.05) v -= 0.5; else if (Math.abs(ny - 0.1) < 0.035 && Math.abs(nx) > 0.2) v -= 0.3;   // 목덜미 홈, 이마 판 이음매
@@ -8105,13 +8117,15 @@ window.PXSTYLE = {
     } else {
       const top = cy - RY;
       const fang = (x0, y0, x1, y1) => { const n = Math.ceil(14 * F); for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, wd = (1 - t) * 1.5 * F; for (let o = -wd; o <= wd; o += 0.5) put(x + o, y, WORM_B[o > wd * 0.4 ? 0 : t > 0.55 || o < -wd * 0.3 ? 2 : 1]); } };
-      if (kind === 4) {   // 벌린 입: 달아오른 목구멍과 둘러선 이빨
-        const R = 4.8 * F, my = top + 4 * F;
+      if (kind === 4 || skull) {   // 벌린 입: 달아오른 목구멍과 둘러선 이빨 (해골은 불 꺼진 검은 목구멍)
+        const R = (skull ? 4.3 : 4.8) * F, my = top + 4 * F, WORM_G = skull ? WORM_MAW : WG0;
         for (let y = -Math.ceil(R); y <= Math.ceil(R); y++) for (let x = -Math.ceil(R); x <= Math.ceil(R); x++) { const r = Math.hypot(x, y * 1.1) / R; if (r < 1) put(cx + x, my + y, r < 0.36 ? WORM_G[2] : r < 0.68 ? WORM_G[1] : WORM_G[0]); }
         for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + 0.31; blob(cx + Math.cos(a) * R * 0.98, my + Math.sin(a) * R * 0.9, 0.6 * F, WORM_B); }
-        fang(cx - 7 * F, top + 6 * F, cx - 11 * F, top - 5 * F); fang(cx + 7 * F, top + 6 * F, cx + 11 * F, top - 5 * F); fang(cx, top + 0.5 * F, cx, top - 4 * F);
+        if (skull) { fang(cx - 6.2 * F, top + 6 * F, cx - 9.5 * F, top - 5 * F); fang(cx + 6.2 * F, top + 6 * F, cx + 8.2 * F, top - 0.5 * F); }   // 해골: 오른쪽 송곳니는 부러짐
+        else { fang(cx - 7 * F, top + 6 * F, cx - 11 * F, top - 5 * F); fang(cx + 7 * F, top + 6 * F, cx + 11 * F, top - 5 * F); fang(cx, top + 0.5 * F, cx, top - 4 * F); }
       } else { fang(cx - 6 * F, top + 5 * F, cx - 1 * F, top - 6 * F); fang(cx + 6 * F, top + 5 * F, cx + 1 * F, top - 6 * F); fang(cx, top + 1 * F, cx, top - 3 * F); }
-      for (const sx of [-1, 1]) { blob(cx + sx * 4.5 * F, cy - 2 * F, 1.0 * F, [WORM_G[0], WORM_G[1], WORM_G[2]]); blob(cx + sx * 7 * F, cy + 2.5 * F, 0.75 * F, [WORM_G[0], WORM_G[1], WORM_G[2]]); }   // 두 쌍의 눈
+      if (skull) for (const sx of [-1, 1]) { blob(cx + sx * 4.2 * F, cy - 2 * F, 1.7 * F, WORM_HOLE); blob(cx + sx * 6.4 * F, cy + 2.6 * F, 1.15 * F, WORM_HOLE); }   // 텅 빈 눈구멍 두 쌍
+      else for (const sx of [-1, 1]) { blob(cx + sx * 4.5 * F, cy - 2 * F, 1.0 * F, [WORM_G[0], WORM_G[1], WORM_G[2]]); blob(cx + sx * 7 * F, cy + 2.5 * F, 0.75 * F, [WORM_G[0], WORM_G[1], WORM_G[2]]); }   // 두 쌍의 눈
     }
     c.putImageData(img, 0, 0);
     return (sp.worm[kind] = cv);
@@ -8165,6 +8179,12 @@ window.PXSTYLE = {
       if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
     }
   }
+  // 잠행충이 맵에 있는 동안 조각·해골의 회전 그림을 프레임마다 조금씩 미리 만들어 둠 (처음 죽일 때 한꺼번에 만들면 끊김)
+  let WWARM = 0, WWALL = null;
+  function wormWarm() {
+    if (!WWALL) { const B = wormBits(); WWALL = [wormCv(5)].concat(B.head.map((q) => q.cv), B.body[0].map((q) => q.cv), B.body[1].map((q) => q.cv), B.tail.map((q) => q.cv), B.bits); return; }
+    for (let n = 0; n < 3 && WWARM < WWALL.length * 32; n++, WWARM++) tint(rot(WWALL[Math.floor(WWARM / 32)], ((WWARM % 32) / 32) * TAU, 32), '#120a08');
+  }
   // 땅에 떨어진 잠행충 시체 조각: 떨어지는 순간 모래가 튀고, 몇 초 남아 있다가 모래에 묻히듯 사라짐
   const WREST = [];
   function wormRest() {
@@ -8173,15 +8193,16 @@ window.PXSTYLE = {
       if (age < 0 || age > r.T) { WREST.splice(i, 1); continue; }
       if (!vis(r.x, r.y, 40)) continue;
       const x = X(r.x), y = Y(r.y), out = age > r.T - 1.6 ? (r.T - age) / 1.6 : 1, hit = Math.max(0, 1 - age / 0.12);
-      const cv = rot(r.cv, r.ang, 32), sc = r.sc * (0.75 + 0.25 * out), w = Math.max(2, Math.round(cv.width * sc)), h = Math.max(2, Math.round(cv.height * sc * (1 - 0.18 * hit)));   // 닿는 순간 살짝 눌림
+      const cv = r.cv ? rot(r.cv, r.ang, 32) : null, sc = (r.sc || 1) * (r.skull ? 0.85 + 0.15 * out : 0.75 + 0.25 * out), w = !cv ? 0 : Math.max(2, Math.round(cv.width * sc)), h = !cv ? 0 : Math.max(2, Math.round(cv.height * sc * (1 - 0.18 * hit)));   // 닿는 순간 살짝 눌림
       if (age < 0.6) {   // 떨어진 자리에서 튀는 모래
         const u = age / 0.6, e1 = 1 - (1 - u) * (1 - u), pw = (r.big ? 16 : 10) * (0.5 + e1);
         dustBlit(4 + (i & 3), x + 1, y + 2, pw * 1.1, pw * 0.7, (1 - u) * 0.5); dustBlit(i & 3, x, y + 1, pw, pw * 0.62, (1 - u) * 0.9);
         for (let j = 0; j < (r.big ? 7 : 4); j++) { const a = hash2(j, 1, r.sd) * TAU, d = (3 + hash2(j, 2, r.sd) * 9) * e1; ctx.globalAlpha = 1 - u; rect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.6 - Math.sin(u * Math.PI) * (3 + hash2(j, 3, r.sd) * 4)), 1, 1, j & 1 ? '#f6dcae' : '#b0703e'); }
       }
+      if (!cv) { ctx.globalAlpha = 1; continue; }
       ctx.globalAlpha = 0.4 * out; ctx.drawImage(tint(cv, '#1a0c06'), Math.round(x - w / 2) + 1, Math.round(y - h / 2) + 1, w, h);   // 바닥에 붙은 그림자
       ctx.globalAlpha = out; ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
-      ctx.globalAlpha = (0.22 + 0.3 * Math.min(1, age / 3)) * out; ctx.drawImage(tint(cv, '#3a2414'), Math.round(x - w / 2), Math.round(y - h / 2), w, h);   // 식으며 모래 먼지가 앉아 어두워짐
+      ctx.globalAlpha = (r.skull ? 0.1 + 0.14 * Math.min(1, age / 6) : 0.22 + 0.3 * Math.min(1, age / 3)) * out; ctx.drawImage(tint(cv, '#3a2414'), Math.round(x - w / 2), Math.round(y - h / 2), w, h);   // 식으며 모래 먼지가 앉아 어두워짐
       ctx.globalAlpha = 1;
     }
   }
@@ -8232,10 +8253,15 @@ window.PXSTYLE = {
     const A = head ? (f.wa || 0) + Math.PI / 2 : 0, ca = Math.cos(A), sa = Math.sin(A), mvx = f.wvx || 0, mvy = f.wvy || 0, MC = ['#5e1f22', '#cf6a3c'];
     const set = stub ? [] : head ? B.head : f.wt === 'tail' ? B.tail : B.body[(f.wk || 0) & 1];
     let li = 0; const lp = Math.random() < 0.5 ? 0 : 1;
+    if (head) {   // 해골: 살이 벗겨진 머리뼈가 빙글 돌며 떨어져 모래에 한 번 튀고 남음
+      const a = rnd(0, TAU), v = rnd(30, 90);
+      GIBS.push({ cv: wormCv(5), rotg: 1, sc0: sc, fall: true, land: true, big: true, skull: true, x: f.x, y: f.y + H, vx: Math.cos(a) * v + mvx * 1.3, vy: Math.sin(a) * v * 0.85 + mvy * 1.3, z: H, z0: Math.max(6, H), scG: Math.min(sc, 0.68), vz: rnd(80, 130), ang: A, spin: rnd(3, 6) * (Math.random() < 0.5 ? -1 : 1), t: 0, T: 99, mc: MC });
+    }
     for (const q of set) {   // 찢긴 큰 조각: 원래 있던 자리에서 바깥쪽으로
+      const idx = li++; if (head && (idx & 1) !== lp) continue;   // 머리 껍데기는 절반만 (나머지 자리는 해골)
       const ox = q.ox * ca - q.oy * sa, oy = q.ox * sa + q.oy * ca, a = Math.atan2(oy, ox) + rnd(-0.6, 0.6), v = rnd(150, 350);
       const g = { cv: q.cv, rotg: 1, sc0: sc, fall: true, x: f.x + ox * S * sc, y: f.y + H + oy * S * sc, vx: Math.cos(a) * v + mvx, vy: Math.sin(a) * v * 0.85 + mvy, z: H, vz: rnd(30, 120), ang: A, spin: rnd(-10, 10), t: 0, T: rnd(0.8, 1.35), mc: MC };
-      if ((li++ & 1) === lp) { g.land = true; g.big = true; g.z0 = Math.max(6, H); g.scG = Math.min(sc, 0.5); g.vz = rnd(40, 110); g.T = 99; }   // 둘 중 하나는 땅에 떨어짐
+      if (!head && (idx & 1) === lp) { g.land = true; g.big = true; g.z0 = Math.max(6, H); g.scG = Math.min(sc, 0.5); g.vz = rnd(40, 110); g.T = 99; }   // 둘 중 하나는 땅에 떨어짐
       GIBS.push(g);
     }
     for (let i = 0; i < (stub ? 4 : 3); i++) {   // 송곳니·갈비·살덩이·내장 가닥
@@ -8326,6 +8352,7 @@ window.PXSTYLE = {
   // 땅 위 흔적: 지나간 자리의 불룩한 능선, 머리 위 둔덕과 먼지, 도약 직전 갈라지는 땅, 뚫고 나온·들어간 구멍
   function wormGround() {
     if (!G.worms || !G.worms.length) return;
+    wormWarm();
     const d = C.enemy.worm;
     for (const w of G.worms) {
       if (w.dead) continue;
@@ -10686,8 +10713,11 @@ window.PXSTYLE = {
         g.t += dt; const dr = Math.exp(-1.5 * dt); g.vx *= dr; g.vy *= dr; g.x += g.vx * dt; g.y += g.vy * dt;
         g.vz -= 330 * dt; g.z += g.vz * dt; g.ang += g.spin * dt;
         if (g.z > 3 && Math.random() < 0.3 && PT.length < 1500) PT.push({ k: 'blood', x: g.x, y: g.y, vx: g.vx * 0.2, vy: g.vy * 0.2, z: g.z, vz: 0, t: 0, T: rnd(0.3, 0.5), drag: 2, dl: 0, sz: 1, air: true });
-        if (g.z <= 0) {
-          if (W.isLand(g.x, g.y)) { splat(g.x + rnd(-7, 7), g.y + rnd(3, 8), g.big ? 3 : 2); if (WREST.length > 70) WREST.shift(); WREST.push({ cv: g.cv, ang: g.ang, x: g.x, y: g.y, sc: g.scG, t0: now, T: rnd(6, 9), big: g.big, sd: Math.random() * 99 }); }
+        if (g.z <= 0 && g.skull && !g.bnc && W.isLand(g.x, g.y)) {   // 해골: 한 번 튀어 오름
+          g.bnc = 1; g.z = 0.1; g.vz = 80; g.vx *= 0.5; g.vy *= 0.5; g.spin *= 0.45; g.z0 = 1e9;
+          splat(g.x + rnd(-6, 6), g.y + rnd(2, 6), 3); WREST.push({ cv: null, x: g.x, y: g.y, t0: now, T: 0.6, big: true, sd: Math.random() * 99 });
+        } else if (g.z <= 0) {
+          if (W.isLand(g.x, g.y)) { splat(g.x + rnd(-7, 7), g.y + rnd(3, 8), g.big ? 3 : 2); if (WREST.length > 70) WREST.shift(); WREST.push({ cv: g.cv, ang: g.ang, x: g.x, y: g.y, sc: g.scG, t0: now, T: g.skull ? rnd(16, 20) : rnd(6, 9), big: g.big, skull: g.skull, sd: Math.random() * 99 }); }
           GIBS.splice(i, 1); continue;
         }
       } else if (run) {
@@ -10703,7 +10733,7 @@ window.PXSTYLE = {
       if (!vis(g.x, g.y, 60)) continue;
       const kk = g.land ? 0 : g.t / g.T, end = kk > 0.6 ? (kk - 0.6) / 0.4 : 0;
       const cv = g.P3 ? voxView(g.P3, g.ang, 0) : g.rotg ? rot(g.cv, g.ang, 32) : g.cv, sc = g.land ? g.scG + (g.sc0 - g.scG) * Math.max(0, Math.min(1.3, g.z / g.z0)) : (g.sc0 || 1) * (1 - 0.55 * end) * (g.fall ? 1 - 0.5 * kk : 1);
-      if (g.land) { const gw = Math.max(2, Math.round(cv.width * g.scG * 0.8)); ctx.globalAlpha = 0.28; rect(X(g.x) - (gw >> 1) + 2, Y(g.y) + 1, gw, Math.max(1, gw >> 2), '#1a0c06'); ctx.globalAlpha = 1; }   // 땅에 드리운 그림자: 떨어질수록 조각과 가까워짐
+      if (g.land) { const gw = Math.max(2, Math.round(cv.width * g.scG * 0.8)); const rx = gw / 2, ry = Math.max(1, gw / 5), sx = X(g.x) + 2, sy = Y(g.y) + 1; ctx.globalAlpha = 0.26; for (let v = -Math.floor(ry); v <= Math.floor(ry); v++) { const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (v * v) / (ry * ry + 0.5)))); if (hw > 0) rect(sx - hw, sy + v, hw * 2, 1, '#1a0c06'); } ctx.globalAlpha = 1; }   // 땅에 드리운 그림자: 떨어질수록 조각과 가까워짐
       const w = Math.max(1, Math.round(cv.width * sc)), h = Math.max(1, Math.round(cv.height * sc)), x = X(g.x), y = Y(g.y) - Math.round(g.z / S);
       ctx.globalAlpha = 1 - 0.7 * end * end; ctx.drawImage(cv, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
       ctx.globalAlpha = Math.min(0.5, kk * 0.6) * (1 - 0.7 * end * end); ctx.drawImage(tint(cv, '#120a08'), Math.round(x - w / 2), Math.round(y - h / 2), w, h); ctx.globalAlpha = 1;   // 점점 어두워짐
