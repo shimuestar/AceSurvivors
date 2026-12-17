@@ -448,7 +448,7 @@ window.CFG = {
     { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
     { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
     { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 },
-    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.9, time: 600 }
+    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 거북 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, rig: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.9, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -822,6 +822,7 @@ window.CFG = {
       placed++;
     }
     G.hivesTotal = G.hivesLeft = hives.length;
+    placeRigs();
     placeAmbush();
     placeBarnacles();
   }
@@ -930,6 +931,7 @@ window.CFG = {
     if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
     p.kills++;
+    if (e.type === 'gasbag') gasbagBlast(e); else if (e.type === 'rigpipe') rigPipeCut(e); else if (e.type === 'rig') rigDie(e);
     if (e.type === 'carrier') { G.cfalls = G.cfalls || []; G.cfalls.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * 40, vy: Math.sin(e.a) * 40, t: 0, T: 1.7, pop: 0.15, r: e.r, ph: e.ph || 0, stock: e.stock || 0, gate: e.gate || 0 }); G.shake = Math.max(G.shake, 5); }
     boom(e.x, e.y, e.type === 'carrier' ? 30 : e.type === 'kraken' ? 34 : e.type === 'kraken2' ? 60 : e.r * (e.type === 'wasp' || e.type === 'worm' || e.type === 'manta' ? 1 : e.type === 'jelly' ? 0.9 : e.type === 'gnat' || e.type === 'larva' ? 0.6 : 2.2), e.ground ? '#ff9f5a' : '#ffd27a');
     if (e.type === 'carrier') for (const g of G.enemies) if (g.type === 'gnat' && g.mom === e && !g.dead) G.after(U.rand(0.05, 0.6), () => kill(g));
@@ -1425,7 +1427,7 @@ window.CFG = {
     const k = Math.min(1, G.t / S.rampTime);
     G.spawnT = U.lerp(S.start, S.end, k) * (G.boss ? 1.7 : 1) * (G.diff ? G.diff.spawn : 1);
     let air = 0;
-    for (const e of G.enemies) if (!e.ground && e.type !== 'gnat' && e.type !== 'larva' && e.type !== 'carrier') air++;
+    for (const e of G.enemies) if (!e.ground && e.type !== 'gnat' && e.type !== 'larva' && e.type !== 'gasbag' && e.type !== 'carrier') air++;
     if (air >= S.cap) return;
     const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]) * G.spawnK();
     const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
@@ -2196,6 +2198,7 @@ window.CFG = {
         case 'kraken2': { kraken2AI(e, d, dt, dist, ang); break; }
         case 'carrier': { carrierAI(e, d, dt, dist, ang); break; }
         case 'gnat': { gnatAI(e, d, dt, dist, ang); break; }
+        case 'gasbag': { gasbagAI(e, d, dt, dist, ang); break; }
         case 'shooter': {
           orbitMove(e, d, dt, dist, ang);
           e.t -= dt;
@@ -2711,7 +2714,7 @@ window.CFG = {
     return c;
   }
   function placeBarnacles() {
-    G.barns = []; G.barnRest = []; G.barnRings = [];
+    G.barns = (G.rigs || []).flatMap((q) => q.cl); G.barnRest = []; G.barnRings = [];   // 유정 거북 등의 무리는 남김
     if (G.player) { G.player.barns = []; G.player.boreT = null; }
     const st = G.stage() || {}, n = st.barnacle || 0, K = C.barnacle;
     if (!n || !W.cliffSpot) return;
@@ -2722,6 +2725,7 @@ window.CFG = {
       if (!c0 || c0.ny < K.front || U.dist(x, y, S / 2, S / 2) < 650) continue;
       if (cen.some((q) => U.dist(x, y, q.x, q.y) < K.gap)) continue;
       if (G.enemies.some((e) => e.ground && U.dist(x, y, e.x, e.y) < 150)) continue;
+      if ((G.rigs || []).some((q) => U.dist(x, y, q.x, q.y) < 520)) continue;
       // 등고선을 따라 양옆으로 늘어섬. 자리마다 절벽 가장자리에 다시 붙임
       const kind = cen.length % 2 ? 'ring' : 'brood', bi = cen.length >> 1;
       if (kind === 'ring' && tries < 30000 && cen.some((q) => q.kind === 'ring' && U.dist(x, y, q.x, q.y) < K.ringGap)) continue;
@@ -2750,9 +2754,9 @@ window.CFG = {
     if (L && L.length) for (const c of L) {
       if (c.dead) continue;
       for (const e of c.list) if (!e.dead && !here.has(e)) { e.dead = true; e._st = 1; }   // 적 목록에서 지워진 개체: 밑동 없이 사라진 것으로 침
-      for (const e of c.list) if (e.dead && !e._st) { e._st = 1; if (G.barnRest.length > 60) G.barnRest.shift(); G.barnRest.push({ x: e.x, y: e.y, na: e.na, sd: e.sd, kind: e.kind, t: G.t }); }   // 깨진 밑동이 남음
+      for (const e of c.list) if (e.dead && !e._st) { e._st = 1; if (c.rig) continue; if (G.barnRest.length > 60) G.barnRest.shift(); G.barnRest.push({ x: e.x, y: e.y, na: e.na, sd: e.sd, kind: e.kind, t: G.t }); }   // 깨진 밑동이 남음
       const alive = c.list.filter((e) => !e.dead);
-      if (!alive.length) { c.dead = true; continue; }
+      if (!alive.length) { if (!c.rig) c.dead = true; continue; }
       const live = G.state === 'playing' && p.crash == null && Math.hypot(p.x - c.x, p.y - c.y) < d.range;
       if (c.kind === 'ring') {
         if (c.st === 'rest') {
@@ -2850,6 +2854,247 @@ window.CFG = {
   // stun: 폭발에 들켜 끌려 나왔을 때 첫 공격까지 · gap: 매복끼리 최소 간격. 묻힌 동안은 G.enemies 에 없어서 조준·피격·레이더에 잡히지 않음
   // stay: 첫 공격 뒤 이만큼 지나면 다시 모래 속으로 · maxUp: 한 번도 못 쏴도 이만큼 지나면 숨음 · sink: 파고드는 시간 · cool: 숨은 뒤 다시 나올 수 있기까지
   C.ambush = { trig: 300, rise: 0.6, first: [0.7, 1.2], stun: 2.2, gap: 380, stay: 4, maxUp: 9, sink: 0.8, cool: 3.5 };
+  // ================================================================ 유정 거북 (석유를 빨아올리는 고정형 거대 몬스터)
+  // 본체(rig)는 등 가운데의 기름 주머니: 평소엔 가운데 갑옷판에 덮여 폭탄이 튕김. R: 등껍질 반지름 · sight: 이 거리 안에서만 활동
+  C.enemy.rig = { ground: true, hp: 240, r: 34, xp: 40, R: 190, sight: 1150 };
+  C.enemy.rigpipe = { ground: true, hp: 15, r: 20, xp: 1 };   // 채유관 (가운데 토막이 표적)
+  // 가스 풍선 기뢰: speed 떠가는 속도 · rise 떠오르는 시간 · life 수명 · trig 이 거리 안이면 신관 작동 · fuse 부풀다 터지기까지 · blast 폭발 반경 · dmg 기체 피해 · foe 다른 적이 받는 피해
+  C.enemy.gasbag = { hp: 5, r: 15, xp: 1, speed: 46, sense: 900, rise: 1.1, life: 16, trig: 62, fuse: 0.45, blast: 88, dmg: 13, foe: 46, knock: 120 };
+  // plateW: 육각판 맞변 거리 · ring/brood: 등에 올라오는 공명/유생 따개비 수 · flip: 따개비 굽는 뒤집기(한 바퀴 반) 시간 · regen: 부서진 뒤 다시 굽기까지 · cost: 한 마리 굽는 기름
+  // pipes: 채유관 수 · pipeLen: 관 길이 · pipeRegrow: 끊긴 관이 다시 자라기 시작하기까지 · pipeGrow: 자라는 시간 · fill: 관 하나가 초당 채우는 기름 · drain: 초당 쓰는 기름
+  // gaspTo: 주머니가 이만큼 다시 차면 판을 닫음 · gaspMin: 드러난 최소 시간 · gap: 거북끼리 최소 거리 · heal: 잡으면 회복하는 체력 비율
+  C.rig = { plateW: 62, ring: 4, brood: 2, flip: 1.15, regen: [4.5, 6.5], cost: 0.2, pipes: 4, pipeLen: [150, 205], pipeRegrow: 18, pipeGrow: 2.5, fill: 0.075, drain: 0.11, gaspTo: 0.5, gaspMin: 4.5, gap: 1300, heal: 0.3,
+    // 원유 박격포 — cd 간격 · range 사거리 · fly 날아가는 시간 · lead 앞질러 겨누는 정도 · r 불기둥 반경 · burn 타는 시간 · tick/dmg 불 속 피해 간격·크기 · hit 직격 피해 · cost 한 발 기름
+    mortar: { cd: [4.2, 6], range: 780, fly: 1.7, lead: 0.55, r: 54, burn: 4, tick: 0.35, dmg: 7, hit: 12, cost: 0.05 },
+    bag: { cd: [6.5, 9], max: 5, cost: 0.04 },   // 풍선 기뢰를 띄우는 간격 · 한 마리가 거느리는 최대 수
+    // 화염 굴뚝 — r 등 위 판정 반경 · dwell 이만큼 머물면 발동 · warn 예고 · burn 뿜는 시간 · tick/dmg · cd 쉬는 시간
+    flue: { r: 150, dwell: 0.2, warn: 0.75, burn: 1.3, tick: 0.3, dmg: 9, cd: 2.6 } };
+  function rigPlates(rot) {   // 가운데 1 + 안쪽 6 + 바깥 12 (등 한가운데 기준 좌표)
+    const w = C.rig.plateW, out = [{ ox: 0, oy: 0, ring: 0 }];
+    for (let k = 0; k < 6; k++) { const a = rot + (k * TAU) / 6; out.push({ ox: Math.cos(a) * w, oy: Math.sin(a) * w, ring: 1 }); }
+    for (let k = 0; k < 6; k++) { const a = rot + (k * TAU) / 6, b = a + TAU / 12, q = Math.sqrt(3) * w; out.push({ ox: Math.cos(a) * 2 * w, oy: Math.sin(a) * 2 * w, ring: 2 }); out.push({ ox: Math.cos(b) * q, oy: Math.sin(b) * q, ring: 2 }); }
+    return out;
+  }
+  // 판 뒤집기: turns 바퀴(0.5 = 반 바퀴, 1.5 = 붕어빵 틀처럼 한 바퀴 반)를 T 초에. 다 돌면 then()
+  function rigFlip(R, pl, turns, T, then) { pl.st = 'flip'; pl.k = 0; pl.turns = turns; pl.T = T; pl.then = then || null; G.sfx(turns > 1 ? 'rigBake' : 'rigFlip', R.x + pl.ox, R.y + pl.oy); }
+  function rigShut(R, pl, T) { if (pl.st === 'armor' || pl.st === 'unflip') return; pl.st = 'unflip'; pl.k = 0; pl.T = T || 0.45; pl.then = null; pl.hold = 0; G.sfx('rigFlip', R.x + pl.ox, R.y + pl.oy); }
+  function rigBarn(R, c, ix, pl) {   // 판 뒷면에 구워진 따개비가 올라앉음
+    const e = mk('barnacle', R.x + pl.ox, R.y + pl.oy, { cl: c, kind: c.kind, ix, na: Math.atan2(pl.oy, pl.ox), bs: 'shut', op: 0, armored: true, sd: Math.random(), bt: 0, sw: 1, onRig: R });
+    c.list[ix] = e; pl.e = e; pl.what = 'barn'; pl.kind = c.kind; pl.st = 'open'; pl.k = 1; pl.turns = 1.5; pl.born = G.t;
+    return e;
+  }
+  function rigPipeMake(R, pp) {
+    const m = C.enemy.rig.R + pp.len * 0.45;
+    pp.e = mk('rigpipe', R.x + Math.cos(pp.a) * m, R.y + Math.sin(pp.a) * m, { rig: R, pipe: pp, a: pp.a });
+    pp.grow = 1; pp.cutT = null;
+  }
+  function spawnRig(x, y) {
+    const K = C.rig, rot = 0;   // 육각 판은 늘 똑바로 맞물린다 (머리는 아래, 굴뚝은 위, 관은 네 대각선)
+    const R = { x, y, rot, sd: Math.random(), st: 'run', oil: 0.85, gt: 0, beat: U.rand(TAU), dead: false, plates: rigPlates(rot), pipes: [], q: [], cl: [], mt: U.rand(3, 5), bt: U.rand(5, 8), fs: 'idle', ft: 0, fd: 0, mi: 0, bi: 0, born: G.t };
+    R.plates.forEach((pl, i) => Object.assign(pl, { i, st: 'armor', k: 0, T: 1, turns: 0.5, what: null, kind: null, e: null, hold: 0, burnt: -99, then: null }));
+    R.plates[0].what = 'sac';
+    ['mortar', 'flue', 'bag', 'mortar', 'flue', 'bag'].forEach((w, k) => { R.plates[1 + k].what = w; });
+    R.e = mk('rig', x, y, { armored: true, rig: R, a: 0, sd: R.sd });
+    for (let j = 0; j < K.pipes; j++) { const pp = { j, a: rot + TAU / 8 + (j * TAU) / K.pipes + U.rand(-0.22, 0.22), len: U.rand(K.pipeLen[0], K.pipeLen[1]), e: null, cutT: null, grow: 1, sd: Math.random() }; R.pipes.push(pp); rigPipeMake(R, pp); }
+    const free = R.plates.filter((pl) => pl.ring === 2);
+    for (const [kind, n] of [['ring', K.ring], ['brood', K.brood]]) {
+      const c = { kind, list: [], x, y, n, t: U.rand(2, 4), st: 'rest', dir: 1, dead: false, rot: U.rand(TAU), sd: Math.random(), chg: 0, rig: R };
+      for (let ix = 0; ix < n; ix++) rigBarn(R, c, ix, free.splice(Math.floor(Math.random() * free.length), 1)[0]);
+      R.cl.push(c); (G.barns = G.barns || []).push(c);
+    }
+    G.barnRest = G.barnRest || []; G.barnRings = G.barnRings || [];
+    (G.rigs = G.rigs || []).push(R);
+    return R;
+  }
+  G.spawnRig = spawnRig;
+  function placeRigs() {
+    G.rigs = []; G.rigShells = []; G.rigFires = []; G.rigsTotal = G.rigsLeft = 0;
+    const st = G.stage() || {}, n = st.rig || 0, K = C.rig;
+    if (!n || !W.ambushSpot) return;
+    const S = C.world.size, rnd = U.rng(C.world.seed + 733), sinks = W.sinkholes ? W.sinkholes() : [], RR = C.enemy.rig.R;
+    const sand = (x, y) => W.ambushSpot(x, y) > -9;
+    for (let tries = 0; G.rigs.length < n && tries < 30000; tries++) {
+      const x = 500 + rnd() * (S - 1000), y = 500 + rnd() * (S - 1000);
+      if (U.dist(x, y, S / 2, S / 2) < 900) continue;
+      if (G.rigs.some((q) => U.dist(x, y, q.x, q.y) < (tries < 20000 ? K.gap : K.gap * 0.6))) continue;
+      if (G.enemies.some((e) => e.ground && e.type !== 'rig' && e.type !== 'rigpipe' && !e.onRig && U.dist(x, y, e.x, e.y) < 440)) continue;
+      if (sinks.some((k) => Math.hypot(U.wrapD(k.x - x, S), U.wrapD(k.y - y, S)) < k.R + RR + (tries < 12000 ? 150 : 90))) continue;
+      let ok = sand(x, y);
+      for (let i = 0; ok && i < 16; i++) { const a = (i * TAU) / 16; ok = sand(x + Math.cos(a) * RR, y + Math.sin(a) * RR) && sand(x + Math.cos(a) * RR * 0.5, y + Math.sin(a) * RR * 0.5) && sand(x + Math.cos(a) * (RR + 150), y + Math.sin(a) * (RR + 150)); }
+      if (!ok) continue;
+      spawnRig(x, y);
+    }
+    G.rigsTotal = G.rigsLeft = G.rigs.length;
+  }
+  function rigPipeCut(e) {   // 채유관이 끊김: 기름이 뿜어져 나오고, 한참 뒤 다시 자람
+    const pp = e.pipe, R = e.rig; if (!pp || pp.e !== e) return;
+    pp.e = null; pp.cutT = G.t; pp.grow = 0;
+    G.fx.push({ k: 'rigSpurt', x: e.x, y: e.y, a: pp.a, t: 0, T: 1.6 });
+    G.sfx('rigPipeCut', e.x, e.y);
+    if (R && !R.dead && !G.test) { const left = R.pipes.filter((q) => q.e && !q.e.dead).length; text(e.x, e.y - 30, left ? '채유관 ' + left + ' 남음' : '기름이 끊겼다!', left ? '#ffd08a' : '#9cf0ff'); }
+  }
+  function gasbagBlast(e) {
+    if (e._pop) return; e._pop = true;
+    const d = C.enemy.gasbag, p = G.player;
+    boom(e.x, e.y, d.blast * 0.8, '#ffb04a'); G.fx[G.fx.length - 1].deb = 'gasbag';
+    G.sfx('gasPop', e.x, e.y); G.shake = Math.max(G.shake, 4);
+    const pd = Math.hypot(p.x - e.x, p.y - e.y);
+    if (pd < d.blast && hurt(d.dmg, 'missile', e.x, e.y) && pd > 1 && !p.grab) { p.vx += ((p.x - e.x) / pd) * d.knock; p.vy += ((p.y - e.y) / pd) * d.knock; }
+    for (const o of G.enemies) {
+      if (o === e || o.dead || o.type === 'rig') continue;
+      if (U.dist(e.x, e.y, o.x, o.y) > d.blast + o.r * 0.5) continue;
+      if (o.type === 'gasbag') G.after(0.1 + Math.random() * 0.12, () => { if (!o.dead) kill(o); });   // 줄줄이 터짐
+      else damage(o, d.foe, false, '가스 풍선');
+    }
+  }
+  function gasbagAI(e, d, dt, dist, ang) {
+    if (e.born == null) { e.born = G.t; e.sd = Math.random(); e.vx = e.vx || 0; e.vy = e.vy || 0; }
+    const age = G.t - e.born; e.up = Math.min(1, age / d.rise);
+    if (e.fuse != null) { e.fuse -= dt; e.vx *= Math.exp(-4 * dt); e.vy *= Math.exp(-4 * dt); e.x += e.vx * dt; e.y += e.vy * dt; if (e.fuse <= 0) { gasbagBlast(e); e.dead = true; } return; }
+    const a = ang + Math.sin(G.t * 1.3 + e.sd * 40) * 0.6, sp = d.speed * (dist > d.sense ? 0.3 : 1) * (0.4 + 0.6 * e.up), k = Math.min(1, dt * 1.6);
+    e.vx += (Math.cos(a) * sp - e.vx) * k; e.vy += (Math.sin(a) * sp - e.vy) * k; e.x += e.vx * dt; e.y += e.vy * dt;
+    if (age > d.life) { e.dead = true; G.fx.push({ k: 'gasFizz', x: e.x, y: e.y, t: 0, T: 0.6 }); G.sfx('gasFizz', e.x, e.y); return; }
+    if (e.up >= 1 && dist < d.trig && G.player.crash == null && G.state === 'playing') { e.fuse = d.fuse; e.fuse0 = G.t; G.sfx('gasFuse', e.x, e.y); }
+  }
+  function rigDie(e) {
+    const R = e.rig; if (!R || R.dead) return;
+    R.dead = true; R.deadT = G.t; R.st = 'dead';
+    for (const c of R.cl) { c.dead = true; for (const b of c.list) if (b && !b.dead) { b.armored = false; G.after(U.rand(0.1, 1.3), () => { if (!b.dead) kill(b); }); } }
+    for (const pp of R.pipes) if (pp.e && !pp.e.dead) { const q = pp.e; G.after(U.rand(0.2, 1.1), () => { if (!q.dead) kill(q); }); }
+    for (const g of G.enemies) if (g.type === 'gasbag' && g.mom === R && !g.dead) G.after(U.rand(0.1, 0.9), () => { if (!g.dead) kill(g); });
+    G.fx.push({ k: 'rigDie', x: R.x, y: R.y, rot: R.rot, t: 0, T: 2.4 });
+    G.sfx('rigDie', R.x, R.y); G.shake = Math.max(G.shake, 12); G.rumble(1, 0.8, 500);
+    const RR = C.enemy.rig.R, T = [0.15, 0.32, 0.5, 0.68, 0.86, 1.05, 1.28, 1.55, 1.9];
+    T.forEach((t, i) => G.after(t, () => { const a = U.rand(TAU), d = U.rand(0.15, 0.85) * RR, last = i === T.length - 1;
+      boom(R.x + (last ? 0 : Math.cos(a) * d), R.y + (last ? 0 : Math.sin(a) * d), last ? 170 : U.rand(60, 110), '#ff9f5a'); G.fx[G.fx.length - 1].grnd = true;
+      G.sfx(last ? 'boomBig' : 'boomGround', R.x, R.y); G.shake = Math.max(G.shake, last ? 12 : 5); }));
+    if (G.test) return;
+    G.rigsLeft = Math.max(0, (G.rigsLeft || 1) - 1);
+    const p = G.player, heal = Math.round(p.maxHp * C.rig.heal);
+    if (p.crash == null) { p.hp = Math.min(p.maxHp, p.hp + heal); G.after(1.9, () => text(p.x, p.y - 36, '수리 +' + heal, '#8dffb0')); }
+    G.say('유정 거북 파괴  ' + (G.rigsTotal - G.rigsLeft) + ' / ' + G.rigsTotal, 3);
+  }
+  function rigMortar(R, pl) {
+    if (R.dead) return;
+    const p = G.player, M = C.rig.mortar, RR = C.enemy.rig.R, x = R.x + pl.ox, y = R.y + pl.oy;
+    let tx = p.x + (p.vx || 0) * M.fly * M.lead, ty = p.y + (p.vy || 0) * M.fly * M.lead;
+    const dd = Math.hypot(tx - R.x, ty - R.y), lo = RR + M.r + 10;
+    if (dd < lo) { const a = dd > 1 ? Math.atan2(ty - R.y, tx - R.x) : U.rand(TAU); tx = R.x + Math.cos(a) * lo; ty = R.y + Math.sin(a) * lo; }   // 제 등에는 쏘지 않음
+    G.rigShells.push({ x, y, tx, ty, t: 0, T: M.fly, r: M.r });
+    pl.fireT = G.t; G.sfx('rigMortar', x, y);
+  }
+  function rigBag(R, pl) {
+    if (R.dead) return;
+    const p = G.player, x = R.x + pl.ox, y = R.y + pl.oy, a = Math.atan2(p.y - y, p.x - x) + U.rand(-0.5, 0.5);
+    mk('gasbag', x, y, { mom: R, born: G.t, sd: Math.random(), vx: Math.cos(a) * 30, vy: Math.sin(a) * 30, up: 0, a });
+    pl.fireT = G.t; G.sfx('gasPuff', x, y);
+  }
+  function updateRigs(dt) {
+    const p = G.player, K = C.rig, D = C.enemy.rig, M = K.mortar, FL = K.flue, playing = G.state === 'playing' && p.crash == null;
+    // 박격포탄과 불기둥
+    if (G.rigShells && G.rigShells.length) {
+      for (const s of G.rigShells) {
+        s.t += dt; if (s.t < s.T) continue;
+        s.dead = true;
+        G.rigFires.push({ x: s.tx, y: s.ty, t: 0, T: M.burn, r: s.r, tk: M.tick * 0.6, sd: Math.random() });
+        G.fx.push({ k: 'rigSplash', x: s.tx, y: s.ty, r: s.r, t: 0, T: 0.5 }); G.sfx('rigMortarHit', s.tx, s.ty);
+        const pd = Math.hypot(p.x - s.tx, p.y - s.ty); if (pd < 300) G.shake = Math.max(G.shake, 4);
+        if (pd < s.r * 0.7) hurt(M.hit, 'missile', s.tx, s.ty);
+      }
+      G.rigShells = G.rigShells.filter((s) => !s.dead);
+    }
+    if (G.rigFires && G.rigFires.length) {
+      for (const f of G.rigFires) {
+        f.t += dt; if (f.t >= f.T) { f.dead = true; continue; }
+        f.tk -= dt;
+        if (f.tk <= 0 && f.t < f.T - 0.4 && Math.hypot(p.x - f.x, p.y - f.y) < f.r * 0.92) { f.tk = M.tick; if (hurt(M.dmg, 'bullet', f.x, f.y)) f.hitT = G.t; }
+      }
+      G.rigFires = G.rigFires.filter((f) => !f.dead);
+    }
+    const L = G.rigs; if (!L || !L.length) return;
+    for (const R of L) {
+      if (R.dead) continue;
+      const e = R.e;
+      if (e.dead) { rigDie(e); continue; }
+      if (!G.enemies.includes(e)) { R.dead = true; R.gone = true; for (const c of R.cl) c.dead = true; continue; }   // 시험 패널에서 지워짐
+      e.x = R.x; e.y = R.y;
+      for (const c of R.cl) { c.x = R.x; c.y = R.y; }
+      const dx = p.x - R.x, dy = p.y - R.y, dist = Math.hypot(dx, dy), live = playing && dist < D.sight, awake = !(e.stun > 0) && !(G.test && G.test.freeze);
+      R.beat += dt * (R.st === 'gasp' ? 5.2 : 2.6);
+      if (live && !G.rigHint && !G.test && dist < 820) { G.rigHint = true; G.say('유정 거북 — 채유관을 끊어 기름을 말려라', 3.4); }
+      // 채유관: 끊긴 관은 다시 자람
+      let np = 0;
+      for (const pp of R.pipes) {
+        if (pp.e && pp.e.dead) rigPipeCut(pp.e);
+        if (pp.e) { np++; const m = D.R + pp.len * 0.45; pp.e.x = R.x + Math.cos(pp.a) * m; pp.e.y = R.y + Math.sin(pp.a) * m; continue; }
+        const since = G.t - pp.cutT;
+        if (since > K.pipeRegrow) { pp.grow = Math.min(1, (since - K.pipeRegrow) / K.pipeGrow); if (pp.grow >= 1) { rigPipeMake(R, pp); G.sfx('rigPipeBack', pp.e.x, pp.e.y); } }
+      }
+      R.np = np;
+      // 기름 주머니
+      if (R.st === 'run') {
+        R.oil = Math.max(0, Math.min(1, R.oil + (np * K.fill - K.drain) * dt));
+        if (R.oil <= 0) {   // 바닥남: 가운데 판을 열고 허겁지겁 퍼 올림 (주머니가 드러남)
+          R.st = 'gasp'; R.gt = 0; G.sfx('rigGasp', R.x, R.y);
+          rigFlip(R, R.plates[0], 0.5, 0.7, () => { if (!R.dead) e.armored = false; });
+          for (const pl of R.plates) if (pl.ring === 1 && pl.st !== 'armor') rigShut(R, pl, 0.4);
+          R.fs = 'idle'; R.ft = 0; R.fd = 0;
+          if (!G.rigGaspHint && !G.test) { G.rigGaspHint = true; G.say('기름 주머니가 드러났다 — 지금 폭격하라', 3.2); }
+        }
+      } else if (R.st === 'gasp') {
+        R.gt += dt; R.oil = Math.min(1, R.oil + np * K.fill * dt);
+        for (const c of R.cl) if (c.st === 'rest') c.t = Math.max(c.t, 0.6);   // 굶는 동안 따개비도 잠잠함
+        if (R.oil >= K.gaspTo && R.gt >= K.gaspMin) { R.st = 'run'; e.armored = true; rigShut(R, R.plates[0], 0.6); G.sfx('rigLid', R.x, R.y); }
+      }
+      // 판 뒤집기 진행 · 등의 따개비
+      for (const pl of R.plates) {
+        if (pl.st === 'flip') { pl.k += dt / pl.T; if (pl.k >= 1) { pl.k = 1; pl.st = 'open'; const f = pl.then; pl.then = null; if (f) f(); } }
+        else if (pl.st === 'unflip') { pl.k += dt / pl.T; if (pl.k >= 1) { pl.k = 0; pl.st = 'armor'; if (pl.ring === 2) { pl.what = null; pl.kind = null; } } }
+        else if (pl.st === 'open' && pl.hold > 0) { pl.hold -= dt; if (pl.hold <= 0) rigShut(R, pl, 0.45); }
+        if (pl.e) {
+          if (pl.e.dead) { R.q.push({ c: pl.e.cl, ix: pl.e.ix, t: U.rand(K.regen[0], K.regen[1]) }); pl.e = null; pl.burnt = G.t; rigShut(R, pl, 0.6); }
+          else { pl.e.x = R.x + pl.ox; pl.e.y = R.y + pl.oy; }
+        }
+      }
+      // 따개비 다시 굽기: 무작위 빈 갑옷판이 붕어빵 틀처럼 한 바퀴 반 돌면 새 따개비가 올라옴 (기름이 듦)
+      if (R.st === 'run' && R.q.length) {
+        for (const q of R.q) q.t -= dt;
+        const q = R.q[0];
+        if (q.t <= 0 && R.oil >= K.cost) {
+          const free = R.plates.filter((pl) => pl.ring === 2 && pl.st === 'armor' && !pl.what && G.t - pl.burnt > 2);
+          if (free.length) { const pl = free[Math.floor(Math.random() * free.length)]; R.q.shift(); R.oil -= K.cost; pl.what = 'barn'; pl.kind = q.c.kind;
+            rigFlip(R, pl, 1.5, K.flip, () => { if (R.dead) return; rigBarn(R, q.c, q.ix, pl); G.sfx('rigPop', R.x + pl.ox, R.y + pl.oy); }); }
+        }
+      }
+      // 무기
+      if (R.st !== 'run' || !live || !awake) { if (R.fs !== 'idle' && R.fs !== 'cool') { R.fs = 'cool'; R.ft = FL.cd; for (const pl of R.plates) if (pl.what === 'flue') rigShut(R, pl, 0.4); } if (R.fs === 'cool') { R.ft -= dt; if (R.ft <= 0) R.fs = 'idle'; } continue; }
+      R.mt -= dt;
+      if (R.mt <= 0 && dist < M.range && dist > D.R * 0.7) {
+        const cand = R.plates.filter((pl) => pl.what === 'mortar' && pl.st === 'armor');
+        if (cand.length) { const pl = cand[R.mi++ % cand.length]; R.mt = U.rand(M.cd[0], M.cd[1]); R.oil = Math.max(0.01, R.oil - M.cost); rigFlip(R, pl, 0.5, 0.4, () => { rigMortar(R, pl); pl.hold = 0.9; }); }
+      }
+      R.bt -= dt;
+      if (R.bt <= 0) {
+        let mine = 0; for (const g of G.enemies) if (g.type === 'gasbag' && g.mom === R && !g.dead) mine++;
+        const cand = R.plates.filter((pl) => pl.what === 'bag' && pl.st === 'armor');
+        if (mine < K.bag.max && cand.length) { const pl = cand[R.bi++ % cand.length]; R.bt = U.rand(K.bag.cd[0], K.bag.cd[1]); R.oil = Math.max(0.01, R.oil - K.bag.cost); rigFlip(R, pl, 0.5, 0.45, () => { rigBag(R, pl); pl.hold = 0.8; }); }
+        else R.bt = 1.5;
+      }
+      // 화염 굴뚝: 등 위에 머물면 예고 뒤 불을 뿜음
+      const over = dist < FL.r;
+      if (R.fs === 'idle') {
+        R.fd = over ? R.fd + dt : Math.max(0, R.fd - dt * 2);
+        if (R.fd >= FL.dwell) { R.fs = 'warn'; R.ft = FL.warn; R.fd = 0; G.sfx('rigFlueWarn', R.x, R.y); for (const pl of R.plates) if (pl.what === 'flue' && pl.st === 'armor') rigFlip(R, pl, 0.5, 0.35, null); }
+      } else if (R.fs === 'warn') { R.ft -= dt; if (R.ft <= 0) { R.fs = 'burn'; R.ft = FL.burn; R.ftk = 0; G.sfx('rigFlue', R.x, R.y); G.shake = Math.max(G.shake, 3); } }
+      else if (R.fs === 'burn') {
+        R.ft -= dt; R.ftk -= dt;
+        if (over && R.ftk <= 0) { R.ftk = FL.tick; if (hurt(FL.dmg, 'bullet', R.x, R.y)) R.fhit = G.t; }
+        if (R.ft <= 0) { R.fs = 'cool'; R.ft = FL.cd; for (const pl of R.plates) if (pl.what === 'flue') rigShut(R, pl, 0.5); }
+      } else { R.ft -= dt; if (R.ft <= 0) R.fs = 'idle'; }
+    }
+  }
+  G.updateRigs = updateRigs; G.placeRigs = placeRigs;
+  G.dbg = { kill, damage, explode };   // 자동 검사용
   function placeAmbush() {
     G.buried = []; G.worms = []; G.wormT = null;
     const st = G.stage() || {}, n = st.ambush || 0, K = C.ambush;
@@ -2860,6 +3105,7 @@ window.CFG = {
       if (W.ambushSpot(x, y) < lee) return false;
       for (const k of sinks) if (Math.hypot(U.wrapD(k.x - x, S), U.wrapD(k.y - y, S)) < k.R * 2.5) return false;
       for (const e of G.enemies) if (e.ground && U.dist(x, y, e.x, e.y) < 170) return false;
+      for (const q of G.rigs || []) if (U.dist(x, y, q.x, q.y) < 480) return false;
       return true;
     };
     for (let tries = 0; G.buried.length < n && tries < 9000; tries++) {
@@ -3127,7 +3373,7 @@ window.CFG = {
       if (o.x2 !== undefined) { o.x2 += dx; o.y2 += dy; }
       if (o.tx !== undefined) { o.tx += dx; o.ty += dy; }
     };
-    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings]) if (L) for (const o of L) fix(o);
+    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.rigShells, G.rigFires]) if (L) for (const o of L) fix(o);
   }
 
   G.update = function (realDt) {
@@ -3171,7 +3417,7 @@ window.CFG = {
     updateSinks(dt);
     updateGusts(dt);
     updateWakes(dt);
-    updateAmbush(dt); updateBarnacles(dt);
+    updateAmbush(dt); updateBarnacles(dt); updateRigs(dt);
     updateWorms(dt);
     wrapWorld();
     if (G.updateSkills && G.player.crash == null) G.updateSkills(dt);
@@ -3201,6 +3447,7 @@ window.CFG = {
     G.test = { god: true, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, infBoost: false, hits: [], since: 0 };
     G.reset();
     G.enemies = []; G.creeps = []; G.hivesTotal = G.hivesLeft = 0;
+    G.rigs = []; G.rigShells = []; G.rigFires = []; G.rigsTotal = G.rigsLeft = 0;
     G.barns = []; G.barnRings = []; G.barnRest = [];   // 시험 모드는 빈 맵에서 시작: 맵에 깔린 따개비 무리도 함께 비움
     G.state = 'playing';
     const carried = cards && Object.keys(cards).some((k) => k !== 'heal' && cards[k] > 0);
@@ -3225,6 +3472,7 @@ window.CFG = {
     const p = G.player, d = C.enemy[type];
     if (!G.test || !d) return;
     n = n || 1;
+    if (type === 'rig') { spawnRig(p.x + Math.cos(p.a) * 620, p.y + Math.sin(p.a) * 620); return; }
     if (type === 'barnacle') {   // 시험용: 기체 앞 땅에 한 무리 (절벽이 없어도 놓임)
       const sd0 = n === 2 ? 170 : -170, cx = p.x + Math.cos(p.a) * 300 - Math.sin(p.a) * sd0, cy = p.y + Math.sin(p.a) * 300 + Math.cos(p.a) * sd0, mem = [];   // 공명은 왼쪽 앞, 유생은 오른쪽 앞
       const tn = n === 2 ? [4, 1, 7][(G._tbn = (G._tbn || 0) + 1) % 3 === 1 ? 0 : G._tbn % 3 === 2 ? 1 : 2] : 4;   // 유생 무리는 누를 때마다 4 → 1 → 7마리
@@ -3255,6 +3503,7 @@ window.CFG = {
     G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = []; G.k2coils = []; G.worms = []; G.wakes = [];
     G.missiles = []; G.bombs = []; G.pbullets = []; G.gems = []; G.timers = [];
     G.barns = []; G.barnRings = []; G.barnRest = []; if (G.player) { G.player.barns = []; G.player.boreT = null; }
+    G.rigs = []; G.rigShells = []; G.rigFires = [];
   };
 
   // 카드 레벨을 바로 정함. 보정치를 처음부터 다시 계산하므로 내리는 것도 정확함
@@ -3579,6 +3828,80 @@ window.CFG = {
       os({ type: 'sine', f0: 120, f1: 52, dur: 0.3, vol: 0.3, att: 0.01 });
       nz({ type: 'bandpass', f0: 2600, f1: 600, dur: 1.2, vol: 0.2, att: 0.06, q: 0.9 });
       nz({ type: 'highpass', f0: 4200, f1: 2400, dur: 0.9, vol: 0.06, att: 0.1 });
+    } },
+    rigFlip: { gap: 0.07, play() {   // 갑옷판이 뒤집힘: 돌판이 도는 '드륵' + 맞물리는 '철컥'
+      nz({ type: 'bandpass', f0: 420, f1: 240, dur: 0.22, vol: 0.2, att: 0.01, q: 2.5 });
+      os({ type: 'square', f0: vary(120, 0.08), f1: 70, dur: 0.06, vol: 0.12, att: 0.002, delay: 0.2 });
+      nz({ type: 'highpass', f0: 3200, f1: 2000, dur: 0.03, vol: 0.14, att: 0.001, delay: 0.2 });
+    } },
+    rigBake: { gap: 0.2, play() {   // 붕어빵 틀이 한 바퀴 반 돎: 덜컹덜컹 도는 소리 + 지글거림
+      for (let i = 0; i < 3; i++) nz({ type: 'bandpass', f0: 380 + i * 60, f1: 220, dur: 0.24, vol: 0.18, att: 0.01, q: 2.5, delay: i * 0.36 });
+      nz({ type: 'highpass', f0: 4200, f1: 2600, dur: 1.0, vol: 0.05, att: 0.3 });
+      os({ type: 'sawtooth', f0: 64, f1: 96, dur: 1.05, vol: 0.06, att: 0.2 });
+    } },
+    rigPop: { gap: 0.1, play() {   // 다 구워져 따개비가 '톡' 올라앉음
+      os({ type: 'square', f0: 90, f1: 60, dur: 0.07, vol: 0.16, att: 0.002 });
+      os({ type: 'sine', f0: vary(520, 0.06), f1: 880, dur: 0.1, vol: 0.14, att: 0.004, delay: 0.03 });
+      nz({ type: 'highpass', f0: 3000, f1: 5000, dur: 0.18, vol: 0.1, att: 0.01, delay: 0.03 });
+    } },
+    rigPipeCut: { gap: 0.15, play() {   // 채유관이 끊김: 질긴 것이 터지는 '퍽' + 기름이 쏟아지는 '쏴아'
+      os({ type: 'sine', f0: 150, f1: 48, dur: 0.28, vol: 0.4, att: 0.003 });
+      nz({ type: 'lowpass', f0: 900, f1: 260, dur: 0.22, vol: 0.34, att: 0.004 });
+      nz({ type: 'bandpass', f0: 700, f1: 380, dur: 1.2, vol: 0.2, att: 0.06, q: 0.8, delay: 0.08 });
+    } },
+    rigPipeBack: { gap: 0.3, play() {   // 관이 다시 땅에 박힘: 젖은 '꾸욱'
+      os({ type: 'sine', f0: 70, f1: 120, dur: 0.3, vol: 0.2, att: 0.05 });
+      nz({ type: 'lowpass', f0: 500, f1: 200, dur: 0.3, vol: 0.2, att: 0.04 });
+    } },
+    rigGasp: { gap: 1, play() {   // 기름이 바닥남: 숨넘어가는 낮은 신음 + 김 빠지는 소리
+      os({ type: 'sawtooth', f0: 110, f1: 52, dur: 1.1, vol: 0.2, att: 0.05, rv: 0.3 });
+      os({ type: 'sine', f0: 220, f1: 96, dur: 0.9, vol: 0.12, att: 0.08 });
+      nz({ type: 'highpass', f0: 2400, f1: 900, dur: 1.2, vol: 0.14, att: 0.1 });
+    } },
+    rigLid: { gap: 0.3, play() {   // 가운데 판이 닫힘: 묵직한 '쿵'
+      os({ type: 'sine', f0: 110, f1: 44, dur: 0.3, vol: 0.34, att: 0.003 });
+      nz({ type: 'lowpass', f0: 700, f1: 200, dur: 0.2, vol: 0.2, att: 0.003 });
+    } },
+    rigMortar: { gap: 0.12, play() {   // 원유 박격포: 굵은 관에서 뱉는 '퉁'
+      os({ type: 'sine', f0: vary(170, 0.05), f1: 52, dur: 0.3, vol: 0.42, att: 0.003 });
+      nz({ type: 'lowpass', f0: 1100, f1: 300, dur: 0.18, vol: 0.28, att: 0.003 });
+      nz({ type: 'bandpass', f0: 500, f1: 1400, dur: 0.5, vol: 0.06, att: 0.1, q: 3, delay: 0.1 });
+    } },
+    rigMortarHit: { gap: 0.1, play() {   // 기름 덩이가 떨어져 불이 붙음: 철퍽 + '화르륵'
+      nz({ type: 'lowpass', f0: 800, f1: 200, dur: 0.2, vol: 0.34, att: 0.003 });
+      os({ type: 'sine', f0: 90, f1: 40, dur: 0.3, vol: 0.3, att: 0.004 });
+      nz({ type: 'bandpass', f0: 300, f1: 900, dur: 1.4, vol: 0.2, att: 0.12, q: 0.7, delay: 0.08 });
+    } },
+    gasPuff: { gap: 0.1, play() {   // 풍선 기뢰를 띄움: '푸우' 부푸는 소리
+      nz({ type: 'bandpass', f0: 500, f1: 1500, dur: 0.35, vol: 0.2, att: 0.05, q: 1.2 });
+      os({ type: 'sine', f0: 140, f1: 300, dur: 0.35, vol: 0.12, att: 0.05 });
+    } },
+    gasFuse: { gap: 0.05, play() {   // 신관 작동: 급하게 차오르는 '삐이이'
+      os({ type: 'square', f0: 620, f1: 1500, dur: 0.42, vol: 0.12, att: 0.01 });
+      nz({ type: 'highpass', f0: 3000, f1: 6000, dur: 0.42, vol: 0.08, att: 0.1 });
+    } },
+    gasPop: { gap: 0.06, play() {   // 가스 폭발: 속이 빈 '펑' + 불길
+      os({ type: 'sine', f0: 210, f1: 46, dur: 0.4, vol: 0.5, att: 0.003 });
+      nz({ type: 'lowpass', f0: 2400, f1: 300, dur: 0.35, vol: 0.4, att: 0.003 });
+      nz({ type: 'bandpass', f0: 400, f1: 900, dur: 0.7, vol: 0.14, att: 0.1, q: 0.8, delay: 0.05 });
+    } },
+    gasFizz: { gap: 0.1, play() {   // 수명이 다해 바람이 빠짐
+      nz({ type: 'highpass', f0: 3500, f1: 1200, dur: 0.5, vol: 0.12, att: 0.01 });
+      os({ type: 'sine', f0: 400, f1: 140, dur: 0.45, vol: 0.06, att: 0.01 });
+    } },
+    rigFlueWarn: { gap: 0.3, play() {   // 화염 굴뚝 예고: 가스가 차오르는 '쉬이이' + 점화 틱틱
+      nz({ type: 'highpass', f0: 1500, f1: 5200, dur: 0.75, vol: 0.2, att: 0.2 });
+      for (let i = 0; i < 4; i++) os({ type: 'square', f0: 1800, f1: 1200, dur: 0.02, vol: 0.1, att: 0.001, delay: 0.25 + i * 0.12 });
+    } },
+    rigFlue: { gap: 0.4, play() {   // 화염 분출: '화아악' 하는 굵은 불길
+      nz({ type: 'bandpass', f0: 260, f1: 760, dur: 1.3, vol: 0.4, att: 0.04, q: 0.6 });
+      nz({ type: 'lowpass', f0: 1800, f1: 500, dur: 1.2, vol: 0.2, att: 0.05 });
+      os({ type: 'sawtooth', f0: 58, f1: 44, dur: 1.2, vol: 0.14, att: 0.05 });
+    } },
+    rigDie: { gap: 2, play() {   // 거북이 죽음: 길게 꺼지는 신음 + 판이 튕겨 나가는 소리
+      os({ type: 'sawtooth', f0: 140, f1: 34, dur: 2.2, vol: 0.26, att: 0.05, rv: 0.4 });
+      os({ type: 'sine', f0: 70, f1: 30, dur: 2.2, vol: 0.3, att: 0.1 });
+      for (let i = 0; i < 6; i++) nz({ type: 'bandpass', f0: 500 + i * 90, f1: 260, dur: 0.18, vol: 0.2, att: 0.005, q: 2, delay: 0.2 + i * 0.26 });
     } },
     barnOpen: { gap: 0.1, play() {   // 덮개판이 벌어짐: 돌이 갈리는 '그르륵' + 젖은 '쩍'
       nz({ type: 'bandpass', f0: 260, f1: 520, dur: 0.3, vol: 0.22, att: 0.03, q: 3 });
@@ -5958,6 +6281,11 @@ window.PXSTYLE = {
   const BARN_GL = ['#0b2330', '#135068', '#1f9db4', '#6fe8ff', '#e8ffff'];   // 공명 따개비 목구멍의 울림막
   const LARVA_C = ['#3a1230', '#8c2a64', '#d9539a', '#ff9ac4', '#ffe0ee'];
   const BARN_DIRS = 8, BARN_R = 9.5;
+  const RIG_A = ['#150f18', '#2a2029', '#44343b', '#62504e', '#857062', '#b19a80'];   // 갑옷판 (어두운 뿔빛)
+  const RIG_OIL = ['#07060a', '#141018', '#2a2236', '#4a3a66', '#6ad0c0'];           // 원유 (검정 + 보랏빛·청록 윤기)
+  const RIG_AMB = ['#3a1c08', '#7a3c0c', '#c2701a', '#f0a83a', '#ffe08a'];           // 기름 주머니 막 (호박색)
+  const RIG_PW = () => C.rig.plateW / ST.S, RIG_HR = () => RIG_PW() / Math.sqrt(3) - 0.6;
+  const hexM = (dx, dy) => Math.max(Math.abs(dx) / 0.8660254, Math.abs(dy) + Math.abs(dx) / 1.7320508);   // 뾰족한 쪽이 위아래인 육각형의 '반지름'
   function barnGrid(di, v, stump, PAL) {   // di: 기운 방향(8방) · v: 모양 변주 · stump: 깨져서 밑동만 남은 모습
     const BC = PAL || BARN_C, R = BARN_R, sz = Math.ceil(R) * 2 + 3, c = sz / 2, g = grid(sz, sz), la = (di / BARN_DIRS) * TAU, ax = c + Math.cos(la) * R * 0.27, ay = c + Math.sin(la) * R * 0.27;
     const holes = [], lx = Math.cos(la), ly = Math.sin(la), a0 = v * 0.41, P6 = Math.PI / 3, HOLE = 0.37;
@@ -6619,6 +6947,7 @@ window.PXSTYLE = {
     const fin = (g) => finish(toCanvas(g));
     sp.shipCache = {};   // 기체 + 붙인 파츠 조합별 그림 (회전 전 원본)
     sp.miniTurret = toCanvas(miniTurretGrid());
+    buildRig(sp);
     sp.swarm = toCanvas(swarmGrid()); sp.shooter = toCanvas(shooterGrid()); sp.jelly = toCanvas(jellyGrid()); sp.jellyGibs = jellyWedges(sp.jelly); buildBeetle(sp); buildManta(sp); buildBarnacle(sp);
     sp.swarmD = [sp.swarm, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(swarmGrid(), s, 11)) : s);
     sp.shooterD = [sp.shooter, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(shooterGrid(), s, 23)) : s);
@@ -9275,10 +9604,324 @@ window.PXSTYLE = {
     for (let i = 0; i < 6 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(10, 45); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(3, 6), drag: 2, dl: rnd(0, 0.1), col: '#b8a888' }); }
     splat(f.x + rnd(-5, 5), f.y + rnd(-3, 5), 4);
   }
+  // ================================================================ 유정 거북 (석유를 빨아올리는 고정형 거대 몬스터)
+  // 뿔빛 갑옷판(육각 19장) · 판 뒷면은 분홍 살 틀 · 가운데는 기름 주머니(창살 뚜껑) · 옆으로 뻗은 반투명 채유관
+  function rigHex(fn) {   // fn(dx, dy, m 0..1) → 색 (없으면 빈칸)
+    const hr = RIG_HR(), w = Math.ceil(hr * 1.7320508) + 3, h = Math.ceil(hr * 2) + 3, g = grid(w, h), cx = (w - 1) / 2, cy = (h - 1) / 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x - cx, dy = y - cy, m = hexM(dx, dy) / hr; if (m <= 1) { const c = fn(dx, dy, m, x, y); if (c) gset(g, x, y, c); } }
+    return g;
+  }
+  function buildRig(sp) {
+    const R = (sp.rig = {}), hr = RIG_HR(), FL = FLESH;
+    const lit = (dx, dy) => { const d = Math.hypot(dx, dy) + 0.001; return (-dx - dy) / d * 0.7071; };   // 왼쪽 위에서 오는 빛 (-1..1)
+    // 갑옷판: 거북 등딱지처럼 가운데가 솟고 나이테가 진 육각 비늘 (3가지)
+    R.plate = [0, 1, 2].map((v) => finish(toCanvas(rigHex((dx, dy, m, x, y) => {
+      const n = hash2(x, y, 4100 + v * 17) - 0.5;
+      let q = m > 0.84 ? 0.3 + 0.24 * lit(dx, dy) : m > 0.34 ? 0.47 + 0.2 * lit(dx, dy) * (0.5 + m) : 0.66 + 0.12 * lit(dx, dy);
+      if (Math.abs(m - 0.84) < 0.035 || Math.abs(m - 0.6) < 0.03 || Math.abs(m - 0.34) < 0.03) q -= 0.17;   // 나이테 홈
+      if (m < 0.34 && dx + dy < -hr * 0.12) q += 0.12;
+      q += n * 0.1; if (hash2(x, y, 4177 + v) > 0.955) q -= 0.2;   // 얽은 자국
+      return pick(RIG_A, q);
+    }))));
+    R.burnt = R.plate.map((cv) => { const c = mkCanvas(cv.width, cv.height), o = c.getContext('2d'); o.drawImage(cv, 0, 0); o.globalCompositeOperation = 'source-atop'; o.globalAlpha = 0.62; o.fillStyle = '#0c0808'; o.fillRect(0, 0, c.width, c.height); return c; });
+    // 판 뒷면: 살로 된 틀. kind: empty 빈 틀 · seat 따개비가 앉은 자리(석회 테) · mortar 박격포 주둥이 · flue 화염 구멍 · bag 풍선을 뱉는 조임살 · hot 굽는 중
+    const under = (kind) => finish(toCanvas(rigHex((dx, dy, m, x, y) => {
+      const d = Math.hypot(dx, dy), n = hash2(x, y, 4300) - 0.5;
+      if (m > 0.86) return pick(RIG_A, 0.24 + 0.18 * lit(dx, dy));   // 판 두께 (테)
+      let q = 0.5 - 0.25 * lit(dx, dy) * m + n * 0.12;               // 오목한 틀: 빛이 반대로 듦
+      if (kind === 'mortar') { if (d < 6) return d < 4.2 ? RIG_OIL[d < 2.5 ? 0 : 1] : pick(RIG_A, 0.55 + 0.3 * lit(dx, dy)); if (d < 8.5) return pick(FL, 0.72 + 0.25 * lit(dx, dy)); }
+      if (kind === 'flue') { for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i * TAU) / 3, hx = Math.cos(a) * 6, hy = Math.sin(a) * 6, dd = Math.hypot(dx - hx, dy - hy); if (dd < 2.2) return '#0a0606'; if (dd < 3.6) return pick(RIG_A, 0.3 + 0.3 * lit(dx - hx, dy - hy)); } if (d < 3) return '#2a1410'; }
+      if (kind === 'bag') { if (d < 3) return RIG_AMB[2]; if (d < 8) { const a = Math.atan2(dy, dx); return pick(FL, 0.55 + 0.3 * Math.sin(a * 8) - 0.12 * (d / 8)); } }
+      if (kind === 'seat') { if (d > 8.5 && d < 11) return pick(BARN_C, 0.45 + 0.3 * lit(dx, dy) + n * 0.2); if (d <= 8.5) q -= 0.14; }
+      if (kind === 'empty' || kind === 'hot') { if (d < 9) q -= 0.2 * (1 - d / 9) + 0.06; if (kind === 'hot' && d < 9) return pick(['#5a1c14', '#a8381a', '#e8742a', '#ffc25a'], 0.9 - d / 9 + n * 0.3); }
+      return pick(FL, q);
+    })));
+    R.under = { empty: under('empty'), hot: under('hot'), seat: under('seat'), mortar: under('mortar'), flue: under('flue'), bag: under('bag') };
+    R.hole = toCanvas(rigHex((dx, dy, m) => (m > 0.9 ? '#1a0c16' : m > 0.7 ? '#0e070c' : '#070408')));
+    // 가운데 뚜껑: 창살 (틈으로 기름 주머니가 보임)
+    R.cage = finish(toCanvas(rigHex((dx, dy, m, x, y) => {
+      const bar = m > 0.8 || Math.abs(dx) < 1.6 || Math.abs(dy - dx * 0.577) < 1.5 || Math.abs(dy + dx * 0.577) < 1.5 || Math.abs(m - 0.42) < 0.07;
+      return bar ? pick(RIG_A, (m > 0.8 ? 0.36 : 0.56) + 0.24 * lit(dx, dy) + (hash2(x, y, 4400) - 0.5) * 0.1) : null;
+    })));
+    // 기름 주머니: 호박색 막 속에 검은 기름이 찬 정도 0..6
+    R.sac = []; for (let i = 0; i <= 6; i++) {
+      const r = 12, sz = r * 2 + 5, g = grid(sz, sz), c0 = (sz - 1) / 2, ro = r * Math.sqrt(i / 6) * 0.94;
+      for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) {
+        const dx = x - c0, dy = y - c0, d = Math.hypot(dx, dy); if (d > r + 0.4) continue;
+        const hl = Math.hypot(dx + r * 0.38, dy + r * 0.42);
+        let c = pick(RIG_AMB, 1.02 - hl / (r * 1.5) - (i === 0 ? 0.22 : 0) + (BAYER[y & 3][x & 3] - 0.5) * 0.12);
+        if (d < ro) c = pick(RIG_OIL, 0.16 + (hl < r * 0.5 ? 0.5 - hl / r : 0) + (hash2(x, y, 4500) > 0.9 ? 0.25 : 0));
+        if (hl < 2.2) c = '#fff6d8';
+        if (i === 0 && (Math.abs(dx - dy * 0.4) < 0.7 || Math.abs(dx * 0.6 + dy + 3) < 0.6)) c = RIG_AMB[0];   // 쪼그라든 주름
+        gset(g, x, y, c);
+      }
+      R.sac.push(finish(toCanvas(g)));
+    }
+    // 몸: 모래에 묻힌 살 테두리 + 등딱지 밑바닥 + 머리
+    { const RB = Math.round(C.enemy.rig.R / ST.S), w = RB * 2 + 5, h = RB * 2 + 26, g = grid(w, h), cx = (w - 1) / 2, cy = RB + 2;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), re = RB - 3 + 2.4 * Math.sin(a * 9 + 0.6) + 1.4 * Math.sin(a * 17 + 1.3);
+        const hx = dx, hy = dy - (RB + 5), hd = Math.hypot(hx / 12, hy / 11);
+        if (hd <= 1 && d > re - 6) {   // 머리 (아래쪽으로 내민 뿔빛 덩어리)
+          let q = 0.72 - Math.hypot(hx + 4, hy + 4) / 22 + (hash2(x, y, 4600) - 0.5) * 0.1;
+          if (Math.abs(hx) < 1 && hy > 2) q -= 0.2;
+          gset(g, x, y, pick(RIG_A, q)); continue;
+        }
+        if (d > re) continue;
+        const n = hash2(x, y, 4610) - 0.5;
+        if (d > re - 2.5) gset(g, x, y, FL[0]);
+        else if (d > RB - 15) { const wr = Math.sin(a * 46 + Math.sin(a * 7) * 2) > 0.55 ? -0.16 : 0; gset(g, x, y, pick(FL, 0.34 + 0.26 * lit(dx, dy) + wr + n * 0.1 - 0.1 * ((RB - d) / 15))); }
+        else gset(g, x, y, d > RB - 17.5 ? '#12080f' : pick(['#0e080c', '#180d14', '#22121c'], 0.5 + n * 0.9));
+      }
+      // 굴뚝: 등 위쪽 가장자리에 솟은 뼈 통
+      const ca = -1.92, chx = Math.round(cx + Math.cos(ca) * (RB - 9)), chy = Math.round(cy + Math.sin(ca) * (RB - 9));
+      for (let y = -7; y <= 4; y++) for (let x = -5; x <= 5; x++) { const hw = 3.2 + (y + 7) * 0.16; if (Math.abs(x) > hw) continue; gset(g, chx + x, chy + y, y < -5 && Math.abs(x) < hw - 1.2 ? '#0a0606' : pick(RIG_A, 0.62 - (x + hw) / (hw * 2) * 0.5 + (y === -7 || y === 4 ? -0.12 : 0))); }
+      R.base = finish(toCanvas(g)); R.bc = { x: (R.base.width - 1) / 2 - cx - 1 + cx, y: cy + 1 }; R.cx = cx + 1; R.cy = cy + 1;
+      R.chim = { x: chx - cx, y: chy - cy - 7 }; R.head = { x: 0, y: RB + 5 }; R.RB = RB;
+      R.dark = (() => { const c = mkCanvas(R.base.width, R.base.height), o = c.getContext('2d'); o.drawImage(R.base, 0, 0); o.globalCompositeOperation = 'source-atop'; o.globalAlpha = 0.6; o.fillStyle = '#0a0606'; o.fillRect(0, 0, c.width, c.height); return c; })();
+    }
+    // 기름에 젖은 모래 (몸 둘레) · 기름 웅덩이 2장
+    { const r = Math.round(C.enemy.rig.R / ST.S) + 24, sz = r * 2 + 1, c = mkCanvas(sz, sz), o = c.getContext('2d'), img = o.createImageData(sz, sz), d32 = new Uint32Array(img.data.buffer), col = u32('#1c1210');
+      for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) { const dx = x - r, dy = y - r, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), re = r - 8 + 6 * Math.sin(a * 5 + 1) + 4 * Math.sin(a * 11 + 2.4);
+        const k = (re - d) / 26; if (k > BAYER[y & 3][x & 3] * 1.15) d32[y * sz + x] = col; }
+      o.putImageData(img, 0, 0); R.stain = c; }
+    R.pool = [0, 1].map((f) => { const w = 47, h = 31, g = grid(w, h), cx = 23, cy = 15;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (x - cx) / 22, dy = (y - cy) / 14, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy) / (0.9 + 0.08 * Math.sin(a * 5 + 1) + 0.05 * Math.sin(a * 9));
+        if (d > 1) continue; let c = d > 0.86 ? '#2a1c16' : RIG_OIL[d > 0.7 ? 1 : 0];
+        const s1 = Math.sin((x * 0.5 + y * 0.9) + f * 1.6) + Math.sin(x * 0.23 - y * 0.6 + f * 2.2); if (d < 0.8 && s1 > 1.45) c = RIG_OIL[hash2(x, y, 4700 + f) > 0.6 ? 3 : 2]; if (d < 0.6 && s1 > 1.86) c = RIG_OIL[4];
+        gset(g, x, y, c); }
+      return toCanvas(g); });
+    // 채유관 마디: 0 보통 · 1 기름 덩어리가 지나가며 불룩 · 2 끊긴 단면
+    const tube = (r, oil, cut) => { const sz = Math.ceil(r) * 2 + 3, g = grid(sz, sz), c0 = (sz - 1) / 2;
+      for (let y = 0; y < sz; y++) for (let x = 0; x < sz; x++) { const dx = x - c0, dy = y - c0, d = Math.hypot(dx, dy); if (d > r) continue; const hl = Math.hypot(dx + r * 0.4, dy + r * 0.45);
+        let c = pick(['#2a1220', '#5a2a3e', '#8c4a58', '#c07e78', '#ecc0a8'], 0.95 - hl / (r * 1.5));
+        if (oil && d < r * 0.66) c = hl < r * 0.45 ? RIG_OIL[2] : RIG_OIL[0]; if (cut && d < r * 0.6) c = d < r * 0.3 ? RIG_OIL[0] : '#7a2a48';
+        gset(g, x, y, c); }
+      return toCanvas(g); };
+    R.tube = [tube(3.4, false), tube(4.6, true), tube(3.4, false, true)];
+    // 가스 풍선 기뢰 (2장: 부푼 정도)
+    R.bag = [0, 1].map((f) => { const r = 6.5 + f, w = 19, h = 25, g = grid(w, h), cx = 9, cy = 9;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy * (dy > 0 ? 0.9 : 1));
+        if (d <= r) { const hl = Math.hypot(dx + r * 0.4, dy + r * 0.45); let c = pick(['#33280a', '#7a6414', '#c2a224', '#ecd45e', '#fff8c0'], 1 - hl / (r * 1.45) + (BAYER[y & 3][x & 3] - 0.5) * 0.1);
+          if (dy > r * 0.15 && Math.hypot(dx, dy - r * 0.45) < r * 0.5) c = RIG_OIL[Math.hypot(dx + 1, dy - r * 0.45 + 1) < 1.5 ? 2 : 0];   // 바닥에 고인 기름
+          if (Math.abs(Math.abs(dx) - r * 0.55) < 0.5 && dy < r * 0.4 && dy > -r * 0.6) c = '#9a7c18';   // 핏줄
+          gset(g, x, y, c); }
+        else if (dy > 0 && Math.abs(dx - Math.round(Math.sin(y * 0.9 + f) * 1.2)) < 0.6 && y < cy + r + 7) gset(g, x, y, y > cy + r + 5 ? RIG_OIL[0] : '#6a5412'); }   // 늘어진 꼬리 끝에 기름방울
+      return finish(toCanvas(g)); });
+    R.shell = (() => { const g = grid(9, 9); orb(g, 4, 4, 3.6, [RIG_OIL[0], RIG_OIL[1], RIG_OIL[2], RIG_OIL[3]], 0); return toCanvas(g); })();
+    R.buf = mkCanvas(64, 64);
+  }
+  // 떨어지는 기름방울 · 바닥의 기름 얼룩 · 튕겨 나간 갑옷판 (그림 전용)
+  const RIG_DROP = [], RIG_SPL = [], RIG_FLY = [];
+  let RIG_T = 0, RIG_DT = 0;
+  function rigDrops(x, y, a, n, spd, spread, h) {
+    for (let i = 0; i < n && RIG_DROP.length < 400; i++) { const aa = a + rnd(-spread, spread), v = spd * rnd(0.35, 1); RIG_DROP.push({ x, y, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v * 0.85, z: h || 4, vz: rnd(60, 190), big: Math.random() < 0.3 }); }
+  }
+  function rigDropsStep() {
+    const dt = G.state === 'playing' ? Math.min(0.05, RIG_DT) : 0;
+    for (const s of RIG_SPL) { const a = Math.max(0, 1 - (now - s.t0) / 26) * 0.75; if (a <= 0) { s.dead = true; continue; } if (!vis(s.x, s.y, 40)) continue; ctx.globalAlpha = a; discFast(X(s.x), Y(s.y), s.r, RIG_OIL[1]); }
+    ctx.globalAlpha = 1;
+    if (RIG_SPL.length && RIG_SPL[0].dead) RIG_SPL.shift();
+    for (const q of RIG_DROP) {
+      if (dt) { q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= 520 * dt; if (q.z <= 0) { q.dead = true; if (RIG_SPL.length < 260 && Math.random() < 0.6) RIG_SPL.push({ x: q.x, y: q.y, r: q.big ? 2 : 1, t0: now }); continue; } }
+      const x = X(q.x), y = Y(q.y) - Math.round(q.z / S);
+      rect(x, y, q.big ? 2 : 1, q.big ? 2 : 1, RIG_OIL[0]); if (q.big) rect(x, y, 1, 1, RIG_OIL[3]);
+    }
+    if (RIG_DROP.some((q) => q.dead)) { let j = 0; for (const q of RIG_DROP) if (!q.dead) RIG_DROP[j++] = q; RIG_DROP.length = j; }
+  }
+  // 판을 축(ax 방향)으로 돌린 모습: c = cos(각). 축에 수직으로 눌려 보임
+  function rigTilt(cv, px, py, ax, c, lift, extra) {
+    const sc = Math.max(0.1, Math.abs(c));
+    ctx.save(); ctx.translate(px + 0.5, py + 0.5 - lift); ctx.rotate(ax); ctx.scale(1 + 0.07 * (1 - sc), sc); ctx.rotate(-ax);
+    ctx.drawImage(cv, -cv.width / 2, -cv.height / 2); if (extra) extra();
+    ctx.restore();
+    if (sc < 0.3) { const L = cv.width * 0.5 - 1, ex = Math.cos(ax) * L, ey = Math.sin(ax) * L; line(Math.round(px - ex), Math.round(py - ey - lift), Math.round(px + ex), Math.round(py + ey - lift), RIG_A[4], 2); line(Math.round(px - ex), Math.round(py - ey - lift + 1), Math.round(px + ex), Math.round(py + ey - lift + 1), RIG_A[1], 1); }
+  }
+  function rigPipeDraw(R, pp, x, y, dead) {
+    const T = sp.rig.tube, D = C.enemy.rig, r0 = D.R * 0.9 / S, r1 = (D.R + pp.len) / S, ca = Math.cos(pp.a), sa = Math.sin(pp.a), bend = (pp.sd - 0.5) * pp.len * 0.36 / S;
+    const n = Math.ceil((r1 - r0) / 2.4), alive = pp.e && !pp.e.dead && !dead, fl = alive && pp.e.flash > 0, beat = R.beat / TAU;
+    const since = pp.cutT != null ? G.t - pp.cutT : 99, g0 = alive ? 1 : 0.26 + 0.74 * (pp.grow || 0);   // 몸 쪽 토막이 자라난 정도
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, body = u <= g0, far = !alive && u > 0.72 && (pp.grow || 0) < 1;
+      if (!body && !far) continue;
+      const rr = r0 + (r1 - r0) * u, off = Math.sin(u * Math.PI) * bend + (alive ? Math.sin(now * 1.4 + i * 0.45 + pp.sd * 9) * 0.5 : body ? Math.sin(now * 5 + i * 0.5) * (i / n) * 3 * Math.max(0, 1 - since / 4) : 0);
+      const px = x + ca * rr - sa * off, py = y + sa * rr + ca * off;
+      const blob = alive && (((u * 3 + beat) % 1) + 1) % 1 < 0.2;
+      const cv = !alive && ((body && i === Math.floor(g0 * n)) || (far && i === Math.ceil(0.72 * n + 0.001))) ? T[2] : blob ? T[1] : T[0];
+      if (far) ctx.globalAlpha = 0.8;
+      blit(fl ? tint(cv, '#ffffff') : cv, px, py);
+      ctx.globalAlpha = 1;
+    }
+    if (!alive && !dead) {   // 끊긴 자리: 처음 몇 초는 기름이 뿜어져 나오고, 그 뒤로는 뚝뚝 떨어짐
+      const u = g0, rr = r0 + (r1 - r0) * u, wx = R.x + ca * rr * S, wy = R.y + sa * rr * S;
+      if (G.state === 'playing' && (pp.grow || 0) < 1) { if (since < 3.2) { rigDrops(wx, wy, pp.a + Math.sin(now * 6) * 0.5, 3, 190 * (1 - since / 4.5), 0.45, 6); } else if (Math.random() < 0.08) rigDrops(wx, wy, pp.a, 1, 20, 1.5, 4); }
+    }
+  }
+  function rigLow() {
+    const L = G.rigs;
+    RIG_DT = Math.max(0, now - RIG_T); RIG_T = now;
+    rigDropsStep();
+    if (!L || !L.length || !sp.rig) return;
+    const B = sp.rig, D = C.enemy.rig, K = C.rig, RB = B.RB, hr = RIG_HR();
+    for (const R of L) {
+      if (R.gone || !vis(R.x, R.y, 560)) continue;
+      const x = X(R.x), y = Y(R.y), dead = R.dead, age = dead ? G.t - R.deadT : 0, e = R.e;
+      ctx.globalAlpha = 0.5; blit(B.stain, x, y + 2); ctx.globalAlpha = 1;
+      // 웅덩이와 채유관
+      const gulp = Math.sin(R.beat) > 0.6;
+      for (const pp of R.pipes) { const rr = (D.R + pp.len) / S, px = x + Math.cos(pp.a) * rr, py = y + Math.sin(pp.a) * rr; blit(B.pool[(Math.floor(now * 1.3 + pp.sd * 5) & 1)], px, py);
+        if (!dead && pp.e && gulp) glowRing(px + 0.5, py + 0.5, 5 + ((R.beat / TAU * 2) % 1) * 9, 0.6, '#6ad0c0', 0.25); }
+      for (const pp of R.pipes) rigPipeDraw(R, pp, x, y, dead);
+      // 몸
+      const breath = dead ? 0 : Math.sin(R.beat) > 0.75 ? 1 : 0;
+      shadow(B.base, x + (B.base.width / 2 - B.cx), y + (B.base.height / 2 - B.cy), 0.34);
+      ctx.drawImage(dead && age > 1.2 ? B.dark : B.base, Math.round(x - B.cx), Math.round(y - B.cy));
+      if (!dead) { const blink = Math.sin(now * 0.7 + R.sd * 20) > 0.985, hx = x + B.head.x, hy = y + B.head.y; if (!blink) { const col = R.st === 'gasp' ? '#7a3a2a' : '#ffb04a'; rect(hx - 6, hy + 1, 2, 2, col); rect(hx + 4, hy + 1, 2, 2, col); glow(hx - 5, hy + 2, 3, col, 0.35); glow(hx + 5, hy + 2, 3, col, 0.35); } }
+      // 갑옷판
+      const popN = dead ? Math.floor(age / 0.085) : 0;
+      for (const pl of R.plates) {
+        const px = Math.round(x + pl.ox / S), py = Math.round(y + pl.oy / S), v = (pl.i * 7 + ((R.sd * 97) | 0)) % 3, sh = (pl.ox + pl.oy) / (C.rig.plateW * 4);
+        if (dead) {   // 죽음: 판이 하나씩 튕겨 나감. 몇 장은 깨진 채 남음
+          const ord = Math.floor(hash2(pl.i, 3, 4800 + ((R.sd * 999) | 0)) * 19), keep = hash2(pl.i, 5, 4810 + ((R.sd * 999) | 0)) < 0.3;
+          if (pl.i === 0 || (!keep && ord < popN)) { blit(B.hole, px, py); if (!pl._fly && pl.i !== 0) { pl._fly = 1; const a = Math.atan2(pl.oy, pl.ox) + rnd(-0.5, 0.5), sv = rnd(90, 240); if (RIG_FLY.length < 80) RIG_FLY.push({ x: R.x + pl.ox, y: R.y + pl.oy, vx: Math.cos(a) * sv, vy: Math.sin(a) * sv, z: 6, vz: rnd(170, 330), ang: rnd(0, TAU), spin: rnd(-9, 9), ph: rnd(0, TAU), v, t: 0 }); if (G.state === 'playing' && PT.length < 1400) for (let i = 0; i < 4; i++) PT.push({ k: 'smoke', x: R.x + pl.ox, y: R.y + pl.oy, vx: rnd(-30, 30), vy: rnd(-40, 10), t: 0, T: rnd(0.8, 1.6), r: rnd(4, 8), drag: 2, dl: 0 }); }
+            continue; }
+          blit(B.burnt[v], px + (keep ? Math.round((hash2(pl.i, 7, 4820) - 0.5) * 4) : 0), py); continue;
+        }
+        if (pl.i === 0) {   // 가운데: 기름 주머니 + 창살 뚜껑
+          const open = pl.st === 'open' ? 1 : pl.st === 'flip' ? ease(pl.k) : pl.st === 'unflip' ? 1 - ease(pl.k) : 0, lv = Math.max(0, Math.min(6, Math.ceil(R.oil * 6 - 0.02))), sc0 = B.sac[lv];
+          blit(B.hole, px, py);
+          const pulse = 1 + (R.st === 'gasp' ? 0.09 * Math.sin(R.beat * 2) : breath * 0.05) + open * 0.22, w = Math.round(sc0.width * pulse), h = Math.round(sc0.height * pulse);
+          ctx.drawImage(e.flash > 0 ? tint(sc0, '#ffffff') : sc0, Math.round(px - w / 2), Math.round(py - h / 2 - open * 2), w, h);
+          glow(px + 0.5, py + 0.5, 11, RIG_AMB[3], 0.16 + 0.1 * breath);
+          if (open > 0.6 && !e.armored) { const bk = 0.5 + 0.5 * Math.sin(now * 9); glowRing(px + 0.5, py + 0.5 - 2, 17 + bk * 2, 0.8, '#fff2a8', 0.45 + 0.4 * bk); glow(px + 0.5, py - 1.5, 20, '#ffb04a', 0.3 + 0.15 * bk); }
+          const sc = 1 - 0.86 * open; if (sc > 0.99) blit(B.cage, px, py); else rigTilt(B.cage, px, py - (1 - sc) * hr * 0.95, 0, sc, open * 3);
+          continue;
+        }
+        if (pl.st === 'armor') {
+          const hot = G.t - pl.burnt;
+          blit(hot < 9 ? B.burnt[v] : B.plate[v], px, py);
+          if (hot < 9) { if (hot < 4 && ((FRAMENO + pl.i) & 3) === 0) { const a = hash2(pl.i, FRAMENO >> 2, 4830) * TAU, d = hash2(pl.i, FRAMENO >> 2, 4831) * hr * 0.7; rect(Math.round(px + Math.cos(a) * d), Math.round(py + Math.sin(a) * d), 1, 1, '#ff8a3a'); } }
+          else if (sh > 0.12) { ctx.globalAlpha = Math.min(0.3, sh * 0.42); blit(tint(B.plate[v], '#000000'), px, py); ctx.globalAlpha = 1; }
+          continue;
+        }
+        // 뒤집히는 중이거나 뒤집힌 판
+        const th = pl.st === 'flip' ? pl.k * pl.turns * TAU : pl.st === 'unflip' ? Math.PI + pl.k * Math.PI : Math.PI, c = Math.cos(th), ax = Math.atan2(pl.oy, pl.ox) + Math.PI / 2, lift = Math.abs(Math.sin(th)) * 4;
+        const baking = pl.what === 'barn' && pl.st === 'flip', lastTurn = th > TAU + Math.PI / 2;
+        blit(B.hole, px, py);
+        if (baking) glow(px + 0.5, py + 0.5, 15, '#ff8a2a', 0.55 * Math.sin(pl.k * Math.PI));
+        let face;
+        if (c > 0) face = (pl.st === 'unflip' && G.t - pl.burnt < 9) ? B.burnt[v] : B.plate[v];
+        else if (pl.what === 'barn' || !pl.what) face = pl.st === 'unflip' ? B.under.empty : baking ? (lastTurn ? B.under.seat : B.under.hot) : B.under.seat;
+        else face = B.under[pl.what] || B.under.empty;
+        const baked = baking && lastTurn && c < 0 ? (pl.kind === 'brood' ? sp.barn.shell : sp.barn.ring.shell)[((Math.round((Math.atan2(pl.oy, pl.ox) / TAU) * BARN_DIRS) % BARN_DIRS) + BARN_DIRS) % BARN_DIRS][0] : null;
+        if (pl.st === 'open') {
+          blit(face, px, py);
+          const ft = pl.fireT != null ? G.t - pl.fireT : 9;
+          if (pl.what === 'mortar' && ft < 0.25) { glow(px + 0.5, py + 0.5, 12, '#ffd08a', 0.8 * (1 - ft / 0.25)); if (!pl._mf || pl._mf !== pl.fireT) { pl._mf = pl.fireT; if (G.state === 'playing') for (let i = 0; i < 7 && PT.length < 1400; i++) { const a = rnd(0, TAU), sv = rnd(30, 90); PT.push({ k: 'smoke', x: R.x + pl.ox, y: R.y + pl.oy, vx: Math.cos(a) * sv, vy: Math.sin(a) * sv, t: 0, T: rnd(0.5, 0.9), r: rnd(3, 5), drag: 3, dl: 0 }); } rigDrops(R.x + pl.ox, R.y + pl.oy, 0, 8, 110, Math.PI, 6); } }
+          if (pl.what === 'flue') { const hotk = R.fs === 'warn' ? 1 - R.ft / K.flue.warn : R.fs === 'burn' ? 1 : 0; if (hotk > 0) glow(px + 0.5, py + 0.5, 9 + 5 * hotk, '#ff7a1a', 0.35 + 0.45 * hotk * (0.6 + 0.4 * Math.sin(now * 40 + pl.i))); }
+          if (pl.what === 'barn' && pl.born != null && pl._pf !== pl.born) { pl._pf = pl.born; if (G.state === 'playing' && G.t - pl.born < 0.3) for (let i = 0; i < 8 && PT.length < 1400; i++) { const a = rnd(0, TAU), sv = rnd(20, 70); PT.push({ k: 'smoke', x: R.x + pl.ox, y: R.y + pl.oy, vx: Math.cos(a) * sv, vy: Math.sin(a) * sv - 20, t: 0, T: rnd(0.5, 1), r: rnd(2.5, 4.5), drag: 2.5, dl: 0 }); } }
+        } else rigTilt(face, px, py, ax, c, lift, baked ? () => { ctx.drawImage(baked, -baked.width / 2, -baked.height / 2); } : null);
+        if (baking && G.state === 'playing' && Math.random() < 0.35 && PT.length < 1400) PT.push({ k: 'spark', x: R.x + pl.ox + rnd(-14, 14), y: R.y + pl.oy + rnd(-14, 14), vx: rnd(-50, 50), vy: rnd(-90, -20), t: 0, T: rnd(0.2, 0.4), drag: 3, dl: 0, col: '#ffb060' });
+      }
+      if (dead) { if (G.state === 'playing' && age < 28 && Math.random() < (age < 6 ? 0.5 : 0.15) && PT.length < 1300) { const a = rnd(0, TAU), d = rnd(0, D.R * 0.7); PT.push({ k: 'smoke', x: R.x + Math.cos(a) * d, y: R.y + Math.sin(a) * d, vx: 8 + rnd(-6, 6), vy: rnd(-22, -6), t: 0, T: rnd(1.4, 2.8), r: rnd(5, 10), drag: 1.2, dl: 0 }); if (age < 8 && Math.random() < 0.4) PT.push({ k: 'fire', rag: 1, x: R.x + Math.cos(a) * d, y: R.y + Math.sin(a) * d, vx: rnd(-10, 10), vy: rnd(-30, -10), t: 0, T: rnd(0.4, 0.8), r: rnd(5, 9), drag: 2, dl: 0 }); }
+        continue; }
+      // 채유관·본체 체력바 (본체는 드러났거나 다쳤을 때)
+      for (const pp of R.pipes) if (pp.e && !pp.e.dead) hpBar(pp.e, X(pp.e.x), Y(pp.e.y));
+      if (e.hp < e.maxHp || !e.armored) { const w = 44, bx = x - w / 2, by = y - RB - 9, f = Math.max(0, Math.round((w * e.hp) / e.maxHp)); rect(bx - 1, by - 1, w + 2, 5, st.hud.frame); rect(bx, by, w, 3, st.hud.well); rect(bx, by, f, 1, '#ffd08a'); rect(bx, by + 1, f, 2, e.armored ? '#b07a3a' : '#ff9a3a'); }
+    }
+  }
+  // 거북 위층: 박격포탄·불기둥·화염 굴뚝·굴뚝 연기·튕겨 나간 판 (기체 위에 겹쳐 그림)
+  function rigHigh() {
+    if (!sp.rig) return;
+    const B = sp.rig, K = C.rig, playing = G.state === 'playing', dt = playing ? Math.min(0.05, RIG_DT) : 0;
+    for (const q of RIG_FLY) {   // 튕겨 나간 갑옷판: 빙글 돌며 떨어져 땅에 눕고, 한참 뒤 사라짐
+      q.t += dt; if (q.z > 0 || q.vz > 0) { q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vz -= 620 * dt; q.ang += q.spin * dt; q.ph += dt * 11; if (q.z <= 0) { q.z = 0; q.vz = 0; q.land = q.t; if (playing && PT.length < 1400) for (let i = 0; i < 3; i++) PT.push({ k: 'dust', x: q.x, y: q.y, vx: rnd(-40, 40), vy: rnd(-30, 30), t: 0, T: rnd(0.6, 1.1), r: rnd(4, 7), drag: 3, dl: 0 }); } }
+      if (q.land != null && q.t - q.land > 14) { q.dead = true; continue; }
+      if (!vis(q.x, q.y, 60)) continue;
+      const x = X(q.x), y = Y(q.y), hz = q.z / S, air = q.z > 0;
+      if (q.land != null) ctx.globalAlpha = Math.min(1, (14 - (q.t - q.land)) / 3);
+      if (air) { ctx.globalAlpha = 0.25; discFast(x + 2, y + 3, 7, '#000000'); ctx.globalAlpha = 1; }
+      rigTilt(B.burnt[q.v], x, y - hz * 0.5, q.ang, air ? Math.cos(q.ph) : 1, 0);
+      ctx.globalAlpha = 1;
+    }
+    if (RIG_FLY.some((q) => q.dead)) { let j = 0; for (const q of RIG_FLY) if (!q.dead) RIG_FLY[j++] = q; RIG_FLY.length = j; }
+    // 박격포탄: 착탄 지점 예고 원 + 높이 솟았다 떨어지는 기름 덩이
+    for (const s of G.rigShells || []) {
+      const u = s.t / s.T, tx = fX(s.tx), ty = fY(s.ty), r = s.r / S, bl = 0.55 + 0.45 * Math.sin(now * (10 + 22 * u));
+      glowRing(tx, ty, r, 1, '#ff7a2a', 0.45 + 0.45 * bl); glowRing(tx, ty, r * (1 - u) + 1, 0.8, '#ffd08a', 0.6); glow(tx, ty, r * 0.7, '#ff5a1a', 0.14 + 0.24 * u);
+      { const cx0 = X(s.tx), cy0 = Y(s.ty), nd = 28; ctx.globalAlpha = 0.1 + 0.14 * u; discFast(cx0, cy0, r, '#ff5a1a'); ctx.globalAlpha = 1;
+        for (let i = 0; i < nd; i++) { const a = (i / nd) * TAU + now * 1.2; if (i & 1) continue; rect(Math.round(cx0 + Math.cos(a) * r) - 1, Math.round(cy0 + Math.sin(a) * r) - 1, 2, 2, bl > 0.6 ? '#fff2a8' : '#ff7a2a'); } }
+      const wx = s.x + (s.tx - s.x) * u, wy = s.y + (s.ty - s.y) * u, hz = Math.sin(Math.PI * u) * 74, x = X(wx), y = Y(wy), big = Math.sin(Math.PI * u) > 0.6;
+      ctx.globalAlpha = 0.3; discFast(x + 1, y + 2, 3 + (1 - Math.sin(Math.PI * u)) * 2, '#000000'); ctx.globalAlpha = 1;
+      const cv = B.shell, sz = Math.round(9 + 9 * Math.sin(Math.PI * u)); ctx.drawImage(cv, Math.round(x - sz / 2), Math.round(y - hz - sz / 2), sz, sz);
+      if (playing && Math.random() < 0.5) RIG_DROP.length < 400 && RIG_DROP.push({ x: wx, y: wy, vx: rnd(-12, 12), vy: rnd(-12, 12), z: hz * S * 0.9, vz: 0, big: false });
+    }
+    // 불기둥: 불붙은 기름 웅덩이에서 기체 높이까지 솟는 불길
+    for (const f of G.rigFires || []) {
+      if (!vis(f.x, f.y, 140)) continue;
+      const x = X(f.x), y = Y(f.y), k = f.t / f.T, fin = Math.min(1, f.t / 0.25) * Math.min(1, (f.T - f.t) / 0.6), rd = f.r / S, sd = (f.sd * 9999) | 0;
+      ctx.globalAlpha = 0.8 * Math.min(1, (f.T - f.t) / 0.4); ctx.drawImage(B.pool[(Math.floor(now * 4) & 1)], Math.round(x - rd), Math.round(y - rd * 0.6), Math.round(rd * 2), Math.round(rd * 1.2)); ctx.globalAlpha = 1;
+      glow(x + 0.5, y - 6, rd * 1.5, '#ff7a1a', 0.5 * fin); glow(x + 0.5, y - 3, rd * 0.8, '#ffe08a', 0.4 * fin);
+      rigFlames(x, y, rd, sd, fin, 22, 20);
+      ctx.globalAlpha = 1;
+      if (playing && PT.length < 1300 && Math.random() < 0.5 * fin) PT.push({ k: 'smoke', x: f.x + rnd(-f.r, f.r) * 0.6, y: f.y - 30 + rnd(-10, 10), vx: 10 + rnd(-8, 8), vy: rnd(-45, -20), t: 0, T: rnd(1, 1.8), r: rnd(4, 8), drag: 1.2, dl: 0 });
+      if (f.hitT != null && G.t - f.hitT < 0.15) glow(fX(G.player.x), fY(G.player.y), 14, '#ffb04a', 0.6);
+    }
+    for (const R of G.rigs || []) {
+      if (R.dead || R.gone || !vis(R.x, R.y, 420)) continue;
+      const x = X(R.x), y = Y(R.y), FLU = K.flue;
+      // 굴뚝: 기름이 넉넉하면 남는 가스를 태움 (불꽃 + 검은 연기). 굶으면 꺼짐
+      const cwx = R.x + B.chim.x * S, cwy = R.y + B.chim.y * S, cx = x + B.chim.x, cy = y + B.chim.y, rich = R.st === 'run' ? R.oil : 0;
+      if (rich > 0.55) { const fk = (rich - 0.55) / 0.45, hh = Math.round((4 + 7 * fk) * (0.75 + 0.25 * Math.sin(now * 23))); for (let j = 0; j < hh; j++) { const u = j / hh, w = u < 0.5 ? 3 : u < 0.8 ? 2 : 1; rect(cx - (w >> 1) + Math.round(Math.sin(now * 17 + j * 0.6) * u * 1.5), cy - j - 1, w, 1, u < 0.3 ? '#fff3b0' : u < 0.6 ? '#ffc23a' : '#ff7a1a'); } glow(cx + 0.5, cy - 3, 7 + 4 * fk, '#ff9a3a', 0.4 + 0.2 * fk); }
+      if (playing && PT.length < 1300 && Math.random() < (R.st === 'gasp' ? 0.04 : 0.16 + 0.3 * rich)) PT.push({ k: 'smoke', x: cwx + rnd(-3, 3), y: cwy - 10, vx: 12 + rnd(-5, 5), vy: rnd(-46, -26), t: 0, T: rnd(1.8, 3.2), r: rnd(3, 6) * (0.7 + 0.6 * rich), drag: 0.7, dl: 0 });
+      // 화염 굴뚝: 예고(등 둘레가 붉게 깜빡이고 구멍에서 불씨가 튐) → 등 위를 뒤덮는 불길
+      if (R.fs === 'warn') { const u = 1 - R.ft / FLU.warn, bl = Math.sin(now * (14 + 26 * u)) > 0 ? 1 : 0.35; glowRing(fX(R.x), fY(R.y), FLU.r / S, 1, '#ff5a1a', (0.25 + 0.5 * u) * bl); glow(fX(R.x), fY(R.y), FLU.r / S * 0.8, '#ff5a1a', 0.1 + 0.16 * u);
+        if (playing && PT.length < 1400) for (const pl of R.plates) if (pl.what === 'flue' && pl.st === 'open' && Math.random() < 0.6) { const a = rnd(0, TAU), sv = rnd(60, 180); PT.push({ k: 'spark', x: R.x + pl.ox, y: R.y + pl.oy, vx: Math.cos(a) * sv, vy: Math.sin(a) * sv - 40, t: 0, T: rnd(0.15, 0.35), drag: 3, dl: 0, col: '#ffb060' }); } }
+      else if (R.fs === 'burn') {
+        const fin = Math.min(1, (FLU.burn - R.ft) / 0.15) * Math.min(1, R.ft / 0.25);
+        glow(fX(R.x), fY(R.y) - 6, FLU.r / S * 1.15, '#ff7a1a', 0.5 * fin); glow(fX(R.x), fY(R.y) - 4, FLU.r / S * 0.6, '#ffe08a', 0.35 * fin); glowRing(fX(R.x), fY(R.y), FLU.r / S, 1.2, '#ff9a3a', 0.6 * fin);
+        if (playing && PT.length < 1350) for (const pl of R.plates) if (pl.what === 'flue') for (let i = 0; i < 5; i++) { const a = rnd(0, TAU), d = rnd(0, FLU.r * 0.92), tx = R.x + Math.cos(a) * d, ty = R.y + Math.sin(a) * d - 14, T = rnd(0.3, 0.55); PT.push({ k: 'fire', rag: 1, x: R.x + pl.ox, y: R.y + pl.oy - 6, vx: (tx - R.x - pl.ox) / T, vy: (ty - R.y - pl.oy) / T, t: 0, T, r: rnd(5, 10), drag: 0.6, dl: 0 }); }
+        ctx.save(); ctx.scale(1, 1); rigFlames(x, y + 4, FLU.r / S * 1.08, ((R.sd * 9999) | 0) + (Math.floor(now * 6) % 3) * 31, fin, 70, 26); ctx.restore();
+        if (R.fhit != null && G.t - R.fhit < 0.15) glow(fX(G.player.x), fY(G.player.y), 14, '#ffb04a', 0.6);
+      }
+    }
+  }
+  // 불길 다발: 타원 바닥(반지름 rd)에 n 가닥이 흔들리며 솟음. hmax: 가장 긴 가닥 높이
+  function rigFlames(x, y, rd, sd, fin, n, hmax) {
+    for (let i = 0; i < n; i++) {
+      const a = hash2(i, 1, sd) * TAU, d = Math.sqrt(hash2(i, 2, sd)) * rd * 0.85, bx = Math.round(x + Math.cos(a) * d), by = Math.round(y + Math.sin(a) * d * 0.6);
+      const ph = now * (7 + hash2(i, 3, sd) * 6) + i * 1.7, hh = Math.max(0, Math.round((9 + hmax * hash2(i, 4, sd) * (1 - d / rd * 0.5)) * (0.65 + 0.35 * Math.sin(ph)) * fin));
+      for (let j = 0; j < hh; j += 2) { const u = j / Math.max(1, hh), w = u < 0.3 ? 4 : u < 0.65 ? 3 : u < 0.85 ? 2 : 1, sway = Math.round(Math.sin(ph * 0.7 + j * 0.35) * (1 + u * 2));
+        ctx.globalAlpha = (u < 0.7 ? 0.95 : 0.7) * Math.min(1, fin * 1.4); rect(bx - (w >> 1) + sway, by - j - 2, w, 2, u < 0.22 ? '#fff3b0' : u < 0.5 ? '#ffc23a' : u < 0.78 ? '#ff7a1a' : '#b8300a'); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function gasbagDraw(e, cv, x, y) {
+    const d = C.enemy.gasbag, up = e.up == null ? 1 : e.up, fz = e.fuse != null ? 1 - Math.max(0, e.fuse) / d.fuse : 0, bob = Math.round(Math.sin(now * 2.2 + (e.sd || 0) * 30) * 1.5);
+    const sc = (0.4 + 0.6 * (1 - Math.pow(1 - up, 2))) * (1 + 0.35 * fz), fr = sp.rig.bag[fz > 0 || Math.sin(now * 3 + (e.sd || 0) * 9) > 0.5 ? 1 : 0], w = Math.max(2, Math.round(fr.width * sc)), h = Math.max(2, Math.round(fr.height * sc));
+    const blink = fz > 0 && Math.sin(now * (30 + 50 * fz)) > 0, im = blink || e.flash > 0 ? tint(fr, blink ? '#ffe9a8' : '#ffffff') : fr;
+    if (st.rim.a > 0 && up >= 1) { ctx.globalAlpha = st.rim.a; const t = tint(fr, st.rim.foe); for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(t, Math.round(x - w / 2) + ox, Math.round(y - h * 0.36) + bob + oy, w, h); ctx.globalAlpha = 1; }
+    ctx.drawImage(im, Math.round(x - w / 2), Math.round(y - h * 0.36) + bob, w, h);
+    glow(x + 0.5, y + 0.5 + bob, 6 * sc + 4 * fz, fz > 0 ? '#ff7a2a' : '#ecd45e', 0.25 + 0.5 * fz);
+    if (fz > 0) glowRing(x + 0.5, y + 0.5, d.blast / S * (0.3 + 0.7 * fz), 0.7, '#ff7a2a', 0.3 + 0.4 * fz);
+    if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
+  }
+  // 거북 전용 효과. 처리했으면 true
+  function rigFx(f, x, y, xf, yf, k) {
+    if (f.k === 'rigSpurt') { if (!f._sp) { f._sp = 1; rigDrops(f.x, f.y, f.a, 30, 240, Math.PI, 6); if (PT.length < 1400) for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), v = rnd(20, 70); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.5, 0.9), r: rnd(3, 6), drag: 2.5, dl: 0 }); } }
+      glow(xf, yf, 12 * (1 - k), '#4a3a66', 0.5 * (1 - k)); return true; }
+    if (f.k === 'rigSplash') { if (!f._sp) { f._sp = 1; rigDrops(f.x, f.y, 0, 22, 200, Math.PI, 3); if (PT.length < 1350) { for (let i = 0; i < 14; i++) { const a = rnd(0, TAU), v = rnd(30, 150); PT.push({ k: 'fire', rag: 1, x: f.x + Math.cos(a) * 8, y: f.y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 30, t: 0, T: rnd(0.3, 0.7), r: rnd(5, 10), drag: 3, dl: 0 }); } for (let i = 0; i < 8; i++) { const a = rnd(0, TAU), v = rnd(20, 80); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, t: 0, T: rnd(0.8, 1.5), r: rnd(5, 9), drag: 2, dl: 0 }); } } }
+      glow(xf, yf, (f.r / S) * (0.6 + 0.8 * k), '#ffd08a', 0.9 * (1 - k)); glowRing(xf, yf, (f.r / S) * (0.3 + 0.8 * ease(k)), 1.4 * (1 - k), '#ff9a3a', 0.8 * (1 - k)); return true; }
+    if (f.k === 'gasFizz') { if (!f._sp) { f._sp = 1; if (PT.length < 1400) for (let i = 0; i < 6; i++) { const a = rnd(0, TAU), v = rnd(20, 60); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.5, 0.9), r: rnd(2.5, 4.5), drag: 2.5, dl: 0 }); } rigDrops(f.x, f.y + AIR_H, 0, 3, 30, Math.PI, AIR_H); }
+      glow(xf, yf, 8 * (1 - k), '#ecd45e', 0.5 * (1 - k)); return true; }
+    if (f.k === 'rigDie') { if (!f._sp) { f._sp = 1; rigDrops(f.x, f.y, 0, 60, 330, Math.PI, 8); }
+      const R0 = C.enemy.rig.R / S; glow(xf, yf, R0 * (0.8 + 0.6 * k), '#ff7a1a', 0.55 * (1 - k)); if (k < 0.25) glow(xf, yf, R0 * 1.4, '#ffffff', 0.5 * (1 - k / 0.25)); if (G.state === 'playing' && Math.random() < 0.6 * (1 - k)) rigDrops(f.x + rnd(-60, 60), f.y + rnd(-60, 60), 0, 2, 200, Math.PI, 6); return true; }
+    return false;
+  }
   function ground() {
     scorch(); wormRest(); barnRest();   // 시체 조각은 피 얼룩 위에
     for (const e of G.enemies) {
-      if (!e.ground || e.dead || !vis(e.x, e.y, 120)) continue;
+      if (!e.ground || e.dead || e.type === 'rig' || e.type === 'rigpipe' || !vis(e.x, e.y, 120)) continue;   // 유정 거북은 rigLow 가 따로 그림
       const x = X(e.x), y = Y(e.y);
       if (e.type !== 'hive') dmgFx(e);
       if (e.type === 'hive') {
@@ -10624,6 +11267,7 @@ window.PXSTYLE = {
     if (e.type === 'boss') return (e.hp < e.maxHp * 0.5 ? sp.bossRage : sp.boss)[0];   // 그림자·턱용 쉬는 모습 (실제 몸은 bossDraw 가 파츠로 그림)
     if (e.type === 'jelly') return rot(sp.jellyD[dmgStage(e)], e.spin || 0, ROT);
     if (e.type === 'carrier') return voxView(sp.carrier[dmgStage(e)][Math.round((e.gate || 0) * 3)], 0, 0.13 * Math.round(Math.sin(now * 0.9 + e.ph)));
+    if (e.type === 'gasbag') return sp.rig.bag[0];
     if (e.type === 'gnat') return rot(sp.gnat, e.a + Math.PI / 2, 16);
     if (e.type === 'larva') return rot(sp.larva[0], e.a + Math.PI / 2, 16);
     if (e.type === 'worm') return wormCv(1);   // 자리만 채움 (몸과 그림자는 wormDraw·wormShadow 가 마디별로)
@@ -10842,6 +11486,7 @@ window.PXSTYLE = {
       if (e.type === 'carrier') { carrierDraw(e, cv, x, y); continue; }
       if (e.type === 'gnat') { gnatDraw(e, cv, x, y); continue; }
       if (e.type === 'larva') { larvaDraw(e, x, y); continue; }
+      if (e.type === 'gasbag') { gasbagDraw(e, cv, x, y); continue; }
       if (e.type === 'kraken') { krakenDraw(e, x, y); krakenFx(e); hpBar(e, x, y); continue; }
       if (e.type === 'kraken2') { kraken2Draw(e, x, y); krakenFx(e); continue; }
       if (e.type === 'worm') { wormDraw(e); hpBar(e, x, y); continue; }
@@ -11493,6 +12138,7 @@ window.PXSTYLE = {
     turret: { c: ['#26262c', '#7c7884'], n: 12 }, sam: { c: ['#203018', '#6a8a3a'], n: 10 },
     hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, hivebit: { c: ['#2a0e3a', '#8a46c8'], n: 7 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, bosspod: { c: ['#2a0e3a', '#9a56d8'], n: 14 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
     wasp: { c: ['#2a1636', '#7e4e8e'], n: 10 }, manta: { c: ['#2a1636', '#7e4e8e'], n: 6 }, larva: { c: ['#8c2a64', '#ff9ac4'], n: 3 }, barnacle: { c: ['#54434c', '#dcc9a0'], n: 8 },
+    rig: { c: ['#2a2029', '#857062'], n: 30 }, rigpipe: { c: ['#2a1220', '#8c4a58'], n: 6 }, gasbag: { c: ['#33280a', '#ecd45e'], n: 5 },
     def: { c: ['#2a2830', '#8a8490'], n: 0 }
   };
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -11520,7 +12166,7 @@ window.PXSTYLE = {
     }
   }
   function splat(x, y, r) { if (!W.isLand(x, y)) return; if (SPLAT.length > 420) SPLAT.splice(0, 40); SPLAT.push({ x, y, r, t0: now, h: Math.random() }); }
-  const GROUND_DEB = { turret: 1, sam: 1, hive: 1, hivebit: 1, leech: 1 };
+  const GROUND_DEB = { turret: 1, sam: 1, hive: 1, hivebit: 1, leech: 1, rig: 1, rigpipe: 1 };
   const SCORCH = [];   // 지상 폭발이 남긴 그을음 자국 (잠시 불씨가 타다 서서히 사라짐)
   function groundParts(f) {   // 지상 폭발: 섬광 원 대신 잘게 부서진 불길, 흙먼지, 흙덩이, 그을음 자국
     const R = f.r, D = DEB[f.deb] || DEB.def;
@@ -11865,6 +12511,7 @@ window.PXSTYLE = {
       const m = f.k === 'emp' ? f.r : f.k === 'chargebeam' || f.k === 'beam' ? 1200 : (f.r || 10) * 3;
       if (!vis(f.x, f.y, m)) continue;
       const x = X(f.x), y = Y(f.y), xf = fX(f.x), yf = fY(f.y);
+      if (f.k[0] === 'r' || f.k[0] === 'g') if (rigFx(f, x, y, xf, yf, k)) continue;
       if (f.k === 'boom') {
         // 사실적인 폭발: 터지는 순간 짧은 섬광만 여기서, 불·연기·불똥·파편은 입자로 (boomParts)
         if (!f._sp) { f._sp = 1; if (f.deb !== 'jellyPop' && f.deb !== 'gnat' && f.deb !== 'larva' && f.deb !== 'kraken' && f.deb !== 'kraken2' && f.deb !== 'worm' && f.deb !== 'wormSeg') boomParts(f); if (f.deb === 'wormSeg') wormShatter(f); if (f.deb === 'worm') { airBlood(f.x, f.y, rnd(0, TAU), 14, 150, Math.PI); for (let i = 0; i < 5 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 170); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: i < 2 ? 3 : 2, air: true, c: i & 1 ? ['#5e1f22', '#cf6a3c'] : ['#8a7a5a', '#fff6dc'] }); } } if (f.deb === 'kraken') krakenBurst(f); if (f.deb === 'kraken2') { krakenBurst(f); krakenBurst({ x: f.x + 30, y: f.y - 20 }); krakenBurst({ x: f.x - 30, y: f.y + 24 }); k2Shatter(f); } if (f.deb === 'gnat') { airBlood(f.x, f.y, rnd(0, TAU), 5, 70, Math.PI); } if (f.deb === 'larva') { airBlood(f.x, f.y, rnd(0, TAU), 4, 60, Math.PI); for (let i = 0; i < 3 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(50, 130); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.3, 0.55), drag: 2.6, dl: 0, ang: rnd(0, TAU), spin: rnd(-18, 18), sz: 1, air: true, c: [LARVA_C[1], LARVA_C[3]] }); } } if (f.deb === 'wasp') beetleBurst(f); if (f.deb === 'manta') mantaBurst(f); if (f.deb === 'barnacle') barnBurst(f); if (f.deb === 'jelly') jellyBurst(f); if (f.deb === 'carrier') carrierShatter(f); if (f.deb === 'jellyPop') { airBlood(f.x, f.y, rnd(0, TAU), 22, 170, Math.PI); for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 2, air: true, c: ['#2a1636', '#7e4e8e'] }); } } }
@@ -12248,6 +12895,7 @@ window.PXSTYLE = {
       if (e.dead) continue;
       const ex = mx + Math.round(wm(e.x) * kk), ey = mmy + Math.round(wm(e.y) * kk);
       if (e.type === 'hive') { const pu = Math.floor(now * 3 + e.x) % 3; rect(ex - 1, ey - 1, 3, 3, '#000000'); rect(ex - 1, ey - 1, 2, 2, '#c6ff6a'); if (pu === 0) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#c6ff6a'; ctx.strokeRect(ex - 2.5, ey - 2.5, 5, 5); ctx.globalAlpha = 1; } }
+      else if (e.type === 'rig') { rect(ex - 2, ey - 1, 5, 3, '#000000'); rect(ex - 1, ey - 2, 3, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, e.armored ? '#c2701a' : (Math.floor(now * 6) & 1 ? '#fff2a8' : '#ff9a3a')); }
       else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) { rect(ex - 2, ey - 2, 5, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, st.pal.X); }
     }
     { const a = p.a, c = Math.cos(a), s2 = Math.sin(a), qx = Math.round(ppx) + 0.5, qy = Math.round(ppy) + 0.5;   // 내 기체: 진행 방향 화살촉
@@ -12299,8 +12947,9 @@ window.PXSTYLE = {
     shx = Math.round((Math.random() - 0.5) * sh); shy = Math.round((Math.random() - 0.5) * sh);
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
-    terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); ground(); fog(); sinkTop(); gustLow(); wakeDraw(0); sandWind(); leechTop(); gems(); sights(); barnResonance(); barnRingsDraw(); air(); wormTop(); markers();   // 안개는 땅 위, 기체·탄 아래
+    terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); rigLow(); ground(); fog(); sinkTop(); gustLow(); wakeDraw(0); sandWind(); leechTop(); gems(); sights(); barnResonance(); barnRingsDraw(); air(); wormTop(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
+    rigHigh();
     shots(); gustTop(); wakeDraw(1); fx();
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더
     RISEQ.length = 0;
@@ -12712,7 +13361,7 @@ window.PXSTYLE = {
   ];
   const SPAWNS = [
     ['swarm', 1, '돌진형'], ['swarm', 5, '돌진형 ×5'],
-    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 갑충'], ['wasp', 3, '광선 갑충 ×3'], ['worm', 1, '모래 잠행충'], ['manta', 1, '모래바람 가오리'], ['manta', 3, '모래바람 가오리 ×3'], ['barnacle', 1, '공명 따개비 무리'], ['barnacle', 2, '유생 따개비 무리'], ['carrier', 1, '군체 모함'], ['kraken', 1, '광선 문어'],
+    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 갑충'], ['wasp', 3, '광선 갑충 ×3'], ['worm', 1, '모래 잠행충'], ['manta', 1, '모래바람 가오리'], ['manta', 3, '모래바람 가오리 ×3'], ['barnacle', 1, '공명 따개비 무리'], ['barnacle', 2, '유생 따개비 무리'], ['rig', 1, '유정 거북'], ['gasbag', 3, '가스 풍선 기뢰 ×3'], ['carrier', 1, '군체 모함'], ['kraken', 1, '광선 문어'],
     ['turret', 1, '포대'], ['turret', 3, '포대 ×3'], ['leech', 1, '거머리 촉수'], ['leech', 3, '거머리 ×3'],
     ['sam', 1, '지대공'], ['hive', 1, '둥지'],
     ['boss', 1, '보스 (모체)'], ['kraken2', 1, '보스 (대왕 광선 문어)']
