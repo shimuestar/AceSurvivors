@@ -2285,13 +2285,13 @@ window.CFG = {
   }
 
   // ---------------------------------------------------------------- 경험치와 레벨업
-  // 숨쉬는 싱크홀. reach: 끌림이 미치는 거리(반지름 배수) · core: 피해를 입는 중심부(반지름 배수)
+  // 숨쉬는 싱크홀. reach: 끌림이 미치는 거리(반지름 배수). 빨려 들어가도 피해는 없음 — 못 빠져나오는 것 자체가 위험
   // pull: 가장자리(구멍 테두리)에서 끌리는 속도 · corePull: 한가운데에서 끌리는 속도 (기체 최고 속도 250, 부스터 400)
-  C.sink = { reach: 1.9, core: 0.3, pull: 115, corePull: 340, dmg: 3, tick: 0.4, blast: 560, small: { swarm: 1, shooter: 1, gnat: 1 } };
+  C.sink = { reach: 1.9, pull: 115, corePull: 340, blast: 560, small: { swarm: 1, shooter: 1, gnat: 1 } };
   let sinkKey = null;
   function sinkList() {
     const key = W.seed + ':' + W.theme;
-    if (sinkKey !== key) { sinkKey = key; G.sinks = W.theme === 'desert' && W.sinkholes ? W.sinkholes().map((k) => ({ x: k.x, y: k.y, R: k.R, ph: k.ph, mode: -1, tick: 0 })) : []; }
+    if (sinkKey !== key) { sinkKey = key; G.sinks = W.theme === 'desert' && W.sinkholes ? W.sinkholes().map((k) => ({ x: k.x, y: k.y, R: k.R, ph: k.ph, mode: -1 })) : []; }
     return G.sinks;
   }
   function updateSinks(dt) {
@@ -2313,10 +2313,6 @@ window.CFG = {
           if (pd > 2) { const mv = Math.min(pd - 1, v * dt); p.x += (pdx / pd) * mv; p.y += (pdy / pd) * mv; }
           p.sinkPull = Math.max(p.sinkPull, v / K.corePull);
           if (pd < k.R && !G.sinkHint) { G.sinkHint = true; G.say('싱크홀이 숨을 들이쉰다 — 부스터로 벗어나라', 2.6); }
-          if (pd < k.R * K.core) {
-            k.tick -= dt;
-            if (k.tick <= 0) { k.tick = K.tick; if (hurt(K.dmg, 'sink', k.x, k.y)) { G.sfx('sinkGrind', p.x, p.y); for (let i = 0; i < 3; i++) spark(p.x + U.rand(-12, 12), p.y + U.rand(-12, 12), '#f6d7a4'); } }
-          }
         }
         // 적 탄: 구멍 쪽으로 휘다가 빨려 들어가 사라짐
         for (const b of G.ebullets) {
@@ -3266,10 +3262,6 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 3200, f1: 900, dur: 1.3, vol: 0.4, att: 0.02, q: 0.8, delay: 0.05, rv: 0.4 });
       os({ type: 'sine', f0: 120, f1: 34, dur: 0.6, vol: 0.85, att: 0.003 });
       os({ type: 'triangle', f0: 70, f1: 40, dur: 0.9, vol: 0.4, att: 0.01, delay: 0.05 });
-    } },
-    sinkGrind: { gap: 0.2, play() {
-      nz({ type: 'bandpass', f0: 1400, f1: 500, dur: 0.22, vol: 0.5, att: 0.004, q: 1.6, dist: 3 });
-      os({ type: 'sawtooth', f0: 90, f1: 60, dur: 0.18, vol: 0.25, att: 0.004 });
     } },
     sinkGulp: { gap: 0.08, play() {
       nz({ type: 'lowpass', f0: 900, f1: 180, dur: 0.2, vol: 0.4, att: 0.005, q: 1.2, buf: 'brown' });
@@ -6352,22 +6344,30 @@ window.PXSTYLE = {
         for (let j = 0; j < 3; j++) { const u = frac1(S0.flow * 0.085 + j / 3); ctx.globalAlpha = pull * 0.65 * Math.sin(u * Math.PI); sandRing(cx0, cy0, R * (SINK_REACH - u * (SINK_REACH - 0.9)), Math.round(R * 0.8), u * 2.2 + j, j === 1 ? '#fffbe8' : '#f6d7a4', 3); }
       }
       if (m === 2) {
-        // 멈춤: 구멍 속 먼지가 뭉게뭉게 부풀어 오르고 가장자리 모래가 떪 (곧 뿜는다는 신호)
+        // 멈춤: 구멍 속에서 먼지가 배어 올라오고 가장자리 모래가 떪 (곧 뿜는다는 신호)
         const g = S0.k;
-        for (let i = 0; i < 7; i++) { const a = i * 0.9 + k.ph * 6, d = R * 0.3 * g * (0.4 + hash2(i, 13, 463) * 0.6); sandPuff(cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d * 0.8 - 1, R * (0.1 + 0.2 * g) * (0.7 + hash2(i, 14, 462) * 0.5), 0.3 + 0.5 * g); }
+        for (let i = 0; i < 6; i++) { const a = i * 1.1 + k.ph * 6, d = R * 0.22 * g * (0.3 + hash2(i, 13, 463) * 0.7), w = R * (0.3 + 0.5 * g) * (0.7 + hash2(i, 14, 462) * 0.5); dustBlit(i % 4, cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d * 0.8 - 1, w, w * 0.85, (0.18 + 0.4 * g) * (0.6 + hash2(i, 12, 459) * 0.4)); }
         const nq = Math.round(R * 1.2);
         for (let i = 0; i < nq; i++) { if (hash2(i, FRAMENO >> 1, 461) < 0.5) continue; const a = hash2(i, 15, hs) * Math.PI * 2, rr = R * (0.55 + hash2(i, 16, 460) * 0.6); ctx.globalAlpha = 0.5 + 0.4 * g; rect(Math.round(cx0 + Math.cos(a) * rr), Math.round(cy0 + Math.sin(a) * rr) - (FRAMENO & 1), 1, 1, '#fffbe8'); }
       } else if (m === 3) {
-        // 날숨: 모래 충격파가 띠를 이뤄 퍼지고, 알갱이가 사방으로 뿌려짐
-        const e = 1 - Math.pow(1 - S0.k, 3), fade = 1 - S0.k, rf = R * (0.35 + (SINK_REACH - 0.25) * e);
-        ctx.globalAlpha = 0.2 * fade; disc(cx0, cy0, rf * 0.96, '#f1d3a0');
-        const nb = Math.round(R * 3.2);
-        for (let i = 0; i < nb; i++) {
-          const a = hash2(i, 9, hs + S0.n % 7) * Math.PI * 2, back = hash2(i, 10, 479), rr = rf * (1 - back * back * 0.3);   // 앞머리에 몰리고 뒤로 꼬리를 끎
-          ctx.globalAlpha = fade * (1 - back * 0.7);
-          rect(Math.round(cx0 + Math.cos(a) * rr), Math.round(cy0 + Math.sin(a) * rr), back < 0.3 ? 2 : 1, back < 0.12 ? 2 : 1, back < 0.25 ? '#fffbe8' : back < 0.6 ? '#f6d7a4' : '#b97a4a');
+        // 날숨: 땅을 따라 번지는 먼지 물결(울퉁불퉁한 띠) + 포물선으로 튀는 모래 줄기 + 흩어지는 알갱이
+        const e = 1 - Math.pow(1 - S0.k, 3), fade = Math.pow(1 - S0.k, 1.2), rf = R * (0.35 + (SINK_REACH - 0.25) * e), sd = hs + S0.n % 7;
+        for (let i = 0; i < 9; i++) { const a = hash2(i, 21, sd) * Math.PI * 2, w = R * (0.5 + 0.6 * e) * (0.7 + hash2(i, 22, 458) * 0.6); dustBlit(i % 4, cx0 + Math.cos(a) * rf * 0.5, cy0 + Math.sin(a) * rf * 0.5, w, w * 0.8, fade * 0.22); }   // 고리 안쪽에 남는 옅은 먼지
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2 + hash2(i, 11, sd) * 0.35, rr = rf * (0.86 + hash2(i, 12, 469) * 0.2), w = R * (0.28 + 0.5 * e) * (0.65 + hash2(i, 23, 457) * 0.7);
+          dustBlit((i + S0.n) % 4, cx0 + Math.cos(a) * rr, cy0 + Math.sin(a) * rr, w, w * 0.78, fade * (0.4 + hash2(i, 24, 456) * 0.3));
         }
-        for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2 + k.ph * 6 + hash2(i, 11, 480) * 0.3; sandPuff(cx0 + Math.cos(a) * rf * 0.97, cy0 + Math.sin(a) * rf * 0.97, R * (0.07 + 0.09 * hash2(i, 12, 469)) * (0.5 + fade), fade * 0.75); }
+        const e2 = 1 - Math.pow(1 - S0.k, 2);
+        for (let i = 0; i < 26; i++) {   // 모래 줄기: 안쪽은 굵고 끝으로 갈수록 성기게
+          const a = hash2(i, 25, sd) * Math.PI * 2, L = R * (0.6 + hash2(i, 26, 455) * 1.5) * e2, ca = Math.cos(a), sa = Math.sin(a), ng = 7 + Math.floor(hash2(i, 27, 454) * 7);
+          for (let j = 0; j < ng; j++) { const q = j / ng, rr = L * (0.45 + 0.55 * q) + hash2(i, j, 453) * 2.5; ctx.globalAlpha = Math.min(1, fade * 1.5) * (1 - q * 0.45); rect(Math.round(cx0 + ca * rr + (hash2(j, i, 452) - 0.5) * 2.4), Math.round(cy0 + sa * rr + (hash2(j, i, 451) - 0.5) * 2.4), q < 0.5 ? 2 : 1, q < 0.2 ? 2 : 1, q > 0.7 ? '#fff6dd' : q > 0.3 ? '#e9c48e' : '#a8653e'); }
+        }
+        const nb = Math.round(R * 2.6);
+        for (let i = 0; i < nb; i++) {
+          const a = hash2(i, 9, sd) * Math.PI * 2, back = hash2(i, 10, 479), rr = rf * (1.04 - back * back * 0.4);
+          ctx.globalAlpha = fade * (1 - back * 0.7);
+          rect(Math.round(cx0 + Math.cos(a) * rr), Math.round(cy0 + Math.sin(a) * rr), 1, 1, back < 0.25 ? '#fffbe8' : back < 0.6 ? '#f6d7a4' : '#b97a4a');
+        }
       } else {
         const pf = (G.t * 0.5 + k.ph) % 1;   // 평소 구멍 먼지
         ctx.globalAlpha = 0.1 * pf * (1 - pf) * 4; disc(cx0, cy0 - 2 - pf * 7, R * (0.12 + pf * 0.3), '#d9a774');
@@ -6375,24 +6375,54 @@ window.PXSTYLE = {
       ctx.globalAlpha = 1;
     });
   }
-  // 모래 먼지 덩이: 어두운 밑, 밝은 몸, 왼쪽 위 하이라이트
-  function sandPuff(x, y, r, a) {
-    if (r < 0.8 || a <= 0.02) return;
-    x = Math.round(x); y = Math.round(y);
-    ctx.globalAlpha = a * 0.7; discFast(x + Math.round(r * 0.18), y + Math.round(r * 0.2), r, '#b9824e');
-    ctx.globalAlpha = a; discFast(x, y, r * 0.86, '#e2b67c');
-    ctx.globalAlpha = a * 0.9; discFast(x - Math.round(r * 0.28), y - Math.round(r * 0.3), r * 0.48, '#fbe6b8');
+  // 모래 먼지 텍스처 (64점, 4종): 노이즈로 뭉친 구름 — 윤곽이 울퉁불퉁하고 가장자리는 점 섞기로 흩어지며, 왼쪽 위가 밝고 오른쪽 아래가 그늘
+  const DUST_C = ['#8a5a34', '#b5824f', '#d8b07c', '#f4dfb6'].map(C3);
+  function dustTex(v) {
+    sp.dust = sp.dust || [];
+    if (sp.dust[v]) return sp.dust[v];
+    const T = 64, cv = mkCanvas(T, T), c = cv.getContext('2d'), img = c.createImageData(T, T), d = new Uint32Array(img.data.buffer);
+    const vn = (x, y, sc, sd) => {
+      const fx0 = x / sc, fy0 = y / sc, x0 = Math.floor(fx0), y0 = Math.floor(fy0), fx = fx0 - x0, fy = fy0 - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const a = hash2(x0, y0, sd), b = hash2(x0 + 1, y0, sd), cc = hash2(x0, y0 + 1, sd), dd = hash2(x0 + 1, y0 + 1, sd);
+      return a + (b - a) * sx + (cc - a) * sy + (a - b - cc + dd) * sx * sy;
+    };
+    const den = (x, y) => {
+      const ux = ((x + 0.5) / T) * 2 - 1, uy = ((y + 0.5) / T) * 2 - 1, ang = Math.atan2(uy, ux);
+      const r = Math.hypot(ux, uy) / (0.66 + 0.34 * vn(Math.cos(ang) * 1.6 + 9, Math.sin(ang) * 1.6 + 9, 1, 520 + v));   // 울퉁불퉁한 윤곽
+      if (r >= 1) return 0;
+      const n = vn(x, y, 15, 530 + v) * 0.48 + vn(x, y, 7, 540 + v) * 0.32 + vn(x, y, 3.2, 550 + v) * 0.2;
+      return Math.max(0, (1 - r * r * r) * (n * 1.9 - 0.42));
+    };
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+      const dn = den(x, y), q = Math.min(4, Math.floor(Math.min(1, dn * 1.35) * 4 + BAY16[(y & 3) * 4 + (x & 3)] * 0.999));
+      if (!q) continue;
+      const li = 0.42 + (den(x + 2, y + 2) - den(x - 2, y - 2)) * 1.6 + dn * 0.25;   // 두께의 기울기로 음영 (왼쪽 위에서 빛)
+      const ci = Math.max(0, Math.min(3, Math.floor(li * 4 + (BAY16[((y + 2) & 3) * 4 + ((x + 1) & 3)] - 0.5) * 0.8))), col = DUST_C[ci], al = Math.round((q / 4) * 230);
+      d[y * T + x] = ((al << 24) | (col[2] << 16) | (col[1] << 8) | col[0]) >>> 0;
+    }
+    c.putImageData(img, 0, 0);
+    return (sp.dust[v] = cv);
+  }
+  function dustBlit(v, x, y, w, h, a) {
+    if (a <= 0.015 || w < 3) return;
+    w = Math.round(w); h = Math.round(h);
+    ctx.globalAlpha = Math.min(1, a); ctx.drawImage(dustTex(v), Math.round(x - w / 2), Math.round(y - h / 2), w, h);
   }
   // 날숨 때 솟구치는 모래 기둥 (지상 적·안개 위, 기체 아래)
   function sinkTop() {
     if (!isDesert()) return;
     sinkEach((k, cx0, cy0, S0) => {
-      if (S0.mode !== 3) return;
-      const R = k.R, e = 1 - Math.pow(1 - S0.k, 2.5), fade = 1 - S0.k;
-      for (let i = 0; i < 16; i++) {
-        const a = hash2(i, 13, 466 + S0.n % 5) * Math.PI * 2, d = R * (0.08 + hash2(i, 14, 467) * 0.7) * e, up = R * (0.15 + hash2(i, 15, 468) * 0.55) * e;
-        sandPuff(cx0 + Math.cos(a) * d, cy0 + Math.sin(a) * d * 0.8 - up, R * (0.1 + 0.2 * e) * (0.5 + hash2(i, 17, 464) * 0.7), fade * (0.45 + hash2(i, 16, 465) * 0.4));
+      // age: 뿜기 시작한 뒤 흐른 시간(초). 날숨 1초 동안 치솟고, 그 뒤 2.6초 동안 바람에 밀리며 옅어짐
+      const age = S0.mode === 3 ? S0.k : S0.mode === 0 && S0.k * 4.2 < 2.6 ? 1 + S0.k * 4.2 : -1;
+      if (age < 0) return;
+      const R = k.R, nn = S0.mode === 0 ? S0.n - 1 : S0.n, sd = 466 + ((nn % 5) + 5) % 5;
+      const g = 1 - Math.exp(-age * 3.4), A = age < 0.1 ? age / 0.1 : age < 0.8 ? 1 : Math.pow(Math.max(0, 1 - (age - 0.8) / 2.8), 1.6), drift = Math.max(0, age - 0.25) * 7;
+      for (let i = 0; i < 18; i++) {
+        const core = i < 5 ? 0.25 : 1, a = hash2(i, 13, sd) * Math.PI * 2, d = R * (0.04 + hash2(i, 14, 467) * 0.62) * g * core, up = R * (0.08 + hash2(i, 15, 468) * 0.5) * g * core;   // 앞의 다섯 덩이는 구멍 바로 위를 덮음
+        const w = R * (0.32 + 0.8 * g + age * 0.1) * (0.55 + hash2(i, 17, 464) * 0.75);
+        dustBlit((i + nn + 400) % 4, cx0 + Math.cos(a) * d + drift * (0.5 + hash2(i, 18, 463)), cy0 + Math.sin(a) * d * 0.8 - up, w, w * 0.9, A * (0.4 + hash2(i, 16, 465) * 0.35));
       }
+      if (age < 0.3) { const f = 1 - age / 0.3, w = R * (0.5 + age * 2.2); dustBlit(1, cx0, cy0 - R * 0.1, w, w, f * 0.7); ctx.globalAlpha = f * 0.35; discFast(cx0, cy0, R * (0.16 + age * 0.5), '#fff6dd'); }   // 터지는 순간의 밝은 속
       ctx.globalAlpha = 1;
     });
   }
