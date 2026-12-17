@@ -7865,8 +7865,8 @@ window.PXSTYLE = {
     if (!G.buried || !G.buried.length) return;
     for (const b of G.buried) {
       if (b.dead || !vis(b.x, b.y, 60)) continue;
-      const nr = Math.max(0, Math.min(1, b.near || 0)), shake = nr > 0.25 && (FRAMENO & 2), x = X(b.x) + (shake ? (FRAMENO & 4 ? 1 : -1) : 0), y = Y(b.y);
-      const big = nr > 0.25 ? (FRAMENO >> 2) & 1 : Math.sin(G.t * 1.5 + b.ph) > 0.86 ? 1 : 0;   // 평소엔 가끔 숨을 쉬듯, 다가가면 들썩들썩
+      const nr = Math.max(0, Math.min(1, b.near || 0)), imm = nr > 0.8, x = X(b.x) + (imm && (FRAMENO & 4) ? (FRAMENO & 8 ? 1 : -1) : 0), y = Y(b.y);   // 떨림은 솟아오르기 직전(발동 거리 바로 밖)에만
+      const big = imm ? (FRAMENO >> 3) & 1 : Math.sin(G.t * (1.5 + nr * 2.5) + b.ph) > 0.8 ? 1 : 0;   // 평소엔 천천히 숨을 쉬듯 부풀고, 다가갈수록 숨이 빨라짐
       ctx.globalAlpha = 1; blit(moundCv(big), x + 1, y + 1);
       for (let i = 0; i < 11 + Math.round(nr * 14); i++) {                                       // 비탈을 흘러내리는 모래알
         const a = hash2(i, 1, 651 + (b.ph * 7 | 0)) * Math.PI * 2, u = frac1(hash2(i, 2, 652) + G.t * (0.3 + nr * 1.7) * (0.6 + hash2(i, 3, 653))), rr = 2 + u * 13;
