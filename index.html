@@ -448,7 +448,7 @@ window.CFG = {
     { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
     { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
     { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 },
-    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.9, time: 600 }
+    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 7, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.9, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -823,6 +823,7 @@ window.CFG = {
     }
     G.hivesTotal = G.hivesLeft = hives.length;
     placeAmbush();
+    placeBarnacles();
   }
 
   // ---------------------------------------------------------------- 도구
@@ -898,7 +899,7 @@ window.CFG = {
   function pickTargets(n, o) {
     const p = G.player, list = [];
     for (const e of G.enemies) {
-      if (e.dead || e.low) continue;
+      if (e.dead || e.low || e.armored) continue;
       if (o.airOnly && e.ground) continue;
       if (o.groundOnly && !e.ground) continue;
       const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
@@ -913,6 +914,7 @@ window.CFG = {
 
   function damage(e, d, quiet, src) {
     if (e.dead || e.low) return;
+    if (e.armored) { barnDeflect(e, quiet); return; }
     if (G.test) {
       G.test.hits.push({ t: G.t, src: src || '기타', d });
       if (G.test.immortal) { if (!quiet) e.flash = 0.08; return; }   // 허수아비: 피해만 기록하고 죽지 않음
@@ -933,7 +935,7 @@ window.CFG = {
     if (e.type === 'carrier') for (const g of G.enemies) if (g.type === 'gnat' && g.mom === e && !g.dead) G.after(U.rand(0.05, 0.6), () => kill(g));
     G.fx[G.fx.length - 1].deb = e.type === 'carrier' ? 'jellyPop' : e.type; G.fx[G.fx.length - 1].dvx = e.vx || 0; G.fx[G.fx.length - 1].dvy = e.vy || 0;
     if (e.elite && e.type !== 'carrier') { G.shake = Math.max(G.shake, 7); G.rumble(1, 0.6, 300); for (let i = 1; i <= 3; i++) G.after(i * 0.12, () => { if (e.type === 'jelly' || e.type === 'carrier' || e.type === 'kraken' || e.type === 'kraken2') { boom(e.x + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), e.y + U.rand(-30, 30) * (e.type === 'carrier' ? 1.8 : 1), 16, '#c6ff7a'); G.fx[G.fx.length - 1].deb = 'jellyPop'; G.sfx('gutPop', e.x, e.y); return; } boom(e.x + U.rand(-26, 26), e.y + U.rand(-26, 26), e.r * 1.4, '#ffd27a'); G.sfx('boomAir', e.x, e.y); }); }
-    G.sfx(e.type === 'gnat' ? 'gnatPop' : e.type === 'wasp' || e.type === 'worm' || e.type === 'manta' ? 'gutBurst' : e.type === 'jelly' ? 'gutBurstBig' : e.type === 'kraken' || e.type === 'kraken2' ? 'krakenDie' : e.type === 'carrier' ? 'carrierDying' : e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
+    G.sfx(e.type === 'barnacle' ? 'barnCrack' : e.type === 'gnat' ? 'gnatPop' : e.type === 'wasp' || e.type === 'worm' || e.type === 'manta' ? 'gutBurst' : e.type === 'jelly' ? 'gutBurstBig' : e.type === 'kraken' || e.type === 'kraken2' ? 'krakenDie' : e.type === 'carrier' ? 'carrierDying' : e.type === 'hive' || e.type === 'boss' || e.elite ? 'boomBig' : e.ground ? 'boomGround' : 'boomAir', e.x, e.y);
     if (e.owner) e.owner.kids--;
     const v = d.xp;
     if (v > 0 && !(G.test && !G.test.xp)) {
@@ -1156,7 +1158,7 @@ window.CFG = {
     let lock = null, bd = Infinity;
     if (b.assistR > 0 && G.opt.bombAssist) {
       for (const e of G.enemies) {
-        if (e.dead || !(e.ground || e.bombable)) continue;
+        if (e.dead || e.armored || !(e.ground || e.bombable)) continue;
         const d = U.dist(x, y, e.x, e.y);
         if (d < b.assistR + e.r && d < bd) { bd = d; lock = e; }
       }
@@ -1304,7 +1306,7 @@ window.CFG = {
     if (p.bombT <= 0) {
       // 자동 투하: 십자 조준점(또는 조준 보조가 잡은 적)이 지상 적 위에 있을 때
       const bt = bombTarget(); let onT = !!bt.lock;
-      if (!onT) for (const e of G.enemies) { if (e.dead || !(e.ground || e.bombable)) continue; if (U.dist(bt.x, bt.y, e.x, e.y) < e.r + C.bomb.autoR) { onT = true; break; } }
+      if (!onT) for (const e of G.enemies) { if (e.dead || e.armored || !(e.ground || e.bombable)) continue; if (U.dist(bt.x, bt.y, e.x, e.y) < e.r + C.bomb.autoR) { onT = true; break; } }
       if (onT || I.bomb || I.bombTap) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
     }
     I.bombTap = false;
@@ -2133,6 +2135,24 @@ window.CFG = {
       const d = E[e.type];
       const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       switch (e.type) {
+        case 'barnacle': {   // 닫힘 → (차례를 기다림) → 덮개판이 벌어짐 → 깃털 다리를 쓸며 탄 → 잠깐 더 열려 있음 → 닫힘
+          if (e.bs === 'wait') { e.bt -= dt; if (e.bt <= 0) { e.bs = 'opening'; e.bt = d.warn; G.sfx('barnOpen', e.x, e.y); } }
+          else if (e.bs === 'opening') {
+            e.bt -= dt; e.op = Math.min(1, 1 - e.bt / d.warn);
+            if (e.bt <= 0) { e.op = 1; e.bs = 'sweep'; e.bt = d.sweepT; e.shots = 0; e.a0 = ang; e.cu = 0; e.ca = ang - e.sw * d.arc / 2; G.sfx('barnSweep', e.x, e.y); }
+          } else if (e.bs === 'sweep') {
+            e.bt -= dt; const u = Math.min(1, 1 - e.bt / d.sweepT);
+            e.cu = u; e.ca = e.a0 + e.sw * (u - 0.5) * d.arc;
+            while (e.shots < d.fan && u >= (e.shots + 0.5) / d.fan) {
+              const a = e.a0 + e.sw * ((e.shots + 0.5) / d.fan - 0.5) * d.arc;
+              ebullet(e.x + Math.cos(a) * 28, e.y + Math.sin(a) * 28, a, d.bulletSpeed, d.dmg, 5, d.bulletRange); e.shots++;
+            }
+            if (e.bt <= 0) { e.bs = 'linger'; e.bt = d.linger; }
+          } else if (e.bs === 'linger') { e.bt -= dt; if (e.bt <= 0) { e.bs = 'closing'; e.bt = d.close; } }
+          else if (e.bs === 'closing') { e.bt -= dt; e.op = Math.max(0, e.bt / d.close); if (e.bt <= 0) { e.op = 0; e.bs = 'shut'; G.sfx('barnShut', e.x, e.y); } }
+          e.armored = (e.op || 0) < d.openAt;
+          break;
+        }
         case 'swarm': {
           if (e.emerge && G.t - e.born < e.emerge) {   // 아가리에서 솟아오르는 중: 바깥으로 밀려 나가며 아직 부딪혀도 다치지 않음
             const k = (G.t - e.born) / e.emerge, v = e.emV || 90; e.x += Math.cos(e.a) * v * (1 - k) * dt; e.y += Math.sin(e.a) * v * (1 - k) * dt; break;
@@ -2650,6 +2670,72 @@ window.CFG = {
   }
   G.updateGusts = updateGusts; G.spawnGust = spawnGust; G.gustAt = gustAt;
 
+  // 절벽 따개비: 돌산 가장자리에 무리 지어 붙은 고정형. 평소엔 껍데기를 닫아 어떤 공격도 통하지 않고, 무리가 차례로 열리며 깃털 다리를 한 번 쓸어 부채꼴 탄을 뿌림. 열린 동안만 피해를 입음
+  // warn: 덮개판이 벌어지는 시간 · sweepT: 다리를 쓸어 넘기는 시간(이 동안 fan 발) · linger: 다리를 거둔 뒤에도 열려 있는 시간 · close: 닫는 시간
+  // stag: 무리 안에서 다음 개체가 열리기까지 · cd: 무리가 다 닫힌 뒤 다음 물결까지 · openAt: 덮개판이 이만큼 벌어져야 공격이 통함
+  C.enemy.barnacle = { ground: true, hp: 11, r: 18, xp: 3, range: 640, warn: 0.55, sweepT: 0.9, linger: 0.7, close: 0.4, stag: 0.5, cd: [2.4, 3.6], fan: 8, arc: 1.5, bulletSpeed: 150, bulletRange: 620, dmg: 8, openAt: 0.4 };
+  C.barnacle = { size: [3, 5], step: 46, gap: 420 };   // size: 무리 크기 · step: 무리 안 간격 · gap: 무리끼리 최소 거리
+  function barnCluster(mem) {   // mem: [{ x, y, na }] 절벽을 따라 늘어선 순서. na: 절벽 바깥(내리막) 방향
+    const c = { list: [], t: U.rand(0.8, 2.2), busy: false, dir: 1, dead: false };
+    mem.forEach((m, i) => c.list.push(mk('barnacle', m.x, m.y, { cl: c, ix: i, na: m.na, bs: 'shut', op: 0, armored: true, sd: Math.random(), bt: 0, sw: 1 })));
+    (G.barns = G.barns || []).push(c); G.barnRest = G.barnRest || [];
+    return c;
+  }
+  function placeBarnacles() {
+    G.barns = []; G.barnRest = [];
+    const st = G.stage() || {}, n = st.barnacle || 0, K = C.barnacle;
+    if (!n || !W.cliffSpot) return;
+    const S = C.world.size, rnd = U.rng(C.world.seed + 311), cen = [];
+    for (let tries = 0; cen.length < n && tries < 40000; tries++) {
+      const x = 200 + rnd() * (S - 400), y = 200 + rnd() * (S - 400);
+      const c0 = W.cliffSpot(x, y);
+      if (!c0 || U.dist(x, y, S / 2, S / 2) < 650) continue;
+      if (cen.some((q) => U.dist(x, y, q.x, q.y) < K.gap)) continue;
+      if (G.enemies.some((e) => e.ground && U.dist(x, y, e.x, e.y) < 150)) continue;
+      // 등고선을 따라 양옆으로 늘어섬. 자리마다 절벽 가장자리에 다시 붙임
+      const want = K.size[0] + Math.floor(rnd() * (K.size[1] - K.size[0] + 1)), mem = [{ x, y, c: c0, k: 0 }];
+      for (const sg of [1, -1]) {
+        let px = x, py = y, pc = c0;
+        for (let i = 1; mem.length < want && i <= 3; i++) {
+          const qx = px - pc.ny * K.step * sg, qy = py + pc.nx * K.step * sg; let hit = null;
+          for (const off of [0, 8, -8, 16, -16, 26, -26]) { const c2 = W.cliffSpot(qx + pc.nx * off, qy + pc.ny * off); if (c2) { hit = { x: qx + pc.nx * off, y: qy + pc.ny * off, c: c2, k: sg * i }; break; } }
+          if (!hit || mem.some((m) => U.dist(m.x, m.y, hit.x, hit.y) < K.step * 0.75)) break;
+          mem.push(hit); px = hit.x; py = hit.y; pc = hit.c;
+        }
+      }
+      if (mem.length < K.size[0]) continue;
+      mem.sort((a, b) => a.k - b.k);
+      cen.push({ x, y });
+      barnCluster(mem.map((m) => ({ x: m.x, y: m.y, na: Math.atan2(m.c.ny, m.c.nx) })));
+    }
+  }
+  G.barnCluster = barnCluster;
+  function updateBarnacles(dt) {
+    const L = G.barns; if (!L || !L.length) return;
+    const p = G.player, d = C.enemy.barnacle;
+    for (const c of L) {
+      if (c.dead) continue;
+      for (const e of c.list) if (e.dead && !e._st) { e._st = 1; if (G.barnRest.length > 60) G.barnRest.shift(); G.barnRest.push({ x: e.x, y: e.y, na: e.na, sd: e.sd, t: G.t }); }   // 깨진 밑동이 남음
+      const alive = c.list.filter((e) => !e.dead);
+      if (!alive.length) { c.dead = true; continue; }
+      if (c.busy) { if (alive.every((e) => e.bs === 'shut')) { c.busy = false; c.t = U.rand(d.cd[0], d.cd[1]); } continue; }
+      c.t -= dt;
+      if (c.t > 0 || G.state !== 'playing' || p.crash != null) continue;
+      let near = Infinity; for (const e of alive) near = Math.min(near, U.dist(p.x, p.y, e.x, e.y));
+      if (near > d.range) continue;
+      c.busy = true; c.dir = -c.dir;   // 물결 방향을 번갈아
+      (c.dir > 0 ? alive : alive.slice().reverse()).forEach((e, i) => { e.bs = 'wait'; e.bt = i * d.stag; e.sw = c.dir; });
+    }
+  }
+  // 닫힌 껍데기에 맞음: 튕겨 나감 (불티 + '딱' 소리). 처음 한 번은 안내
+  function barnDeflect(e, quiet) {
+    if (quiet || G.t - (e._dfT ?? -9) < 0.14) return;
+    e._dfT = G.t; e.clink = G.t;
+    const a = U.rand(TAU); spark(e.x + Math.cos(a) * e.r * 0.5, e.y + Math.sin(a) * e.r * 0.5, '#e8f0ff');
+    G.sfx('barnClink', e.x, e.y);
+    if (!G.barnHint && !G.test) { G.barnHint = true; G.say('껍데기가 닫혀 있다 — 열릴 때를 노려라', 2.6); }
+  }
+
   // 모래 속 매복. trig: 이 거리 안에 들어오면 솟아오름 · rise: 솟아오르는 시간 · first: 다 올라온 뒤 첫 공격까지 (포대 / 지대공)
   // stun: 폭발에 들켜 끌려 나왔을 때 첫 공격까지 · gap: 매복끼리 최소 간격. 묻힌 동안은 G.enemies 에 없어서 조준·피격·레이더에 잡히지 않음
   // stay: 첫 공격 뒤 이만큼 지나면 다시 모래 속으로 · maxUp: 한 번도 못 쏴도 이만큼 지나면 숨음 · sink: 파고드는 시간 · cool: 숨은 뒤 다시 나올 수 있기까지
@@ -2931,7 +3017,7 @@ window.CFG = {
       if (o.x2 !== undefined) { o.x2 += dx; o.y2 += dy; }
       if (o.tx !== undefined) { o.tx += dx; o.ty += dy; }
     };
-    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes]) if (L) for (const o of L) fix(o);
+    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes, G.barnRest]) if (L) for (const o of L) fix(o);
   }
 
   G.update = function (realDt) {
@@ -2975,7 +3061,7 @@ window.CFG = {
     updateSinks(dt);
     updateGusts(dt);
     updateWakes(dt);
-    updateAmbush(dt);
+    updateAmbush(dt); updateBarnacles(dt);
     updateWorms(dt);
     wrapWorld();
     if (G.updateSkills && G.player.crash == null) G.updateSkills(dt);
@@ -3028,6 +3114,11 @@ window.CFG = {
     const p = G.player, d = C.enemy[type];
     if (!G.test || !d) return;
     n = n || 1;
+    if (type === 'barnacle') {   // 시험용: 기체 앞 땅에 한 무리 (절벽이 없어도 놓임)
+      const cx = p.x + Math.cos(p.a) * 300, cy = p.y + Math.sin(p.a) * 300, mem = [];
+      for (let i = 0; i < 4; i++) mem.push({ x: cx - Math.sin(p.a) * (i - 1.5) * C.barnacle.step, y: cy + Math.cos(p.a) * (i - 1.5) * C.barnacle.step, na: p.a + Math.PI });
+      barnCluster(mem); return;
+    }
     for (let i = 0; i < n; i++) {
       const side = (i - (n - 1) / 2) * (d.r * 3 + 24);
       const dist = type === 'boss' || type === 'kraken2' ? 560 : d.ground ? 380 : 340;
@@ -3375,6 +3466,29 @@ window.CFG = {
       os({ type: 'sine', f0: 120, f1: 52, dur: 0.3, vol: 0.3, att: 0.01 });
       nz({ type: 'bandpass', f0: 2600, f1: 600, dur: 1.2, vol: 0.2, att: 0.06, q: 0.9 });
       nz({ type: 'highpass', f0: 4200, f1: 2400, dur: 0.9, vol: 0.06, att: 0.1 });
+    } },
+    barnOpen: { gap: 0.1, play() {   // 덮개판이 벌어짐: 돌이 갈리는 '그르륵' + 젖은 '쩍'
+      nz({ type: 'bandpass', f0: 260, f1: 520, dur: 0.3, vol: 0.22, att: 0.03, q: 3 });
+      os({ type: 'sawtooth', f0: vary(70, 0.1), f1: 110, dur: 0.28, vol: 0.07, att: 0.02 });
+      nz({ type: 'highpass', f0: 2600, f1: 1800, dur: 0.05, vol: 0.14, att: 0.002, delay: 0.26 });
+    } },
+    barnSweep: { gap: 0.1, play() {   // 깃털 다리가 허공을 쓸어 넘김: 젖은 '쉬이익'
+      nz({ type: 'bandpass', f0: 700, f1: 2600, dur: 0.5, vol: 0.16, att: 0.08, q: 1.4 });
+      os({ type: 'sine', f0: vary(330, 0.08), f1: 180, dur: 0.4, vol: 0.06, att: 0.05 });
+    } },
+    barnShut: { gap: 0.06, play() {   // 덮개판이 닫힘: 단단한 '딱'
+      nz({ type: 'bandpass', f0: 1500, f1: 900, dur: 0.04, vol: 0.26, att: 0.001, q: 2 });
+      os({ type: 'triangle', f0: vary(420, 0.06), f1: 200, dur: 0.07, vol: 0.14, att: 0.001 });
+    } },
+    barnClink: { gap: 0.1, play() {   // 닫힌 껍데기에 튕김: 돌을 때리는 '팅'
+      os({ type: 'triangle', f0: vary(1650, 0.08), f1: 1400, dur: 0.12, vol: 0.14, att: 0.001, rv: 0.2 });
+      nz({ type: 'highpass', f0: 4000, f1: 3000, dur: 0.03, vol: 0.18, att: 0.001 });
+    } },
+    barnCrack: { gap: 0.08, play() {   // 껍데기가 깨지며 속이 터짐: '와작' + 질척한 '퍽'
+      nz({ type: 'bandpass', f0: 2200, f1: 600, dur: 0.16, vol: 0.4, att: 0.002, q: 1.2 });
+      nz({ type: 'highpass', f0: 3200, f1: 1800, dur: 0.07, vol: 0.25, att: 0.001, delay: 0.04 });
+      os({ type: 'sine', f0: 170, f1: 55, dur: 0.24, vol: 0.4, att: 0.004, delay: 0.03 });
+      nz({ type: 'lowpass', f0: 900, f1: 220, dur: 0.3, vol: 0.3, att: 0.02, delay: 0.06 });
     } },
     mantaRam: { gap: 0.12, play() {   // 굳힌 머리로 들이받음: 둔중한 '쿵' + 쇠가 울리는 '까앙'
       os({ type: 'sine', f0: 150, f1: 46, dur: 0.22, vol: 0.5, att: 0.002 });
@@ -5679,6 +5793,54 @@ window.PXSTYLE = {
     M.sil = c;
     M.bits = raggedShards(c, 9, 77);
   }
+  // ---------------------------------------------------------------- 절벽 따개비: 화산처럼 솟은 석회 껍데기 (절벽 바깥쪽으로 기울어 있음) + 꼭대기 구멍의 덮개판
+  const BARN_C = ['#2b2230', '#54434c', '#84705f', '#b39d7c', '#dcc9a0', '#f6ecd0'];   // 석회 껍데기 (그늘은 보랏빛)
+  const BARN_DIRS = 8, BARN_R = 9.5;
+  function barnGrid(di, v, stump) {   // di: 기운 방향(8방) · v: 모양 변주 · stump: 깨져서 밑동만 남은 모습
+    const R = BARN_R, sz = Math.ceil(R) * 2 + 3, c = sz / 2, g = grid(sz, sz), la = (di / BARN_DIRS) * TAU, ax = c + Math.cos(la) * R * 0.27, ay = c + Math.sin(la) * R * 0.27;
+    const holes = [], lx = Math.cos(la), ly = Math.sin(la), a0 = v * 0.41, P6 = Math.PI / 3, HOLE = 0.37;
+    ell(g, c, c, R, R, (x, y) => {
+      const px = x + 0.5, py = y + 0.5, cdx = px - c, cdy = py - c, cd = Math.hypot(cdx, cdy), cang = Math.atan2(cdy, cdx);
+      // 밑동 윤곽: 여섯 장의 벽판이 만드는 둥근 육각
+      const hexR = R * (0.45 + 0.55 * Math.cos(Math.PI / 6) / Math.cos((((cang - a0) % P6) + P6) % P6 - Math.PI / 6));
+      if (cd > hexR) return null;
+      const dx = px - ax, dy = py - ay, dd = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      const ux = Math.cos(a), uy = Math.sin(a), qx = ax - c, qy = ay - c, bq = qx * ux + qy * uy, rimD = -bq + Math.sqrt(Math.max(0, bq * bq - (qx * qx + qy * qy - R * R)));   // 꼭대기에서 이 방향 밑동까지
+      const t = Math.min(1, dd / Math.max(1, rimD));   // 0 꼭대기 · 1 밑동
+      const pf = ((((a - a0) / P6) % 6) + 6) % 6, pk = Math.floor(pf), f = pf - pk, pa = a0 + (pk + 0.5) * P6, seam = f < 0.09 || f > 0.91;
+      if (stump) {   // 들쭉날쭉 깨진 낮은 벽 안에 터진 속살
+        const br = 0.6 + 0.16 * Math.sin(a * 5 + v * 2) + 0.09 * Math.sin(a * 11 + v);
+        if (t < br) return t < br - 0.13 ? (((x * 5 + y * 3 + v) % 4) === 0 ? FLESH[1] : ((x + y * 7) % 5) === 0 ? '#3f7a2a' : FLESH[0]) : BARN_C[4];
+        return pick(BARN_C, 0.3 + 0.3 * (Math.cos(pa) * -0.6 + Math.sin(pa) * -0.78) - (seam ? 0.2 : 0));
+      }
+      if (t < HOLE) { holes.push({ x, y, s: dx * lx + dy * ly, al: -dx * ly + dy * lx, rr: t / HOLE, lit: ux * -0.6 + uy * -0.78 > -0.1 }); return BARN_C[0]; }   // 구멍 자리 (덮개판은 따로 그림)
+      // 벽판마다 한 면으로 빛을 받음 (각진 뿔 모양) · 위로 갈수록 밝음 · 세로 골 · 층층이 자란 결
+      let sh = 0.5 + 0.44 * (Math.cos(pa) * -0.6 + Math.sin(pa) * -0.78) + (0.55 - t) * 0.2;
+      if ((f * 3) % 1 < 0.3) sh -= 0.09;
+      sh += (Math.floor(t * 7) & 1) ? 0.035 : -0.035;
+      if (t < HOLE + 0.11) sh += 0.24;   // 구멍 둘레의 밝은 입술
+      if (t > 0.9) sh -= 0.2;
+      if (seam) sh -= 0.3;
+      if (((x * 7 + y * 13 + v * 5) % 13) === 0) sh -= 0.1;   // 얽은 자국
+      return pick(BARN_C, sh);
+    });
+    return { g, holes, ap: [ax - c, ay - c] };
+  }
+  function buildBarnacle(sp) {
+    const B = sp.barn = { shell: [], holes: [], ap: [], stump: [], baby: [] };
+    for (let di = 0; di < BARN_DIRS; di++) {
+      const b0 = barnGrid(di, di);
+      B.holes.push(b0.holes.map((h) => ({ x: h.x, y: h.y, s: h.s, al: h.al, rr: h.rr, lit: h.lit }))); B.ap.push(b0.ap);
+      B.shell.push([0, 1, 2, 3].map((st) => finish(toCanvas(st ? woundG(barnGrid(di, di).g, st, 211 + di) : b0.g))));
+      B.stump.push(finish(toCanvas(barnGrid(di, di, true).g)));
+    }
+    for (let v = 0; v < 3; v++) {   // 곁에 붙은 새끼 따개비
+      const r = 2.6 + v * 0.5, sz = Math.ceil(r) * 2 + 3, c = sz / 2, g = grid(sz, sz);
+      ell(g, c, c, r, r, (x, y) => { const dx = x + 0.5 - c, dy = y + 0.5 - c, dd = Math.hypot(dx, dy) / r; return dd < 0.34 ? BARN_C[0] : pick(BARN_C, 0.55 - 0.4 * ((dx * 0.6 + dy * 0.78) / r) - (dd > 0.8 ? 0.2 : 0)); });
+      B.baby.push(finish(toCanvas(g)));
+    }
+    B.bits = raggedShards(B.shell[0][0], 8, 91);
+  }
   // ---------------------------------------------------------------- 파츠 조립: 외계 지상 적 (받침 + 따로 도는 포탑)
   // 지상 포대·지대공 아래 살덩이 받침: 녹색 숲·모래와 대비되는 분홍빛 살, 울퉁불퉁한 가장자리, 굵은 핏줄, 고름 점. 숨 쉬듯 두 장
   function fleshPadCv(R, swell, seed, PAL) {
@@ -6279,7 +6441,7 @@ window.PXSTYLE = {
     const fin = (g) => finish(toCanvas(g));
     sp.shipCache = {};   // 기체 + 붙인 파츠 조합별 그림 (회전 전 원본)
     sp.miniTurret = toCanvas(miniTurretGrid());
-    sp.swarm = toCanvas(swarmGrid()); sp.shooter = toCanvas(shooterGrid()); sp.jelly = toCanvas(jellyGrid()); sp.jellyGibs = jellyWedges(sp.jelly); buildBeetle(sp); buildManta(sp);
+    sp.swarm = toCanvas(swarmGrid()); sp.shooter = toCanvas(shooterGrid()); sp.jelly = toCanvas(jellyGrid()); sp.jellyGibs = jellyWedges(sp.jelly); buildBeetle(sp); buildManta(sp); buildBarnacle(sp);
     sp.swarmD = [sp.swarm, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(swarmGrid(), s, 11)) : s);
     sp.shooterD = [sp.shooter, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(shooterGrid(), s, 23)) : s);
     sp.jellyD = [sp.jelly, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(jellyGrid(), s, 37)) : s);
@@ -7019,6 +7181,19 @@ window.PXSTYLE = {
     const gx = Math.round(wx / ST.S), gy = Math.round(wy / ST.S);
     if (W.height(wx, wy) > ROCK_H - 0.05 || ruinBlocked(gx, gy)) return -9;
     return desertH(gx - 6, gy - 4, RU_EMPTY, RU_EMPTY, RU_EMPTY) - desertH(gx, gy, RU_EMPTY, RU_EMPTY, RU_EMPTY);
+  };
+  // 절벽 가장자리인가: 돌산의 낮은 기슭이면서 바로 바깥은 바위가 끝나는 자리. { h, nx, ny } (nx,ny: 바깥·내리막 방향) 또는 null
+  W.cliffSpot = (wx, wy) => {
+    if (!W.dry) return null;
+    const gx = Math.round(wx / ST.S), gy = Math.round(wy / ST.S), h = rockH(gx, gy);
+    if (h < 6 || h > 34) return null;
+    let bx = 0, by = 0;
+    for (let i = 0; i < 12; i++) { const a = (i * TAU) / 12, c = Math.cos(a), s2 = Math.sin(a), dh = h - rockH(Math.round(gx + c * 10), Math.round(gy + s2 * 10)); bx += c * dh; by += s2 * dh; }
+    const L = Math.hypot(bx, by); if (L < 14) return null;
+    const nx = bx / L, ny = by / L;
+    if (rockH(Math.round(gx + nx * 13), Math.round(gy + ny * 13)) > 1) return null;   // 바로 바깥은 모래
+    if (rockH(Math.round(gx - nx * 9), Math.round(gy - ny * 9)) < h + 2) return null;   // 안쪽은 더 높은 바위
+    return { h, nx, ny };
   };
   const SINK_REACH = 2.3, frac1 = (x) => x - Math.floor(x);
   function sinkEach(fn) {
@@ -8748,8 +8923,69 @@ window.PXSTYLE = {
       ctx.globalAlpha = 1;
     }
   }
+  // 절벽 따개비. 닫힘: 덮개판 네 장이 꼭 맞물린 돌덩이 · 열림: 판이 양옆으로 벌어지며 속살이 드러나고 빛남 · 공격: 깃털 다리 다발이 뻗어 나와 한쪽에서 반대쪽으로 쓸어 넘김
+  function barnacleDraw(e, x, y) {
+    const B = sp.barn, d = C.enemy.barnacle, na = e.na ?? 0, di = ((Math.round((na / TAU) * BARN_DIRS) % BARN_DIRS) + BARN_DIRS) % BARN_DIRS, cv = B.shell[di][dmgStage(e)];
+    const op = e.op || 0, sd = e.sd || 0, si = (sd * 997) | 0, FL = FLESH, GW = ST.glow;
+    for (let i = 0; i < 3; i++) { const a = na + Math.PI + (i - 1) * 1.05 + (hash2(i, 1, 811 + si) - 0.5) * 0.7, r = BARN_R + 2 + hash2(i, 2, 813 + si) * 4; blit(B.baby[(i + si) % B.baby.length], x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    const ck = e.clink != null ? G.t - e.clink : 9, jx = ck >= 0 && ck < 0.1 ? (Math.sin(now * 90) > 0 ? 1 : -1) : 0, xs = x + jx;
+    shadow(cv, xs, y, 0.24);
+    hitBlit(cv, e, xs, y);
+    if (ck >= 0 && ck < 0.14) { ctx.globalAlpha = 0.6 * (1 - ck / 0.14); blit(tint(cv, '#ffffff'), xs, y); ctx.globalAlpha = 1; }   // 튕겨 낸 순간 번쩍
+    // 덮개판과 목구멍: 구멍 자리의 점마다 판에 가렸는지 따짐
+    const gap = op * 3.8, x0 = Math.round(xs - cv.width / 2), y0 = Math.round(y - cv.height / 2), pulse = Math.sin(now * 9 + sd * 20) > 0;
+    for (const h of B.holes[di]) {
+      const as = Math.abs(h.s); let col;
+      if (as >= gap) col = op < 0.04 && as < 0.6 ? '#150b14' : Math.abs(h.al) < 0.55 ? BARN_C[2] : as - gap < 1 ? BARN_C[5] : h.lit ? BARN_C[4] : BARN_C[3];
+      else { const k = (1 - as / Math.max(0.6, gap)) * (1 - h.rr * 0.5); col = k > 0.7 && op > 0.5 ? (pulse ? FL[4] : FL[3]) : k > 0.4 ? FL[2] : k > 0.15 ? FL[1] : FL[0]; }
+      rect(x0 + h.x, y0 + h.y, 1, 1, e.flash > 0 ? '#ffffff' : col);
+    }
+    const ax = xs + B.ap[di][0], ay = y + B.ap[di][1];
+    if (op > 0.05) glow(ax, ay, 2.5 + 4 * op, '#ff7ab0', 0.4 * op * (pulse ? 1 : 0.75));
+    // 깃털 다리
+    let ext = 0, ca = e.ca ?? 0; const sw = e.sw || 1;
+    if (e.bs === 'sweep') { const u = e.cu || 0; ext = Math.max(0.25, Math.min(1, u / 0.16, (1 - u) / 0.14)); }
+    else if (e.bs === 'opening') { ext = 0.25 * Math.max(0, (op - 0.5) / 0.5); ca = Math.atan2(G.player.y - e.y, G.player.x - e.x) - sw * d.arc / 2; }
+    else if (e.bs === 'linger') ext = 0.25 * Math.max(0, 1 - (d.linger - (e.bt || 0)) / 0.22);
+    if (ext > 0.02) {
+      const N = 7, L = 15 * ext, rays = [];
+      for (let j = 0; j < N; j++) {
+        const o = j - (N - 1) / 2, aj = ca + o * 0.23 * (0.35 + 0.65 * ext) + Math.sin(now * 14 + j * 1.3 + sd * 9) * 0.04, lj = L * (1 - Math.abs(o) * 0.06), at = aj - sw * 0.55 * ext;   // 끝은 쓰는 방향 뒤로 처져 휨
+        rays.push([ax + Math.cos(aj) * lj * 0.55, ay + Math.sin(aj) * lj * 0.55 - ext * 1.5, ax + Math.cos(aj) * lj * 0.55 + Math.cos(at) * lj * 0.5, ay + Math.sin(aj) * lj * 0.55 + Math.sin(at) * lj * 0.5 - ext * 3]);
+      }
+      ctx.globalAlpha = st.shadow.alpha * 0.55;
+      for (const r of rays) { line(Math.round(ax + 2), Math.round(ay + 3), Math.round(r[0] + 2), Math.round(r[1] + 3 + ext * 1.5), st.shadow.col, 1); line(Math.round(r[0] + 2), Math.round(r[1] + 3 + ext * 1.5), Math.round(r[2] + 2), Math.round(r[3] + 3 + ext * 3), st.shadow.col, 1); }
+      ctx.globalAlpha = 1;
+      rays.forEach((r, j) => {
+        line(Math.round(ax), Math.round(ay), Math.round(r[0]), Math.round(r[1]), j % 2 ? FL[2] : FL[3], 1); line(Math.round(r[0]), Math.round(r[1]), Math.round(r[2]), Math.round(r[3]), j % 2 ? FL[3] : FL[4], 1);
+        const tx = r[2] - r[0], ty = r[3] - r[1], tl = Math.hypot(tx, ty) || 1;
+        for (const q of [0.3, 0.62, 0.9]) rect(Math.round(r[0] + tx * q - (ty / tl) * (j % 2 ? 1 : -1)), Math.round(r[1] + ty * q + (tx / tl) * (j % 2 ? 1 : -1)), 1, 1, j % 2 ? FL[4] : '#ffe6f0');   // 잔털
+        rect(Math.round(r[2]), Math.round(r[3]), 1, 1, e.bs === 'sweep' ? GW[4] : FL[4]);
+      });
+      if (e.bs === 'sweep') { const m = rays[(N - 1) / 2]; glow(m[2], m[3], 5 * ext, GW[3], 0.45 * ext); }
+    }
+    if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 8) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
+  }
+  function barnRest() {   // 깨진 따개비의 밑동
+    if (!G.barnRest || !G.barnRest.length) return;
+    for (const q of G.barnRest) { if (!vis(q.x, q.y, 60)) continue;
+      const di = ((Math.round(((q.na || 0) / TAU) * BARN_DIRS) % BARN_DIRS) + BARN_DIRS) % BARN_DIRS, cv = sp.barn.stump[di], x = X(q.x), y = Y(q.y);
+      shadow(cv, x, y, 0.16); blit(cv, x, y); }
+  }
+  // 따개비 최후: 껍데기가 와작 깨져 조각이 사방에 떨어지고 속이 터져 피가 튐
+  function barnBurst(f) {
+    const B = sp.barn; if (!B) return;
+    for (const q of B.bits) {
+      const a = q.a + rnd(-0.6, 0.6), v = rnd(50, 170);
+      GIBS.push({ cv: q.cv, rotg: 1, sc0: 0.9, fall: true, land: true, big: false, x: f.x + q.ox * S * 0.4, y: f.y + q.oy * S * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: 2, z0: 30, scG: 0.8, vz: rnd(120, 230), ang: rnd(0, TAU), spin: rnd(-12, 12), t: 0, T: 99 });
+    }
+    bloodSpurt(f.x, f.y, 0, 34, 170, Math.PI);
+    for (let i = 0; i < 8 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(40, 150); PT.push({ k: 'meat', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: 3, vz: rnd(60, 160), t: 0, T: rnd(0.7, 1.2), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: Math.random() < 0.4 ? 3 : 2, c: i & 1 ? ['#3a1230', '#c8628e'] : [BARN_C[1], BARN_C[4]] }); }
+    for (let i = 0; i < 6 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(10, 45); PT.push({ k: 'smoke', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.6, 1.1), r: rnd(3, 6), drag: 2, dl: rnd(0, 0.1), col: '#b8a888' }); }
+    splat(f.x + rnd(-5, 5), f.y + rnd(-3, 5), 4);
+  }
   function ground() {
-    scorch(); wormRest();   // 시체 조각은 피 얼룩 위에
+    scorch(); wormRest(); barnRest();   // 시체 조각은 피 얼룩 위에
     for (const e of G.enemies) {
       if (!e.ground || e.dead || !vis(e.x, e.y, 120)) continue;
       const x = X(e.x), y = Y(e.y);
@@ -8767,6 +9003,7 @@ window.PXSTYLE = {
         continue;
       }
       if (e.type === 'leech') { leech(e, x, y); hpBar(e, x, y); continue; }
+      if (e.type === 'barnacle') { barnacleDraw(e, x, y); hpBar(e, x, y); continue; }
       if (e.sea) { const wv = (now * 0.8 + e.x * 0.01) % 1; glowRing(x + 0.5, y + 1.5, (e.r + 5) / S + wv * 6, 0.5, '#ffffff', 0.35 * (1 - wv)); glowRing(x + 0.5, y + 1.5, (e.r + 4) / S, 0.6, '#cfefff', 0.25); }
       if (e.ambush) { ctx.globalAlpha = Math.min(1, (e.rise || 0) * 3); blit(moundCv(2), x + 1, y + 3); ctx.globalAlpha = 1; }   // 파헤쳐진 모래 자리
       const rising = e.rise != null && e.rise < 1;   // 매복: 모래선 아래에서 밀려 올라옴 (아래쪽은 모래에 가려 잘림)
@@ -10961,7 +11198,7 @@ window.PXSTYLE = {
     swarm: { c: ['#2a1640', '#7a4cb8'], n: 9 }, shooter: { c: ['#3a1238', '#a04a9a'], n: 12 },
     turret: { c: ['#26262c', '#7c7884'], n: 12 }, sam: { c: ['#203018', '#6a8a3a'], n: 10 },
     hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, hivebit: { c: ['#2a0e3a', '#8a46c8'], n: 7 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, bosspod: { c: ['#2a0e3a', '#9a56d8'], n: 14 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
-    wasp: { c: ['#2a1636', '#7e4e8e'], n: 10 }, manta: { c: ['#2a1636', '#7e4e8e'], n: 6 },
+    wasp: { c: ['#2a1636', '#7e4e8e'], n: 10 }, manta: { c: ['#2a1636', '#7e4e8e'], n: 6 }, barnacle: { c: ['#54434c', '#dcc9a0'], n: 8 },
     def: { c: ['#2a2830', '#8a8490'], n: 0 }
   };
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -11336,7 +11573,7 @@ window.PXSTYLE = {
       const x = X(f.x), y = Y(f.y), xf = fX(f.x), yf = fY(f.y);
       if (f.k === 'boom') {
         // 사실적인 폭발: 터지는 순간 짧은 섬광만 여기서, 불·연기·불똥·파편은 입자로 (boomParts)
-        if (!f._sp) { f._sp = 1; if (f.deb !== 'jellyPop' && f.deb !== 'gnat' && f.deb !== 'kraken' && f.deb !== 'kraken2' && f.deb !== 'worm' && f.deb !== 'wormSeg') boomParts(f); if (f.deb === 'wormSeg') wormShatter(f); if (f.deb === 'worm') { airBlood(f.x, f.y, rnd(0, TAU), 14, 150, Math.PI); for (let i = 0; i < 5 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 170); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: i < 2 ? 3 : 2, air: true, c: i & 1 ? ['#5e1f22', '#cf6a3c'] : ['#8a7a5a', '#fff6dc'] }); } } if (f.deb === 'kraken') krakenBurst(f); if (f.deb === 'kraken2') { krakenBurst(f); krakenBurst({ x: f.x + 30, y: f.y - 20 }); krakenBurst({ x: f.x - 30, y: f.y + 24 }); k2Shatter(f); } if (f.deb === 'gnat') { airBlood(f.x, f.y, rnd(0, TAU), 5, 70, Math.PI); } if (f.deb === 'wasp') beetleBurst(f); if (f.deb === 'manta') mantaBurst(f); if (f.deb === 'jelly') jellyBurst(f); if (f.deb === 'carrier') carrierShatter(f); if (f.deb === 'jellyPop') { airBlood(f.x, f.y, rnd(0, TAU), 22, 170, Math.PI); for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 2, air: true, c: ['#2a1636', '#7e4e8e'] }); } } }
+        if (!f._sp) { f._sp = 1; if (f.deb !== 'jellyPop' && f.deb !== 'gnat' && f.deb !== 'kraken' && f.deb !== 'kraken2' && f.deb !== 'worm' && f.deb !== 'wormSeg') boomParts(f); if (f.deb === 'wormSeg') wormShatter(f); if (f.deb === 'worm') { airBlood(f.x, f.y, rnd(0, TAU), 14, 150, Math.PI); for (let i = 0; i < 5 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 170); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: i < 2 ? 3 : 2, air: true, c: i & 1 ? ['#5e1f22', '#cf6a3c'] : ['#8a7a5a', '#fff6dc'] }); } } if (f.deb === 'kraken') krakenBurst(f); if (f.deb === 'kraken2') { krakenBurst(f); krakenBurst({ x: f.x + 30, y: f.y - 20 }); krakenBurst({ x: f.x - 30, y: f.y + 24 }); k2Shatter(f); } if (f.deb === 'gnat') { airBlood(f.x, f.y, rnd(0, TAU), 5, 70, Math.PI); } if (f.deb === 'wasp') beetleBurst(f); if (f.deb === 'manta') mantaBurst(f); if (f.deb === 'barnacle') barnBurst(f); if (f.deb === 'jelly') jellyBurst(f); if (f.deb === 'carrier') carrierShatter(f); if (f.deb === 'jellyPop') { airBlood(f.x, f.y, rnd(0, TAU), 22, 170, Math.PI); for (let i = 0; i < 4 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(60, 160); PT.push({ k: 'meat', x: f.x, y: f.y + AIR_H, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: AIR_H, vz: 0, t: 0, T: rnd(0.6, 1), drag: 2.2, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: 2, air: true, c: ['#2a1636', '#7e4e8e'] }); } } }
         const R0 = f.r / S;
         if (f.deb === 'kraken2') { glow(xf, yf, R0 * 5, '#ff3ad8', Math.max(0, 1 - k * 2) * 0.95); glow(xf, yf, R0 * 2.4, '#ffffff', Math.max(0, 1 - k * 5) * 0.9); glowRing(xf, yf, R0 * (0.5 + 4 * k), 2.4 * (1 - k), KR_HI, 0.9 * (1 - k)); }
         if (f.deb === 'k2pop') { glow(xf, yf, R0 * 2.2, '#ff5ad8', Math.max(0, 1 - k * 3) * 0.9); glowRing(xf, yf, R0 * (0.4 + 1.6 * k), 1.2 * (1 - k), '#ffd6f4', 0.8 * (1 - k)); }
@@ -12164,7 +12401,7 @@ window.PXSTYLE = {
   ];
   const SPAWNS = [
     ['swarm', 1, '돌진형'], ['swarm', 5, '돌진형 ×5'],
-    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 갑충'], ['wasp', 3, '광선 갑충 ×3'], ['worm', 1, '모래 잠행충'], ['manta', 1, '모래바람 가오리'], ['manta', 3, '모래바람 가오리 ×3'], ['carrier', 1, '군체 모함'], ['kraken', 1, '광선 문어'],
+    ['shooter', 1, '사격형'], ['shooter', 3, '사격형 ×3'], ['jelly', 1, '가시 해파리'], ['wasp', 1, '광선 갑충'], ['wasp', 3, '광선 갑충 ×3'], ['worm', 1, '모래 잠행충'], ['manta', 1, '모래바람 가오리'], ['manta', 3, '모래바람 가오리 ×3'], ['barnacle', 1, '절벽 따개비 무리'], ['carrier', 1, '군체 모함'], ['kraken', 1, '광선 문어'],
     ['turret', 1, '포대'], ['turret', 3, '포대 ×3'], ['leech', 1, '거머리 촉수'], ['leech', 3, '거머리 ×3'],
     ['sam', 1, '지대공'], ['hive', 1, '둥지'],
     ['boss', 1, '보스 (모체)'], ['kraken2', 1, '보스 (대왕 광선 문어)']
