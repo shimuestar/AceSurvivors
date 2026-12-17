@@ -2286,9 +2286,9 @@ window.CFG = {
 
   // ---------------------------------------------------------------- 경험치와 레벨업
   // 숨쉬는 싱크홀. reach: 끌림이 미치는 거리(반지름 배수). 빨려 들어가도 피해는 없음 — 못 빠져나오는 것 자체가 위험
-  // swirl: 끌림 가운데 옆으로 휩쓰는 비율 · eye: 소용돌이의 눈 반지름(반지름 배수) · accel: 끌려가는 속도가 붙고 풀리는 빠르기(관성) · boostMul: 부스터 중 끌림 배수
+  // swirl: 끌림 가운데 옆으로 휩쓰는 비율 · eye: 소용돌이의 눈 반지름(반지름 배수) · cluster: 끌려 모인 적들이 퍼져 있는 반지름(반지름 배수) · accel: 끌려가는 속도가 붙고 풀리는 빠르기(관성) · boostMul: 부스터 중 끌림 배수
   // edge: 끌림 범위 맨 바깥에서 끌리는 속도 (범위에 들어서자마자 느껴지도록 0 이 아님) · pull: 구멍 테두리에서 끌리는 속도 · corePull: 중심부에서 끌리는 속도 (기체 최고 속도 250~290, 부스터 400~460)
-  C.sink = { reach: 2.3, edge: 70, pull: 190, corePull: 460, swirl: 0.4, eye: 0.08, accel: 800, boostMul: 0.45, blast: 560, small: { swarm: 1, shooter: 1, gnat: 1 } };
+  C.sink = { reach: 2.3, edge: 70, pull: 190, corePull: 460, swirl: 0.4, eye: 0.08, cluster: 0.38, accel: 800, boostMul: 0.45, blast: 560, small: { swarm: 1, shooter: 1, gnat: 1 } };
   let sinkKey = null;
   function sinkList() {
     const key = W.seed + ':' + W.theme;
@@ -2330,12 +2330,16 @@ window.CFG = {
           if (d < k.R * 0.25) { b.dead = true; continue; }
           const f = (90 + 330 * (1 - d / reach)) * ramp * dt; b.vx += (dx / d) * f; b.vy += (dy / d) * f;
         }
-        // 작은 공중 적: 구멍 한가운데 한 점으로 끌려 모임 (죽지는 않음 — 날숨에 다시 흩어짐)
+        // 작은 공중 적: 구멍 한가운데로 끌려 모임 (죽지는 않음). 한 점에 겹치지 않게 저마다 제 자리를 두고 소용돌이를 따라 천천히 맴돎
         for (const e of G.enemies) {
           if (e.dead || !K.small[e.type]) continue;
           const dx = U.wrapD(k.x - e.x, S), dy = U.wrapD(k.y - e.y, S), d = Math.hypot(dx, dy);
-          if (d > reach || d < 1) continue;
-          const mv = Math.min(d - 0.5, (60 + 230 * Math.pow(1 - d / reach, 1.3)) * ramp * dt); e.x += (dx / d) * mv; e.y += (dy / d) * mv;
+          if (d > reach) continue;
+          if (e.sinkA == null) { e.sinkA = U.rand(TAU); e.sinkD = Math.sqrt(U.rand(0.04, 1)); }
+          e.sinkA += (0.5 + 0.5 * (1 - e.sinkD)) * dt;
+          const tr = k.R * K.cluster * e.sinkD, tx = dx + Math.cos(e.sinkA) * tr, ty = dy + Math.sin(e.sinkA) * tr, td = Math.hypot(tx, ty);
+          if (td < 0.5) continue;
+          const mv = Math.min(td, (60 + 230 * Math.pow(1 - Math.min(1, d / reach), 1.3)) * ramp * dt); e.x += (tx / td) * mv; e.y += (ty / td) * mv;
         }
         // 경험치: 구멍 속에 모였다가 날숨에 뿜어져 나옴
         for (const g of G.gems) {
@@ -2360,7 +2364,7 @@ window.CFG = {
         for (const e of G.enemies) {
           if (e.dead || !K.small[e.type]) continue;
           const dx = U.wrapD(e.x - k.x, S), dy = U.wrapD(e.y - k.y, S), d = Math.hypot(dx, dy);
-          if (d < br && d > 1) { const f = 150 * (1 - d / br) + 40; e.x += (dx / d) * f; e.y += (dy / d) * f; }
+          if (d < br) { const a = d > 1 ? Math.atan2(dy, dx) + U.rand(-0.25, 0.25) : U.rand(TAU), f = (420 * (1 - d / br) + 180) * U.rand(0.8, 1.2); e.sinkVx = Math.cos(a) * f; e.sinkVy = Math.sin(a) * f; }   // 한 번에 옮기지 않고 속도를 실어 밀어냄
         }
         for (const g of G.gems) {
           if (g.pull) continue;
@@ -2370,6 +2374,9 @@ window.CFG = {
       }
     }
     if (p.sinkBoost > 0) p.sinkBoost -= dt;
+    // 날숨에 밀려난 적: 실린 속도로 날아가다 서서히 멈춤
+    const dk = Math.exp(-2.6 * dt);
+    for (const e of G.enemies) { if (e.sinkVx == null) continue; e.x += e.sinkVx * dt; e.y += e.sinkVy * dt; e.sinkVx *= dk; e.sinkVy *= dk; if (e.sinkVx * e.sinkVx + e.sinkVy * e.sinkVy < 100) e.sinkVx = e.sinkVy = null; }
     // 끌려가는 속도는 서서히 붙고 서서히 풀림 (자석처럼 달라붙지 않게)
     if (!alive) { p.svx = p.svy = 0; return; }
     const dvx = tvx - (p.svx || 0), dvy = tvy - (p.svy || 0), dl = Math.hypot(dvx, dvy), stp = Math.min(dl, K.accel * dt);
