@@ -2693,15 +2693,16 @@ window.CFG = {
   //  · 유생(brood): 차례로 열리며 유생을 뿜음. 유생은 기체에 달라붙어 속도·선회를 깎고, 많이 붙으면 파고들어 피해를 줌
   // range: 이 거리 안에 기체가 있을 때만 박동 (화면 밖 먼 무리는 쉼) · openAt: 덮개판이 이만큼 벌어져야 공격이 통함 · close: 닫는 시간
   // ring — warn: 공명을 모으는 시간(덮개판이 벌어짐) · open: 고리를 낸 뒤 열려 있는 시간 · cd: 다음 박동까지 · speed/max: 고리 퍼지는 속도·끝 반경 · band: 고리 두께(판정) · pad: 틈 가장자리에서 봐주는 각도
-  // brood — warn: 벌어지는 시간 · puff: 뿜는 시간(이 동안 each 마리) · linger: 뿜은 뒤 열려 있는 시간 · stag: 다음 개체까지 · cd: 무리가 다 닫힌 뒤 다음 차례까지 · cap: 한 무리에서 나와 살아 있는 유생 수 한도
+  // brood — warn: 벌어지는 시간 · puff: 뿜는 시간(이 동안 each 마리) · linger: 뿜은 뒤 열려 있는 시간 · stag: 다음 개체까지 · cd: 무리가 다 닫힌 뒤 다음 차례까지 · cap: 한 무리에서 나와 살아 있는 유생 수 한도 [기본, 개체당 추가, 최대] (외톨이 6 · 3마리 10 · 5마리 이상 14)
   C.enemy.barnacle = { ground: true, hp: 11, r: 18, xp: 3, range: 1050, openAt: 0.4, close: 0.4,
     ring: { warn: 0.95, open: 1.25, cd: [2.8, 3.8], speed: 300, max: 720, band: 12, dmg: 10, knock: 130, pad: 0.07 },
-    brood: { warn: 0.5, puff: 0.75, linger: 1.0, stag: 0.55, cd: [4.6, 6.2], each: 3, cap: 10 } };
+    brood: { warn: 0.5, puff: 0.75, linger: 1.0, stag: 0.55, cd: [4.6, 6.2], each: 3, cap: [4, 2, 14] } };
   // 유생: 한 방에 터지는 작은 떠돌이. speed: 헤엄 속도 · out: 뿜어져 나올 때 속도 · life: 이 시간이 지나면 말라 죽음 · sense: 이 거리 안이면 기체를 쫓음(밖이면 무리 둘레를 맴돎) · wob: 좌우로 비틀거리는 폭
   C.enemy.larva = { hp: 1, r: 8, xp: 0, speed: 122, turn: 2.6, out: 200, life: 15, sense: 840, wob: 0.7 };
   // 기체에 붙은 유생 — max: 최대 수 · slow/turn: 한 마리당 속도·선회 감소 · boreAt: 이 수부터 파고듦 · boreDmg/boreEvery: 파고드는 피해와 간격 (boreMore: 한 마리 더 붙을 때마다 피해 증가율) · burn: 부스터로 한 마리 태우는 데 걸리는 시간 · cap: 떠다니는 유생 전체 한도
   C.larva = { max: 8, slow: 0.06, turn: 0.07, boreAt: 5, boreDmg: 1.5, boreMore: 0.25, boreEvery: 0.9, burn: 0.26, cap: 36 };
-  C.barnacle = { size: [3, 5], step: 46, gap: 420 };   // size: 무리 크기 · step: 무리 안 간격 · gap: 무리끼리 최소 거리
+  // size: 공명 무리 크기(틈 규칙 때문에 3~5 유지) · brood: 유생 무리 크기를 이 순서로 돌려 씀(외톨이부터 큰 군락까지) · step: 무리 안 간격 · gap: 무리끼리 최소 거리
+  C.barnacle = { size: [3, 5], brood: [1, 6, 3, 7, 2, 5], step: 46, gap: 420 };
   function barnCluster(mem, kind) {   // mem: [{ x, y, na }] 절벽을 따라 늘어선 순서. na: 절벽 바깥(내리막) 방향 · kind: 'ring' | 'brood'
     let cx = 0, cy = 0; for (const m of mem) { cx += m.x; cy += m.y; } cx /= mem.length; cy /= mem.length;
     const c = { kind: kind === 'brood' ? 'brood' : 'ring', list: [], x: cx, y: cy, n: mem.length, t: U.rand(1.2, 3), st: 'rest', dir: 1, dead: false, rot: U.rand(TAU), sd: Math.random(), chg: 0 };
@@ -2722,7 +2723,9 @@ window.CFG = {
       if (cen.some((q) => U.dist(x, y, q.x, q.y) < K.gap)) continue;
       if (G.enemies.some((e) => e.ground && U.dist(x, y, e.x, e.y) < 150)) continue;
       // 등고선을 따라 양옆으로 늘어섬. 자리마다 절벽 가장자리에 다시 붙임
-      const want = K.size[0] + Math.floor(rnd() * (K.size[1] - K.size[0] + 1)), mem = [{ x, y, c: c0, k: 0 }];
+      const kind = cen.length % 2 ? 'ring' : 'brood', bi = cen.length >> 1;
+      const want = kind === 'brood' ? K.brood[bi % K.brood.length] : K.size[0] + Math.floor(rnd() * (K.size[1] - K.size[0] + 1)), mem = [{ x, y, c: c0, k: 0 }];
+      const need = kind === 'brood' ? (tries < 30000 ? want : 1) : K.size[0];   // 유생 무리는 정한 크기가 들어갈 절벽을 찾음 (끝내 없으면 되는 만큼)
       for (const sg of [1, -1]) {
         let px = x, py = y, pc = c0;
         for (let i = 1; mem.length < want && i <= 3; i++) {
@@ -2732,10 +2735,10 @@ window.CFG = {
           mem.push(hit); px = hit.x; py = hit.y; pc = hit.c;
         }
       }
-      if (mem.length < K.size[0]) continue;
+      if (mem.length < need) continue;
       mem.sort((a, b) => a.k - b.k);
       cen.push({ x, y });
-      barnCluster(mem.map((m) => ({ x: m.x, y: m.y, na: Math.atan2(m.c.ny, m.c.nx) })), cen.length % 2 ? 'ring' : 'brood');
+      barnCluster(mem.map((m) => ({ x: m.x, y: m.y, na: Math.atan2(m.c.ny, m.c.nx) })), kind);
     }
   }
   G.barnCluster = barnCluster;
@@ -2791,7 +2794,8 @@ window.CFG = {
   function larvaSpawn(e) {
     const d = C.enemy.larva; let n = 0, mine = 0;
     for (const g of G.enemies) if (g.type === 'larva' && !g.dead) { n++; if (g.cl === e.cl) mine++; }
-    if (n >= C.larva.cap || mine >= C.enemy.barnacle.brood.cap) return false;
+    const cp = C.enemy.barnacle.brood.cap;
+    if (n >= C.larva.cap || mine >= Math.min(cp[2], cp[0] + cp[1] * (e.cl ? e.cl.n : 1))) return false;
     const a = (e.ca ?? e.na ?? 0) + U.rand(-0.55, 0.55), v = d.out * U.rand(0.7, 1.2);
     mk('larva', e.x + Math.cos(a) * 14, e.y + Math.sin(a) * 14, { cl: e.cl, a, vx: Math.cos(a) * v, vy: Math.sin(a) * v, sd: Math.random(), lt: 0, flash: 0 });
     return true;
@@ -3220,7 +3224,8 @@ window.CFG = {
     n = n || 1;
     if (type === 'barnacle') {   // 시험용: 기체 앞 땅에 한 무리 (절벽이 없어도 놓임)
       const sd0 = n === 2 ? 170 : -170, cx = p.x + Math.cos(p.a) * 300 - Math.sin(p.a) * sd0, cy = p.y + Math.sin(p.a) * 300 + Math.cos(p.a) * sd0, mem = [];   // 공명은 왼쪽 앞, 유생은 오른쪽 앞
-      for (let i = 0; i < 4; i++) mem.push({ x: cx - Math.sin(p.a) * (i - 1.5) * C.barnacle.step, y: cy + Math.cos(p.a) * (i - 1.5) * C.barnacle.step, na: p.a + Math.PI });
+      const tn = n === 2 ? [4, 1, 7][(G._tbn = (G._tbn || 0) + 1) % 3 === 1 ? 0 : G._tbn % 3 === 2 ? 1 : 2] : 4;   // 유생 무리는 누를 때마다 4 → 1 → 7마리
+      for (let i = 0; i < tn; i++) mem.push({ x: cx - Math.sin(p.a) * (i - (tn - 1) / 2) * C.barnacle.step, y: cy + Math.cos(p.a) * (i - (tn - 1) / 2) * C.barnacle.step, na: p.a + Math.PI });
       barnCluster(mem, n === 2 ? 'brood' : 'ring'); return;
     }
     for (let i = 0; i < n; i++) {
