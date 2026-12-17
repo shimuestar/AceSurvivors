@@ -2746,9 +2746,10 @@ window.CFG = {
   function updateBarnacles(dt) {
     const p = G.player, d = C.enemy.barnacle, RG = d.ring, BR = d.brood;
     larvaRide(dt);
-    const L = G.barns;
+    const L = G.barns, here = L && L.length ? new Set(G.enemies) : null;
     if (L && L.length) for (const c of L) {
       if (c.dead) continue;
+      for (const e of c.list) if (!e.dead && !here.has(e)) { e.dead = true; e._st = 1; }   // 적 목록에서 지워진 개체: 밑동 없이 사라진 것으로 침
       for (const e of c.list) if (e.dead && !e._st) { e._st = 1; if (G.barnRest.length > 60) G.barnRest.shift(); G.barnRest.push({ x: e.x, y: e.y, na: e.na, sd: e.sd, kind: e.kind, t: G.t }); }   // 깨진 밑동이 남음
       const alive = c.list.filter((e) => !e.dead);
       if (!alive.length) { c.dead = true; continue; }
@@ -3200,6 +3201,7 @@ window.CFG = {
     G.test = { god: true, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, infBoost: false, hits: [], since: 0 };
     G.reset();
     G.enemies = []; G.creeps = []; G.hivesTotal = G.hivesLeft = 0;
+    G.barns = []; G.barnRings = []; G.barnRest = [];   // 시험 모드는 빈 맵에서 시작: 맵에 깔린 따개비 무리도 함께 비움
     G.state = 'playing';
     const carried = cards && Object.keys(cards).some((k) => k !== 'heal' && cards[k] > 0);
     if (carried) rebuild(cards);
@@ -3252,6 +3254,7 @@ window.CFG = {
   G.testClear = function () {
     G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = []; G.k2coils = []; G.worms = []; G.wakes = [];
     G.missiles = []; G.bombs = []; G.pbullets = []; G.gems = []; G.timers = [];
+    G.barns = []; G.barnRings = []; G.barnRest = []; if (G.player) { G.player.barns = []; G.player.boreT = null; }
   };
 
   // 카드 레벨을 바로 정함. 보정치를 처음부터 다시 계산하므로 내리는 것도 정확함
