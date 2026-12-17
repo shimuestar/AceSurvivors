@@ -2474,7 +2474,8 @@ window.CFG = {
 
   // 모래 속 매복. trig: 이 거리 안에 들어오면 솟아오름 · rise: 솟아오르는 시간 · first: 다 올라온 뒤 첫 공격까지 (포대 / 지대공)
   // stun: 폭발에 들켜 끌려 나왔을 때 첫 공격까지 · gap: 매복끼리 최소 간격. 묻힌 동안은 G.enemies 에 없어서 조준·피격·레이더에 잡히지 않음
-  C.ambush = { trig: 300, rise: 0.6, first: [0.7, 1.2], stun: 2.2, gap: 380 };
+  // stay: 첫 공격 뒤 이만큼 지나면 다시 모래 속으로 · maxUp: 한 번도 못 쏴도 이만큼 지나면 숨음 · sink: 파고드는 시간 · cool: 숨은 뒤 다시 나올 수 있기까지
+  C.ambush = { trig: 300, rise: 0.6, first: [0.7, 1.2], stun: 2.2, gap: 380, stay: 4, maxUp: 9, sink: 0.8, cool: 3.5 };
   function placeAmbush() {
     G.buried = [];
     const st = G.stage() || {}, n = st.ambush || 0, K = C.ambush;
@@ -2501,16 +2502,17 @@ window.CFG = {
   function emergeAmbush(b, stunned) {
     if (b.dead) return;
     b.dead = true;
-    const p = G.player, K = C.ambush, e = mk(b.type, b.x, b.y, { rise: 0, riseAge: 0, ambush: true });
+    const p = G.player, K = C.ambush, e = mk(b.type, b.x, b.y, { rise: 0, riseAge: 0, ambush: true, bur: b, upAge: 0, hideT: null });
+    if (b.hp != null) e.hp = Math.min(e.maxHp, b.hp);   // 숨었다 다시 나올 때는 깎인 체력 그대로
     e.a = Math.atan2(p.y - b.y, p.x - b.x);
-    e.t = stunned ? K.stun : K.rise + K.first[b.type === 'sam' ? 1 : 0];
+    e.t = stunned ? K.stun : K.rise + K.first[b.type === 'sam' ? 1 : 0]; e.lastT = e.t;
     G.sfx('ambushRise', b.x, b.y);
     if (U.dist(p.x, p.y, b.x, b.y) < 420) { G.shake = Math.max(G.shake, 3.5); G.rumble(0.4, 0.5, 160); }
     if (!stunned && !G.ambushHint) { G.ambushHint = true; G.say('모래 속 매복 — 봉긋한 모래 둔덕을 조심하라', 2.8); }
   }
   function updateAmbush(dt) {
     const L = G.buried;
-    if (!L || (!L.length && !G.ambushRising)) return;
+    if (!L || !L.length) return;
     const p = G.player, S = C.world.size, K = C.ambush, alive = p.crash == null && G.state === 'playing';
     let left = 0;
     for (const b of L) {
@@ -2518,12 +2520,23 @@ window.CFG = {
       left++;
       const d = Math.hypot(U.wrapD(b.x - p.x, S), U.wrapD(b.y - p.y, S));
       b.near = d < K.trig * 1.8 ? 1 - (d - K.trig) / (K.trig * 0.8) : 0;   // 다가갈수록 둔덕이 들썩임
-      if (alive && d < K.trig) emergeAmbush(b, false);
+      if (b.cool > 0) b.cool -= dt;
+      else if (alive && d < K.trig) emergeAmbush(b, false);
     }
-    if (left < L.length && left === 0) L.length = 0;
-    let rising = false;
-    for (const e of G.enemies) if (e.riseAge != null) { e.rise = Math.min(1, e.rise + dt / K.rise); e.riseAge += dt; if (e.riseAge > 1.6) e.riseAge = null; else rising = true; }
-    G.ambushRising = rising;
+    for (const e of G.enemies) {
+      if (!e.ambush || e.dead) continue;
+      if (e.riseAge != null) { e.riseAge += dt; if (e.riseAge > 1.6) e.riseAge = null; }
+      if (e.sinking) {   // 모래 속으로 파고드는 중: 다 들어가면 적 목록에서 빠지고 다시 둔덕이 됨 (체력은 그대로)
+        e.t = 9; e.rise = Math.max(0, e.rise - dt / K.sink);
+        if (e.rise <= 0) { const b = e.bur; e.dead = true; b.dead = false; b.hp = e.hp; b.cool = K.cool; b.near = 0; }
+        continue;
+      }
+      e.rise = Math.min(1, e.rise + dt / K.rise); e.upAge += dt;
+      if (e.hideT == null && e.t > e.lastT + 0.3) e.hideT = K.stay;   // 재장전 시간이 다시 채워짐 = 방금 쐈음
+      e.lastT = e.t;
+      if (e.hideT != null) e.hideT -= dt;
+      if ((e.hideT != null && e.hideT <= 0) || e.upAge > K.maxUp) { e.sinking = true; e.riseAge = 0; e.t = 9; G.sfx('ambushSink', e.x, e.y); }
+    }
   }
   G.placeAmbush = placeAmbush; G.emergeAmbush = emergeAmbush;
 
@@ -3431,6 +3444,11 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 1600, f1: 500, dur: 1.1, vol: 0.4, att: 0.02, q: 1.2 });
       for (let i = 0; i < 4; i++) os({ type: 'square', f0: 920, f1: 700, dur: 0.11, vol: 0.2, att: 0.004, delay: 0.1 + i * 0.2 });
       os({ type: 'sawtooth', f0: 210, f1: 120, dur: 0.9, vol: 0.18, att: 0.02 });
+    } },
+    ambushSink: { gap: 0.12, play() {
+      nz({ type: 'lowpass', f0: 500, f1: 1500, dur: 0.75, vol: 0.45, att: 0.08, q: 0.8, buf: 'brown', dist: 1.5 });
+      nz({ type: 'bandpass', f0: 1800, f1: 2800, dur: 0.6, vol: 0.2, att: 0.1, q: 0.8, delay: 0.1 });
+      os({ type: 'sawtooth', f0: 120, f1: 55, dur: 0.5, vol: 0.25, att: 0.02 });
     } },
     ambushRise: { gap: 0.12, play() {
       nz({ type: 'lowpass', f0: 2200, f1: 260, dur: 0.7, vol: 0.8, att: 0.006, q: 0.8, buf: 'brown', dist: 2 });
@@ -7881,17 +7899,17 @@ window.PXSTYLE = {
   function ambushBurst(e, x, y) {
     const t = e.riseAge, T = 1.6;
     if (t == null || t >= T) return;
-    const q = t / T, e1 = 1 - Math.pow(1 - q, 3), fade = Math.pow(1 - q, 1.2), sd = (e.ph * 9) | 0;
+    const q = t / T, sk = e.sinking ? 0.6 : 1, e1 = (1 - Math.pow(1 - q, 3)) * sk, fade = Math.pow(1 - q, 1.2), sd = (e.ph * 9) | 0;   // 파고들 때는 작게, 솟구치는 줄기 없이
     for (let i = 0; i < 10; i++) {                                                               // 땅을 타고 퍼지는 먼지 (그늘 먼저, 그 위에 밝은 먼지)
       const a = (i / 10) * Math.PI * 2 + e.ph, d = 6 + e1 * (15 + hash2(i, 4, 654 + sd) * 10), w = (16 + e1 * 22) * (0.7 + hash2(i, 5, 655) * 0.6), px0 = x + Math.cos(a) * d, py0 = y + 5 + Math.sin(a) * d * 0.6 - e1 * 3;
       dustBlit(4 + (i % 4), px0 + 3, py0 + 3, w, w * 0.8, fade * 0.3); dustBlit(i % 4, px0, py0, w, w * 0.8, fade * 0.95);
     }
-    if (t < 0.75) for (let i = 0; i < 7; i++) {                                                  // 위로 솟구치는 모래 줄기
+    if (t < 0.75 && !e.sinking) for (let i = 0; i < 7; i++) {                                                  // 위로 솟구치는 모래 줄기
       const u = t / 0.75, ax = (hash2(i, 11, 661 + sd) - 0.5) * 26, hh = (10 + hash2(i, 12, 662) * 16) * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.62), w = 7 + hash2(i, 13, 663) * 7;
       dustBlit(i % 4, x + ax * (0.5 + u * 0.6), y + 3 - hh, w * (1 + u), w * 1.7 * (1 + u * 0.5), (1 - u) * 0.95);
     }
-    for (let i = 0; i < 46; i++) {
-      const a = hash2(i, 6, 656 + sd) * Math.PI * 2, v = 12 + hash2(i, 7, 657) * 34, tt = Math.min(1, t / (0.45 + hash2(i, 8, 658) * 0.7));
+    for (let i = 0; i < (e.sinking ? 22 : 46); i++) {
+      const a = hash2(i, 6, 656 + sd) * Math.PI * 2, v = (12 + hash2(i, 7, 657) * 34) * sk, tt = Math.min(1, t / (0.45 + hash2(i, 8, 658) * 0.7));
       if (tt >= 1 && hash2(i, 14, 664) < 0.5) continue;
       const px0 = x + Math.cos(a) * v * tt, py0 = y + 5 + Math.sin(a) * v * tt * 0.6 - Math.sin(tt * Math.PI) * (8 + hash2(i, 9, 659) * 14), big = hash2(i, 10, 660) < 0.35;   // 포물선으로 튀었다 떨어짐
       ctx.globalAlpha = Math.min(1, fade * 1.5); rect(Math.round(px0), Math.round(py0), big ? 2 : 1, big ? 2 : 1, i % 3 === 0 ? '#fff0cc' : i % 3 === 1 ? '#e2b77c' : '#7a4a2c');
