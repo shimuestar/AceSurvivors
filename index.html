@@ -2580,9 +2580,13 @@ window.CFG = {
     if (G.wbleed.length < 40) G.wbleed.push({ x: hx, y: hy, a: Math.atan2(vy, vx), h: q.h, k: Math.min(1, dmg / 30) });
   }
   function wormGore(w, lst) {   // 죽은 잠행충의 마디들이 머리부터 차례로 찢겨 터짐 (그림은 렌더러의 wormShatter)
-    lst.forEach((q, i) => G.after(i * 0.045, () => {
+    lst.forEach((q, i) => G.after(q.dl != null ? q.dl : i * 0.045, () => {
       boom(q.x, q.y, q.wt === 'head' ? 20 : 14, '#ffd27a');
       const f = G.fx[G.fx.length - 1]; f.deb = 'wormSeg'; f.wk = q.k; f.wh = q.h; f.ws = q.sc; f.wt = q.wt; f.wa = w.a; f.wvx = q.mx; f.wvy = q.my;
+      if (q.wt === 'bury' || q.wt === 'stub') {   // 땅속 쪽: 터질 때마다 땅이 울림
+        G.shake = Math.max(G.shake, q.wt === 'stub' ? 9 : 6.5); G.rumble(0.7, 0.5, 140);
+        G.sfx(q.wt === 'stub' ? 'wormBreach' : 'wormBuryPop', q.x, q.y);
+      }
     }));
     G.shake = Math.max(G.shake, 8); G.rumble(0.8, 0.7, 260);
   }
@@ -2633,6 +2637,13 @@ window.CFG = {
           const lst = segs.map((q) => ({ x: q.x, y: q.y, h: q.h, k: q.k, sc: (0.46 + 0.54 * q.h) * (1 - q.k * 0.04), wt: q.k === 0 ? 'head' : q.k === d.seg - 1 ? 'tail' : 'body', mx, my }));
           if (w.s < (d.seg - 1) * d.gap) lst.push({ x: w.ax, y: w.ay, h: 0, k: 9, sc: 0.6, wt: 'stub', mx: 0, my: 0 });                       // 아직 모래 속에 있던 몸통: 나온 구멍에서 피가 솟음
           if (w.s > w.L) lst.push({ x: w.ax + w.dx * w.L, y: w.ay + w.dy * w.L, h: 0, k: 9, sc: 0.6, wt: 'stub', mx: 0, my: 0 });         // 이미 파고든 쪽: 들어간 구멍에서
+          let nb = 0; const t0 = lst.length * 0.045 + 0.08;
+          for (let k = 0; k < d.seg; k++) {   // 모래 속에 묻혀 있던 마디: 구멍에서 먼 쪽으로 차례차례 땅을 뚫고 터짐
+            const u = (w.s - k * d.gap) / w.L; if (u > 0 && u < 1) continue;
+            const dist = u <= 0 ? -u * w.L + 14 : (u - 1) * w.L + 14, sg = u <= 0 ? -1 : 1, bx = u <= 0 ? w.ax : w.ax + w.dx * w.L, by = u <= 0 ? w.ay : w.ay + w.dy * w.L, jit = U.rand(-7, 7);
+            lst.push({ x: bx + w.dx * dist * sg - w.dy * jit, y: by + w.dy * dist * sg + w.dx * jit, h: 0, k, sc: 0.5, wt: 'bury', mx: 0, my: 0, dl: t0 + (dist / d.gap) * 0.085 });
+            nb++;
+          }
           wormGore(w, lst);
           w.st = 'gone'; w.t = 0; w.e = null; continue;
         }
@@ -2646,8 +2657,8 @@ window.CFG = {
         }
         if (!w.landed && w.s >= w.L) { w.landed = true; w.holes.push({ x: bx, y: by, t: G.t, a: w.a, k: 'in' }); G.sfx('wormDive', bx, by); G.shake = Math.max(G.shake, 4); }
         if (segs.length) {
-          const f = segs[0]; e.x = f.x; e.y = f.y; e.z = f.h;
-          e.low = f.h < d.hitH;   // 낮게 떠 있는 동안은 맞지 않고 조준도 안 됨
+          const f = segs.find((q) => q.h >= d.hitH) || segs[0]; e.x = f.x; e.y = f.y; e.z = f.h;   // 조준 표적: 맞을 수 있는 높이의 맨 앞 마디 (머리가 다시 파고든 뒤에는 몸통)
+          e.low = f.h < d.hitH;   // 충분히 높이 뜬 마디가 하나도 없으면 맞지 않고 조준도 안 됨
           if (w.hpSeen != null && e.hp < w.hpSeen - 0.01 && G.t - (w.hitT || -9) > 0.03) wormHit(w, f, f.x - p.x, f.y - p.y, w.hpSeen - e.hp, f.x, f.y);   // 미사일·광선 등: 맨 앞 마디가 맞은 것으로
           w.hpSeen = e.hp;
           if (!w.hit) for (const q of segs) if (q.h > 0.5 && Math.hypot(p.x - q.x, p.y - q.y) < 27 + C.player.hitR) { if (hurt(d.touch, 'touch', q.x, q.y)) { w.hit = true; if (!p.grab) { p.vx += w.dx * d.knock; p.vy += w.dy * d.knock; tumblePlayer(d.tum, w.a + U.rand(-0.35, 0.35), d.fling); } } break; }   // 들이받힌 쪽으로 튕겨 나가며 균형을 잃음   // 기체 높이까지 올라온 마디에 닿으면 피해 (한 번 도약에 한 번만)
@@ -3601,6 +3612,12 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 2800, f1: 1400, dur: 1.0, vol: 0.3, att: 0.04, q: 0.8, delay: 0.05 });
       os({ type: 'sawtooth', f0: 95, f1: 210, dur: 0.5, vol: 0.4, att: 0.03, delay: 0.05 });
       os({ type: 'square', f0: 230, f1: 120, dur: 0.6, vol: 0.22, att: 0.05, delay: 0.3 });
+    } },
+    wormBuryPop: { gap: 0.04, play() {   // 모래 속 마디가 터짐: 둔탁한 '퍽' + 흩어지는 모래 + 젖은 '철퍽'
+      nz({ type: 'lowpass', f0: 700, f1: 140, dur: 0.24, vol: 0.6, att: 0.004, q: 0.8, buf: 'brown' });
+      os({ type: 'sine', f0: 120, f1: 44, dur: 0.2, vol: 0.5, att: 0.003 });
+      nz({ type: 'bandpass', f0: 2600, f1: 900, dur: 0.3, vol: 0.22, att: 0.03, q: 0.6, delay: 0.04 });
+      nz({ type: 'bandpass', f0: 900, f1: 300, dur: 0.12, vol: 0.3, att: 0.002, q: 2.5, delay: 0.03 });
     } },
     wormPeek: { gap: 0.2, play() {   // 헛치고 머리를 내밂: 모래를 헤치는 소리 + 어리둥절한 낮은 울음
       nz({ type: 'lowpass', f0: 1400, f1: 400, dur: 0.4, vol: 0.45, att: 0.02, q: 0.8, buf: 'brown' });
@@ -8207,11 +8224,50 @@ window.PXSTYLE = {
   }
   // 땅에 떨어진 잠행충 시체 조각: 떨어지는 순간 모래가 튀고, 몇 초 남아 있다가 모래에 묻히듯 사라짐
   const WREST = [];
+  // 모래 속에서 마디가 터진 자리: 둔덕이 불룩 솟았다 터지며 모래와 피가 치솟고, 피에 젖은 구덩이와 금이 남음
+  function wormHeave(r, age, x, y, ix) {
+    const big = r.big, out = age > r.T - 1.5 ? Math.max(0, (r.T - age) / 1.5) : 1, sd = r.sd;
+    if (age < 0.1) { ctx.globalAlpha = 1; blit(moundCv(big ? 5 : 4), x + 1, y + 1 - Math.round(age * 20)); glow(x + 0.5, y + 0.5, big ? 16 : 12, '#c8ff9a', 0.35); ctx.globalAlpha = 1; return; }   // 터지기 직전: 불룩 솟음
+    const t = age - 0.1;
+    ctx.globalAlpha = out; blit(moundCv(2), x + 1, y + 1);                                                   // 터진 구덩이
+    ctx.globalAlpha = 0.62 * out * Math.min(1, t * 5);                                                        // 구덩이에 고인 피
+    for (let v = -4; v <= 4; v++) { const hw = Math.round((big ? 11 : 9) * Math.sqrt(Math.max(0, 1 - (v * v) / 18))); if (hw > 0) rect(x - hw, y + v, hw * 2, 1, v < -1 ? BLOOD[0] : BLOOD[1]); }
+    ctx.globalAlpha = 0.9 * out * Math.min(1, t * 5); rect(x - 3, y - 2, 3, 1, BLOOD[2]); rect(x + 2, y + 1, 2, 1, BLOOD[2]);
+    ctx.globalAlpha = 0.85 * out;                                                                             // 사방으로 뻗은 금
+    for (let j = 0; j < (big ? 9 : 7); j++) { const a = (j / (big ? 9 : 7)) * TAU + hash2(j, 1, sd) * 0.7, len = (6 + hash2(j, 2, sd) * 9) * Math.min(1, t * 8) * (big ? 1.3 : 1); for (let q = 0; q < len; q++) { const aa = a + Math.sin(q * 0.9 + j) * 0.25, rr = 14 + q; rect(Math.round(x + Math.cos(aa) * rr), Math.round(y + Math.sin(aa) * rr * 0.7), q < len * 0.5 ? 2 : 1, 1, '#3f2414'); } }
+    if (t < 1.5) {   // 땅을 타고 번지는 먼지
+      const u = t / 1.5, e1 = 1 - Math.pow(1 - u, 3);
+      for (let j = 0; j < (big ? 12 : 8); j++) { const a = (j / (big ? 12 : 8)) * TAU + sd, dd = 6 + e1 * (22 + hash2(j, 3, sd) * 16) * (big ? 1.3 : 1), w = (14 + e1 * 24) * (0.7 + hash2(j, 4, sd) * 0.6); dustBlit(4 + (j & 3), x + Math.cos(a) * dd + 3, y + Math.sin(a) * dd * 0.64 + 3, w, w * 0.8, (1 - u) * 0.45); dustBlit(j & 3, x + Math.cos(a) * dd, y + Math.sin(a) * dd * 0.64, w, w * 0.76, (1 - u) * 0.95); }
+    }
+    if (t < 0.5) {   // 솟구치는 모래 기둥
+      const u = t / 0.5;
+      for (let j = 0; j < (big ? 7 : 5); j++) { const ox = (hash2(j, 5, sd) - 0.5) * (big ? 22 : 16), hh = (16 + hash2(j, 6, sd) * 20) * (big ? 1.4 : 1) * Math.sin(Math.min(1, u * 1.3) * Math.PI * 0.6); dustBlit(j & 3, x + ox, y - hh * 0.5 - 2, 9 + hash2(j, 7, sd) * 7, hh + 6, (1 - u) * 0.95); }
+    }
+    if (t < 0.9) {   // 튀어 오르는 모래알과 흙덩이
+      const u = t / 0.9, n = big ? 70 : 44;
+      for (let j = 0; j < n; j++) {
+        const a = hash2(j, 8, sd) * TAU, sp = (8 + hash2(j, 9, sd) * 30) * (big ? 1.3 : 1), hh = (10 + hash2(j, 10, sd) * 30) * (big ? 1.3 : 1), cl = hash2(j, 11, sd) < 0.25;
+        const gx = Math.round(x + Math.cos(a) * sp * u), gy = Math.round(y + Math.sin(a) * sp * u * 0.65 - Math.sin(Math.min(1, u * 1.15) * Math.PI) * hh);
+        ctx.globalAlpha = Math.min(1, (1 - u) * 1.6); rect(gx, gy, cl ? 2 : 1, cl ? 2 : 1, j % 5 === 0 ? BLOOD[2] : j % 3 === 0 ? '#8a5533' : j & 1 ? '#f6dcae' : '#c8935a');
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 터진 자리 하나를 만듦: 솟구친 자리 + 피 분수(중력으로 떨어져 얼룩을 남김)
+  function wormErupt(x, y, big) {
+    if (WREST.length > 70) WREST.shift();
+    WREST.push({ cv: null, heave: true, x, y, t0: now, T: big ? 6 : 4.5, big, sd: Math.random() * 99 });
+    for (let i = 0, n = big ? 70 : 34; i < n && PT.length < 1500; i++) {
+      const a = rnd(0, TAU), v = rnd(12, 120) * (big ? 1.35 : 1);
+      PT.push({ k: 'blood', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: 2, vz: rnd(150, 330) * (big ? 1.15 : 1), t: 0, T: 3, drag: 1.1, dl: rnd(0.1, 0.18), sz: Math.random() < 0.45 ? 2 : 1 });
+    }
+  }
   function wormRest() {
     for (let i = WREST.length - 1; i >= 0; i--) {
       const r = WREST[i], age = now - r.t0;
       if (age < 0 || age > r.T) { WREST.splice(i, 1); continue; }
-      if (!vis(r.x, r.y, 40)) continue;
+      if (!vis(r.x, r.y, 60)) continue;
+      if (r.heave) { wormHeave(r, age, X(r.x), Y(r.y), i); continue; }
       const x = X(r.x), y = Y(r.y), out = age > r.T - 1.6 ? (r.T - age) / 1.6 : 1, hit = Math.max(0, 1 - age / 0.12);
       const cv = r.cv ? rot(r.cv, r.ang, 32) : null, sc = (r.sc || 1) * (r.skull ? 0.85 + 0.15 * out : 0.75 + 0.25 * out), w = !cv ? 0 : Math.max(2, Math.round(cv.width * sc)), h = !cv ? 0 : Math.max(2, Math.round(cv.height * sc * (1 - 0.18 * hit)));   // 닿는 순간 살짝 눌림
       if (age < 0.6) {   // 떨어진 자리에서 튀는 모래
@@ -8271,6 +8327,19 @@ window.PXSTYLE = {
   function wormShatter(f) {
     const B = wormBits(), sc = f.ws || 1, stub = f.wt === 'stub', head = f.wt === 'head', H = AIR_H * (0.25 + 0.75 * (f.wh || 0));
     const A = head ? (f.wa || 0) + Math.PI / 2 : 0, ca = Math.cos(A), sa = Math.sin(A), mvx = f.wvx || 0, mvy = f.wvy || 0, MC = ['#5e1f22', '#cf6a3c'];
+    const bury = f.wt === 'bury';
+    if (bury || stub) {
+      wormErupt(f.x, f.y, stub);
+      const src = B.body[(f.wk || 0) & 1].concat(stub ? B.body[1 - ((f.wk || 0) & 1)] : []), np = stub ? 3 : 2;
+      for (let i = 0; i < np + 3; i++) {   // 땅을 뚫고 튀어나오는 몸통 조각과 잔 조각: 포물선으로 떨어져 모래에 남음
+        const pc = i < np, a = rnd(0, TAU), v = rnd(40, 150) * (stub ? 1.2 : 1), cv = pc ? src[Math.floor(Math.random() * src.length)].cv : B.bits[Math.floor(Math.random() * B.bits.length)];
+        GIBS.push({ cv, rotg: 1, sc0: pc ? 0.62 : 0.8, fall: true, land: true, big: pc, x: f.x + Math.cos(a) * 6, y: f.y + Math.sin(a) * 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: 1, z0: 30, scG: pc ? 0.5 : 0.6, vz: rnd(150, 260), ang: rnd(0, TAU), spin: rnd(-12, 12), t: 0, T: 99, mc: MC });
+      }
+      for (let i = 0; i < 6 && PT.length < 1500; i++) { const a = rnd(0, TAU), v = rnd(30, 150); PT.push({ k: 'meat', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: 2, vz: rnd(120, 260), t: 0, T: rnd(3.5, 6), drag: 1.6, dl: rnd(0.08, 0.14), ang: rnd(0, TAU), spin: rnd(-16, 16), sz: Math.random() < 0.4 ? 3 : 2, c: i % 3 === 2 ? ['#8a7a5a', '#fff6dc'] : i & 1 ? ['#5e1f22', '#cf6a3c'] : ['#2a0d12', '#96392c'] }); }
+      airBlood(f.x, f.y, 0, stub ? 26 : 14, 200, Math.PI, 6);
+      if (bury && f.wk === 0) { const a = rnd(0, TAU), v = rnd(30, 80); GIBS.push({ cv: wormCv(5), rotg: 1, sc0: 0.8, fall: true, land: true, big: true, skull: true, x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.85, z: 1, z0: 30, scG: 0.68, vz: rnd(210, 260), ang: rnd(0, TAU), spin: rnd(4, 7) * (Math.random() < 0.5 ? -1 : 1), t: 0, T: 99, mc: MC }); }   // 묻혀 있던 머리: 해골이 땅을 뚫고 튀어 올라 떨어짐
+      if (bury) return;
+    }
     const set = stub ? [] : head ? B.head : f.wt === 'tail' ? B.tail : B.body[(f.wk || 0) & 1];
     let li = 0; const lp = Math.random() < 0.5 ? 0 : 1;
     if (head) {   // 해골: 살이 벗겨진 머리뼈가 빙글 돌며 떨어져 모래에 한 번 튀고 남음
