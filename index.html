@@ -2301,9 +2301,28 @@ window.CFG = {
     if (sinkKey !== key) { sinkKey = key; G.sinks = W.theme === 'desert' && W.sinkholes ? W.sinkholes().map((k) => ({ x: k.x, y: k.y, R: k.R, ph: k.ph, mode: -1 })) : []; }
     return G.sinks;
   }
+  // 균형을 잃은 동안: 기수가 돌고(점점 잦아듦) 좌우로 크게 기우뚱거림 (싱크홀 날숨·잠행충 충돌 공용)
+  function tumbleTick(dt) {
+    const p = G.player, alive = p.crash == null && G.state === 'playing';
+    if (p.tumT > 0 && alive) {
+      p.tumT -= dt;
+      const q = Math.max(0, p.tumT / p.tumT0), el = p.tumT0 - p.tumT;
+      p.a += p.tumSpin * q * dt;
+      p.tumRoll = Math.sin(el * (11 - 3 * p.tumS) + p.tumPh) * (0.45 + 2.5 * p.tumS) * Math.pow(q, 1.2);
+      G.shake = Math.max(G.shake, 7 * q * p.tumS);
+      p.x += p.bvx * dt; p.y += p.bvy * dt; const bd = Math.exp(-2 * dt); p.bvx *= bd; p.bvy *= bd;
+    } else { p.tumRoll = 0; p.tumT = 0; }
+  }
+  function tumblePlayer(sv, a, fling) {
+    const p = G.player, K = C.sink;
+    p.tumS = sv; p.tumT = p.tumT0 = 0.5 + K.tumTime * sv; p.tumSpin = (Math.random() < 0.5 ? -1 : 1) * (3 + K.tumSpin * sv); p.tumPh = U.rand(TAU);
+    p.bvx = Math.cos(a) * fling; p.bvy = Math.sin(a) * fling;
+    G.shake = Math.max(G.shake, 8 + 14 * sv); G.rumble(1, 0.8, 300 + 600 * sv);
+    if (sv > 0.45) { text(p.x, p.y - 34, '균형 상실', '#ffd27a'); G.sfx('tumble'); }
+  }
   function updateSinks(dt) {
     const L = sinkList();
-    if (!L.length) return;
+    if (!L.length) { tumbleTick(dt); return; }
     const p = G.player, S = C.world.size, K = C.sink, alive = p.crash == null && G.state === 'playing';
     p.sinkPull = 0;
     let tvx = 0, tvy = 0;   // 이번 프레임에 싱크홀들이 기체를 끌고 가려는 속도
@@ -2393,14 +2412,7 @@ window.CFG = {
     const dk = Math.exp(-2.6 * dt);
     for (const e of G.enemies) { if (e.sinkVx == null) continue; e.x += e.sinkVx * dt; e.y += e.sinkVy * dt; e.sinkVx *= dk; e.sinkVy *= dk; if (e.sinkVx * e.sinkVx + e.sinkVy * e.sinkVy < 100) e.sinkVx = e.sinkVy = null; }
     // 튕겨 나온 뒤 균형을 잃은 동안: 기수가 돌고(점점 잦아듦) 좌우로 크게 기우뚱거림
-    if (p.tumT > 0 && alive) {
-      p.tumT -= dt;
-      const q = Math.max(0, p.tumT / p.tumT0), el = p.tumT0 - p.tumT;
-      p.a += p.tumSpin * q * dt;
-      p.tumRoll = Math.sin(el * (11 - 3 * p.tumS) + p.tumPh) * (0.45 + 2.5 * p.tumS) * Math.pow(q, 1.2);
-      G.shake = Math.max(G.shake, 7 * q * p.tumS);
-      p.x += p.bvx * dt; p.y += p.bvy * dt; const bd = Math.exp(-2 * dt); p.bvx *= bd; p.bvy *= bd;
-    } else { p.tumRoll = 0; p.tumT = 0; }
+    tumbleTick(dt);
     // 끌려가는 속도는 서서히 붙고 서서히 풀림 (자석처럼 달라붙지 않게)
     if (!alive) { p.svx = p.svy = 0; return; }
     const dvx = tvx - (p.svx || 0), dvy = tvy - (p.svy || 0), dl = Math.hypot(dvx, dvy), stp = Math.min(dl, K.accel * dt);
@@ -2543,7 +2555,7 @@ window.CFG = {
   // 모래 잠행충. 땅속에 있는 동안은 G.worms 에만 있고(조준·피격 불가), 뛰어오른 동안만 G.enemies 에 몸이 생김 (체력은 이어짐)
   // speed/far: 땅속 속도 (700 밖에서는 far) · trig: 이 거리 안이면 도약 준비 · warn: 땅이 갈라지는 예고 시간 · jump: 도약 거리 범위 · jumpSpd: 도약 속도
   // seg/gap: 마디 수·간격 · cool: 다시 파고든 뒤 다음 도약까지 · spit: 정점에서 뱉는 탄 수 · trailT: 능선이 남는 시간 · first/every/max: 등장
-  C.enemy.worm = { hp: 150, r: 28, xp: 7, touch: 16, dmg: 6, speed: 335, far: 460, turn: 2.3, trig: 280, warn: 0.75, jumpSpd: 320, jump: [260, 540], seg: 8, gap: 26, cool: [3, 4.5], spit: 5, bulletSpeed: 210, trailT: 3, max: 3, first: 18, every: 14 };
+  C.enemy.worm = { hp: 150, r: 28, xp: 7, touch: 16, dmg: 6, speed: 335, far: 460, turn: 2.3, trig: 280, warn: 0.75, jumpSpd: 320, jump: [260, 540], seg: 8, gap: 26, cool: [3, 4.5], spit: 0, bulletSpeed: 210, tum: 0.65, knock: 320, fling: 260, trailT: 3, max: 3, first: 18, every: 14 };
   function spawnWorm(x, y) {
     if (!G.worms) G.worms = [];
     const w = { x, y, a: U.rand(TAU), st: 'dig', t: 0, cool: U.rand(1.2, 2.2), hp: null, trail: [], holes: [], lastX: x, lastY: y, ph: U.rand(TAU), e: null, dead: false, rock: false, digS: 0 };
@@ -2606,13 +2618,12 @@ window.CFG = {
         const segs = wormSegs(w), bx = w.ax + w.dx * w.L, by = w.ay + w.dy * w.L;
         if (!w.spat && w.s >= w.L * 0.5) {   // 정점에서 기체 쪽으로 부채꼴 탄
           w.spat = true; const hx = w.ax + w.dx * w.L * 0.5, hy = w.ay + w.dy * w.L * 0.5, a0 = Math.atan2(p.y - hy, p.x - hx);
-          if (playing) for (let i = 0; i < d.spit; i++) ebullet(hx, hy, a0 + (i - (d.spit - 1) / 2) * 0.22, d.bulletSpeed, d.dmg, 5);
-          G.sfx('wormSpit', hx, hy);
+          if (playing && d.spit > 0) { for (let i = 0; i < d.spit; i++) ebullet(hx, hy, a0 + (i - (d.spit - 1) / 2) * 0.22, d.bulletSpeed, d.dmg, 5); G.sfx('wormSpit', hx, hy); }   // spit 0: 탄을 뱉지 않음
         }
         if (!w.landed && w.s >= w.L) { w.landed = true; w.holes.push({ x: bx, y: by, t: G.t }); G.sfx('wormDive', bx, by); G.shake = Math.max(G.shake, 2.5); }
         if (segs.length) {
           const f = segs[0]; e.x = f.x; e.y = f.y; e.z = f.h;
-          if (!w.hit) for (const q of segs) if (q.h > 0.5 && Math.hypot(p.x - q.x, p.y - q.y) < 27 + C.player.hitR) { if (hurt(d.touch, 'touch', q.x, q.y)) w.hit = true; break; }   // 기체 높이까지 올라온 마디에 닿으면 피해 (한 번 도약에 한 번만)
+          if (!w.hit) for (const q of segs) if (q.h > 0.5 && Math.hypot(p.x - q.x, p.y - q.y) < 27 + C.player.hitR) { if (hurt(d.touch, 'touch', q.x, q.y)) { w.hit = true; if (!p.grab) { p.vx += w.dx * d.knock; p.vy += w.dy * d.knock; tumblePlayer(d.tum, w.a + U.rand(-0.35, 0.35), d.fling); } } break; }   // 들이받힌 쪽으로 튕겨 나가며 균형을 잃음   // 기체 높이까지 올라온 마디에 닿으면 피해 (한 번 도약에 한 번만)
         }
         if (w.s >= w.L + (d.seg - 1) * d.gap) {   // 꼬리까지 다 들어감: 몸은 사라지고 다시 땅속
           w.hp = e.hp; e.dead = true; w.e = null; w.x = bx; w.y = by; w.lastX = bx; w.lastY = by; w.st = 'dig'; w.cool = U.rand(d.cool[0], d.cool[1]);
