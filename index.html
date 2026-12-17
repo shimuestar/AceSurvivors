@@ -2330,13 +2330,12 @@ window.CFG = {
           if (d < k.R * 0.25) { b.dead = true; continue; }
           const f = (90 + 330 * (1 - d / reach)) * ramp * dt; b.vx += (dx / d) * f; b.vy += (dy / d) * f;
         }
-        // 작은 공중 적: 끌려가다 구멍에 먹힘
+        // 작은 공중 적: 구멍 한가운데 한 점으로 끌려 모임 (죽지는 않음 — 날숨에 다시 흩어짐)
         for (const e of G.enemies) {
           if (e.dead || !K.small[e.type]) continue;
           const dx = U.wrapD(k.x - e.x, S), dy = U.wrapD(k.y - e.y, S), d = Math.hypot(dx, dy);
-          if (d > reach) continue;
-          if (d < k.R * 0.2) { for (let i = 0; i < 4; i++) spark(e.x + U.rand(-8, 8), e.y + U.rand(-8, 8), '#e8c08a'); G.sfx('sinkGulp', k.x, k.y); kill(e); continue; }
-          const v = (50 + 125 * (1 - d / reach)) * ramp * dt; e.x += (dx / d) * v; e.y += (dy / d) * v;
+          if (d > reach || d < 1) continue;
+          const mv = Math.min(d - 0.5, (60 + 230 * Math.pow(1 - d / reach, 1.3)) * ramp * dt); e.x += (dx / d) * mv; e.y += (dy / d) * mv;
         }
         // 경험치: 구멍 속에 모였다가 날숨에 뿜어져 나옴
         for (const g of G.gems) {
@@ -3276,10 +3275,6 @@ window.CFG = {
       nz({ type: 'bandpass', f0: 3200, f1: 900, dur: 1.3, vol: 0.4, att: 0.02, q: 0.8, delay: 0.05, rv: 0.4 });
       os({ type: 'sine', f0: 120, f1: 34, dur: 0.6, vol: 0.85, att: 0.003 });
       os({ type: 'triangle', f0: 70, f1: 40, dur: 0.9, vol: 0.4, att: 0.01, delay: 0.05 });
-    } },
-    sinkGulp: { gap: 0.08, play() {
-      nz({ type: 'lowpass', f0: 900, f1: 180, dur: 0.2, vol: 0.4, att: 0.005, q: 1.2, buf: 'brown' });
-      os({ type: 'sine', f0: 260, f1: 70, dur: 0.18, vol: 0.35, att: 0.004 });
     } },
     timeTick: { gap: 0.5, play() { os({ type: 'square', f0: 1046, f1: 1046, dur: 0.07, vol: 0.08, att: 0.003 }); os({ type: 'sine', f0: 523, f1: 523, dur: 0.12, vol: 0.1, att: 0.003 }); } },
     mslEmpty: { gap: 0.22, play() {
