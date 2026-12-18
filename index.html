@@ -3502,11 +3502,13 @@ window.CFG = {
       for (let i = 0; i < tn; i++) mem.push({ x: cx - Math.sin(p.a) * (i - (tn - 1) / 2) * C.barnacle.step, y: cy + Math.cos(p.a) * (i - (tn - 1) / 2) * C.barnacle.step, na: p.a + Math.PI });
       barnCluster(mem, n === 2 ? 'brood' : 'ring'); return;
     }
+    const air = !d.ground && type !== 'boss' && type !== 'kraken2' && type !== 'worm';
+    const ang = air ? p.a + (G._tsd = -(G._tsd || -1)) * 0.9 : p.a;   // 공중 적: 정면에서 좌우 약 52도 (화면 안)
     for (let i = 0; i < n; i++) {
       const side = (i - (n - 1) / 2) * (d.r * 3 + 24);
-      const dist = type === 'boss' || type === 'kraken2' ? 560 : d.ground ? 380 : 340;
-      const x = p.x + Math.cos(p.a) * dist + Math.cos(p.a + Math.PI / 2) * side;
-      const y = p.y + Math.sin(p.a) * dist + Math.sin(p.a + Math.PI / 2) * side;
+      const dist = type === 'boss' || type === 'kraken2' ? 560 : d.ground ? 380 : 300;
+      const x = p.x + Math.cos(ang) * dist + Math.cos(ang + Math.PI / 2) * side;
+      const y = p.y + Math.sin(ang) * dist + Math.sin(ang + Math.PI / 2) * side;
       if (type === 'boss') {
         if (G.boss && !G.boss.dead) return;
         G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 }); G.sfx('boss');
@@ -13547,7 +13549,7 @@ window.PXSTYLE = {
     spawnWin.style.left = SW.x + 'px'; spawnWin.style.top = SW.y + 'px';
   }
   function swBuild() {
-    let h = '<div class="sw-head" data-swdrag><b>적 소환</b><small>기수 앞에 나타남 · Tab</small><button data-sw="close" title="닫기 (Tab)">×</button></div>';
+    let h = '<div class="sw-head" data-swdrag><b>적 소환</b><small>공중 적은 사선을 피해 비스듬히 앞에 · Tab</small><button data-sw="close" title="닫기 (Tab)">×</button></div>';
     h += '<div class="sw-bar"><span>마릿수</span>';
     for (const n of [1, 3, 5]) h += '<button class="seg" data-swn="' + n + '">×' + n + '</button>';
     h += '</div><div class="sw-tabs">';
