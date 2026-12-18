@@ -2888,8 +2888,9 @@ window.CFG = {
     // 원유 박격포 — cd 간격 · range 사거리 · fly 날아가는 시간 · lead 앞질러 겨누는 정도 · r 불기둥 반경 · burn 타는 시간 · tick/dmg 불 속 피해 간격·크기 · hit 직격 피해 · cost 한 발 기름
     mortar: { cd: [4.2, 6], range: 780, fly: 1.7, lead: 0.55, r: 46, rise: 0.45, burn: 4, tick: 0.35, dmg: 7, hit: 12, cost: 0.05, tall: 112, lvl: 0.58, lean: 0.2 },   // rise 화염 회오리가 기체 높이까지 솟는 시간 · hit 솟구치는 순간 피해 · tall 화면에서 솟는 길이 · lvl 그중 기체 높이의 위치 · lean 화면 중심에서 바깥으로 기울어 보이는 정도
     bag: { cd: [6.5, 9], max: 5, cost: 0.04 },   // 풍선 기뢰를 띄우는 간격 · 한 마리가 거느리는 최대 수
-    // 화염 굴뚝 — r 등 위 판정 반경 · dwell 이만큼 머물면 발동 · warn 예고 · burn 뿜는 시간 · tick/dmg · cd 쉬는 시간
-    flue: { r: 150, dwell: 0.2, warn: 0.75, burn: 1.3, tick: 0.3, dmg: 9, cd: 2.6 } };
+    // 화염방사기 — range 거북 중심에서 이 안에 들어오면 겨눔 · dwell 머문 시간 · warn 점화 예고 · burn 뿜는 시간 · cd 쉬는 시간
+    // len 불줄기 길이 · v 불이 날아가는 속도 · aim 예고 중 겨누는 속도 · turn 뿜는 중 따라 도는 속도(rad/s) · lead 불이 닿을 때의 기체 자리를 앞질러 겨누는 정도 · w0 주둥이 굵기 · spread 거리당 퍼짐 · tick/dmg 피해
+    flue: { range: 340, dwell: 0.25, warn: 0.6, burn: 2.6, cd: 3.2, len: 330, v: 560, aim: 6, turn: 1.15, lead: 0.6, w0: 8, spread: 0.11, tick: 0.3, dmg: 8 } };
   function rigPlates(rot) {   // 가운데 1 + 안쪽 6 + 바깥 12 (등 한가운데 기준 좌표)
     const w = C.rig.plateW, out = [{ ox: 0, oy: 0, ring: 0 }];
     for (let k = 0; k < 6; k++) { const a = rot + (k * TAU) / 6; out.push({ ox: Math.cos(a) * w, oy: Math.sin(a) * w, ring: 1 }); }
@@ -2998,6 +2999,22 @@ window.CFG = {
     if (p.crash == null) { p.hp = Math.min(p.maxHp, p.hp + heal); G.after(1.9, () => text(p.x, p.y - 36, '수리 +' + heal, '#8dffb0')); }
     G.say('유정 거북 파괴  ' + (G.rigsTotal - G.rigsLeft) + ' / ' + G.rigsTotal, 3);
   }
+  // 화염방사 줄기: 주둥이에서 d만큼 떨어진 불은 d / v 초 전에 뿜어진 것 → 그때의 주둥이 각도를 따름 (주둥이가 돌면 줄기가 채찍처럼 휨)
+  function rigJetA(R, d) {
+    const FL = C.rig.flue, te = G.t - d / FL.v, H = R.fhist;
+    if (R.fOn == null || !H || !H.length || te < R.fOn || (R.fOff != null && te > R.fOff)) return null;
+    for (let i = H.length - 1; i >= 0; i--) if (H[i].t <= te) return H[i].a;
+    return H[0].a;
+  }
+  G.rigJetA = rigJetA;
+  function rigJetStop(R) { if (R.fOn != null && R.fOff == null) R.fOff = G.t; }
+  function rigJetHit(R, dt) {
+    const FL = C.rig.flue, p = G.player, pl = R.fpl; if (!pl) return;
+    R.ftk = (R.ftk || 0) - dt; if (R.ftk > 0) return;
+    const nx = R.x + pl.ox, ny = R.y + pl.oy - pl.lz;
+    for (let d = 26; d <= FL.len; d += 20) { const a = rigJetA(R, d); if (a == null) continue;
+      if (Math.hypot(p.x - nx - Math.cos(a) * d, p.y - ny - Math.sin(a) * d) < FL.w0 + d * FL.spread + 6) { R.ftk = FL.tick; if (hurt(FL.dmg, 'bullet', nx, ny)) R.fhit = G.t; return; } }
+  }
   function rigMortar(R, pl) {
     if (R.dead) return;
     const p = G.player, M = C.rig.mortar, RR = C.enemy.rig.R, x = R.x + pl.ox, y = R.y + pl.oy - pl.lz;
@@ -3065,7 +3082,7 @@ window.CFG = {
           R.st = 'gasp'; R.gt = 0; G.sfx('rigGasp', R.x, R.y);
           rigFlip(R, R.plates[0], 0.5, 0.7, () => { if (!R.dead) e.armored = false; });
           for (const pl of R.plates) if (pl.ring === 1 && pl.st !== 'armor') rigShut(R, pl, 0.4);
-          R.fs = 'idle'; R.ft = 0; R.fd = 0;
+          R.fs = 'idle'; R.ft = 0; R.fd = 0; rigJetStop(R);
           if (!G.rigGaspHint && !G.test) { G.rigGaspHint = true; G.say('기름 주머니가 드러났다 — 지금 폭격하라', 3.2); }
         }
       } else if (R.st === 'gasp') {
@@ -3094,7 +3111,9 @@ window.CFG = {
         }
       }
       // 무기
-      if (R.st !== 'run' || !live || !awake) { if (R.fs !== 'idle' && R.fs !== 'cool') { R.fs = 'cool'; R.ft = FL.cd; for (const pl of R.plates) if (pl.what === 'flue') rigShut(R, pl, 0.4); } if (R.fs === 'cool') { R.ft -= dt; if (R.ft <= 0) R.fs = 'idle'; } continue; }
+      // 이미 뿜은 불은 주둥이가 닫힌 뒤에도 끝까지 날아감
+      if (R.fOn != null) { if (R.fOff != null && G.t - R.fOff > FL.len / FL.v + 0.1) { R.fOn = null; R.fOff = null; R.fhist.length = 0; } else if (playing) rigJetHit(R, dt); }
+      if (R.st !== 'run' || !live || !awake) { if (R.fs !== 'idle' && R.fs !== 'cool') { R.fs = 'cool'; R.ft = FL.cd; rigJetStop(R); for (const pl of R.plates) if (pl.what === 'flue') rigShut(R, pl, 0.4); } if (R.fs === 'cool') { R.ft -= dt; if (R.ft <= 0) R.fs = 'idle'; } continue; }
       R.mt -= dt;
       if (R.mt <= 0 && dist < M.range && dist > D.R * 0.7) {
         const cand = R.plates.filter((pl) => pl.what === 'mortar' && pl.st === 'armor');
@@ -3107,16 +3126,25 @@ window.CFG = {
         if (mine < K.bag.max && cand.length) { const pl = cand[R.bi++ % cand.length]; R.bt = U.rand(K.bag.cd[0], K.bag.cd[1]); R.oil = Math.max(0.01, R.oil - K.bag.cost); rigFlip(R, pl, 0.5, 0.45, () => { rigBag(R, pl); pl.hold = 0.8; }); }
         else R.bt = 1.5;
       }
-      // 화염 굴뚝: 등 위에 머물면 예고 뒤 불을 뿜음
-      const over = dist < FL.r;
+      // 화염방사기: 가까이 오면 가까운 쪽 화염 판이 열려 기체를 겨누고(예고), 따라 돌며 불줄기를 뿜음. 도는 속도보다 빠르게 옆으로 빠지면 벗어남
+      const near = dist < FL.range, fp = R.fpl; let aimAt = 0;
+      if (fp) { const nx = R.x + fp.ox, ny = R.y + fp.oy - fp.lz, tl = (Math.min(FL.len, Math.hypot(p.x - nx, p.y - ny)) / FL.v) * FL.lead; aimAt = Math.atan2(p.y + (p.vy || 0) * tl - ny, p.x + (p.vx || 0) * tl - nx); }
       if (R.fs === 'idle') {
-        R.fd = over ? R.fd + dt : Math.max(0, R.fd - dt * 2);
-        if (R.fd >= FL.dwell) { R.fs = 'warn'; R.ft = FL.warn; R.fd = 0; G.sfx('rigFlueWarn', R.x, R.y); for (const pl of R.plates) if (pl.what === 'flue' && pl.st === 'armor') rigFlip(R, pl, 0.5, 0.35, null); }
-      } else if (R.fs === 'warn') { R.ft -= dt; if (R.ft <= 0) { R.fs = 'burn'; R.ft = FL.burn; R.ftk = 0; G.sfx('rigFlue', R.x, R.y); G.shake = Math.max(G.shake, 3); } }
-      else if (R.fs === 'burn') {
-        R.ft -= dt; R.ftk -= dt;
-        if (over && R.ftk <= 0) { R.ftk = FL.tick; if (hurt(FL.dmg, 'bullet', R.x, R.y)) R.fhit = G.t; }
-        if (R.ft <= 0) { R.fs = 'cool'; R.ft = FL.cd; for (const pl of R.plates) if (pl.what === 'flue') rigShut(R, pl, 0.5); }
+        R.fd = near ? (R.fd || 0) + dt : Math.max(0, (R.fd || 0) - dt * 2);
+        if (R.fd >= FL.dwell && R.fOn == null) {
+          const cand = R.plates.filter((pl) => pl.what === 'flue' && pl.st === 'armor');
+          if (cand.length) { let best = cand[0], bd = 1e9; for (const pl of cand) { const dd = Math.hypot(p.x - R.x - pl.ox, p.y - R.y - pl.oy + pl.lz); if (dd < bd) { bd = dd; best = pl; } }
+            R.fpl = best; R.fa = Math.atan2(p.y - (R.y + best.oy - best.lz), p.x - (R.x + best.ox)); R.fhist = []; R.fs = 'warn'; R.ft = FL.warn; R.fd = 0;
+            rigFlip(R, best, 0.5, 0.35, null); G.sfx('rigFlueWarn', R.x + best.ox, R.y + best.oy); }
+        }
+      } else if (R.fs === 'warn') { R.fa = U.turnToward(R.fa, aimAt, FL.aim * dt); R.ft -= dt;
+        if (R.ft <= 0) { R.fs = 'burn'; R.ft = FL.burn; R.ftk = 0; R.fOn = G.t; R.fOff = null; R.fhist = [{ t: G.t, a: R.fa }]; R.fsnd = 0; G.shake = Math.max(G.shake, 2); }
+      } else if (R.fs === 'burn') {
+        R.fa = U.turnToward(R.fa, aimAt, FL.turn * dt); R.fhist.push({ t: G.t, a: R.fa });
+        while (R.fhist.length > 2 && R.fhist[1].t < G.t - FL.len / FL.v - 0.2) R.fhist.shift();
+        R.fsnd -= dt; if (R.fsnd <= 0) { R.fsnd = 1.15; G.sfx('rigFlue', R.x + fp.ox, R.y + fp.oy); }
+        R.ft -= dt;
+        if (R.ft <= 0) { R.fs = 'cool'; R.ft = FL.cd; rigJetStop(R); rigShut(R, fp, 0.5); }
       } else { R.ft -= dt; if (R.ft <= 0) R.fs = 'idle'; }
     }
   }
@@ -3923,11 +3951,11 @@ window.CFG = {
       nz({ type: 'highpass', f0: 3500, f1: 1200, dur: 0.5, vol: 0.12, att: 0.01 });
       os({ type: 'sine', f0: 400, f1: 140, dur: 0.45, vol: 0.06, att: 0.01 });
     } },
-    rigFlueWarn: { gap: 0.3, play() {   // 화염 굴뚝 예고: 가스가 차오르는 '쉬이이' + 점화 틱틱
+    rigFlueWarn: { gap: 0.3, play() {   // 화염방사기 예고: 가스가 차오르는 '쉬이이' + 점화 틱틱
       nz({ type: 'highpass', f0: 1500, f1: 5200, dur: 0.75, vol: 0.2, att: 0.2 });
       for (let i = 0; i < 4; i++) os({ type: 'square', f0: 1800, f1: 1200, dur: 0.02, vol: 0.1, att: 0.001, delay: 0.25 + i * 0.12 });
     } },
-    rigFlue: { gap: 0.4, play() {   // 화염 분출: '화아악' 하는 굵은 불길
+    rigFlue: { gap: 0.4, play() {   // 화염방사: '화아악' 하는 굵은 불줄기 (뿜는 동안 되풀이)
       nz({ type: 'bandpass', f0: 260, f1: 760, dur: 1.3, vol: 0.4, att: 0.04, q: 0.6 });
       nz({ type: 'lowpass', f0: 1800, f1: 500, dur: 1.2, vol: 0.2, att: 0.05 });
       os({ type: 'sawtooth', f0: 58, f1: 44, dur: 1.2, vol: 0.14, att: 0.05 });
@@ -9977,7 +10005,7 @@ window.PXSTYLE = {
           blit(face, px, py); shade(face);
           const ft = pl.fireT != null ? G.t - pl.fireT : 9;
           if (pl.what === 'mortar' && ft < 0.25) { glow(px + 0.5, py + 0.5, 12, '#ffd08a', 0.8 * (1 - ft / 0.25)); if (!pl._mf || pl._mf !== pl.fireT) { pl._mf = pl.fireT; if (playing) for (let i = 0; i < 7 && PT.length < 1400; i++) { const a = rnd(0, TAU), sv = rnd(30, 90); PT.push({ k: 'smoke', x: R.x + pl.ox, y: wy, vx: Math.cos(a) * sv, vy: Math.sin(a) * sv, t: 0, T: rnd(0.5, 0.9), r: rnd(3, 5), drag: 3, dl: 0 }); } rigDrops(R.x + pl.ox, wy, 0, 8, 110, Math.PI, 6); } }
-          if (pl.what === 'flue') { const hotk = R.fs === 'warn' ? 1 - R.ft / K.flue.warn : R.fs === 'burn' ? 1 : 0; if (hotk > 0) glow(px + 0.5, py + 0.5, 9 + 5 * hotk, '#ff7a1a', 0.35 + 0.45 * hotk * (0.6 + 0.4 * Math.sin(now * 40 + pl.i))); }
+          if (pl.what === 'flue' && pl === R.fpl) { const hotk = R.fs === 'warn' ? 1 - R.ft / K.flue.warn : R.fs === 'burn' ? 1 : 0; if (hotk > 0) glow(px + 0.5, py + 0.5, 9 + 5 * hotk, '#ff7a1a', 0.35 + 0.45 * hotk * (0.6 + 0.4 * Math.sin(now * 40 + pl.i))); }
           if (pl.what === 'barn' && pl.born != null && pl._pf !== pl.born) { pl._pf = pl.born; if (playing && G.t - pl.born < 0.3) for (let i = 0; i < 8 && PT.length < 1400; i++) { const a = rnd(0, TAU), sv = rnd(20, 70); PT.push({ k: 'smoke', x: R.x + pl.ox, y: wy, vx: Math.cos(a) * sv, vy: Math.sin(a) * sv - 20, t: 0, T: rnd(0.5, 1), r: rnd(2.5, 4.5), drag: 2.5, dl: 0 }); } }
         } else {
           if (lift > 1.5) { ctx.globalAlpha = 0.3; blit(tint(B.side, '#000000'), px + 2, py + 3); ctx.globalAlpha = 1; }   // 들린 판이 틀에 드리우는 그림자
@@ -10034,17 +10062,59 @@ window.PXSTYLE = {
       const cwx = R.x + B.chim.x * S, cwy = R.y + B.chim.y * S, cx = x + B.chim.x, cy = y + B.chim.y, rich = R.st === 'run' ? R.oil : 0;
       if (rich > 0.55) { const fk = (rich - 0.55) / 0.45, hh = Math.round((4 + 7 * fk) * (0.75 + 0.25 * Math.sin(now * 23))); for (let j = 0; j < hh; j++) { const u = j / hh, w = u < 0.5 ? 3 : u < 0.8 ? 2 : 1; rect(cx - (w >> 1) + Math.round(Math.sin(now * 17 + j * 0.6) * u * 1.5), cy - j - 1, w, 1, u < 0.3 ? '#fff3b0' : u < 0.6 ? '#ffc23a' : '#ff7a1a'); } glow(cx + 0.5, cy - 3, 7 + 4 * fk, '#ff9a3a', 0.4 + 0.2 * fk); }
       if (playing && PT.length < 1300 && Math.random() < (R.st === 'gasp' ? 0.04 : 0.16 + 0.3 * rich)) PT.push({ k: 'smoke', x: cwx + rnd(-3, 3), y: cwy - 10, vx: 12 + rnd(-5, 5), vy: rnd(-46, -26), t: 0, T: rnd(1.8, 3.2), r: rnd(3, 6) * (0.7 + 0.6 * rich), drag: 0.7, dl: 0 });
-      // 화염 굴뚝: 예고(등 둘레가 붉게 깜빡이고 구멍에서 불씨가 튐) → 등 위를 뒤덮는 불길
-      if (R.fs === 'warn') { const u = 1 - R.ft / FLU.warn, bl = Math.sin(now * (14 + 26 * u)) > 0 ? 1 : 0.35; glowRing(fX(R.x), fY(R.y), FLU.r / S, 1, '#ff5a1a', (0.25 + 0.5 * u) * bl); glow(fX(R.x), fY(R.y), FLU.r / S * 0.8, '#ff5a1a', 0.1 + 0.16 * u);
-        if (playing && PT.length < 1400) for (const pl of R.plates) if (pl.what === 'flue' && pl.st === 'open' && Math.random() < 0.6) { const a = rnd(0, TAU), sv = rnd(60, 180); PT.push({ k: 'spark', x: R.x + pl.ox, y: R.y + pl.oy - (pl.lz || 0), vx: Math.cos(a) * sv, vy: Math.sin(a) * sv - 40, t: 0, T: rnd(0.15, 0.35), drag: 3, dl: 0, col: '#ffb060' }); } }
-      else if (R.fs === 'burn') {
-        const fin = Math.min(1, (FLU.burn - R.ft) / 0.15) * Math.min(1, R.ft / 0.25);
-        glow(fX(R.x), fY(R.y) - 14, FLU.r / S * 1.15, '#ff7a1a', 0.5 * fin); glow(fX(R.x), fY(R.y) - 12, FLU.r / S * 0.6, '#ffe08a', 0.35 * fin); glowRing(fX(R.x), fY(R.y), FLU.r / S, 1.2, '#ff9a3a', 0.6 * fin);
-        if (playing && PT.length < 1350) for (const pl of R.plates) if (pl.what === 'flue') for (let i = 0; i < 5; i++) { const a = rnd(0, TAU), d = rnd(0, FLU.r * 0.92), tx = R.x + Math.cos(a) * d, ty = R.y + Math.sin(a) * d - 34, T = rnd(0.3, 0.55); PT.push({ k: 'fire', rag: 1, x: R.x + pl.ox, y: R.y + pl.oy - (pl.lz || 0) - 6, vx: (tx - R.x - pl.ox) / T, vy: (ty - R.y - pl.oy + (pl.lz || 0)) / T, t: 0, T, r: rnd(5, 10), drag: 0.6, dl: 0 }); }
-        ctx.save(); ctx.scale(1, 1); rigFlames(x, y - 6, FLU.r / S * 1.08, ((R.sd * 9999) | 0) + (Math.floor(now * 6) % 3) * 31, fin, 70, 26); ctx.restore();
-        if (R.fhit != null && G.t - R.fhit < 0.15) glow(fX(G.player.x), fY(G.player.y), 14, '#ffb04a', 0.6);
-      }
+      rigJetDraw(R, playing);
     }
+  }
+  // 화염방사 불 덩이 그림 (가장자리가 들쭉날쭉한 원). 반지름·색·모양별로 한 번만 만들어 둠
+  const JETB = new Map();
+  function jetBlob(r, col, v) {
+    r = Math.max(1, Math.min(34, Math.round(r))); const key = r + col + v; let cv = JETB.get(key);
+    if (!cv) { const n = r * 2 + 3, c = mkCanvas(n, n), g = c.getContext('2d'); g.fillStyle = col;
+      for (let yy = 0; yy < n; yy++) for (let xx = 0; xx < n; xx++) { const dx = xx - r - 1, dy = yy - r - 1, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+        const rr = r * (0.78 + 0.22 * Math.sin(a * 3 + v * 2.1) * Math.sin(a * 5 + v * 1.3 + 1)) ; if (d < rr - 1 || (d < rr && ((xx + yy) & 1))) g.fillRect(xx, yy, 1, 1); }
+      JETB.set(key, cv = c); }
+    return cv;
+  }
+  // 화염방사기: 열린 화염 판의 주둥이가 기체를 겨누고(예고: 불씨 + 깜빡이는 조준선), 불줄기를 뿜음.
+  // 불은 주둥이를 떠난 때의 방향대로 날아가므로 주둥이가 돌면 줄기가 휨. 멀리 갈수록 굵어지고 기체 높이로 떠오름(땅 그림자가 줄기에서 멀어짐)
+  function rigJetDraw(R, playing) {
+    const FL = C.rig.flue, pl = R.fpl; if (!pl || (R.fs !== 'warn' && R.fOn == null)) return;
+    const nwx = R.x + pl.ox, nwy = R.y + pl.oy - (pl.lz || 0), nx = X(nwx), ny = Y(nwy), a0 = R.fa, ca = Math.cos(a0), sa = Math.sin(a0);
+    const firing = R.fOn != null && R.fOff == null;
+    // 주둥이: 판에서 솟아 겨누는 굵은 대롱
+    if (R.fs === 'warn' || firing) { for (let i = 0; i <= 7; i++) { const w = i < 5 ? 5 : 4; rect(Math.round(nx + ca * i) - (w >> 1), Math.round(ny + sa * i) - (w >> 1) - (i >> 1), w, w, i < 2 ? '#1c1418' : i < 6 ? '#4a3a44' : '#2a2026'); }
+      rect(Math.round(nx + ca * 8) - 1, Math.round(ny + sa * 8) - 5, 3, 3, firing ? '#fff6c8' : '#ff9a3a'); }
+    const tipx = nwx + ca * 8 * S, tipy = nwy + sa * 8 * S - 4 * S;
+    if (R.fs === 'warn') {
+      const u = 1 - R.ft / FL.warn, bl = Math.sin(now * (16 + 30 * u)) > 0 ? 1 : 0.4;
+      glow(fX(tipx), fY(tipy), 6 + 6 * u, '#ff9a3a', (0.5 + 0.4 * u) * bl);
+      ctx.globalAlpha = (0.25 + 0.45 * u) * bl; for (let d = 30; d < FL.len; d += 14) { const q = d + ((now * 90) % 14); rect(X(tipx + ca * q), Y(tipy + sa * q + 4 * S * (q / FL.len)), 2, 2, '#ff7a2a'); } ctx.globalAlpha = 1;   // 조준선
+      if (playing && PT.length < 1400 && Math.random() < 0.7) { const a = a0 + rnd(-0.5, 0.5), v = rnd(60, 200); PT.push({ k: 'spark', x: tipx, y: tipy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.3), drag: 3, dl: 0, col: '#ffb060' }); }
+    }
+    if (R.fOn == null) return;
+    // 불줄기 표본: 주둥이에서 d만큼 떨어진 불의 자리·굵기. 흐름을 따라 움직이는 번호(id)로 일렁임을 줌
+    const STEP = 7, pts = [];
+    for (let d = 6; d <= FL.len; d += STEP) { const a = G.rigJetA(R, d); if (a == null) continue;
+      const u = d / FL.len, id = Math.floor((G.t * FL.v - d) / STEP), jx = (hash2(id, 3, 77) - 0.5) * 2, jr = hash2(id, 5, 78);
+      const lift = 4 * S * (1 - u), px = -Math.sin(a), py = Math.cos(a), wob = Math.sin(now * 17 - d * 0.045 + jx * 3) * u * 5 + jx * u * 5;
+      pts.push({ d, u, x: tipx + Math.cos(a) * d + px * wob, y: tipy + Math.sin(a) * d + py * wob + lift, r: ((FL.w0 + d * FL.spread) / S) * (1 + 0.3 * u) * (0.75 + 0.45 * jr), id, jr }); }
+    if (!pts.length) return;
+    if (PX.shadows) { ctx.globalAlpha = 0.11; for (let i = 0; i < pts.length; i += 2) { const q = pts[i]; blit(jetBlob(q.r * 0.8, '#1a0c06', q.id & 1), X(q.x + (6 + 26 * q.u) * 1), Y(q.y + (8 + 34 * q.u) * 1)); } ctx.globalAlpha = 1; }   // 땅 그림자: 멀리 갈수록 줄기에서 떨어짐 = 떠오름
+    for (let i = 0; i < pts.length; i += 5) { const q = pts[i]; glow(fX(q.x), fY(q.y), q.r * 2.2, '#ff7a1a', 0.2); }
+    const endF = (u) => (u > 0.82 ? Math.max(0, (1 - u) / 0.18) : 1);
+    for (const q of pts) { if (q.u > 0.55 && q.jr < (q.u - 0.55) * 0.8) continue; ctx.globalAlpha = 0.6 * (0.4 + 0.6 * endF(q.u)); blit(jetBlob(q.r * 1.15, q.u < 0.5 ? '#d8480c' : q.u < 0.8 ? '#b8340a' : '#7a2206', q.id % 3), X(q.x), Y(q.y)); }   // 겉불 (끝으로 갈수록 검붉고 듬성듬성)
+    for (const q of pts) { if (q.u > 0.7 && q.jr < (q.u - 0.7) * 1.6) continue; ctx.globalAlpha = 0.85 * endF(q.u); blit(jetBlob(q.r * 0.82, q.u < 0.35 ? '#ff9a22' : '#f46a14', (q.id + 1) % 3), X(q.x), Y(q.y)); }
+    for (const q of pts) { if (q.u > 0.78) break; ctx.globalAlpha = 0.9 * (1 - q.u * 0.5); blit(jetBlob(q.r * (0.52 - 0.2 * q.u), q.u < 0.4 ? '#ffe46a' : '#ffc232', (q.id + 2) % 3), X(q.x), Y(q.y)); }
+    for (const q of pts) { if (q.u > 0.32) break; ctx.globalAlpha = 0.95; blit(jetBlob(Math.max(1, q.r * 0.3), '#fff6c8', q.id % 3), X(q.x), Y(q.y)); }   // 주둥이 앞 흰 불심
+    ctx.globalAlpha = 1;
+    if (firing) glow(fX(tipx), fY(tipy), 10, '#ffe08a', 0.8);
+    if (playing && PT.length < 1300) {
+      const e = pts[pts.length - 1], m = pts[(pts.length * rnd(0.3, 0.9)) | 0];
+      if (Math.random() < 0.7) { const a = G.rigJetA(R, m.d) ?? a0; PT.push({ k: 'fire', rag: 1, x: m.x + rnd(-m.r, m.r) * S * 0.6, y: m.y + rnd(-m.r, m.r) * S * 0.6, vx: Math.cos(a) * rnd(90, 200) + rnd(-30, 30), vy: Math.sin(a) * rnd(90, 200) + rnd(-50, 10), t: 0, T: rnd(0.25, 0.5), r: rnd(4, 9), drag: 1.5, dl: 0 }); }
+      if (e.u > 0.7 && Math.random() < 0.5) PT.push({ k: 'smoke', x: e.x + rnd(-10, 10), y: e.y + rnd(-10, 10), vx: rnd(-20, 30), vy: rnd(-50, -15), t: 0, T: rnd(0.8, 1.5), r: rnd(4, 8), drag: 1.4, dl: 0 });
+      if (firing && Math.random() < 0.5) { const a = a0 + rnd(-0.35, 0.35), v = rnd(180, 420); PT.push({ k: 'spark', x: tipx, y: tipy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.4), drag: 2, dl: 0, col: Math.random() < 0.5 ? '#ffb060' : '#ffe08a' }); }
+    }
+    if (R.fhit != null && G.t - R.fhit < 0.15) glow(fX(G.player.x), fY(G.player.y), 14, '#ffb04a', 0.6);
   }
   // 화염 회오리: 땅에 선 속 빈 깔때기를 높은 곳에서 비스듬히 내려다본 모습.
   // 둥근 단면 고리를 아래에서 위로 쌓음 — 높은 고리일수록 화면 위쪽으로 올라가고, 카메라에 가까워 더 크고, 화면 중심에서 바깥으로 조금 기욺(움직이면 기둥이 따라 기울어 보임).
