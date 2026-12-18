@@ -2884,7 +2884,7 @@ window.CFG = {
   // plateW: 육각판 맞변 거리 · ring/brood: 등에 올라오는 공명/유생 따개비 수 · flip: 따개비 굽는 뒤집기(한 바퀴 반) 시간 · regen: 부서진 뒤 다시 굽기까지 · cost: 한 마리 굽는 기름
   // pipes: 채유관 수 · pipeLen: 관 길이 · pipeRegrow: 끊긴 관이 다시 자라기 시작하기까지 · pipeGrow: 자라는 시간 · fill: 관 하나가 초당 채우는 기름 · drain: 초당 쓰는 기름
   // gaspTo: 주머니가 이만큼 다시 차면 판을 닫음 · gaspMin: 드러난 최소 시간 · gap: 거북끼리 최소 거리 · heal: 잡으면 회복하는 체력 비율
-  C.rig = { dome: 40, domeR: 190, plateW: 62, ring: 4, brood: 2, flip: 1.15, regen: [4.5, 6.5], cost: 0.2, pipes: 4, pipeLen: [150, 205], pipeRegrow: 18, pipeGrow: 2.5, fill: 0.075, drain: 0.11, gaspTo: 0.5, gaspMin: 4.5, gap: 1300, heal: 0.3,
+  C.rig = { dome: 40, domeR: 190, plateW: 62, ring: 4, brood: 0, flip: 1.15, regen: [4.5, 6.5], cost: 0.2, pipes: 4, pipeLen: [150, 205], pipeRegrow: 18, pipeGrow: 2.5, fill: 0.075, drain: 0.11, gaspTo: 0.5, gaspMin: 4.5, gap: 1300, heal: 0.3,
     // 원유 박격포 — cd 간격 · range 사거리 · fly 날아가는 시간 · lead 앞질러 겨누는 정도 · r 불기둥 반경 · burn 타는 시간 · tick/dmg 불 속 피해 간격·크기 · hit 직격 피해 · cost 한 발 기름
     mortar: { cd: [4.2, 6], range: 780, fly: 1.7, lead: 0.55, r: 46, rise: 0.45, burn: 4, tick: 0.35, dmg: 7, hit: 12, cost: 0.05, tall: 112, lvl: 0.58, lean: 0.2 },   // rise 화염 회오리가 기체 높이까지 솟는 시간 · hit 솟구치는 순간 피해 · tall 화면에서 솟는 길이 · lvl 그중 기체 높이의 위치 · lean 화면 중심에서 바깥으로 기울어 보이는 정도
     bag: { cd: [6.5, 9], max: 5, cost: 0.04 },   // 풍선 기뢰를 띄우는 간격 · 한 마리가 거느리는 최대 수
@@ -2921,6 +2921,7 @@ window.CFG = {
     for (let j = 0; j < K.pipes; j++) { const pp = { j, a: rot + TAU / 8 + (j * TAU) / K.pipes + U.rand(-0.22, 0.22), len: U.rand(K.pipeLen[0], K.pipeLen[1]), e: null, cutT: null, grow: 1, sd: Math.random() }; R.pipes.push(pp); rigPipeMake(R, pp); }
     const free = R.plates.filter((pl) => pl.ring === 2);
     for (const [kind, n] of [['ring', K.ring], ['brood', K.brood]]) {
+      if (!n) continue;   // 0이면 그 종류는 등에 올리지 않음 (유생 따개비는 뺌)
       const c = { kind, list: [], x, y, n, t: U.rand(2, 4), st: 'rest', dir: 1, dead: false, rot: U.rand(TAU), sd: Math.random(), chg: 0, rig: R };
       for (let ix = 0; ix < n; ix++) rigBarn(R, c, ix, free.splice(Math.floor(Math.random() * free.length), 1)[0]);
       R.cl.push(c); (G.barns = G.barns || []).push(c);
