@@ -3010,12 +3010,14 @@ window.CFG = {
   }
   G.rigJetA = rigJetA;
   function rigJetStop(R) { if (R.fOn != null && R.fOff == null) R.fOff = G.t; }
+  // 불에 그을림: 화염방사·화염 회오리·불 구름에 맞으면 기체가 검은 연기를 뿜음 (맞을수록 짙어지고, 벗어나면 약 3초에 걸쳐 잦아듦)
+  function sootPlayer(k) { const p = G.player; p.sootT = G.t; p.soot = Math.min(1, (p.soot || 0) + k); }
   function rigJetHit(R, dt) {
     const FL = C.rig.flue, p = G.player, pl = R.fpl; if (!pl) return;
     R.ftk = (R.ftk || 0) - dt; if (R.ftk > 0) return;
     const nx = R.x + pl.ox, ny = R.y + pl.oy - pl.lz;
     for (let d = 26; d <= FL.len; d += 20) { const a = rigJetA(R, d); if (a == null) continue;
-      if (Math.hypot(p.x - nx - Math.cos(a) * d, p.y - ny - Math.sin(a) * d) < FL.w0 + d * FL.spread + 6) { R.ftk = FL.tick; if (hurt(FL.dmg, 'bullet', nx, ny)) R.fhit = G.t; return; } }
+      if (Math.hypot(p.x - nx - Math.cos(a) * d, p.y - ny - Math.sin(a) * d) < FL.w0 + d * FL.spread + 6) { R.ftk = FL.tick; if (hurt(FL.dmg, 'bullet', nx, ny)) { R.fhit = G.t; sootPlayer(0.4); } return; } }
   }
   function rigMortar(R, pl) {
     if (R.dead) return;
@@ -3051,9 +3053,9 @@ window.CFG = {
         f.t += dt; if (f.t >= f.T) { f.dead = true; continue; }
         if (f.t < M.rise) continue;   // 아직 솟는 중: 기체 높이에 닿지 않음
         const pd = Math.hypot(p.x - f.x, p.y - f.y);
-        if (!f.up) { f.up = true; f.tk = M.tick; if (pd < f.r * 0.7 && hurt(M.hit, 'missile', f.x, f.y)) f.hitT = G.t; if (pd < 300) G.shake = Math.max(G.shake, 4); continue; }   // 아가리가 기체 높이로 터져 올라오는 순간
+        if (!f.up) { f.up = true; f.tk = M.tick; if (pd < f.r * 0.7 && hurt(M.hit, 'missile', f.x, f.y)) { f.hitT = G.t; sootPlayer(0.6); } if (pd < 300) G.shake = Math.max(G.shake, 4); continue; }   // 아가리가 기체 높이로 터져 올라오는 순간
         f.tk -= dt;
-        if (f.tk <= 0 && f.t < f.T - 0.4 && pd < f.r * 0.92) { f.tk = M.tick; if (hurt(M.dmg, 'bullet', f.x, f.y)) f.hitT = G.t; }
+        if (f.tk <= 0 && f.t < f.T - 0.4 && pd < f.r * 0.92) { f.tk = M.tick; if (hurt(M.dmg, 'bullet', f.x, f.y)) { f.hitT = G.t; sootPlayer(0.4); } }
       }
       G.rigFires = G.rigFires.filter((f) => !f.dead);
     }
@@ -3062,7 +3064,7 @@ window.CFG = {
       for (const c of G.gasClouds) {
         c.t += dt; if (c.t >= c.T) { c.dead = true; continue; }
         c.tk -= dt;
-        if (c.tk <= 0 && c.t < c.T - 0.5 && Math.hypot(p.x - c.x, p.y - c.y) < c.r * 0.85) { c.tk = CL.tick; if (hurt(CL.dmg, 'bullet', c.x, c.y)) c.hitT = G.t; }
+        if (c.tk <= 0 && c.t < c.T - 0.5 && Math.hypot(p.x - c.x, p.y - c.y) < c.r * 0.85) { c.tk = CL.tick; if (hurt(CL.dmg, 'bullet', c.x, c.y)) { c.hitT = G.t; sootPlayer(0.4); } }
       }
       G.gasClouds = G.gasClouds.filter((c) => !c.dead);
     }
@@ -12064,6 +12066,22 @@ window.PXSTYLE = {
     return o;
   }
   // 적 광선에 지져짐: 장갑이 시뻘겋게 달아올라 산화 — 그을림이 쌓이고, 녹은 쇳물 방울·불똥·벗겨지는 껍질·검은 연기. 벗어나면 붉은 열이 식으며 연기가 피어오름
+  // 불에 그을린 기체: 선체가 검게 그을리고 검은 연기가 꼬리처럼 뒤로 남음. 맞은 직후에는 선체에 불이 붙어 날름거림
+  let sootNow = 0;
+  function sootShip(p, cv, x, y) {
+    const dt = G.state === 'playing' ? Math.min(0.05, Math.max(0, now - sootNow)) : 0; sootNow = now;
+    const since = G.t - (p.sootT ?? -9), lit = since < 0.5;
+    if (!lit && dt) p.soot = Math.max(0, (p.soot || 0) - dt / 3);
+    const h = p.soot || 0; if (h <= 0.01) return;
+    ctx.globalAlpha = Math.min(0.55, 0.12 + 0.45 * h); blit(tint(cv, '#120c0a'), x, y);   // 그을음
+    if (lit) { const fl = 0.5 + 0.5 * Math.sin(now * 31) * Math.sin(now * 19 + 2); ctx.globalAlpha = (0.2 + 0.25 * fl) * (1 - since / 0.5); blit(tint(cv, '#ff7a1a'), x, y); }   // 불에 달궈짐
+    ctx.globalAlpha = 1;
+    if (!dt || PT.length > 1400) return;
+    const bx = p.x - Math.cos(p.a) * 5, by = p.y - Math.sin(p.a) * 5, n = h * 1.3 + (lit ? 0.5 : 0);
+    if (Math.random() < n * 0.5) PT.push({ k: 'smoke', dark: 1, x: bx + rnd(-4, 4), y: by + rnd(-4, 4), vx: (p.vx || 0) * 0.12 + rnd(-14, 14) + 8, vy: (p.vy || 0) * 0.12 + rnd(-14, 14) - 6, t: 0, T: rnd(0.8, 1.5), r: rnd(2.6, 4.8) * (0.6 + 0.5 * h), drag: 1.6, dl: 0 });
+    if (lit && Math.random() < 0.5) PT.push({ k: 'fire', rag: 1, x: p.x + rnd(-7, 7), y: p.y + rnd(-7, 7), vx: (p.vx || 0) * 0.3 + rnd(-20, 20), vy: (p.vy || 0) * 0.3 + rnd(-30, 5), t: 0, T: rnd(0.2, 0.4), r: rnd(2, 4), drag: 2, dl: 0 });   // 선체에 붙은 불
+    if (Math.random() < 0.12 * h) PT.push({ k: 'spark', x: p.x + rnd(-6, 6), y: p.y + rnd(-6, 6), vx: rnd(-50, 50), vy: rnd(-50, 50), t: 0, T: rnd(0.15, 0.35), drag: 3, dl: 0, col: '#ff8a3a' });
+  }
   let burnNow = 0; const BURNQ = [];
   function burnShip(p, cv, x, y) {
     const dt = G.state === 'playing' ? Math.min(0.05, Math.max(0, now - burnNow)) : 0; burnNow = now;
@@ -12289,7 +12307,7 @@ window.PXSTYLE = {
     blit(cv, x, y);
     if (hk.tint) { ctx.globalAlpha = hk.ta; blit(tint(cv, hk.tint), x, y); ctx.globalAlpha = 1; }
     larvaHull(p, x, y);   // 맞은 순간: 붉은·흰 번쩍임을 반투명으로 덮음
-    burnShip(p, cv, x, y);
+    burnShip(p, cv, x, y); sootShip(p, cv, x, y);
     if (hk.glow > 0) glow(x + 0.5 - Math.cos(hk.a) * 4, y + 0.5 - Math.sin(hk.a) * 4, 10 + 8 * hk.glow, '#ff8a3c', 0.6 * hk.glow);
     if (G.player.boostOut) {   // 부스터 과열: 노즐이 벌겋게 달아오르고 연기·김이 샘
       const pl = G.player, ca2 = Math.cos(pl.a), sa2 = Math.sin(pl.a), rx = pl.x - ca2 * 14, ry = pl.y - sa2 * 14, fl2 = 0.7 + 0.3 * Math.random();
@@ -12643,6 +12661,9 @@ window.PXSTYLE = {
       if (layer === 0) {   // 아래층: 연기, 연기 꼬리
         if (q.k === 'smoke') {
           const fin = Math.min(1, q.t / 0.25), r = (q.r * (1 + 1.6 * ease(k))) / S, a = 0.5 * fin * Math.pow(1 - k, 1.3);
+          if (q.dark) { const a2 = 0.62 * fin * Math.pow(1 - k, 1.1), c2 = k < 0.35 ? '#0c0a0a' : k < 0.7 ? '#181616' : '#262424';
+            ctx.globalAlpha = a2 * 0.6; discFast(X(q.x), Y(q.y), r, c2); ctx.globalAlpha = a2; discFast(X(q.x) - Math.round(r * 0.15), Y(q.y) - Math.round(r * 0.15), r * 0.72, c2);
+            ctx.globalAlpha = a2 * 0.45; discFast(X(q.x) - Math.round(r * 0.35), Y(q.y) - Math.round(r * 0.4), r * 0.35, '#3a3636'); ctx.globalAlpha = 1; continue; }
           const col = k < 0.25 ? '#3a3230' : k < 0.6 ? '#46454c' : '#5a5c64';
           ctx.globalAlpha = a * 0.55; discFast(X(q.x), Y(q.y), r, col);
           ctx.globalAlpha = a; discFast(X(q.x) - Math.round(r * 0.15), Y(q.y) - Math.round(r * 0.15), r * 0.72, col);
