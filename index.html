@@ -7443,7 +7443,7 @@ window.PXSTYLE = {
     let v = SINK_CACHE.get(key);
     if (v !== undefined) return v;
     v = null;
-    if (hash2(qa, qb, 461) < 0.26) {   // 칸마다 싱크홀이 생길 확률 (0.55 → 0.26: 밀도 절반)
+    if (hash2(qa, qb, 461) < 0.235) {   // 칸마다 싱크홀이 생길 확률 (스테이지 4 시드에서 14개)
       const R = 46 + hash2(qa, qb, 462) * 40, x = qa * SINK_CELL + 60 + hash2(qa, qb, 463) * (SINK_CELL - 120), y = qb * SINK_CELL + 60 + hash2(qa, qb, 464) * (SINK_CELL - 120);
       let ok = true; for (let a = 0; a < 8 && ok; a++) if (W.height((x + Math.cos(a * 0.785) * R * 1.25) * ST.S, (y + Math.sin(a * 0.785) * R * 1.25) * ST.S) > ROCK_H - 0.045) ok = false;   // 바위 언덕과 겹치지 않게
       if (ok && W.height(x * ST.S, y * ST.S) < ROCK_H - 0.06) v = { x, y, R, ph: hash2(qa, qb, 465) };
