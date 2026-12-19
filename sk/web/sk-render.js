@@ -36,7 +36,7 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva']) D[id] = ace.object_id(id);
+    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb']) D[id] = ace.object_id(id);
     for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
     for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem']) F[id] = ace.sheet_id(id);
     SK.ready = true; SK.state = 'on';
@@ -249,12 +249,82 @@
     obj(list[ix], 0, p.x / S + pl.dx, p.y / S + pl.dy / SQ, turn, alt, fl, sc, 0);
   }
 
+  // ---------------------------------------------------------------- 탄·미사일·폭탄·보석
+  const colCache = new Map();
+  function rgb(s) {   // '#rrggbb' → [r, g, b]
+    let c = colCache.get(s);
+    if (!c) { const n = parseInt(String(s).slice(1), 16) || 0xffffff; c = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; colCache.set(s, c); }
+    return c;
+  }
+  const lighter = (c, k) => [c[0] + (255 - c[0]) * k, c[1] + (255 - c[1]) * k, c[2] + (255 - c[2]) * k];
+  function shots() {
+    const G = window.G, C = window.CFG;
+    // 아군 탄: 빛줄기를 화면에서 나아가는 방향으로 돌림 (세로는 눌려 보이므로 화면 위 방향으로 계산)
+    for (const b of G.pbullets) {
+      const x = b.x / S, y = b.y / S;
+      if (!seen(x, y, 30)) continue;
+      const t = b.tier, c = rgb(b.auto ? '#8ef6ff' : t ? t.color : '#fff3b0'), w = b.auto ? 1 : Math.max(2, Math.round((t ? t.width : 3) / S + 0.4));
+      spr(F.pbullet, x, y, AIR, { spin: Math.atan2(b.vx, -b.vy * SQ), col: lighter(c, 0.25), scale: b.auto ? 0.8 : w > 2 ? 1 + (w - 2) * 0.35 : 1, layer: 3 });
+    }
+    // 적 탄: 분홍(작음)·주황(큼) 구슬. 사라지기 직전에는 깜빡임. 전기 불꽃 탄은 예전 그리기가 그림
+    for (const b of G.ebullets) {
+      if (b.spark) continue;
+      const x = b.x / S, y = b.y / S;
+      if (!seen(x, y, 20)) continue;
+      const fade = b.life < 0.7 ? (Math.floor(b.life * 16) & 1 ? 0.15 : 1) : 1, r = Math.max(2, Math.round(b.r / S + 0.5)), big = b.r >= 6;
+      spr(big ? F.ebulletL : F.ebullet, x, y, AIR, { t: now + (b.x + b.y) * 0.01, a: fade, scale: big ? Math.max(0.8, r / 5) : Math.max(0.67, r / 3), layer: 4 });
+    }
+    // 아군 미사일
+    for (const m of G.missiles) {
+      const x = m.x / S, y = m.y / S;
+      if (!seen(x, y, 30)) continue;
+      obj(m.mini ? D.mini : D.missile, 0, x, y, m.a - Math.PI / 2, AIR - 2, 0, 1, 0);
+    }
+    // 적 미사일: 솟아오르는 중과 근접 신관 탄은 예전 그리기가 그림
+    const M = C.emissile;
+    for (const m of G.emissiles) {
+      if (!SK.emslEngine(m)) continue;
+      const x = m.x / S, y = m.y / S;
+      if (!seen(x, y, 30)) continue;
+      const vp = m.kind === 'viper';
+      let paint = 0;
+      if (!m.homing) paint = 2;
+      else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) paint = 1;
+      obj(vp ? D.viper : D.emissile, paint, x, y, (m.va != null ? m.va : m.a) - Math.PI / 2, AIR - 2, 0, 1, 0);
+    }
+    // 폭탄: 기체 높이에서 땅의 낙하 지점까지 떨어짐
+    for (const b of G.bombs) {
+      if (b.t < 0) continue;
+      const k = Math.min(1, b.t / b.T), x = (b.x + (b.tx - b.x) * k) / S, y = (b.y + (b.ty - b.y) * k) / S;
+      if (!seen(x, y, 40)) continue;
+      obj(D.bomb, 0, x, y, now * 3 + b.tx, Math.round((AIR - 6) * (1 - k * k)), 0, 1 - 0.25 * k, 0);
+    }
+  }
+  // 이 적 미사일의 몸을 엔진이 그리는가 (예전 그리기도 같은 판단으로 건너뜀)
+  SK.emslEngine = function (m) {
+    if (m.kind === 'prox') return false;
+    const G = window.G, vp = m.kind === 'viper';
+    if (vp && m.rise && m.st === 'launch') return false;
+    if (!vp && m.rise && (G.t - (m.born || 0)) / m.rise < 1) return false;
+    return true;
+  };
+  function gems() {
+    const G = window.G;
+    for (const g of G.gems) {
+      const x = g.x / S, y = g.y / S;
+      if (!seen(x, y, 20)) continue;
+      const ph = (g.x * 0.013 + g.y * 0.017) % TAU;
+      const bob = Math.sin(now * 2.2 + ph) * 0.8 + Math.sin(now * 3.7 + ph * 2.3) * 0.2, lift = g.pull ? 0 : bob * 4.5;
+      spr(F.gem, x, y, AIR + 3 - Math.round(lift), { t: now + ph, scale: g.pull ? 0.9 : 1 - lift / 40, layer: 4 });
+    }
+  }
+
   // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
   SK.end = function () {
     const G = window.G, W = window.W;
     no = 0; ns = 0; nl = 0;
     hashParams(W.seed);
-    scenery(); enemies(); player();
+    scenery(); enemies(); gems(); shots(); player();
     // 바닥 셰이더에 넘기는 것: 싱크홀(가까운 8개), 둥지 군락(5개)
     let e = 9, nSink = 0, nCreep = 0;
     if (W.theme === 'desert' && G.sinks) for (const k of G.sinks) {

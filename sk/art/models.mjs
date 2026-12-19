@@ -238,14 +238,15 @@ B.obj({ id: 'tree2', body: tree(5), shadow: 9, sway: 0.25 });
 
 // ================================================================ 납작 이펙트 (탄·폭발·연기·보석)
 const W1 = [255, 255, 255];
-// 아군 기관포 탄: 길쭉한 노란 빛줄기 (세로로 그려 두고 게임이 진행 방향으로 돌림)
+// 아군 기관포 탄: 길쭉한 빛줄기 (세로로 그려 두고 게임이 진행 방향으로 돌리고 색을 입힘). 머리는 위쪽
 {
-  const im = new Img(5, 13); for (let y = 0; y < 13; y++) { const a = y < 2 ? 0.5 : 1 - (y / 13) * 0.75; im.dot(2, y, y < 5 ? W1 : hex('#ffe27a'), a); if (y < 8) { im.dot(1, y, hex('#ffb43a'), a * 0.55); im.dot(3, y, hex('#ffb43a'), a * 0.55); } }
-  B.flat({ id: 'pbullet', cells: [[im]], fw: 5, fh: 13, pivot: [2, 2], additive: true, glow: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
+  const im = new Img(5, 15), G1 = [214, 214, 214];
+  for (let y = 0; y < 15; y++) { const a = y < 1 ? 0.6 : 1 - (y / 15) * 0.8; im.dot(2, y, W1, a); if (y > 0 && y < 9) { im.dot(1, y, G1, a * 0.5); im.dot(3, y, G1, a * 0.5); } }
+  B.flat({ id: 'pbullet', cells: [[im]], fw: 5, fh: 15, pivot: [2, 2], additive: true, glow: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
 }
-// 적 탄: 분홍 구슬 (작은 것 / 큰 것), 살짝 맥동
-for (const [id, r] of [['ebullet', 3], ['ebulletL', 5]]) {
-  const s = r * 2 + 5, cells = [[0, 1].map((f) => { const im = new Img(s, s), c = s / 2; im.disc(c, c, r + 1.6 + f * 0.6, hex('#ff4fa3'), (d) => 0.35 * (1 - d)); im.disc(c, c, r, hex('#3a0626')); im.disc(c, c, r - 1, hex('#ff4fa3')); im.disc(c - 0.5, c - 0.5, Math.max(1, r - 2.2), W1); return im; })];
+// 적 탄: 분홍 구슬 (작은 것) / 주황 구슬 (큰 것), 살짝 맥동. 어두운 테가 있어 밝은 땅 위에서도 보임
+for (const [id, r, c1, c0] of [['ebullet', 3, '#ff4fa3', '#3a0626'], ['ebulletL', 5, '#ff8a1e', '#3a1404']]) {
+  const s = r * 2 + 7, cells = [[0, 1].map((f) => { const im = new Img(s, s), c = s / 2; im.disc(c, c, r + 2.4 + f * 0.6, hex(c1), (d) => 0.4 * (1 - d)); im.disc(c, c, r + 0.6, hex(c0)); im.disc(c, c, r - 0.4, hex(c1)); im.disc(c - 0.5, c - 0.5, Math.max(1, r - 2), W1); return im; })];
   B.flat({ id, cells, fw: s, fh: s, glow: true, anims: { a: { row: 0, frames: 2, fps: 6, loop: true } } });
 }
 // 폭발: 번쩍 → 불덩이 → 연기 고리 (8프레임)
@@ -274,10 +275,66 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   const dt = new Img(1, 1); dt.dot(0, 0, W1); B.flat({ id: 'dot', cells: [[dt]], fw: 1, fh: 1, pivot: [0, 0], anims: { a: { row: 0, frames: 1, fps: 1 } } });
   const gl = new Img(33, 33); gl.disc(16.5, 16.5, 16, W1, (d) => (1 - d) * (1 - d) * 0.8); B.flat({ id: 'glowdot', cells: [[gl]], fw: 33, fh: 33, additive: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
 }
-// 경험 보석: 초록 마름모, 반짝임 4프레임
+// 보석: 청록 육각 결정이 빙글 도는 8프레임 (면마다 밝기가 달라 도는 것처럼 보임)
 {
-  const cells = [[0, 1, 2, 3].map((f) => { const im = new Img(7, 9); for (let y = 0; y < 9; y++) { const hw = 3 - Math.abs(y - 4) * 0.75; for (let x = 0; x < 7; x++) if (Math.abs(x - 3) <= hw) im.dot(x, y, x < 3 ? hex('#7fd94e') : x === 3 ? hex('#c6ff7a') : hex('#45a326')); } im.dot(2, 2 + f, W1); if (f === 1) im.dot(3, 1, W1); return im; })];
-  B.flat({ id: 'gem', cells, fw: 7, fh: 9, pivot: [3, 8], height: 6, glow: true, anims: { a: { row: 0, frames: 4, fps: 6, loop: true } } });
+  const T = pal('#0f5c50', '#1c9c82', '#3fd6b0', '#5ef2c8', '#c9fff0');
+  const cells = [[...Array(8).keys()].map((f) => {
+    const im = new Img(9, 13), a0 = (f / 8) * Math.PI;   // 반 바퀴면 같은 모양
+    for (let y = 0; y < 13; y++) {
+      const t = y < 4 ? y / 4 : y > 8 ? (12 - y) / 4 : 1, hw = 0.6 + 3.2 * t;   // 위아래가 뾰족한 결정
+      for (let x = 0; x < 9; x++) {
+        const dx = x - 4; if (Math.abs(dx) > hw) continue;
+        const u = Math.asin(Math.max(-1, Math.min(1, dx / (hw + 0.01)))) + a0, face = ((Math.floor(u / (Math.PI / 3)) % 3) + 3) % 3;
+        let c = [T[3], T[1], T[2]][face];
+        if (y < 4) c = mix(c, T[4], 0.45); else if (y > 8) c = mix(c, T[0], 0.5);
+        if (Math.abs(dx) > hw - 1) c = mix(c, T[0], 0.35);
+        im.dot(x, y, c);
+      }
+    }
+    im.dot(4 + Math.round(Math.sin(a0 * 2) * 2), 3 + (f & 1), W1);   // 반짝임
+    return im;
+  })];
+  B.flat({ id: 'gem', cells, fw: 9, fh: 13, pivot: [4, 6], glow: true, anims: { a: { row: 0, frames: 8, fps: 9, loop: true } } });
+}
+
+// ================================================================ 미사일·폭탄 (작은 스택)
+// 아군 미사일: 흰 몸통에 주황 띠와 꼬리날개 / 소형: 가늘고 짧은 청백색
+{
+  const v = new Vox(7, 19, 5), c = 3, H = P.hullJet;
+  v.tube(c, 3, 2, c, 16, 2, (t) => (t > 0.85 ? 0.8 : 1.5), ramp(H, 0.45, 1, 0.3));
+  v.box(c - 1, 12, 2, c + 1, 13, 3, P.accOrange[2]); v.put(c, 17, 2, P.accOrange[3]);
+  for (const sx of [-1, 1]) { for (let y = 2; y <= 5; y++) v.put(c + sx * (y < 4 ? 3 : 2), y, 2, H[2]); v.put(c + sx * 2, 9, 2, H[3]); }
+  v.put(c, 2, 4, H[3]); v.put(c, 3, 4, H[3]); v.put(c, 1, 2, GLOW.jet);
+  B.obj({ id: 'missile', body: v, glow: [GLOW.jet], shadow: 2 });
+  const m = new Vox(5, 11, 3), d = 2;
+  for (let y = 1; y <= 9; y++) m.put(d, y, 1, y > 7 ? hex('#e8fdff') : y % 3 ? H[4] : H[3]);
+  for (const sx of [-1, 1]) { m.put(d + sx, 1, 1, H[2]); m.put(d + sx, 2, 1, H[2]); }
+  m.put(d, 5, 2, H[5]); m.put(d, 0, 1, GLOW.ion);
+  B.obj({ id: 'mini', body: m, glow: [GLOW.ion], shadow: 1 });
+}
+// 적 미사일: 살덩이 침 (분홍) / 녹색 독침. 색 1 = 곧 사라짐(깜빡), 색 2 = 유도 꺼짐(잿빛)
+{
+  const grey = (v) => v.paint((c) => { const g = Math.round((c[0] * 0.4 + c[1] * 0.4 + c[2] * 0.2) * 0.75); return [g, g, Math.round(g * 1.1)]; });
+  const hot = (to) => (v) => v.paint((c) => mix(c, to, 0.6));
+  const e = new Vox(7, 15, 5), c = 3;
+  e.tube(c, 2, 2, c, 12, 2, (t) => 1.7 - t * 1.1, ramp(P.flesh, 0.3, 1, 0.4));
+  for (const sx of [-1, 1]) { e.put(c + sx * 2, 2, 2, P.bone[2]); e.put(c + sx * 3, 1, 2, P.bone[1]); e.put(c + sx * 2, 4, 2, P.flesh[1]); }
+  e.put(c, 13, 2, P.bone[3]); e.put(c, 8, 4, GLOW.pink);
+  B.obj({ id: 'emissile', body: e, paints: [(v) => v, hot(hex('#ff2a4a')), grey], glow: [GLOW.pink], shadow: 2 });
+  const VP = pal('#1d3a08', '#4f8a12', '#a6e22a', '#e8ff9a');
+  const g = new Vox(7, 17, 5);
+  g.tube(c, 2, 2, c, 14, 2, (t) => 1.5 - t * 1.0, ramp(VP, 0.2, 1, 0.4));
+  for (const sx of [-1, 1]) { for (let y = 1; y <= 4; y++) g.put(c + sx * (y < 3 ? 3 : 2), y, 2, VP[1]); g.put(c + sx * 2, 9, 2, VP[1]); }
+  g.put(c, 15, 2, VP[3]); g.put(c, 10, 4, GLOW.eye); g.put(c, 6, 4, VP[3]);
+  B.obj({ id: 'viper', body: g, paints: [(v) => v, hot(hex('#e8ff3a')), grey], glow: [GLOW.eye], shadow: 2 });
+}
+// 폭탄: 검은 쇠공에 꼬리날개, 도화선 끝이 깜빡임
+{
+  const v = new Vox(7, 7, 7), c = 3;
+  v.ell(c, c, 3, 2.6, 2.6, 2.6, ramp(P.metal, 0.2, 1, 0.3));
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { v.put(c + dx * 2, c + dy * 2, 5, P.metal[4]); v.put(c + dx, c + dy, 6, P.metal[3]); }
+  v.put(c, c, 6, GLOW.jet); v.put(c - 1, c - 1, 5, hex('#8a8fa3'));
+  B.obj({ id: 'bomb', body: v, glow: [GLOW.jet], blink: [{ c: GLOW.jet, off: hex('#6a1a0c'), period: 0.12, on: 0.5 }], shadow: 2 });
 }
 
 export default B;

@@ -62,6 +62,30 @@ rep(`    if (st.rim.a > 0) rim(cv, x, y, st.rim.ally, st.rim.a);\n    blit(cv, x
 rep(`    const at = (r, f) => [x + ca * f + rx * r * cphi, y + sa * f + ry * r * cphi];`, `    const skq = SK.on ? SK.sq : 1;\n    const at = (r, f) => [x + ca * f + rx * r * cphi, y + (sa * f + ry * r * cphi) * skq];`, '분사 자리');
 rep(`    const jet = (q, dx, dy, len, w, cols, gas) => {\n`, `    const jet = (q, dx, dy, len, w, cols, gas) => {\n      dy *= skq;\n`, '분사 방향');
 
+// ---- 탄·미사일·폭탄·보석: 몸은 엔진이, 빛·꼬리·조준선은 예전 그리기가 겹쳐 그림
+rep(`    for (const b of G.pbullets) {\n      if (!vis(b.x, b.y, 40)) continue;`, `    for (const b of G.pbullets) {\n      if (SK.on || !vis(b.x, b.y, 40)) continue;`, '아군 탄');
+rep(`        glow(bx, by, 3.5, '#ff5ad8', 0.75 * fade); continue;\n      }`, `        glow(bx, by, 3.5, '#ff5ad8', 0.75 * fade); continue;\n      }\n      if (SK.on) continue;`, '적 탄');
+rep(`      const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);\n      shadow(cv, x, y, 0.7);\n      if (m.speed > C.missile.launchSpeed + 60) {\n        const ca = Math.cos(m.a), sa = Math.sin(m.a);`,
+  `      const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);\n      SK.mute = SK.on;\n      shadow(cv, x, y, 0.7);\n      if (m.speed > C.missile.launchSpeed + 60) {\n        const ca = Math.cos(m.a), sa = Math.sin(m.a) * (SK.on ? SK.sq : 1);`, '아군 미사일');
+rep(`      if (st.rim.a > 0) rim(cv, x, y, st.rim.allyShot, st.rim.a);\n      blit(cv, x, y);\n    }`, `      if (st.rim.a > 0) rim(cv, x, y, st.rim.allyShot, st.rim.a);\n      blit(cv, x, y);\n      SK.mute = false;\n    }`, '아군 미사일 끝');
+rep(`      if (m.kind === 'prox') { k2MslDraw(m, cv, x, y); continue; }\n      shadow(cv, x, y, 0.7);\n      if (m.homing) {\n        const ma = m.va ?? m.a, d = (vp ? 12 : 10) / S + 1, tx = x + 0.5 - Math.cos(ma) * d, ty = y + 0.5 - Math.sin(ma) * d;`,
+  `      if (m.kind === 'prox') { k2MslDraw(m, cv, x, y); continue; }\n      SK.mute = SK.on;\n      const skq = SK.on ? SK.sq : 1;\n      shadow(cv, x, y, 0.7);\n      if (m.homing) {\n        const ma = m.va ?? m.a, d = (vp ? 12 : 10) / S + 1, tx = x + 0.5 - Math.cos(ma) * d, ty = y + 0.5 - Math.sin(ma) * d * skq;`, '적 미사일');
+rep(`          const playing = G.state === 'playing', ca = Math.cos(ma), sa = Math.sin(ma);\n          if (m.st === 'launch') {`, `          const playing = G.state === 'playing', ca = Math.cos(ma), sa = Math.sin(ma) * skq;\n          if (m.st === 'launch') {`, '적 미사일 분사 방향');
+rep(`          glowLine(tx, ty, tx - Math.cos(ma) * 7, ty - Math.sin(ma) * 7, 1, '#ff3d7a', 0.7);`, `          glowLine(tx, ty, tx - Math.cos(ma) * 7, ty - Math.sin(ma) * 7 * skq, 1, '#ff3d7a', 0.7);`, '적 미사일 꼬리');
+rep(`      if (vp && m.rise && m.st === 'turn') RISEQ.push(() => blit(cv, x, y));   // 발사대 위에서 몸을 트는 동안은 연기 위에\n      if (blink) glow(`, `      if (vp && m.rise && m.st === 'turn' && !SK.on) RISEQ.push(() => blit(cv, x, y));   // 발사대 위에서 몸을 트는 동안은 연기 위에\n      SK.mute = false;\n      if (blink) glow(`, '적 미사일 끝');
+// 폭탄: 낙하 지점 고리는 땅 높이에, 떨어지는 몸은 엔진이
+rep(`      const k = b.t / b.T, tx = X(b.tx), ty = Y(b.ty), col = st.friend || '#ffa050';`, `      const k = b.t / b.T, tx = X(b.tx), ty = Y(b.ty) + (SK.on ? SK.AIR : 0), col = st.friend || '#ffa050';`, '폭탄 낙하 지점');
+rep(`      const x = X(b.x + (b.tx - b.x) * k), y = Y(b.y + (b.ty - b.y) * k), r = Math.round((6 - 3.5 * k) / S + 0.3);\n      disc(x, y, r, '#1d1d24'); rect(x - (r > 1 ? 1 : 0), y - (r > 1 ? 1 : 0), 1, 1, '#8a8fa3');\n      glow(x + 0.5, y + 0.5, 2 + 2 * k, '#ff7a3a', 0.35 + 0.3 * Math.sin(now * 30));`,
+  `      const x = X(b.x + (b.tx - b.x) * k), y = Y(b.y + (b.ty - b.y) * k) + (SK.on ? Math.round(SK.AIR * k * k) : 0), r = Math.round((6 - 3.5 * k) / S + 0.3);\n      if (!SK.on) { disc(x, y, r, '#1d1d24'); rect(x - (r > 1 ? 1 : 0), y - (r > 1 ? 1 : 0), 1, 1, '#8a8fa3'); }\n      glow(x + 0.5, y + 0.5, 2 + 2 * k, '#ff7a3a', 0.35 + 0.3 * Math.sin(now * 30));`, '폭탄 몸');
+// 보석: 결정은 엔진이, 빨려 오는 빛줄과 빛무리는 그대로
+rep(`leechTop(); gems(); sights();`, `leechTop(); SK.mute = SK.on; gems(); SK.mute = false; sights();`, '보석');
+
+// ---- 폭발·입자: 지상 표적의 것은 땅 높이에, 공중의 것은 기체 높이에 그림
+rep(`    if (GROUND_DEB[f.deb] || f.grnd) return groundParts(f);`, `    if (GROUND_DEB[f.deb] || f.grnd) { const n0 = PT.length; groundParts(f); for (let i = n0; i < PT.length; i++) PT[i].gr = 1; return; }`, '지상 입자 표시');
+rep(`  function partsDraw(layer) {\n    for (const q of PT) {\n      if (q.dl > 0) continue;`, `  function partsDraw(layer) {\n    for (const q of PT) {\n      if (q.dl > 0) continue;\n      if (SK.on) SK.lift = q.gr ? 0 : SK.AIR;`, '입자 높이');
+rep(`    partsDraw(0);\n    for (const f of G.fx) {\n      const k = f.t / f.T;`, `    partsDraw(0);\n    for (const f of G.fx) {\n      const k = f.t / f.T;\n      if (SK.on) SK.lift = f.k === 'boom' && (GROUND_DEB[f.deb] || f.grnd) ? 0 : SK.AIR;`, '폭발 높이');
+rep(`    partsDraw(1);\n  }\n`, `    partsDraw(1);\n    if (SK.on) SK.lift = SK.AIR;\n  }\n`, '입자 끝');
+
 // ---- 한 프레임: 엔진 화면이면 땅(지형·소품)은 엔진이 그리고, 예전 그리기는 층별 높이를 맞춰 덧그림
 rep(`    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); fog(); sinkTop(); gustLow();`,
   `    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    SK.on = !!(SK.ready && SK.use && c.canvas.id === 'game');\n    if (SK.on) { SK.begin(bw, bh, shx, shy, now); oy = SK.oy; ctx.clearRect(0, 0, bw, bh); }\n    else { terrain(); cactiDraw(); sinkWarp(); }\n    sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); if (!SK.on) fog(); sinkTop(); SK.lift = SK.AIR; gustLow();`, '층 순서');
