@@ -26,6 +26,9 @@ rep(`\nwindow.PXSPRITES = {`, `\n</script>\n<script type="text/plain" id="sk-wgs
 // ---- 사막 폐허: 터 목록과 함께, 건물 자리의 모래가 터 바닥보다 얼마나 높은지(묻힌 깊이)와 소품을 세우면 안 되는 자리를 내보냄
 rep(`  W.ruinSites = ruinSites;\n`, `  W.ruinSites = ruinSites;\n  W.ruinBlocked = ruinBlocked;\n  W.ruinBury = function (S0, u, v) {\n    const gx = Math.round(S0.x + u * S0.ca - v * S0.sa), gy = Math.round(S0.y + u * S0.sa + v * S0.ca), nr = DES_NOROCK;\n    DES_NOROCK = true; const h = desertH(gx, gy, RU_EMPTY, RU_EMPTY, [{ cx0: S0.x, cy0: S0.y, S: S0 }]) - S0.base; DES_NOROCK = nr;\n    return h;\n  };\n`, '폐허 내보내기');
 
+// ---- 화면 거리: 엔진 화면은 세로가 눌려 같은 점 크기에서도 더 멀리(작게) 보이므로, 자동 거리를 예전보다 약 20% 가깝게 잡음
+rep(`  const CAM_WIDE = 1.12;`, `  const CAM_WIDE = 0.93;`, '화면 거리');
+
 // ---- 좌표: 엔진 화면에서는 세로가 SK.sq 만큼 눌리고, 층마다 높이(SK.lift: 공중 = AIR, 지상 = 0)만큼 올려 그림
 rep(`const X = (x) => Math.round(x / S) - ox, Y = (y) => Math.round(y / S) - oy;`,
   `const SK = window.SK;\n  const X = (x) => Math.round(x / S) - ox, Y = (y) => (SK.on ? Math.floor((y / S) * SK.sq + 0.5) - SK.oy - SK.lift : Math.round(y / S) - oy);`, 'X, Y');

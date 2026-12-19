@@ -15249,7 +15249,7 @@ window.PXSTYLE = {
 
   // ---------------------------------------------------------------- 화면 크기
   // 캔버스 자체가 저해상도 점 화면입니다. 화면에는 정수배로만 키워 점 크기가 고르게 보입니다.
-  const CAM_WIDE = 1.12;   // 자동 화면 거리를 정수 단계보다 이만큼 더 넓게
+  const CAM_WIDE = 0.93;   // 자동 화면 거리를 정수 단계보다 이만큼 더 넓게
   R.resize = function (cv) {
     const dpr = window.devicePixelRatio || 1, panel = document.body.classList.contains('testing') ? 280 : 0;
     const cssW = Math.max(240, window.innerWidth - panel), cssH = Math.max(160, window.innerHeight);
