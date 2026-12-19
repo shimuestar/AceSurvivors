@@ -163,7 +163,7 @@
   #testpanel button.tog.on { background: #1f6f9a; border-color: #7fe3ff; }
 
   /* ───── 격납고: 다섯 축 테크 트리 ───── */
-  .panel.hangar { width: 1300px; flex: none; max-height: none; overflow: visible; padding: 12px 16px 12px; text-align: left; }
+  .panel.hangar { width: 1420px; flex: none; max-height: none; overflow: visible; padding: 12px 16px 12px; text-align: left; }
   .hg-top { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; justify-content: center; font-size: 14px; color: #c8dafc; margin-bottom: 10px; }
   .hg-top h2 { margin: 0 8px 0 0; font-size: 20px; }
   .hg-top b { color: #fff; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -173,37 +173,44 @@
   .hg-top .st { color: #8fa6c4; }
   .gem { color: #5ef08a; margin-right: 2px; }
   /* 가운데 기체, 양옆에 축 둘씩 */
-  .hg-main { display: grid; grid-template-columns: minmax(0, 1fr) 270px minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 10px 22px; }
+  .hg-main { display: grid; grid-template-columns: minmax(0, 1fr) 262px minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 10px 22px; }
   .hg-ax { position: relative; background: rgba(14, 24, 40, 0.72); border: 1px solid #22324a; border-radius: 4px; padding: 7px 8px 8px; }
   .hg-ax.l { grid-column: 1; border-right: 3px solid var(--c); } .hg-ax.r { grid-column: 3; border-left: 3px solid var(--c); }
   .hg-ax.t { grid-row: 1; } .hg-ax.b { grid-row: 2; }
   .hg-ax::after { content: ''; position: absolute; top: 25px; width: 23px; height: 2px; background: var(--c); }
   .hg-ax.l::after { right: -26px; } .hg-ax.r::after { left: -26px; }
-  .hg-ax header { display: flex; align-items: stretch; gap: 8px; margin-bottom: 7px; }
+  .hg-ax header { display: flex; align-items: stretch; gap: 8px; margin-bottom: 9px; height: 50px; }
   .hg-ax.r header { flex-direction: row-reverse; }
   .hg-ax h3, .hg-ship h3 { margin: 0; font-size: 16px; color: var(--c); align-self: center; min-width: 58px; text-align: center; }
-  .hg-ax .tier { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 5px; align-items: stretch; margin-top: 5px; }
-  .hg-ax .tl { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #9fb2c8; background: rgba(30, 46, 70, 0.7); border-radius: 3px; }
-  .hg-ax .tier.off .tl { color: #e08a6a; background: rgba(60, 34, 30, 0.7); }
-  .hg-ax .tier.off .ns { opacity: 0.55; }
-  .hg-ax .ns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  /* 트리: 뿌리 가지 · 1단 · 가지 · 2단 · 가지 · 3단. 왼쪽 축은 칸 순서를 뒤집음 */
+  .hg-tree { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr); grid-template-rows: repeat(6, 24px); gap: 4px 0; }
+  .hg-tree.flip { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr) 18px; }
+  .hg-e { grid-row: 1 / -1; overflow: visible; pointer-events: none; }
+  .hg-tree.flip .hg-e { transform: scaleX(-1); }
+  .hg-e path { fill: none; stroke: #34455e; stroke-width: 2; }
+  .hg-e path.on { stroke: var(--c); } .hg-e path.can { stroke: #ffe070; stroke-dasharray: 4 3; }
+  .hg-lock { grid-row: 6; align-self: end; justify-self: center; font-size: 10px; color: #e08a6a; white-space: nowrap; pointer-events: none; transform: translateY(15px); }
   /* 항목 버튼 */
-  .hg-n { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 5px; align-items: center; text-align: left; font: inherit; color: #d9e2ea; background: rgba(20, 34, 54, 0.92); border: 1px solid #2c3d56; border-radius: 3px; padding: 4px 5px; cursor: pointer; min-height: 46px; }
-  .hg-n .pxi { width: 22px; height: 22px; }
+  .hg-n { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 22px; grid-template-rows: 1fr 1fr; gap: 2px; min-width: 0; background: rgba(20, 34, 54, 0.92); border: 1px solid #2c3d56; border-radius: 3px; padding: 2px; }
+  .hg-n .body { grid-row: 1 / 3; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 5px; align-content: center; align-items: center; text-align: left; font: inherit; color: #d9e2ea; background: none; border: 0; padding: 2px 3px; cursor: pointer; }
+  .hg-n .pxi { width: 20px; height: 20px; }
   .hg-n b { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; }
   .hg-n .row { grid-column: 1 / 3; display: flex; align-items: center; gap: 4px; font-size: 11px; color: #8fa6c4; white-space: nowrap; min-width: 0; height: 16px; }
   .hg-n .row small { font-size: 11px; }
-  .hg-n.core { flex: 1; grid-template-columns: minmax(0, 1fr); padding: 4px 8px; min-height: 44px; border-color: color-mix(in srgb, var(--c) 65%, #2c3d56); background: rgba(26, 42, 64, 0.96); }
+  .hg-n.core { flex: 1; border-color: color-mix(in srgb, var(--c) 65%, #2c3d56); background: rgba(26, 42, 64, 0.96); }
+  .hg-n.core .body { grid-template-columns: minmax(0, 1fr); padding: 2px 6px; }
   .hg-n:hover, .hg-n.sel { border-color: #c8dafc; }
-  .hg-n.buy .row small { color: #c8f08a; } .hg-n.buy:hover { border-color: #9be04a; background: rgba(30, 52, 44, 0.96); }
-  .hg-n.can { border-color: #ffe070; border-style: dashed; } .hg-n.can .row small { color: #ffe070; font-weight: 700; } .hg-n.can:hover { background: rgba(60, 52, 24, 0.96); }
-  .hg-n.pts, .hg-n.frame:not(.core), .hg-n.prev { cursor: default; } .hg-n.pts > *, .hg-n.frame:not(.core) > *, .hg-n.prev > * { opacity: 0.45; }
+  .hg-n.can { border-color: #ffe070; border-style: dashed; } .hg-n.can .row small { color: #ffe070; font-weight: 700; }
+  .hg-n.pts .body > *, .hg-n.frame:not(.core) .body > *, .hg-n.prev .body > * { opacity: 0.45; }
   .hg-n.unequip b { color: #8fa6c4; }
-  .hg-n .minus { flex: none; width: 17px; height: 16px; margin-left: 2px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #c8dafc; background: rgba(48, 68, 100, 0.95); border-radius: 2px; }
-  .hg-n .row small + .minus { margin-left: auto; }
-  .hg-n.core .row { height: 18px; } .hg-n.core .minus { width: 26px; height: 18px; }
-  .hg-n .minus:hover { background: #7a2f2a; color: #fff; }
-  .hg-n.padsel { outline: 2px solid #ffd43b !important; outline-offset: 1px !important; }
+  /* + 강화 · − 되돌리기 */
+  .hg-n .plus, .hg-n .minus { display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; font-weight: 700; border-radius: 2px; user-select: none; }
+  .hg-n .plus.gem { color: #0c1a10; background: #8be05a; cursor: pointer; } .hg-n .plus.gem:hover { background: #b8ff7a; }
+  .hg-n .plus.pt { color: #241c04; background: #ffd84a; cursor: pointer; } .hg-n .plus.pt:hover { background: #fff0a0; }
+  .hg-n .plus.off { color: #4a5a72; background: rgba(34, 46, 66, 0.9); }
+  .hg-n .minus { color: #dbe6f6; background: rgba(58, 78, 110, 0.95); cursor: pointer; } .hg-n .minus:hover { background: #a23a32; color: #fff; }
+  .hg-n .minus.off { color: #3c4a60; background: rgba(34, 46, 66, 0.6); cursor: default; } .hg-n .minus.none { visibility: hidden; }
+  .hg-n .body.padsel { outline: 2px solid #ffd43b !important; outline-offset: 1px !important; }
   .pips { display: inline-flex; gap: 2px; flex: none; }
   .pips i { width: 4px; height: 9px; background: #22324a; border-radius: 1px; }
   .pips i.on { background: #9be04a; } .pips i.lock { background: #1a2230; box-shadow: inset 0 0 0 1px #3a2a2a; }
@@ -217,7 +224,7 @@
   .hg-ship .hg-pad::before { content: ''; position: absolute; left: 50%; top: 84px; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: radial-gradient(circle, #1a2c44 0%, #101a2c 62%, rgba(16, 26, 44, 0) 70%); border: 1px solid #2c3d56; }
   .hg-ship .ship { position: relative; top: 9px; width: 150px; height: 150px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 6px 4px rgba(0, 0, 0, 0.55)); }
   .hg-ship h3 { position: absolute; left: 0; right: 0; top: 4px; font-size: 13px; letter-spacing: 2px; }
-  .hg-ship > .hg-n { z-index: 1; }
+  .hg-ship > .hg-n { z-index: 1; min-height: 50px; }
   .hg-bars { display: grid; gap: 6px; margin-top: 2px; }
   .hg-bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; font-size: 12px; color: #b8c4cf; }
   .hg-bar label { font-weight: 700; color: #e8f0f8; font-size: 12px; }
@@ -3409,20 +3416,21 @@ window.CFG = {
     ],
     // 기체(가운데): 프레임 등급과 장갑. 네 축이 여기에 달림
     hull: { name: '기체', core: '프레임', desc: '선체 +30 · 받는 피해 -4% · 속도 -3% · 다음 단 개방 · 장치 레벨 한도 +3', col: '#9be08a' },
+    // 트리: req = 먼저 열어야 하는 앞 항목(없으면 장치에서 바로 뻗음) · row = 화면에서 놓이는 줄(0~2, 반 줄 가능)
     nodes: [
       { id: 'hull', ax: 'frame', tier: 1, e: 0, c: 0 },
-      { id: 'shieldRegen', ax: 'shield', tier: 1, e: 1, c: 0 },
-      { id: 'empRadius', ax: 'shield', tier: 2, e: 1, c: 1 },
-      { id: 'empStun', ax: 'shield', tier: 3, e: 2, c: 0 }, { id: 'empGain', ax: 'shield', tier: 3, e: 0, c: 1 },
-      { id: 'rollCd', ax: 'engine', tier: 1, e: 1, c: 0 },
-      { id: 'boostRegen', ax: 'engine', tier: 2, e: 1, c: 0 }, { id: 'flareMax', ax: 'engine', tier: 2, e: 0, c: 1 }, { id: 'flareCd', ax: 'engine', tier: 2, e: 1, c: 0 },
-      { id: 'counter', ax: 'engine', tier: 3, e: 0, c: 2 }, { id: 'flareCount', ax: 'engine', tier: 3, e: 0, c: 1 },
-      { id: 'gunRate', ax: 'power', tier: 1, e: 1, c: 0 }, { id: 'gunDmg', ax: 'power', tier: 1, e: 1, c: 0 },
-      { id: 'barrels', ax: 'power', tier: 2, e: 1, c: 1 }, { id: 'bombRadius', ax: 'power', tier: 2, e: 1, c: 0 }, { id: 'beamDmg', ax: 'power', tier: 2, e: 2, c: 0 },
-      { id: 'cluster', ax: 'power', tier: 3, e: 0, c: 1 }, { id: 'beamCharge', ax: 'power', tier: 3, e: 1, c: 1 }, { id: 'beamGround', ax: 'power', tier: 3, e: 2, c: 0 },
-      { id: 'turret', ax: 'cpu', tier: 1, e: 1, c: 2 }, { id: 'magnet', ax: 'cpu', tier: 1, e: 0, c: 1 },
-      { id: 'pod', ax: 'cpu', tier: 2, e: 1, c: 2 }, { id: 'laser', ax: 'cpu', tier: 2, e: 2, c: 2 }, { id: 'mslMax', ax: 'cpu', tier: 2, e: 0, c: 1 },
-      { id: 'drone', ax: 'cpu', tier: 3, e: 1, c: 2 }, { id: 'bombCd', ax: 'cpu', tier: 3, e: 1, c: 0 }
+      { id: 'shieldRegen', ax: 'shield', tier: 1, row: 1, e: 1, c: 0 },
+      { id: 'empRadius', ax: 'shield', tier: 2, row: 1, req: 'shieldRegen', e: 1, c: 1 },
+      { id: 'empStun', ax: 'shield', tier: 3, row: 0.5, req: 'empRadius', e: 2, c: 0 }, { id: 'empGain', ax: 'shield', tier: 3, row: 1.5, req: 'empRadius', e: 0, c: 1 },
+      { id: 'rollCd', ax: 'engine', tier: 1, row: 1, e: 1, c: 0 },
+      { id: 'boostRegen', ax: 'engine', tier: 2, row: 0, req: 'rollCd', e: 1, c: 0 }, { id: 'flareMax', ax: 'engine', tier: 2, row: 1, req: 'rollCd', e: 0, c: 1 }, { id: 'flareCd', ax: 'engine', tier: 2, row: 2, req: 'rollCd', e: 1, c: 0 },
+      { id: 'counter', ax: 'engine', tier: 3, row: 0, req: 'boostRegen', e: 0, c: 2 }, { id: 'flareCount', ax: 'engine', tier: 3, row: 1, req: 'flareMax', e: 0, c: 1 },
+      { id: 'gunDmg', ax: 'power', tier: 1, row: 0.5, e: 1, c: 0 }, { id: 'gunRate', ax: 'power', tier: 1, row: 2, e: 1, c: 0 },
+      { id: 'bombRadius', ax: 'power', tier: 2, row: 0, req: 'gunDmg', e: 1, c: 0 }, { id: 'beamDmg', ax: 'power', tier: 2, row: 1, req: 'gunDmg', e: 2, c: 0 }, { id: 'barrels', ax: 'power', tier: 2, row: 2, req: 'gunRate', e: 1, c: 1 },
+      { id: 'cluster', ax: 'power', tier: 3, row: 0, req: 'bombRadius', e: 0, c: 1 }, { id: 'beamCharge', ax: 'power', tier: 3, row: 1, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', ax: 'power', tier: 3, row: 2, req: 'beamDmg', e: 2, c: 0 },
+      { id: 'turret', ax: 'cpu', tier: 1, row: 0.5, e: 1, c: 2 }, { id: 'magnet', ax: 'cpu', tier: 1, row: 2, e: 0, c: 1 },
+      { id: 'pod', ax: 'cpu', tier: 2, row: 0, req: 'turret', e: 1, c: 2 }, { id: 'laser', ax: 'cpu', tier: 2, row: 1, req: 'turret', e: 2, c: 2 }, { id: 'mslMax', ax: 'cpu', tier: 2, row: 2, req: 'magnet', e: 0, c: 1 },
+      { id: 'drone', ax: 'cpu', tier: 3, row: 0, req: 'pod', e: 1, c: 2 }, { id: 'bombCd', ax: 'cpu', tier: 3, row: 2, req: 'mslMax', e: 1, c: 0 }
     ]
   };
   const TR = C.tree, CORES = ['shield', 'engine', 'power', 'cpu'];
@@ -3442,12 +3450,12 @@ window.CFG = {
     const n = nodeOf(id), d = defOf(id), lv = f.lv[id] || 0;
     return n && d && lv < d.max ? Math.round(TR.tierCost[n.tier] * (1 + TR.lvCost * lv)) : null;
   };
-  // 항목 상태: 'open' 열림 · 'can' 지금 열 수 있음 · 'frame' 프레임 등급 부족 · 'prev' 앞 단계를 먼저 열어야 함 · 'pts' 포인트 없음
+  // 항목 상태: 'open' 열림 · 'can' 지금 열 수 있음 · 'frame' 프레임 등급 부족 · 'prev' 선으로 이어진 앞 항목을 먼저 열어야 함 · 'pts' 포인트 없음
   G.treeState = function (id) {
     const f = G.prof, n = nodeOf(id); if (!n) return 'open';
     if (f.open[id]) return 'open';
     if (f.frame < n.tier) return 'frame';
-    if (n.tier > 1 && !TR.nodes.some((q) => q.ax === n.ax && q.tier === n.tier - 1 && f.open[q.id])) return 'prev';
+    if (n.req && !f.open[n.req]) return 'prev';
     return f.pts > 0 ? 'can' : 'pts';
   };
   // 누르면: 잠긴 항목은 개방(포인트), 열린 항목·장치는 강화(보석). 성공하면 true
@@ -14143,11 +14151,13 @@ window.PXSTYLE = {
 
   G.openKeys = function () { G.keysBack = G.state; G.bindCap = null; G.bindMsg = ''; G.state = 'keys'; G.choiceVer++; };
   // ---------------------------------------------------------------- 격납고 화면 (테크 트리)
-  // 가운데 기체(프레임 등급·장갑·에너지/연산 수지·설명 칸), 왼쪽에 실드·엔진, 오른쪽에 동력로·연산 장치가 선으로 달려 있음
-  // 항목은 버튼 하나: 누르면 개방/강화, 우클릭(또는 항목 안의 −, 패드 X)으로 한 단계 되돌림. 설명은 가리킨 항목만 가운데 설명 칸에 나옴
+  // 가운데 기체(프레임 등급·장갑·에너지/연산 수지·설명 칸), 왼쪽에 실드·엔진, 오른쪽에 동력로·연산 장치.
+  // 축마다 장치(뿌리)에서 1단 → 2단 → 3단으로 가지가 뻗는 트리: 선으로 이어진 앞 항목을 열어야 다음 항목을 열 수 있음. 왼쪽 축은 왼쪽으로, 오른쪽 축은 오른쪽으로 자람
+  // 항목의 + 를 눌러야 개방/강화, − 는 한 단계 되돌리기. 몸통을 누르거나 가리키면 가운데 설명 칸에 설명만 나옴 (패드: 고르면 설명 · A 강화 · X 되돌리기)
   const HG_TIP = {}, HG_DESC = { hull: '최대 HP +25' };
-  const HG_DEFAULT = '<h4>격납고</h4><p>레벨이 오르면 받는 <b class="pt">개방 포인트</b>로 항목을 열고, 연 항목은 <b class="gm">보석</b>으로 강화합니다.</p>' +
-    '<p>⚡ 에너지와 ▣ 연산을 쓰는 항목이 늘면 <b>동력로</b>와 <b>연산 장치</b>도 함께 올려야 합니다.</p><p class="hint">항목을 가리키면 여기에 설명이 나옵니다.</p>';
+  const HG_DEFAULT = '<h4>격납고</h4><p>레벨이 오르면 받는 <b class="pt">개방 포인트</b>로 항목을 열고, 연 항목은 <b class="gm">보석</b>으로 강화합니다. 선으로 이어진 앞 항목을 열어야 다음 항목이 열립니다.</p>' +
+    '<p>⚡ 에너지와 ▣ 연산을 쓰는 항목이 늘면 <b>동력로</b>와 <b>연산 장치</b>도 함께 올려야 합니다.</p><p class="hint">항목의 <b>+</b> 로 개방·강화, <b>−</b> 로 한 단계 되돌리기. 항목을 가리키면 여기에 설명이 나옵니다.</p>';
+  const HG_ROW = 56, HG_MID = 26, HG_H = 164, HG_GAP = 26, HG_ROOT = 18;   // 트리 한 줄 간격 · 항목 가운데 높이 · 트리 높이 · 가지 칸 너비 · 뿌리 칸 너비
   function hgShipImg() {
     const lv = G.prof.lv; let url = '';
     try { url = G.shipImg({ turret: lv.turret > 0, pod: lv.pod > 0, laser: lv.laser > 0, wingGuns: lv.barrels > 0 }); } catch (e) { /* 그림 없이 */ }
@@ -14159,50 +14169,67 @@ window.PXSTYLE = {
     G.hgSel = id;
     const el = ov.querySelector('.hg-detail'); if (el) el.innerHTML = HG_TIP[id];
     ov.querySelectorAll('.hg-n.sel').forEach((b) => b.classList.remove('sel'));
-    const b = ov.querySelector('.hg-n[data-node="' + id + '"]'); if (b) b.classList.add('sel');
+    const b = ov.querySelector('.hg-n[data-info="' + id + '"]'); if (b) b.classList.add('sel');
   }
   function hangarHtml() {
     const f = G.prof, TR = C.tree, B = G.budget(), cap = Math.min(TR.coreMax, f.frame * TR.corePerFrame);
     const gem = (n) => '<span class="gem">◆</span>' + n;
     const use = (e, c) => (e || c ? '<span class="use">' + (e ? '<i class="e">⚡' + e + '</i>' : '') + (c ? '<i class="c">▣' + c + '</i>' : '') + '</span>' : '');
     const pips = (lv, max, lim) => '<span class="pips">' + Array.from({ length: max }, (_, i) => '<i class="' + (i < lv ? 'on' : i >= (lim ?? max) ? 'lock' : '') + '"></i>').join('') + '</span>';
-    const minus = (id, lv) => (lv > 0 ? '<span class="minus" data-refund="' + id + '" title="한 단계 되돌리기 (보석 전액 환불)">−</span>' : '');
+    // + : kind 'gem' 강화 가능 · 'pt' 개방 가능 · '' 지금은 못 누름 / − : 되돌릴 레벨이 있을 때만 켜짐 (hide 면 자리만 차지)
+    const plus = (id, kind, tip) => '<span class="plus ' + (kind || 'off') + '"' + (kind ? ' data-node="' + id + '" role="button"' : '') + ' title="' + tip + '">+</span>';
+    const minus = (id, lv, hide) => '<span class="minus' + (hide ? ' none' : lv > 0 ? '' : ' off') + '"' + (lv > 0 && !hide ? ' data-refund="' + id + '" role="button"' : '') + ' title="한 단계 되돌리기 (보석 전액 환불)">−</span>';
     const useLine = (e, c) => (e || c ? '<p class="uses">레벨마다 ' + (e ? '<i class="e">⚡ 에너지 ' + e + '</i> ' : '') + (c ? '<i class="c">▣ 연산 ' + c + '</i>' : '') + '</p>' : '');
-    const HOW = '<p class="hint">클릭 · A = 강화 &nbsp;/&nbsp; 우클릭 · − · X = 한 단계 되돌리기 (보석 전액 환불)</p>';
+    const HOW = '<p class="hint"><b>+</b> (패드 A) 강화 &nbsp;/&nbsp; <b>−</b> (패드 X) 한 단계 되돌리기 · 보석 전액 환불</p>';
     const bar = (cls, name, usev, sup, note, state) => { const top = Math.max(usev, sup) * 1.12 || 1;
       return '<div class="hg-bar ' + cls + ' ' + state + '"><label>' + name + '</label><span class="num"><b>' + (+usev.toFixed(1)) + '</b> / ' + sup + '</span>' +
         '<div class="track"><i style="width:' + (usev / top * 100).toFixed(1) + '%"></i><u style="left:' + (sup / top * 100).toFixed(1) + '%"></u></div><span class="note">' + note + '</span></div>'; };
     const eNote = B.fire > 1 ? '여유 출력 — 화력 +' + Math.round((B.fire - 1) * 100) + '%' : B.slow < 1 ? '출력 부족 — 연사·쉴드 회복 -' + Math.round((1 - B.slow) * 100) + '%' : '정상 · 출력이 사용의 ' + Math.round(TR.energy.boostAt * 100) + '% 이상이면 화력 +' + Math.round((TR.energy.boost - 1) * 100) + '%';
     const cNote = B.auto < 1 ? '연산 부족 — 자동 무기 속도 -' + Math.round((1 - B.auto) * 100) + '%' : '정상';
     const xpK = Math.max(0, Math.min(1, f.xp / Math.round(C.xp.base + C.xp.perLevel * Math.pow(f.level, C.xp.pow))));
+    const nameOf = (id) => Cards.defs.find((q) => q.id === id).name;
     for (const k in HG_TIP) delete HG_TIP[k];
-    // 항목 하나 (작은 버튼). 설명은 HG_TIP 에 넣어 둠
-    const node = (n, col) => {
+    // 항목 하나. 설명은 HG_TIP 에 넣어 둠. place = 트리 안에서의 자리(style)
+    const node = (n, col, place) => {
       const d = Cards.defs.find((q) => q.id === n.id), s = G.treeState(n.id), lv = f.lv[n.id] || 0, cost = G.treeCost(n.id), off = d.skill && !G.equipped(d.skill), desc = HG_DESC[n.id] || d.desc;
-      const short = s === 'open' ? (cost == null ? '최대' : gem(cost)) : s === 'can' ? '개방 가능' : s === 'pts' ? '포인트 필요' : s === 'frame' ? '잠김' : '앞 단 먼저';
+      const can = s === 'open' ? cost != null && f.gems >= cost : s === 'can';
+      const short = s === 'open' ? (cost == null ? '최대' : gem(cost)) : s === 'can' ? '개방 가능' : s === 'pts' ? '포인트 필요' : '잠김';
       const long = s === 'open' ? (cost == null ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') :
-        s === 'can' ? '<p class="st can">개방 포인트 1개로 엽니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
-        s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : '<p class="st no">같은 축의 ' + (n.tier - 1) + '단 항목을 먼저 하나 열어야 합니다.</p>';
+        s === 'can' ? '<p class="st can">+ 를 누르면 개방 포인트 1개로 엽니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
+        s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>';
       HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>레벨마다: ' + desc + '</p>' + useLine(n.e, n.c) +
         (off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') + long + (s === 'open' ? HOW : '');
-      return '<button class="hg-n ' + s + (s === 'open' && cost != null && f.gems >= cost ? ' buy' : '') + (off ? ' unequip' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-node="' + n.id + '">' +
-        G.cardIcon(d) + '<b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '<small>' + short + '</small>' + use(n.e, n.c) + minus(n.id, lv) + '</span></button>';
+      return '<div class="hg-n ' + s + (off ? ' unequip' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '"' + (place ? ' style="' + place + '"' : '') + '>' +
+        '<button class="body" data-body="' + n.id + '">' + G.cardIcon(d) + '<b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '<small>' + short + '</small>' + use(n.e, n.c) + '</span></button>' +
+        plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, lv) + '</div>';
     };
-    // 축 하나 (장치 + 1~3단)
+    // 가지: 앞 칸의 높이 y0 에서 뒤 칸의 높이 y1 로 꺾여 들어가는 선
+    const edge = (y0, y1, w, cls) => '<path class="' + cls + '" d="M0,' + y0 + (y0 === y1 ? '' : ' H' + (w / 2) + ' V' + y1) + ' H' + w + '"/>';
+    const eCls = (id) => { const s = G.treeState(id); return s === 'open' ? 'on' : s === 'can' ? 'can' : ''; };
+    const yOf = (n) => n.row * HG_ROW + HG_MID;
+    // 축 하나: 머리에 장치(뿌리), 그 아래 트리. 왼쪽 축(side l)은 칸 순서를 뒤집어 기체 쪽에서 바깥으로 자라게 함
     const axis = (a, pos) => {
-      const lv = f.core[a.id], cost = G.treeCost(a.id);
+      const lv = f.core[a.id], cost = G.treeCost(a.id), L = a.side === 'l', ns = TR.nodes.filter((n) => n.ax === a.id);
+      const colOf = (k) => (L ? 7 - k : k);   // 칸: 1 뿌리 가지 · 2 1단 · 3 가지 · 4 2단 · 5 가지 · 6 3단
       HG_TIP[a.id] = '<h4 style="color:' + a.col + '">' + a.core + ' <small>Lv ' + lv + ' / ' + TR.coreMax + '</small></h4><p>레벨마다: ' + a.desc + '</p>' + useLine(a.e, a.c) +
         (cost == null ? (lv >= TR.coreMax ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st no">지금 프레임으로는 Lv ' + cap + '까지입니다. 프레임 등급을 올리면 더 강화할 수 있습니다.</p>') :
           '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') + HOW;
       let h = '<section class="hg-ax ' + pos + '" style="--c:' + a.col + '"><header><h3>' + a.name + '</h3>' +
-        '<button class="hg-n core' + (cost != null && f.gems >= cost ? ' buy' : '') + (G.hgSel === a.id ? ' sel' : '') + '" data-node="' + a.id + '"><b>' + a.core + '</b><span class="row">' + pips(lv, TR.coreMax, cap) +
-        '<small>' + (cost == null ? (lv >= TR.coreMax ? '최대' : '프레임 ' + (f.frame + 1) + '등급') : gem(cost)) + '</small>' + use(a.e, a.c) + minus(a.id, lv) + '</span></button></header>';
-      for (let t = 1; t <= 3; t++) {
-        h += '<div class="tier' + (f.frame < t ? ' off' : '') + '"><span class="tl" title="' + t + '단' + (f.frame < t ? ' — 프레임 ' + t + '등급 필요' : '') + '">' + t + '</span><div class="ns">';
-        for (const n of TR.nodes) if (n.ax === a.id && n.tier === t) h += node(n, a.col);
-        h += '</div></div>';
+        '<div class="hg-n core' + (G.hgSel === a.id ? ' sel' : '') + '" data-info="' + a.id + '"><button class="body" data-body="' + a.id + '"><b>' + a.core + '</b><span class="row">' + pips(lv, TR.coreMax, cap) +
+        '<small>' + (cost == null ? (lv >= TR.coreMax ? '최대' : '프레임 ' + (f.frame + 1) + '등급') : gem(cost)) + '</small>' + use(a.e, a.c) + '</span></button>' +
+        plus(a.id, cost != null && f.gems >= cost ? 'gem' : '', '강화') + minus(a.id, lv) + '</div></header><div class="hg-tree' + (L ? ' flip' : '') + '">';
+      // 뿌리 가지: 장치에서 내려와 1단 항목으로
+      h += '<svg class="hg-e" style="grid-column:' + colOf(1) + '" width="' + HG_ROOT + '" height="' + HG_H + '" viewBox="0 0 ' + HG_ROOT + ' ' + HG_H + '">';
+      for (const n of ns) if (n.tier === 1) h += '<path class="' + eCls(n.id) + '" d="M' + (HG_ROOT / 2) + ',-9 V' + yOf(n) + ' H' + HG_ROOT + '"/>';
+      h += '</svg>';
+      for (let t = 2; t <= 3; t++) {
+        h += '<svg class="hg-e" style="grid-column:' + colOf(t * 2 - 1) + '" width="' + HG_GAP + '" height="' + HG_H + '" viewBox="0 0 ' + HG_GAP + ' ' + HG_H + '">';
+        for (const n of ns) if (n.tier === t) { const q = ns.find((x) => x.id === n.req); if (q) h += edge(yOf(q), yOf(n), HG_GAP, eCls(n.id)); }
+        h += '</svg>';
       }
-      return h + '</section>';
+      for (const n of ns) h += node(n, a.col, 'grid-column:' + colOf(n.tier * 2) + ';grid-row:' + (n.row * 2 + 1) + ' / span 2');
+      for (let t = 1; t <= 3; t++) if (f.frame < t) h += '<span class="hg-lock" style="grid-column:' + colOf(t * 2) + '">' + t + '단 · 프레임 ' + t + '등급 필요</span>';
+      return h + '</div></section>';
     };
     // 가운데: 기체
     const fc = G.treeCost('frame'), H = TR.hull, hn = TR.nodes.find((n) => n.id === 'hull');
@@ -14218,14 +14245,14 @@ window.PXSTYLE = {
       '<svg x="100%" y="50%" overflow="visible">' + L(-6, 0, -6, 31, AX.cpu.col) + L(-6, 31, 0, 31, AX.cpu.col) + '</svg></svg>';
     // 설명 칸이 모든 항목의 설명을 쓸 수 있도록 축과 기체 항목을 먼저 만들어 둠
     const axH = {}; for (const a of TR.axes) axH[a.id] = axis(a, (a.side === 'l' ? 'l ' : 'r ') + (a.id === 'shield' || a.id === 'power' ? 't' : 'b'));
-    const hullH = node(hn, H.col);
+    const hullH = node(hn, H.col, '');
     let h = '<div class="panel hangar"><div class="hg-top"><h2>격납고</h2><span class="lv">Lv <b>' + f.level + '</b><em><i style="width:' + (xpK * 100).toFixed(0) + '%"></i></em></span>' +
       '<span class="pt' + (f.pts > 0 ? ' has' : '') + '">개방 포인트 <b>' + f.pts + '</b></span><span class="gm">보석 <b>' + gem(f.gems) + '</b></span>' +
       '<span class="st">다음 출격: STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</span></div><div class="hg-main">' +
       axH.shield + axH.engine +
       '<section class="hg-ship" style="--c:' + H.col + '">' + links + '<div class="hg-pad">' + hgShipImg() + '</div><h3>' + H.name + '</h3>' +
-      '<button class="hg-n core frame' + (fc != null && f.gems >= fc ? ' buy' : '') + (G.hgSel === 'frame' ? ' sel' : '') + '" data-node="frame"><b>' + H.core + ' ' + f.frame + '등급</b><span class="row">' + pips(f.frame, TR.frame.max) +
-      '<small>' + (fc == null ? '최고 등급' : '등급 올리기 ' + gem(fc)) + '</small></span></button>' + hullH +
+      '<div class="hg-n core frame' + (G.hgSel === 'frame' ? ' sel' : '') + '" data-info="frame"><button class="body" data-body="frame"><b>' + H.core + ' ' + f.frame + '등급</b><span class="row">' + pips(f.frame, TR.frame.max) +
+      '<small>' + (fc == null ? '최고 등급' : '등급 올리기 ' + gem(fc)) + '</small></span></button>' + plus('frame', fc != null && f.gems >= fc ? 'gem' : '', '등급 올리기') + minus('frame', 0, true) + '</div>' + hullH +
       '<div class="hg-bars">' + bar('e', '⚡ 에너지', B.eUse, B.eSup, eNote, B.fire > 1 ? 'good' : B.slow < 1 ? 'bad' : '') + bar('c', '▣ 연산', B.cUse, B.cCap, cNote, B.auto < 1 ? 'bad' : '') + '</div>' +
       '<div class="hg-detail">' + (HG_TIP[G.hgSel] || HG_DEFAULT) + '</div></section>' +
       axH.power + axH.cpu + '</div>';
@@ -14352,11 +14379,11 @@ window.PXSTYLE = {
       '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
   }
 
-  ov.addEventListener('mouseover', (e) => { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.node); });
-  ov.addEventListener('focusin', (e) => { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.node); });
-  ov.addEventListener('contextmenu', (e) => { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (!n) return; e.preventDefault(); hgShow(n.dataset.node); if (G.treeRefund(n.dataset.node)) G.sfx('ui'); });
+  ov.addEventListener('mouseover', (e) => { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); });
+  ov.addEventListener('focusin', (e) => { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); });
   ov.addEventListener('click', (e) => {
     focusGame();
+    { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); if (n && e.target.closest('.plus, .minus')) G.sfx('ui'); }
     if (G.bindCap || performance.now() < (G.bindIgnore || 0)) return;   // 키 설정 입력 대기 중이거나 방금 지정한 클릭
     if (e.target.closest('button')) G.sfx('ui');
     const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-stage],[data-bind],[data-node],[data-refund]');
@@ -14716,7 +14743,7 @@ window.PXSTYLE = {
     if (bs[0] !== navFirst) { if (G.state !== navState || bs.length !== navCount) navIx = 0; navFirst = bs[0]; navState = G.state; navCount = bs.length; }
     navIx = Math.max(0, Math.min(bs.length - 1, navIx));
     bs.forEach((b, i) => b.classList.toggle('padsel', G.device === 'pad' && i === navIx));
-    if (G.state === 'hangar' && G.device === 'pad' && bs[navIx] && bs[navIx].dataset.node) hgShow(bs[navIx].dataset.node);
+    if (G.state === 'hangar' && G.device === 'pad' && bs[navIx] && bs[navIx].dataset.body) hgShow(bs[navIx].dataset.body);
     return bs;
   }
   // 방향 고르기: 누른 방향에 있는 버튼 중 가장 가까운 것으로 (화면 배치 기준)
@@ -14835,8 +14862,9 @@ window.PXSTYLE = {
       } else navT = 0;
       if (ndx || ndy) navMove(ndx, ndy);
       const bs = markNav();
-      if (hit(BTN.A) && bs[navIx]) bs[navIx].click();
-      else if (hit(BTN.X) && G.state === 'hangar' && bs[navIx] && bs[navIx].dataset.node) { if (G.treeRefund(bs[navIx].dataset.node)) G.sfx('ui'); }
+      if (hit(BTN.A) && G.state === 'hangar' && bs[navIx] && bs[navIx].dataset.body) { if (G.treeBuy(bs[navIx].dataset.body)) G.sfx('ui'); }
+      else if (hit(BTN.A) && bs[navIx]) bs[navIx].click();
+      else if (hit(BTN.X) && G.state === 'hangar' && bs[navIx] && bs[navIx].dataset.body) { if (G.treeRefund(bs[navIx].dataset.body)) G.sfx('ui'); }
       else if (hit(BTN.B)) back();
     }
 
