@@ -45,7 +45,7 @@
     for (const w of [5, 7, 9]) for (const n of [0, 1, 2, 3]) RUIN_IDS.push('ruRoad' + w + '_' + n);
     for (const id of RUIN_IDS) D[id] = ace.object_id(id);
     for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
-    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW']) F[id] = ace.sheet_id(id);
+    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW', 'dust', 'dustw', 'bar', 'discG', 'blobW', 'whirlS', 'whirlL', 'fball', 'scorch']) F[id] = ace.sheet_id(id);
     for (const H of [1, 3, 7, 17]) for (const L of [2, 4, 8, 16]) F['gseg' + H + '_' + L] = ace.sheet_id('gseg' + H + '_' + L);
     SK.ready = true; SK.state = 'on';
     SK.apply();
@@ -513,7 +513,11 @@
   // 예전 그리기가 계산한 화면 점 (sx, sy) 는 지금 층의 높이(SK.lift)에 있는 것으로 보고 월드 좌표로 되돌려 놓음.
   SK.fx = false;
   const GA = 0.5;   // 빛 세기 (예전 GLOW_A)
-  function sprS(sheet, sx, sy, o) { spr(sheet, sx + camx - (bw >> 1) + shx, (sy + SK.oy + SK.lift) / SQ, SK.lift, o); }
+  // SK.gc: 땅(또는 한 높이의 평면)에 누운 이펙트의 중심 세로 자리. 정해져 있으면 그 중심에서 벗어난 세로 거리를 '평면 위의 거리'로 보고 카메라 기울기만큼 눕힘
+  // (예전 그리기는 위에서 똑바로 본 원·띠를 그리므로, 그대로 두면 기울어진 엔진 땅과 어긋남). 없으면 예전 화면 자리에 그대로 그림
+  SK.gc = null; SK.gm = false;
+  SK.pr = false;   // 켜져 있는 동안 예전 그리기의 rect·disc·line 을 엔진 조각으로 (사막 이펙트를 그리는 구간)
+  function sprS(sheet, sx, sy, o) { spr(sheet, sx + camx - (bw >> 1) + shx, SK.gc == null ? (sy + SK.oy + SK.lift) / SQ : (SK.gc + SK.oy + SK.lift) / SQ + (sy - SK.gc), SK.lift, o); }
   SK.glow = function (x, y, r, col, a) {
     a *= GA; r *= 0.75;
     if (!(a > 0.01) || !(r > 0)) return;
@@ -523,6 +527,7 @@
   const segH = (th) => (th < 2.2 ? 1 : th < 4.5 ? 3 : th < 11 ? 7 : 17);
   // 빛줄기: 굵기에 맞는 조각을 길이 16·8·4·2 로 이어 붙임. layer 2 = 더해 그림(빛), 4 = 겹쳐 그림(또렷한 심)
   function segs(x0, y0, x1, y1, H, sc, c, a, layer) {
+    if (SK.gc != null) { const g = SK.gc; SK.gc = null; segs(x0, g + (y0 - g) * SQ, x1, g + (y1 - g) * SQ, H, sc, c, a, layer); SK.gc = g; return; }   // 누운 선: 끝점을 먼저 눕혀 방향까지 맞춤
     const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
     if (L < 0.75) { sprS(F['gseg' + H + '_2'], x0, y0, { col: c, a, scale: sc, layer }); return; }
     const ux = dx / L, uy = dy / L, spin = Math.atan2(dy, dx);
@@ -537,7 +542,7 @@
     segs(x0, y0, x1, y1, H, H === 1 ? 1 : th / H, rgb(col), a, 2);
   };
   // 또렷한 선 (광선의 심·번개·불티): 한 점 굵기 조각을 굵기만큼 늘려 이어 붙임
-  SK.cline = function (x0, y0, x1, y1, col, a, w) { if (a > 0.02) segs(x0, y0, x1, y1, 1, Math.max(1, w || 1), rgb(col), Math.min(1, a), 4); };
+  SK.cline = function (x0, y0, x1, y1, col, a, w, layer) { if (a > 0.02) segs(x0, y0, x1, y1, 1, Math.max(1, w || 1), rgb(col), Math.min(1, a), layer || 4); };
   SK.beam = false;   // 켜져 있는 동안 예전 그리기의 line() 을 엔진 선으로 (광선·이펙트를 그리는 구간)
   // 고리·호: 짧은 빛줄기 조각을 둘레에 이어 붙임
   SK.gring = function (x, y, r, w, col, a, a0, a1) {
@@ -548,10 +553,71 @@
     for (let i = 0; i < n; i++) { const an = (full ? 0 : a0) + ((i + 0.5) / n) * span; sprS(sh, x + Math.cos(an) * r, y + Math.sin(an) * r, { col: c, a, scale: sc, spin: an + Math.PI / 2, layer: 2 }); }
   };
   // 또렷한 원판 (불꽃 마디·섬광): 반지름 12점까지는 그 크기의 그림, 그보다 크면 늘림
-  SK.disc = function (x, y, r, col, a) {
+  SK.disc = function (x, y, r, col, a, layer) {   // 누운 평면 위(SK.gc)에서는 눌린 타원
     if (!(r < 400)) return;
     const ri = Math.max(0, Math.round(r));
-    sprS(F.discW, x, y, { col: rgb(col), a: a == null ? 1 : Math.min(1, a), t: Math.min(12, ri) + 0.5, scale: ri > 12 ? ri / 12 : 1, layer: 4 });
+    sprS(SK.gc != null ? F.discG : F.discW, x, y, { col: rgb(col), a: a == null ? 1 : Math.min(1, a), t: Math.min(12, ri) + 0.5, scale: ri > 12 ? ri / 12 : 1, layer: layer || 4 });
+  };
+  // ---- 사막 이펙트 조각
+  // 가로줄 (길이 w, 굵기 한 점)
+  function bar(x, y, w, c, a) { while (w > 0) { const n = Math.min(24, w); sprS(F.bar, x, y, { col: c, a, t: n - 0.5, layer: 1 }); x += n; w -= n; } }
+  SK.rect = function (x, y, w, h, col, a) {
+    if (!(a > 0.02) || !(w > 0) || !(h > 0)) return;
+    const c = rgb(col); a = Math.min(1, a); w = Math.round(w); h = Math.round(h);
+    if (w === h && w <= 8) { sprS(F.dot, x, y, { col: c, a, scale: w, layer: 1 }); return; }
+    for (let j = 0; j < h; j++) bar(x, y + j, w, c, a);
+  };
+  // 모래 먼지 덩이 (v 0~3 밝은 먼지, 4~7 그늘). 가로세로 비율에 따라 둥근 것·납작한 것을 고름
+  const DUST_SH = [70, 42, 22];
+  SK.dust = function (v, x, y, w, h, a) {
+    if (!(a > 0.015) || w < 3) return;
+    const hh = SK.gc != null ? h * SQ : h, wide = hh / w < 0.8;
+    sprS(wide ? F.dustw : F.dust, x, y, { col: v >= 4 ? DUST_SH : null, a: Math.min(1, a), scale: wide ? Math.sqrt((w * hh) / (48 * 30)) : Math.sqrt((w * hh) / (48 * 48)), t: (v & 3) + 0.5, layer: 1 });
+  };
+  // 불 덩이 (화염방사 불줄기의 마디, 그 그림자)
+  SK.blob = function (x, y, r, col, a, v) {
+    if (!(a > 0.02)) return;
+    r = Math.max(1, Math.min(34, Math.round(r))); const c = rgb(col);
+    sprS(F.blobW, x, y, { col: c, a: Math.min(1, a), scale: r / 12, t: (((v | 0) % 3) + 3) % 3 + 0.5, layer: c[0] + c[1] + c[2] < 150 ? 1 : 4 });
+  };
+  // 화염 회오리의 단면 고리 하나 (h: 0 밑동 ~ 1 꼭대기, ph: 줄무늬가 돈 각도)
+  SK.wring = function (x, y, r, h, ph, a) {
+    if (!(a > 0.02) || !(r > 1)) return;
+    const band = h < 0.12 ? 0 : h < 0.4 ? 1 : h < 0.75 ? 2 : 3, u = ((ph * 5) / TAU) % 1, f = Math.floor((u < 0 ? u + 1 : u) * 6) % 6, small = r < 11;
+    sprS(small ? F.whirlS : F.whirlL, x, y, { a: Math.min(1, a), scale: r / (small ? 6.3 : 14.3), t: band * 6 + f + 0.5, layer: 4 });
+  };
+  SK.pool = function (x, y, w, a) { sprS(F.puddle, x, y, { a: Math.min(1, a), scale: w / 41, layer: 1 }); };
+  // 그을음 자국 + 잠깐 남는 불씨
+  const fr1 = (v) => v - Math.floor(v), hsh = (i, sd) => fr1(Math.sin(i * 12.9898 + sd * 78.233) * 43758.5453);
+  SK.scorch = function (x, y, ri, A, age, seed) {
+    sprS(F.scorch, x, y, { a: Math.min(1, A), scale: Math.max(0.3, ri / 15), t: ((seed | 0) & 1) + 0.5, layer: 1 });
+    if (age < 3.5) for (let i = 0; i < 9; i++) {
+      const an = hsh(i, seed) * TAU, d = Math.sqrt(hsh(i + 20, seed)) * ri * 0.65, h = hsh(i + 40, seed), al = A * (1 - age / 3.5) * (0.6 + 0.4 * Math.sin(now * 9 + h * 40));
+      if (al > 0.03) sprS(F.dot, x + Math.round(Math.cos(an) * d), y + Math.round(Math.sin(an) * d * SQ), { col: h > 0.8 ? [255, 210, 122] : [255, 106, 32], a: Math.min(1, al), layer: 4 });
+    }
+  };
+  // 화염 구름: 가운데 큰 덩이 + 둘레의 덩이 여섯 + 위에 얹힌 작은 덩이들. 처음엔 흰 불, 식으며 주황 → 붉은 잿불 → 잿빛 연기
+  SK.fcloud = function (c, x, y, rd, k, al) {
+    if (!(al > 0.02)) return;
+    const sd = c.sd * 9999, tt = c.t, cl = (v) => Math.max(0, Math.min(1, v));
+    const hot = cl(1.2 - k * k), flash = Math.max(0, 1 - tt / 0.22) * 0.55, mx = cl((k - 0.7) / 0.2), cool = 0.1 + 0.5 * k + 0.7 * mx;
+    const ball = (px, py, r, T, i) => {
+      let lv = Math.max(0, Math.min(5, Math.round((0.78 - T) / 0.155)));
+      if (mx > 0.2 && lv >= 4) lv = mx > 0.65 ? 7 : 6;
+      sprS(F.fball, x + px * rd, y + py * rd, { a: Math.min(1, al), scale: Math.max(0.2, (r * rd) / 14), t: lv * 2 + (i & 1) + 0.5, layer: lv <= 3 ? 4 : 1 });
+    };
+    const L = [];
+    for (let i = 1; i < 7; i++) {
+      const h1 = hsh(i, sd), h2 = hsh(i + 9, sd), h3 = hsh(i + 18, sd), an = (i / 6) * TAU + h1 * 0.9 + tt * 0.22 * (i & 1 ? 1 : -1), d = (0.44 + 0.16 * h2) * (0.78 + 0.28 * k);
+      L.push([Math.cos(an) * d, Math.sin(an) * d, (0.36 + 0.16 * h3) * (1 + 0.07 * Math.sin(tt * (2.3 + 2 * h1) + h2 * 6)), hot * 0.5 + flash - cool * (0.2 + 0.5 * h2), i]);
+    }
+    L.sort((p, q) => p[1] - q[1]);
+    for (const q of L) ball(q[0], q[1], q[2], q[3], q[4]);
+    ball(0, 0, 0.58 + 0.03 * Math.sin(tt * 3.1), hot * 0.66 + flash - cool * 0.25, 0);
+    for (let i = 0; i < 14; i++) {   // 위에 얹힌 작은 덩이: 식은 꼭대기(어두움)와 뜨거운 골(밝음)이 섞여 뭉게뭉게한 부피를 냄
+      const h1 = hsh(i + 30, sd), h2 = hsh(i + 39, sd), h3 = hsh(i + 48, sd), an = h1 * TAU + tt * 0.3 * (i & 1 ? 1 : -1), d = (0.12 + 0.62 * h2) * (0.8 + 0.25 * k);
+      ball(Math.cos(an) * d, Math.sin(an) * d - 0.05, (0.2 + 0.16 * h3) * (1 + 0.1 * Math.sin(tt * 3 + i)), hot * 0.58 + flash - cool * (0.1 + 0.7 * h3) + (i % 3 === 0 ? 0.14 : -0.04), i + 1);
+    }
   };
   SK.puff = function (x, y, r, col, a) { sprS(F.puff, x, y, { col: lighter(rgb(col), 0.2), a: Math.min(1, a), scale: Math.max(0.12, r / 7.6), t: 0.5, layer: 1 }); };
   // 입자 하나. 엔진이 그렸으면 true (예전 그리기는 건너뜀). 층(0 아래: 연기·먼지 / 1 위: 불·불티·피·파편)은 예전 순서 그대로.

@@ -715,6 +715,91 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   const ch = new Img(5, 2); for (let x = 0; x < 5; x++) { ch.dot(x, 0, W1); ch.dot(x, 1, [120, 120, 120]); } ch.dot(4, 1, [40, 40, 40]);
   B.flat({ id: 'chip', cells: [[ch]], fw: 5, fh: 2, pivot: [2, 1], anims: one });
 }
+// ---- 사막 이펙트: 모래 먼지, 모래 줄기, 땅에 누운 원판, 불 덩이, 화염 회오리 고리, 화염 구름 덩이, 그을음 자국
+{
+  const one = { a: { row: 0, frames: 1, fps: 1 } }, loop = (n) => ({ a: { row: 0, frames: n, fps: 1, loop: true } });
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16), bay = (x, y) => BAY[(y & 3) * 4 + (x & 3)];
+  const vn = (x, y, sc, sd) => {   // 부드러운 값 노이즈
+    const fx0 = x / sc, fy0 = y / sc, x0 = Math.floor(fx0), y0 = Math.floor(fy0), fx = fx0 - x0, fy = fy0 - y0, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = hash3(x0, y0, sd), b = hash3(x0 + 1, y0, sd), c = hash3(x0, y0 + 1, sd), d = hash3(x0 + 1, y0 + 1, sd);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+  // 모래 먼지 덩이: 노이즈로 뭉친 구름. 윤곽이 울퉁불퉁하고 가장자리는 성기게 흩어지며, 왼쪽 위가 밝고 오른쪽 아래가 그늘.
+  // 둥근 것(48×48)과 납작한 것(48×30: 땅을 따라 퍼지는 먼지·바람 띠) 네 모양씩. 그늘로 쓸 때는 게임이 어두운 색을 입힘
+  const DUST = pal('#8a5a34', '#b5824f', '#d8b07c', '#f4dfb6');
+  const dust = (TW, TH, v) => {
+    const im = new Img(TW, TH), k = TW / 64;
+    const den = (x, y) => {
+      const ux = ((x + 0.5) / TW) * 2 - 1, uy = ((y + 0.5) / TH) * 2 - 1, ang = Math.atan2(uy, ux);
+      const r = Math.hypot(ux, uy) / (0.66 + 0.34 * vn(Math.cos(ang) * 1.6 + 9, Math.sin(ang) * 1.6 + 9, 1, 520 + v));
+      if (r >= 1) return 0;
+      const yy = (y * TW) / TH, n = vn(x, yy, 15 * k, 530 + v) * 0.48 + vn(x, yy, 7 * k, 540 + v) * 0.32 + vn(x, yy, 3.2 * k, 550 + v) * 0.2;
+      return Math.max(0, (1 - r * r * r) * (n * 1.9 - 0.42));
+    };
+    for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+      const dn = den(x, y), q = Math.min(4, Math.floor(Math.min(1, dn * 1.35) * 4 + bay(x, y) * 0.999));
+      if (!q) continue;
+      const li = 0.42 + (den(x + 2, y + 2) - den(x - 2, y - 2)) * 1.6 + dn * 0.25;
+      im.dot(x, y, DUST[Math.max(0, Math.min(3, Math.floor(li * 4 + (bay(x + 1, y + 2) - 0.5) * 0.8)))], (q / 4) * 0.9);
+    }
+    return im;
+  };
+  B.flat({ id: 'dust', cells: [[0, 1, 2, 3].map((v) => dust(48, 48, v))], fw: 48, fh: 48, pivot: [24, 24], anims: loop(4) });
+  B.flat({ id: 'dustw', cells: [[0, 1, 2, 3].map((v) => dust(48, 30, v))], fw: 48, fh: 30, pivot: [24, 15], anims: loop(4) });
+  // 가는 줄: 길이 1..24점의 한 점 굵기 가로줄 (바람에 날리는 모래 줄기, 땅을 긁는 모래알)
+  B.flat({ id: 'bar', cells: [[...Array(24).keys()].map((n) => { const im = new Img(24, 1); for (let x = 0; x <= n; x++) im.dot(x, 0, W1); return im; })], fw: 24, fh: 1, pivot: [0, 0], anims: loop(24) });
+  // 땅에 누운 원판: 반지름 0..12점, 세로는 카메라 기울기만큼 눌림 (구멍의 어둠, 땅 그림자)
+  const gdisc = [...Array(13).keys()].map((ri) => { const im = new Img(25, 19), ry = ri * 0.75 + 0.5; for (let dy = -Math.floor(ry); dy <= Math.floor(ry); dy++) { const hw = Math.floor((ri + 0.5) * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry)))); for (let dx = -hw; dx <= hw; dx++) im.dot(12 + dx, 9 + dy, W1); } return im; });
+  B.flat({ id: 'discG', cells: [gdisc], fw: 25, fh: 19, pivot: [12, 9], anims: loop(13) });
+  // 불 덩이: 가장자리가 들쭉날쭉한 원 (화염방사 불줄기의 마디). 흰색 — 게임이 겉불·속불·불심 색을 입혀 겹침
+  const blobs = [0, 1, 2].map((v) => { const r = 12, im = new Img(27, 27);
+    for (let y = 0; y < 27; y++) for (let x = 0; x < 27; x++) { const dx = x - 13, dy = y - 13, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx), rr = r * (0.78 + 0.22 * Math.sin(an * 3 + v * 2.1) * Math.sin(an * 5 + v * 1.3 + 1)); if (d < rr - 1 || (d < rr && ((x + y) & 1))) im.dot(x, y, W1); }
+    return im; });
+  B.flat({ id: 'blobW', cells: [blobs], fw: 27, fh: 27, pivot: [13, 13], glow: true, anims: loop(3) });
+  // 화염 회오리의 단면 고리: 비스듬히 내려다본 속 빈 불 고리. 아래쪽(바깥벽)은 밝고 위쪽(안쪽 벽)은 어두움.
+  // 높이 띠 4가지(밑동의 노란 불 → 꼭대기의 검붉은 불) × 도는 줄무늬 6장. 꼭대기 띠는 듬성듬성 풀림. 게임이 이 고리를 높이마다 쌓아 기둥을 세움
+  const WH = { w: pal('#ffc23a', '#ff9422', '#f46a14', '#dc4a0c'), d: pal('#d8480c', '#d8480c', '#b8340a', '#962a08'), s: pal('#fff6c0', '#ffe46a', '#ffcc38', '#ffb02a'), k: hex('#7a2206') };
+  const ring = (rx, th, band, f) => {
+    const fw = rx * 2 + 5, ry = rx * 0.6, fh = Math.ceil(ry) * 2 + 5, cx = rx + 2, cy = Math.ceil(ry) + 2, im = new Img(fw, fh), ph = (f / 6) * ((Math.PI * 2) / 5);
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+      const dx = x - cx, dy = (y - cy) / 0.6, d = Math.hypot(dx, dy);
+      if (Math.abs(d - (rx - th / 2)) > th / 2) continue;
+      const an = Math.atan2(dy, dx), sn = Math.sin(an), nz = hash3(x + f * 31, y + band * 17, 77);
+      if (band === 3 && nz < 0.3) continue;
+      const u = (((an - ph) * 5) / (Math.PI * 2)) % 1, st = (u < 0 ? u + 1 : u) < 0.3, edge = Math.abs(Math.cos(an)) > 0.9;
+      im.dot(x, y, sn >= 0 ? (st ? WH.s[band] : edge || nz > 0.82 ? WH.d[band] : WH.w[band]) : st ? WH.w[band] : nz > 0.5 ? WH.k : WH.d[band]);
+    }
+    return { im, fw, fh, cx, cy };
+  };
+  for (const [id, rx, th] of [['whirlS', 8, 3.4], ['whirlL', 16, 3.4]]) {
+    const fr = []; let g; for (let band = 0; band < 4; band++) for (let f = 0; f < 6; f++) { g = ring(rx, th, band, f); fr.push(g.im); }
+    B.flat({ id, cells: [fr], fw: g.fw, fh: g.fh, pivot: [g.cx, g.cy], glow: true, anims: loop(24) });
+  }
+  // 화염 구름 덩이: 뭉게구름의 공 하나. 두꺼운 가운데는 뜨겁고(밝음) 가장자리·꼭대기는 식어 붉은 잿불빛, 왼쪽 위 빛으로 둥근 부피.
+  // 온도 8단계(0 흰 불 → 5 붉은 잿불 → 6·7 흩어지는 잿빛 연기) × 모양 2가지. 게임이 여러 덩이를 겹쳐 불덩이 구름을 만듦
+  const GF = pal('#fff8d8', '#ffe070', '#ffb432', '#f47c14', '#c8440a', '#9a2c0c');
+  const GSOOT = pal('#5a1c0e', '#6a2412', '#7a2e18', '#8a3a20', '#9a482a', '#a85836', '#b66a46', '#c27c58');
+  const GSMOKE = pal('#6a5c52', '#786a5e', '#86786c', '#94867a', '#a29488', '#b0a398', '#beb2a8', '#cac0b6');
+  const fball = (lv, v) => {
+    const N = 33, c = 16, R = 15, im = new Img(N, N), Tb = [0.78, 0.62, 0.46, 0.3, 0.15, 0.0, -0.3, -0.3][lv], smk = lv === 6 ? 0.5 : lv === 7 ? 1 : 0;
+    const hgt = (x, y) => { const dx = x - c, dy = y - c, an = Math.atan2(dy, dx), rr = R * (0.8 + 0.2 * vn(Math.cos(an) * 1.8 + 5, Math.sin(an) * 1.8 + 5, 1, 300 + v)), q = 1 - (dx * dx + dy * dy) / (rr * rr); return q > 0 ? Math.sqrt(q) * (0.8 + 0.4 * vn(x, y, 5, 310 + v)) : 0; };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const h = hgt(x, y); if (h < 0.06) continue;
+      const a = Math.min(1, (h - 0.06) / 0.16); if (a < bay(x, y)) continue;
+      const sx = (hgt(x + 1, y) - hgt(x - 1, y)) * 4, sy = (hgt(x, y + 1) - hgt(x, y - 1)) * 4, light = Math.max(0, (0.47 * sx + 0.66 * sy + 0.59) / Math.sqrt(sx * sx + sy * sy + 1));
+      const bl = Math.abs(2 * vn(x, y, 6, 320 + v) - 1), T = Tb + 0.1 * h - 0.16 * bl + 0.14 * (light - 0.55);
+      let col;
+      if (T >= 0.14) { const L = Math.floor((0.95 - T) / 0.15 + 0.5 + (bay(x + 2, y + 1) - 0.5) * 0.3); col = GF[Math.max(0, Math.min(5, L))]; }
+      else { const L = Math.max(0, Math.min(7, Math.floor(light * 6.5 + (bl - 0.3) * 1.2 + (bay(x + 2, y + 1) - 0.5) * 0.8))); col = mix(GSOOT[L], GSMOKE[L], smk); }
+      im.dot(x, y, col);
+    }
+    return im;
+  };
+  { const fr = []; for (let lv = 0; lv < 8; lv++) for (let v = 0; v < 2; v++) fr.push(fball(lv, v)); B.flat({ id: 'fball', cells: [fr], fw: 33, fh: 33, pivot: [16, 16], glow: true, anims: loop(16) }); }
+  // 그을음 자국: 땅에 누운 검게 탄 자리. 가장자리로 갈수록 성기게 흩어짐 (모양 2가지)
+  const scor = [0, 1].map((v) => { const im = new Img(33, 25); for (let y = 0; y < 25; y++) for (let x = 0; x < 33; x++) { const dx = (x - 16) / 16, dy = (y - 12) / 12, dd = dx * dx + dy * dy, h = hash3(x + v * 40, y, 97); if (dd > 1 || h < (dd - 0.4) * 1.6) continue; if (dd < 0.35) im.dot(x, y, [18, 12, 10], 0.62); else im.dot(x, y, [42, 32, 24], 0.4); } return im; });
+  B.flat({ id: 'scorch', cells: [scor], fw: 33, fh: 25, pivot: [16, 12], anims: loop(2) });
+}
 // 기름 웅덩이: 땅에 번진 검은 기름 (무지갯빛 윤기)
 {
   const im = new Img(41, 29); im.disc(20, 14, 19, (d, x, y) => (hash3(x >> 1, y >> 1, 4) > 0.86 ? hex('#3a48b8') : hash3(x, y, 7) > 0.93 ? hex('#28b888') : hex('#0c0810')), (d, x, y) => (d > 0.8 - hash3(x >> 2, y >> 2, 5) * 0.35 ? 0 : 0.88), 13);

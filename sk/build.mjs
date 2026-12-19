@@ -179,6 +179,54 @@ rep(`    waspBeams(); krakenBeams();`, `    SK.beam = SK.fx; waspBeams(); kraken
 rep(`    partsDraw(0);\n    for (const f of G.fx) {\n      const k = f.t / f.T;\n      if (SK.on) SK.lift`, `    partsDraw(0);\n    SK.beam = SK.fx;\n    for (const f of G.fx) {\n      const k = f.t / f.T;\n      if (SK.on) SK.lift`, '이펙트 선 켬');
 rep(`    partsDraw(1);\n    if (SK.on) SK.lift = SK.AIR;\n  }\n`, `    SK.beam = false;\n    partsDraw(1);\n    if (SK.on) SK.lift = SK.AIR;\n  }\n`, '이펙트 선 끔');
 
+// ---- 사막 이펙트: 싱크홀·돌풍·모래 줄기·화염 회오리·화염방사·화염 구름·땅 자국을 엔진 조각으로
+// 자리: 싱크홀과 돌풍은 카메라 값으로 화면 자리를 직접 셈하므로, 엔진 화면에서는 기울기(세로 눌림)를 넣어 다시 셈함.
+// 그리고 그 중심(SK.gc)을 기준으로 둘레의 그림을 땅에 눕힘 (구멍 둘레 고리·바람 띠가 기울어진 땅과 맞도록)
+rep(`    const x0 = Math.floor(ox / SINK_CELL) - 1, x1 = Math.floor((ox + bw) / SINK_CELL) + 1, y0 = Math.floor(oy / SINK_CELL) - 1, y1 = Math.floor((oy + bh) / SINK_CELL) + 1;`,
+  `    const oyw = SK.on ? SK.oy / SK.sq : oy, bhw = SK.on ? (bh + SK.AIR) / SK.sq : bh;\n    const x0 = Math.floor(ox / SINK_CELL) - 1, x1 = Math.floor((ox + bw) / SINK_CELL) + 1, y0 = Math.floor(oyw / SINK_CELL) - 1, y1 = Math.floor((oyw + bhw) / SINK_CELL) + 1;`, '싱크홀 범위');
+rep(`cy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL) - oy, m = k.R * 2.7;`,
+  `wy0 = vy * SINK_CELL + (k.y - wrapC(vy, SINK_CELL) * SINK_CELL), cy0 = SK.on ? wy0 * SK.sq - SK.oy - SK.lift : wy0 - oy, m = k.R * 2.7;`, '싱크홀 자리');
+rep(`      fn(k, cx0, cy0, sinkState(k.ph, G.t));`, `      SK.gc = SK.fx && SK.gm ? cy0 : null; fn(k, cx0, cy0, sinkState(k.ph, G.t)); SK.gc = null;`, '싱크홀 눕힘');
+rep(`      const cx = wx / S + (bw >> 1) - shx, cy = wy / S + (bh >> 1) - shy;\n      if (cx < -hT - hL || cx > bw + hT + hL || cy < -hT - hL || cy > bh + hT + hL) continue;\n      fn(g, cx, cy, hT, hL);`,
+  `      const cx = wx / S + (bw >> 1) - shx, cy = SK.on ? fY(G.cam.y + wy) : wy / S + (bh >> 1) - shy;\n      if (cx < -hT - hL || cx > bw + hT + hL || cy < -hT - hL || cy > bh + hT + hL) continue;\n      SK.gc = SK.fx ? cy : null; fn(g, cx, cy, hT, hL); SK.gc = null;`, '돌풍 자리');
+// rect·disc·line: 사막 이펙트를 그리는 구간(SK.pr)에서는 엔진 조각으로
+rep(`  function rect(x, y, w, h, col) { if (SK.prim) return;`, `  function rect(x, y, w, h, col) { if (SK.pr) return SK.rect(x, y, w, h, col, ctx.globalAlpha); if (SK.prim) return;`, 'rect → 엔진');
+rep(`  function disc(cx, cy, r, col) {\n    if (!(r < 400) || SK.prim) return;`, `  function disc(cx, cy, r, col) {\n    if (SK.pr) return SK.disc(cx, cy, r, col, ctx.globalAlpha, 1);\n    if (!(r < 400) || SK.prim) return;`, 'disc → 엔진');
+rep(`  function discFast(cx, cy, r, col) {\n    if (!(r < 400) || SK.prim) return;`, `  function discFast(cx, cy, r, col) {\n    if (SK.pr) return SK.disc(cx, cy, r, col, ctx.globalAlpha, 1);\n    if (!(r < 400) || SK.prim) return;`, 'discFast → 엔진');
+rep(`    if (SK.prim) return;\n    if (SK.beam) return SK.cline(`, `    if (SK.pr) return SK.cline(x0 + 0.5, y0 + 0.5, x1 + 0.5, y1 + 0.5, col, ctx.globalAlpha, w, 1);\n    if (SK.prim) return;\n    if (SK.beam) return SK.cline(`, 'line → 엔진');
+rep(`    if (a <= 0.015 || w < 3) return;\n    w = Math.round(w); h = Math.round(h);`, `    if (a <= 0.015 || w < 3) return;\n    if (SK.fx) return SK.dust(v, x, y, w, h, a);\n    w = Math.round(w); h = Math.round(h);`, '먼지 덩이');
+// 구간 표시: 함수 전체를 감싸 SK.pr 을 켰다 끔
+function wrap(name, args, pre, post) {
+  rep(`  function ${name}(${args}) {`, `  function ${name}(${args}) { const pr0 = SK.pr; SK.pr = SK.fx; ${pre || ''}${name}0(${args}); SK.pr = pr0; ${post || ''}}\n  function ${name}0(${args}) {`, name + ' 감싸기');
+}
+wrap('sinkFx', '', 'SK.gm = true; ', 'SK.gm = false; ');
+for (const [n, a] of [['sinkTop', ''], ['gustLow', ''], ['gustTop', ''], ['sandWind', ''], ['wakeDraw', 'top'], ['whirlDraw', 'pass'], ['rigJetDraw', 'R, playing'], ['splats', '']]) wrap(n, a);
+// 들숨 때 끌려오는 모래 줄기: 점을 하나씩 찍는 대신 밝은 머리 + 옅은 꼬리의 선 두 토막으로
+rep(`          for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5;`,
+  `          if (SK.fx) { const P = (j) => { const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5; return [cx0 + Math.cos(sw) * rr, cy0 + Math.sin(sw) * rr]; }, p0 = P(0), p1 = P(Math.min(3, len)), p2 = P(len);\n            SK.cline(p0[0], p0[1], p1[0], p1[1], lite ? '#fffbe8' : '#f6d7a4', al * 0.9, lite ? 2 : 1, 1); SK.cline(p1[0], p1[1], p2[0], p2[1], lite ? '#f1d3a0' : '#b97a4a', al * 0.5, 1, 1); }\n          else for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5;`, '싱크홀 줄기');
+// 불 덩이 그림(jetBlob)을 찍는 곳: 엔진 불 덩이로
+{
+  const key = 'blit(jetBlob(';
+  let n = 0, at;
+  while ((at = html.indexOf(key)) >= 0) {
+    let i = at + key.length, d = 1; while (d > 0) { const ch = html[i++]; if (ch === '(') d++; else if (ch === ')') d--; }   // jetBlob( … ) 의 끝
+    if (html[i] !== ',') throw new Error('jetBlob 뒤가 예상과 다름');
+    html = html.slice(0, at) + 'jblit(' + html.slice(at + key.length, i - 1) + html.slice(i); n++;
+  }
+  if (n !== 6) throw new Error(`jetBlob 을 찍는 곳이 ${n}군데 (6이어야 함)`);
+  count += n;
+}
+rep(`  function jetBlob(r, col, v) {\n`, `  function jblit(r, col, v, x, y) { if (SK.fx) SK.blob(x, y, r, col, ctx.globalAlpha, v); else blit(jetBlob(r, col, v), x, y); }\n  function jetBlob(r, col, v) {\n`, 'jblit');
+// 화염 구름 몸: 프레임마다 굽던 그림 대신 불 덩이 여럿을 겹침
+rep(`blit(gasCloudTex(c, rd, k, out), x, y); ctx.globalAlpha = 1;`, `if (SK.fx) SK.fcloud(c, x, y, rd, k, ctx.globalAlpha); else blit(gasCloudTex(c, rd, k, out), x, y); ctx.globalAlpha = 1;`, '화염 구름');
+// 화염 회오리: 고리마다 점을 둘러 찍는 대신 고리 그림 한 장씩을 높이대로 쌓음. 밑동의 기름 자국은 엔진 웅덩이
+rep(`        for (let i = 0; i < n; i++) { const a = (i / n) * TAU + j * 0.37, sn = Math.sin(a), nz = hash2(i, j, tstep + sd);`,
+  `        if (SK.fx) SK.wring(cx, cy, r, h, SPIN - h * TW - j * 0.37, base); else for (let i = 0; i < n; i++) { const a = (i / n) * TAU + j * 0.37, sn = Math.sin(a), nz = hash2(i, j, tstep + sd);`, '회오리 고리');
+rep(`ctx.globalAlpha = 0.85 * Math.min(1, (f.T - f.t) / 0.4); ctx.drawImage(B.pool[(Math.floor(now * 4) & 1)],`, `ctx.globalAlpha = 0.85 * Math.min(1, (f.T - f.t) / 0.4); if (SK.fx) SK.pool(bx, by, pw, ctx.globalAlpha); else ctx.drawImage(B.pool[(Math.floor(now * 4) & 1)],`, '회오리 기름 자국');
+// 그을음 자국
+rep(`      if (!c.cv) {   // 자국 그림과 불씨 자리를 한 번만 만듦`, `      if (SK.fx) SK.scorch(x, y, ri, A, age, c.seed); else {\n      if (!c.cv) {   // 자국 그림과 불씨 자리를 한 번만 만듦`, '그을음');
+rep(`rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      ctx.globalAlpha = 1;`, `rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      }\n      ctx.globalAlpha = 1;`, '그을음 끝');
+
 // ---- 한 프레임: 엔진 화면이면 땅(지형·소품)은 엔진이 그리고, 예전 그리기는 층별 높이를 맞춰 덧그림
 rep(`    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); fog(); sinkTop(); gustLow();`,
   `    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    SK.on = !!(SK.ready && SK.use && c.canvas.id === 'game');\n    if (SK.on) { SK.begin(bw, bh, shx, shy, now); oy = SK.oy; ctx.clearRect(0, 0, bw, bh); }\n    else { terrain(); cactiDraw(); sinkWarp(); }\n    sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); if (!SK.on) fog(); sinkTop(); SK.lift = SK.AIR; gustLow();`, '층 순서');
