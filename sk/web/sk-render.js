@@ -16,7 +16,9 @@
   const SK = window.SK = {
     on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
     // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
-    ported: { shooter: 1, swarm: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1 },
+    ported: { shooter: 1, swarm: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
+    // 몸을 점·선·원으로 직접 그리던 적: 그 동안 예전 그리기의 점·선·원도 끔 (SK.prim)
+    hard: { leech: 1 }, prim: false, cur: null,
     stats: null,
   };
   let ace = null, skcv = null;
@@ -36,9 +38,9 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag']) D[id] = ace.object_id(id);
+    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
-    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem']) F[id] = ace.sheet_id(id);
+    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle']) F[id] = ace.sheet_id(id);
     SK.ready = true; SK.state = 'on';
     SK.apply();
     window.dispatchEvent(new Event('resize'));
@@ -78,7 +80,8 @@
     camx = Math.round(G.cam.x / S);
     K = Math.round((G.cam.y / S) * SQ) - AIR;
     SK.oy = K - (bh >> 1) + shy;
-    SK.lift = 0; SK.mute = false;
+    SK.lift = 0; SK.mute = false; SK.prim = false; SK.cur = null;
+    no = 0; ns = 0; nl = 0;   // 예전 그리기가 도는 동안에도 엔진에 넘길 것을 쌓음 (다리 사슬·잠행충 마디)
   };
 
   // ---------------------------------------------------------------- 배열 채우기
@@ -171,6 +174,8 @@
       else if (r < dens + 0.035) v = [D.bush, 0, px, py, tn];
       else if (r > 0.99) v = [D.rock, 0, px, py, tn];
     } else if (h > 0.539 && h < 0.553 && r < 0.045) v = [D.palm, 0, px, py, tn];
+    // 따개비가 붙은 자리의 바위는 비움 (바위 속에 묻혀 안 보이지 않게)
+    if (v && G.barns) for (const c of G.barns) { if (c.rig) continue; for (const b of c.list) if (Math.hypot(U.wrapD(px * S - b.x, 5120), U.wrapD(py * S - b.y, 5120)) < 44) { v = null; break; } if (!v) break; }
     // 둥지 군락 안에는 나무가 서지 않음
     if (v && G.creeps) for (const c of G.creeps) if (Math.hypot(U.wrapD(px * S - c.x, 5120), U.wrapD(py * S - c.y, 5120)) < c.r * 0.95) { v = null; break; }
     props.set(key, v);
@@ -178,7 +183,7 @@
   }
   function scenery() {
     const W = window.W, G = window.G;
-    const key = W.seed + ':' + W.theme + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0);
+    const key = W.seed + ':' + W.theme + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
     if (key !== propKey) { propKey = key; props.clear(); }
     const cyw = K / SQ, x0 = Math.floor((camx - bw / 2 - 24) / CELL), x1 = Math.floor((camx + bw / 2 + 24) / CELL);
     const y0 = Math.floor((cyw - (bh / 2 + 10) / SQ) / CELL), y1 = Math.floor((cyw + (bh / 2 + 44) / SQ) / CELL);
@@ -202,7 +207,7 @@
     for (const e of G.enemies) {
       if (e.dead || !SK.ported[e.type]) continue;
       const x = e.x / S, y = e.y / S;
-      if (!seen(x, y, 90)) continue;
+      if (!seen(x, y, e.type === 'leech' ? 220 : 90)) continue;
       const fl = e.flash > 0 ? (e.type === 'boss' ? 0.25 : 0.7) : 0;
       switch (e.type) {
         case 'shooter': case 'swarm': {
@@ -234,6 +239,12 @@
           obj(D.gasbag, fz > 0 && Math.sin(now * (30 + 50 * fz)) > 0 ? 1 : 0, x, y, 0, Math.max(0, Math.round(up * (AIR - 8)) - bob), fl, sc, (e.sd || 0) * 5);
           break;
         }
+        case 'barnacle': {   // 덮개판이 벌어진 정도에 따라 3장 가운데 하나. 진드기 등껍질 위의 것은 그 높이에 얹음
+          const op = e.op || 0, ck = e.clink != null ? G.t - e.clink : 9;
+          obj(D['barn' + (e.kind === 'brood' ? 'B' : 'R') + (op < 0.15 ? 0 : op < 0.6 ? 1 : 2)], dmg(e), x + (ck >= 0 && ck < 0.1 ? (Math.sin(now * 90) > 0 ? 1 : -1) : 0), y, (e.na || 0) - Math.PI / 2, SK.barnAlt(e), ck >= 0 && ck < 0.14 ? 0.6 : fl, 1, 0);
+          break;
+        }
+        case 'leech': leech(e, x, y, fl); break;
         case 'hive': obj(D['hive' + hiveOpen(e)], 0, x, y, 0, 0, fl * 0.5, 1, 0); break;
         case 'boss': {
           const bob = Math.round(Math.sin(now * 0.9) * 3);
@@ -283,6 +294,98 @@
     for (let i = 0; i < 16; i++) { const a0 = ((i + 0.25) / 16) * TAU; if (Math.abs(U.angDiff(a0, mvA)) < 0.9) continue; tent(a0, (12 + (i % 3) * 4) * (0.85 + 0.3 * pk), 6, 2, false, i * 0.8, 0.2, 0.32 * (1 - 0.6 * pk)); }
     const g = e.gate || 0;
     obj(D['carrier' + (g > 0.7 ? 2 : g > 0.25 ? 1 : 0)], dmg(e), x, y, 0, AIR - 14, fl * 0.5, sc, 0);
+  }
+
+  // ---------------------------------------------------------------- 4차: 따개비 높이 · 거머리 촉수 · 문어 다리 · 잠행충 · 유정 진드기
+  // 진드기 등껍질 위에 난 따개비는 둥근 껍질의 그 자리 높이에 얹음 (그 밖에는 땅)
+  SK.barnAlt = function (e) {
+    const G = window.G, L = G.oilTicks;
+    if (!L) return 0;
+    for (const T of L) {
+      if (T.gone) continue;
+      // 껍질 반쪽은 열린 만큼 옆으로 밀려나 있음: 이음매에서 잰 거리로 둥근 껍질의 높이를 구함
+      const K = window.CFG.tick, sh = T.dead ? 1 : T.sh, dx = Math.abs(e.x - T.x) / S - (K.slide / S) * sh, d = Math.hypot(Math.max(0, dx), (e.y - T.y) / S + 3);
+      if (dx > -3 && d < 56) return Math.round(6 + (K.lz / S) * 0.25 * sh + 36 * Math.sqrt(Math.max(0, 1 - (d / 56) * (d / 56))));
+    }
+    return 0;
+  };
+  // 거머리 촉수: 살덩이 몸통 + 예전 그리기가 계산한 촉수 마디(e._tent: 월드 좌표, z 0..1 높이, w 굵기)를 공 사슬로 + 끝의 빨판
+  function leech(e, x, y, fl) {
+    const T = e._tent, Rm = Math.max(4, Math.round(e.r / S));
+    obj(D.pad, 0, x, y, (e.x * 0.37) % TAU, 0, 0, 1.25);
+    obj(D.leech, dmg(e), x, y, (e.lseed || 0), 1, fl, Rm / 9.5, (e.lseed || 0));
+    if (!T || !T.pts) return;
+    const top = AIR - 12, P = T.pts;
+    for (let i = 1; i < P.length; i++) {
+      const q = P[i], w = Math.max(2, q.w);
+      obj(D.orb, !T.hit && i % 4 === 2 ? 7 : 3, q.x / S, q.y / S, 0, Math.round(q.z * top - w * 0.3), fl, w / 5.5, 0);
+    }
+    const lift = T.lift || 0, sr = (2 + lift * 4) * (0.45 + 0.55 * (T.thin == null ? 1 : T.thin));
+    if (T.cut) obj(D.orb, 8, T.tipX / S, T.tipY / S, 0, Math.round(lift * top), 0, 0.7 + lift * 0.5, 0);
+    else obj(D.sucker, 0, T.tipX / S, T.tipY / S, now * 0.5, Math.round(lift * top + 1), T.imp ? 1 : fl, Math.max(0.6, sr / 3.6), 0);
+  }
+  // 문어 다리·주둥이: 예전 그리기가 계산한 마디 [화면 x, y, 반지름]를 공 사슬로. SK.cur 가 기준점(ox, oy = 문어 중심의 그림 좌표)을 알려 줌
+  SK.arm = function (pts, paint) {
+    const c = SK.cur, e = c.e, bx = e.x / S + (c.dx || 0), by = e.y / S + (c.dy || 0), fl = e.flash > 0 ? 0.5 : 0, n = pts.length;
+    let lx = 1e9, ly = 1e9;
+    for (let i = 0; i < n; i++) {
+      const q = pts[i], r = q[2];
+      if (i < n - 1 && Math.hypot(q[0] - lx, q[1] - ly) < Math.max(1.1, r * 0.8)) continue;
+      lx = q[0]; ly = q[1];
+      obj(D.orb, paint, bx + (q[0] - c.ox), by + (q[1] - c.oy), 0, Math.round(c.alt - r), fl, Math.max(0.3, r / 3.1), 0);
+    }
+    if (pts.cut) { const q = pts[n - 1]; obj(D.orb, 1, bx + (q[0] - c.ox), by + (q[1] - c.oy), 0, Math.round(c.alt - q[2] * 0.6), fl, Math.max(0.3, q[2] / 4.5), 0); }
+  };
+  // 광선 문어 몸: 단계(lv)마다 부풀고, 모으는 동안 핏줄이 달아오름
+  const KR_LV = [1.42, 1.6, 1.7, 1.82, 1.94];
+  SK.kraken = function (e, A, lv, ks, jx, jy) {
+    const hot = ks === 'gather' || ks === 'condense' || ks === 'fire' ? 4 : 0;
+    obj(D.kraken, hot + dmg(e), e.x / S + jx, e.y / S + jy / SQ, A - Math.PI / 2, AIR - 7, e.flash > 0 ? 0.45 : 0, KR_LV[lv] / 1.6, (e.sd || 0) * 3);
+  };
+  // 대왕 광선 문어 몸: 너울대는 갓 + 문어 몸 (2단계에서는 붉게)
+  SK.k2 = function (e, A, enterK, sq) {
+    obj(D.k2, (e.phase === 2 ? 4 : 0) + dmg(e), e.x / S, e.y / S, A - Math.PI / 2, AIR - 6 - Math.round((1 - enterK) * 10), e.flash > 0 ? 0.35 : 0, sq * (0.55 + 0.45 * enterK), (e.sd || 0) * 3);
+  };
+  // 모래 잠행충: 솟구친 마디마다 높이(q.h 0..1)만큼 띄움. 머리는 진행 방향, 턱은 물 때 벌림
+  const WORM_K = 1.4;
+  SK.wormSeg = function (w, q, jx, jy, fl, sc, open, last) {
+    const x = q.x / S + jx, y = q.y / S + jy / SQ, alt = Math.round(q.h * (AIR - 14)), turn = w.a - Math.PI / 2;
+    if (q.k === 0) obj(open ? D.wormHead1 : D.wormHead0, 0, x, y, turn, alt, fl, sc * WORM_K, 0);
+    else obj(last ? D.wormTail : D.wormSeg, 0, x, y, turn, alt, fl, sc * WORM_K, q.k * 0.7);
+  };
+  SK.wormPeek = function (w, pk, jx, jy, hfl, pant) {
+    const ca = Math.cos(w.a), sa = Math.sin(w.a), x = w.x / S, y = w.y / S, turn = w.a - Math.PI / 2;
+    obj(D.wormSeg, 0, x - ca * 5 + jx / 2, y - sa * 5 + jy / 2, turn, 0, hfl, 0.52 * pk * WORM_K, 0);
+    obj(pant ? D.wormHead1 : D.wormHead0, 0, x + ca * 5 * pk + jx, y + sa * 5 * pk + jy, turn, Math.round(3 * pk), hfl, (0.42 + 0.3 * pk) * WORM_K, 0);
+  };
+  // 유정 진드기: 다리 · 몸통 · 기름 주머니 · 좌우로 열리는 껍질 · 머리 · 주둥이(공 사슬) · 기름 웅덩이
+  function ticks() {
+    const G = window.G, L = G.oilTicks, K = window.CFG.tick;
+    if (!L || !L.length || !K) return;
+    for (const T of L) {
+      const x = T.x / S, y = T.y / S;
+      if (T.gone || !seen(x, y, 230)) continue;
+      const dead = T.dead, age = dead ? G.t - T.deadT : 0, pt = dead && age > 1 ? 1 : 0, e = T.e, fl = !dead && e && e.flash > 0 ? 0.5 : 0;
+      const beat = dead ? 0 : Math.sin(T.beat), sh = dead ? 1 : T.sh, hy = y + K.headY / S, gy = y + (K.headY + K.trunk) / S;
+      spr(F.puddle, x, gy, 0, { scale: 1.5, a: 0.9, layer: 1, bias: -8 });
+      obj(D.tickLegs, pt, x, y, 0, 0, 0, 1, 0);
+      obj(D.tickBody, pt, x, y, 0, 3, fl, 1 + 0.012 * beat, 0);
+      if (dead) spr(F.puddle, x, y - 4, 22, { scale: 2.2, a: 0.9, layer: 1 });
+      else if (sh > 0.04) obj(D.tickSac, 0, x, y - 3, 0, 8, fl, (30 + 16 * T.oil + (beat > 0.6 ? 1 : 0)) / 37, 0);
+      const sl = (K.slide / S) * sh + (dead ? 5 : 0), lz = Math.round((K.lz / S) * 0.25 * sh);
+      obj(D.tickShell0, pt, x - 28 - sl, y - 3, 0, 6 + lz - (dead ? 3 : 0), fl, 1, 0);
+      obj(D.tickShell1, pt, x + 28 + sl, y - 3, 0, 6 + lz - (dead ? 3 : 0), fl, 1, 0);
+      obj(D.tickHead, pt, x, hy - 4, 0, dead ? 2 : 4 + Math.round(beat * 0.8), fl, 1, 0);
+      // 주둥이: 땅에 꽂혀 있으면 아래로 휘어 들어가고, 뽑아 들면 겨눈 쪽으로 뻗음
+      const tr = T.tr, a = Math.PI / 2 + (T.fa - Math.PI / 2) * (1 - tr), ca = Math.cos(a), sa = Math.sin(a), Lp = K.trunk / S, ph = (T.beat / TAU) % 1;
+      const bend = tr * 2.2 * Math.sin(now * 1.1 + T.sd * 7);
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10; if (tr > 0.6 && t > 0.92) continue;
+        const sw = Math.sin(t * Math.PI) * bend;
+        let r = 6.4 - 2.6 * t; if (!dead && tr > 0.5) { const u = ((1 - t) - ph + 2) % 1; if (u < 0.22) r += 1.7 * Math.sin((u / 0.22) * Math.PI); }
+        obj(D.orb, pt ? 0 : 8, x + ca * (13 + (Lp - 13) * t) - sa * sw, hy + sa * (13 + (Lp - 13) * t) + ca * sw, 0, Math.round(4 * (1 - t * tr)), fl, r / 3.1, 0);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- 플레이어
@@ -372,9 +475,8 @@
   // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
   SK.end = function () {
     const G = window.G, W = window.W;
-    no = 0; ns = 0; nl = 0;
     hashParams(W.seed);
-    scenery(); enemies(); gems(); shots(); player();
+    scenery(); enemies(); ticks(); gems(); shots(); player();
     // 바닥 셰이더에 넘기는 것: 싱크홀(가까운 8개), 둥지 군락(5개)
     let e = 9, nSink = 0, nCreep = 0;
     if (W.theme === 'desert' && G.sinks) for (const k of G.sinks) {

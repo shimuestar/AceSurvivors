@@ -240,13 +240,13 @@ B.obj({ id: 'tree2', body: tree(5), shadow: 9, sway: 0.25 });
 // 색: 0 갑충 등딱지 · 1 살 · 2 뼈 · 3 연보라 촉수 · 4 빛나는 침 끝 · 5 모래 벌레 · 6 문어 살
 const SHELLP = pal('#140a1c', '#2a1636', '#432452', '#5e3670', '#7e4e8e', '#a678b4');
 const WORMP = pal('#3a2616', '#6a4a2a', '#9a7444', '#c8a060', '#ecd49a');
-const KRAK = pal('#2a0a3a', '#4a1466', '#7a2a9a', '#b04ac8', '#e88af0');
+const KRAK = pal('#14030a', '#360816', '#5c1222', '#8a2230', '#b8403e', '#e0705a', '#ffb090');
 {
   const mk = (pl) => (v) => v.paint((c, x, y, z) => pl[Math.max(0, Math.min(pl.length - 1, Math.round((c[0] / 255) * (pl.length - 1))))]);
   const v = new Vox(7, 7, 7);
   v.ell(3, 3, 3, 3, 3, 3, (x, y, z) => { const l = Math.max(0, Math.min(1, 0.2 + z / 7 * 0.75 + (hash3(x, y, z) - 0.5) * 0.15)); const g = Math.round(l * 255); return [g, g, g]; });
   const glowP = (v2) => v2.paint((c) => (c[0] > 150 ? GLOW.eyeHot : GLOW.eye));
-  B.obj({ id: 'orb', body: v, paints: [mk(SHELLP), mk(P.flesh), mk(P.bone), mk(pal('#3a1a5a', '#7c45b5', '#a874dc', '#d4b0f5')), glowP, mk(WORMP), mk(KRAK)], glow: [GLOW.eye, GLOW.eyeHot], shadow: 3 });
+  B.obj({ id: 'orb', body: v, paints: [mk(SHELLP), mk(P.flesh), mk(P.bone), mk(pal('#3a1a5a', '#7c45b5', '#a874dc', '#d4b0f5')), glowP, mk(WORMP), mk(KRAK), mk(pal('#5a3a10', '#a87a1c', '#f0be36', '#fff0a0')), mk(pal('#1c0a14', '#3a1424', '#5a1e30', '#7c2c3e', '#a04452', '#c46a70'))], glow: [GLOW.eye, GLOW.eyeHot], shadow: 3 });
 }
 
 // ================================================================ 광선 갑충: 세운 딱지날개, 떠는 속날개, 부푸는 배 (배·꼬리는 따로)
@@ -343,6 +343,130 @@ const KRAK = pal('#2a0a3a', '#4a1466', '#7a2a9a', '#b04ac8', '#e88af0');
   B.obj({ id: 'gasbag', body: [mk(0), mk(1)], fps: 3, paints: [(v) => v, hot], glow: [], shadow: 8, light: 2 });
 }
 
+// ================================================================ 따개비: 바위에 붙은 원뿔 껍데기, 꼭대기 덮개판이 벌어짐 (공명 = 푸른 울림막 / 유생 = 분홍 살)
+{
+  const SH = { R: pal('#2e3440', '#4a5466', '#6e7c90', '#98a8ba', '#c8d6e2'), B: pal('#54434c', '#7a6660', '#a8947c', '#dcc9a0', '#f4ead0') };
+  const IN = { R: [hex('#0c3a4a'), hex('#6fe8ff'), hex('#e8ffff')], B: [hex('#3a1230'), GLOW.pink, hex('#ffd6ea')] };
+  for (const kind of ['R', 'B']) [0, 0.5, 1].forEach((op, i) => {
+    const v = new Vox(23, 23, 13), c = 11, S0 = SH[kind];
+    v.cyl(c, c, 0, 10, (u) => 10.5 - u * 6.2, (x, y, z, u) => { const a = Math.atan2(y - c, x - c), rib = Math.round((a / 6.283) * 12 + 12) % 2; return S0[Math.max(0, Math.min(4, 1 + rib + Math.round(u * 2) + (hash3(x, y, z) > 0.8 ? -1 : 0)))]; });
+    v.cyl(c, c, 8, 10, 3.6, null); v.ell(c, c, 10, 3.4, 3.4, 2.5, null, true);                      // 분화구 같은 구멍
+    if (op > 0) v.ell(c, c, 8.4, 1.2 + op * 1.8, 2.6, 0.9, (x, y) => (Math.abs(x - c) < 0.8 * op + 0.4 ? IN[kind][2] : IN[kind][1]));   // 벌어진 틈 사이로 속이 비침
+    for (const sx of [-1, 1]) v.box(Math.round(c + sx * (1 + op * 2.2)), c - 3, 9, Math.round(c + sx * (3 + op * 1.4)), c + 3, 10, S0[4]);   // 덮개판 두 쪽
+    if (op === 0) v.top((col, x, y) => (x === c && Math.abs(y - c) <= 3 ? IN[kind][0] : null));
+    for (let k = 0; k < 5; k++) { const a = k * 1.4 + 0.5; v.ell(c + Math.cos(a) * 9.5, c + Math.sin(a) * 9.5, 1, 1.8, 1.8, 1.6, kind === 'B' ? ramp(P.flesh, 0.4, 1, 0.3) : ramp(S0, 0.2, 0.8, 0.3)); }   // 밑동의 새끼·알 주머니
+    B.obj({ id: 'barn' + kind + i, body: v, paints: HURT, glow: [IN[kind][1], IN[kind][2]], shadow: 1, light: 2 });
+  });
+}
+
+// ================================================================ 거머리 촉수: 보라 살덩이 몸통(가운데 구멍) + 금빛 빨판 (촉수는 공 사슬)
+{
+  const LB = pal('#2a0e44', '#4a1a70', '#6a2c96', '#9048c0', '#b874e0');
+  const mk = (f) => { const v = new Vox(23, 23, 10), c = 11; v.ell(c, c, 2, 9 + f, 9 + f, 6.5 + f * 0.5, ramp(LB, 0.15, 1, 0.5)); v.ell(c, c, 9, 3, 3, 3, null, true); v.ell(c, c, 6, 2.4, 2.4, 1, hex('#1c0618'));
+    for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.3, r = 5.5 + (k & 1) * 2; v.top((col, x, y) => (x === Math.round(c + Math.cos(a) * r) && y === Math.round(c + Math.sin(a) * r) ? hex('#f2c23a') : null)); } return v; };
+  B.obj({ id: 'leech', body: [mk(0), mk(1)], fps: 2, paints: HURT, glow: [], shadow: 2, light: 2 });
+  const sv = new Vox(11, 11, 5); sv.cyl(5, 5, 0, 3, (u) => 3.2 + u * 1.4, ramp(pal('#7a5a10', '#c8941c', '#ffcc40', '#fff0a0'), 0.2, 1, 0.3)); sv.ell(5, 5, 4, 3, 3, 2.2, null, true); sv.ell(5, 5, 1.6, 2.2, 2.2, 0.8, hex('#3a0a24'));
+  B.obj({ id: 'sucker', body: sv, glow: [], shadow: 1 });
+}
+
+// ================================================================ 광선 문어: 주름진 머리와 뒤로 부푼 외투막, 옆으로 꺼진 두 눈 (색 1 = 핏줄이 달아오름)
+const hotVein = (v) => v.skin((x, y, z, col) => ((x * 3 + y * 5 + z * 7) % 11 === 0 || (x + y * 2) % 9 === 0 ? hex('#ff3ad8') : null));
+{
+  const v = new Vox(41, 49, 22), c = 20;
+  v.ell(c, 20, 6, 14, 17, 13, ramp(KRAK, 0.15, 0.95, 0.5));                    // 외투막 (뒤)
+  v.ell(c, 34, 5, 11, 9, 9, ramp(KRAK, 0.2, 0.9, 0.5));                        // 머리 (앞)
+  for (let y = 8; y <= 36; y += 3) v.top((col, x, yy) => (yy === y && Math.abs(x - c) < 10 && (x + y) % 2 === 0 ? KRAK[2] : null));   // 주름
+  for (const sx of [-1, 1]) { v.ell(c + sx * 9.5, 35, 9, 3, 3.4, 3, hex('#1c0610')); v.ell(c + sx * 10.5, 35.5, 9.5, 1.8, 2.2, 1.8, hex('#ffb347')); v.put(Math.round(c + sx * 11.6), 36, 10, hex('#1c0a04')); }   // 눈
+  for (let t = -1; t <= 1.001; t += 0.125) v.top((col, x, y) => (x === Math.round(c + t * 7) && y === Math.round(41 - Math.abs(t) * 3) ? KRAK[0] : null));   // 찌푸린 이마 골
+  const hurt = (d) => (q) => HURT[d](q);
+  B.obj({ id: 'kraken', body: v, paints: [hurt(0), hurt(1), hurt(2), hurt(3), (q) => hotVein(q), (q) => hotVein(hurt(1)(q)), (q) => hotVein(hurt(2)(q)), (q) => hotVein(hurt(3)(q))], glow: [hex('#ff3ad8'), hex('#ffb347')], shadow: 6, light: 3 });
+}
+// ================================================================ 대왕 광선 문어: 너울대는 치마를 두른 큰 갓 + 그 위에 얹힌 문어 몸 (색 4~7 = 분노)
+{
+  const BELL = pal('#3a0e40', '#6a1c66', '#8a2c82', '#b04a9e', '#d870c0', '#ff9ae0', '#ffd6f4');
+  const mk = (f) => {
+    const v = new Vox(87, 87, 30), c = 43;
+    // 치마: 갓 가장자리의 얇은 막이 물결침
+    for (let i = 0; i < 360; i++) { const a = (i / 360) * 6.283, w = Math.sin(a * 9 + f * 1.6) * 0.5 + Math.sin(a * 5 - f * 2.1) * 0.5, r1 = 36 + 4.5 * (1 + w); for (let r = 33; r <= r1; r += 0.5) v.put(Math.round(c + Math.cos(a) * r), Math.round(c + Math.sin(a) * r), 2 + Math.round(Math.max(0, w) * 1.2), r > r1 - 1 ? BELL[6] : w > 0.2 ? BELL[5] : BELL[3]); }
+    v.ell(c, c, 2, 35, 35, 12, ramp(BELL, 0.1, 0.9, 0.6));
+    v.ell(c, c, 0, 31, 31, 4, null, true);
+    for (let k = 0; k < 16; k++) { const a = ((k + 0.5) / 16) * 6.283; for (let r = 12; r <= 34; r++) v.top((col, x, y) => (x === Math.round(c + Math.cos(a) * r) && y === Math.round(c + Math.sin(a) * r) ? BELL[1] : null)); v.put(Math.round(c + Math.cos(a) * 34), Math.round(c + Math.sin(a) * 34), 5, k & 1 ? hex('#ff3ad8') : BELL[6]); }
+    // 갓 속의 말굽 장기 넷 (등으로 비침)
+    for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2, ox = c + Math.cos(a) * 23, oy = c + Math.sin(a) * 23; for (let j = 0; j < 14; j++) { const t = -2.2 + j * (4.4 / 13); v.top((col, x, y) => (x === Math.round(ox + Math.cos(a + Math.PI + t) * 5.5) && y === Math.round(oy + Math.sin(a + Math.PI + t) * 5.5) ? hex('#ff3ad8') : null)); } }
+    // 문어 몸: 머리는 앞(+y), 외투막은 뒤로 솟음
+    v.ell(c, c - 9, 14, 11, 19, 12, ramp(KRAK, 0.15, 0.95, 0.5));
+    v.ell(c, c + 12, 13, 9, 9, 8, ramp(KRAK, 0.2, 0.9, 0.5));
+    for (let y = c - 24; y <= c + 14; y += 3) v.top((col, x, yy) => (yy === y && Math.abs(x - c) < 8 && (x + y) % 2 === 0 ? KRAK[2] : null));
+    for (let k = 0; k < 9; k++) v.top((col, x, y) => (x === c && y === Math.round(c + 6 - k * 4.6) ? (k & 1 ? hex('#ff3ad8') : hex('#ffd6f4')) : null));   // 등줄기 발광점
+    for (const sx of [-1, 1]) { v.ell(c + sx * 8, c + 14, 16, 2.6, 3, 2.6, hex('#1c0610')); v.ell(c + sx * 9, c + 14.5, 16.5, 1.6, 2, 1.6, hex('#ffb347')); }
+    return v;
+  };
+  const rage = (v) => v.paint((col) => mix(col, hex('#ff2040'), 0.22));
+  const paints = []; for (const r of [0, 1]) for (let d = 0; d < 4; d++) paints.push((v) => { const q = HURT[d](v); return r ? rage(q) : q; });
+  B.obj({ id: 'k2', body: [mk(0), mk(1), mk(2), mk(3)], fps: 5, paints, glow: [hex('#ff3ad8'), hex('#ffd6f4'), hex('#ffb347')], shadow: 2, light: 3 });
+}
+
+// ================================================================ 모래 잠행충: 뼈 가면 머리(벌린 턱 = 색 1) · 고리 갑옷 마디 · 꼬리
+{
+  const plate = (x, y, z, u, c) => { const a = Math.atan2(z - 9, x - c); return (Math.round(y) % 5 === 0) ? P.bone[1] : WORMP[Math.max(0, Math.min(4, 1 + Math.round(u * 2.6 + (hash3(x, y, z) - 0.5) * 0.8)))]; };
+  const seg = new Vox(25, 21, 20); seg.ell(12, 10, 9, 11, 9, 9.5, (x, y, z, u) => plate(x, y, z, u, 12));
+  for (let x = 4; x <= 20; x += 4) seg.top((col, xx, y) => (xx === x && Math.abs(y - 10) < 6 ? P.bone[3] : null));   // 등 갑판
+  B.obj({ id: 'wormSeg', body: seg, glow: [], shadow: 6, light: 3 });
+  const tail = new Vox(17, 21, 14); tail.ell(8, 12, 6, 7, 8, 6.5, (x, y, z, u) => plate(x, y, z, u, 8)); tail.tube(8, 6, 6, 8, 1, 7, (t) => 2.4 - t * 1.8, P.bone[3]);
+  B.obj({ id: 'wormTail', body: tail, glow: [], shadow: 4, light: 3 });
+  const head = (open) => { const v = new Vox(29, 33, 22), c = 14;
+    v.ell(c, 14, 9, 12, 12, 10, (x, y, z, u) => plate(x, y, z, u, c));
+    v.ell(c, 21, 10, 10, 9, 8.5, ramp(P.bone, 0.2, 1, 0.4));                                   // 뼈 가면
+    for (const sx of [-1, 1]) { v.ell(c + sx * 4.5, 24, 14, 2.4, 2.6, 2.2, hex('#1c0a04')); v.put(Math.round(c + sx * 4.5), 25, 15, GLOW.jet);   // 눈구멍 속 불씨
+      const sp = 1.5 + open * 4; v.tube(c + sx * 4, 27, 8, c + sx * (2 + sp), 32, 7, (t) => 1.8 - t * 1.2, P.bone[3]); v.tube(c + sx * 7, 25, 7, c + sx * (6 + sp), 30, 6, (t) => 1.4 - t, P.bone[2]); }   // 턱 갈고리
+    if (open) v.ell(c, 28, 8, 3.4, 2.4, 3, (x, y, z) => (z > 8 ? GLOW.jetHot : GLOW.jet));        // 벌린 목구멍
+    for (let y = 6; y <= 20; y += 4) v.top((col, x, yy) => (yy === y && Math.abs(x - c) < 7 ? P.bone[3] : null));
+    return v; };
+  B.obj({ id: 'wormHead0', body: head(0), glow: [GLOW.jet, GLOW.jetHot], shadow: 6, light: 3 });
+  B.obj({ id: 'wormHead1', body: head(1), glow: [GLOW.jet, GLOW.jetHot], shadow: 6, light: 3 });
+}
+
+// ================================================================ 유정 진드기: 땅에 박은 다리 8개 · 살 몸통 · 호박색 기름 주머니 · 좌우로 열리는 뼈 껍질 · 뼈 가면 머리 (색 1 = 불탄 시체)
+{
+  const BN = pal('#2e2228', '#4c3c3a', '#70594c', '#977f66', '#bda888', '#dccbaa', '#f2e8cc');
+  const FL = pal('#1c0a14', '#3a1424', '#5a1e30', '#7c2c3e', '#a04452', '#c46a70');
+  const AMB = pal('#4a1604', '#7a2c06', '#aa480a', '#d66a0e', '#f48e1c', '#ffb640', '#ffdc84');
+  const burnt = (v) => v.paint((col) => { const g = Math.round((col[0] + col[1] + col[2]) / 3 * 0.28); return [g + 8, g + 4, g + 4]; });
+  const two = [(v) => v, burnt];
+  // 다리: 허벅지(살) → 무릎 뼈판 → 정강이 → 발톱
+  { const R = 100, v = new Vox(R * 2 + 1, R * 2 + 1, 18), c = R;
+    for (const sg of [-1, 1]) for (const [a0, len, kb] of [[-64, 96, -10], [-24, 100, -6], [16, 98, 6], [50, 90, 12]]) {
+      const a = ((sg > 0 ? a0 : 180 - a0) * Math.PI) / 180, ak = a + (sg * kb * Math.PI) / 180;
+      const ax = c + Math.cos(a) * 30, ay = c + Math.sin(a) * 30, kx = c + Math.cos(ak) * 62, ky = c + Math.sin(ak) * 62, fx = c + Math.cos(a) * len, fy = c + Math.sin(a) * len;
+      v.tube(ax, ay, 8, kx, ky, 14, (t) => 5 - t * 1.2, ramp(FL, 0.2, 0.9, 0.4));
+      v.tube(kx, ky, 14, fx, fy, 1, (t) => 3.6 - t * 2.2, ramp(BN, 0.2, 0.9, 0.3));
+      v.ell(kx, ky, 14.5, 4.6, 4.6, 3, ramp(BN, 0.5, 1, 0.2)); v.ell(fx, fy, 1, 2.2, 2.2, 1.6, BN[6]);
+    }
+    B.obj({ id: 'tickLegs', body: v, paints: two, glow: [], shadow: 12, light: 3 }); }
+  // 몸통
+  { const v = new Vox(97, 113, 22), c = 48; v.ell(c, 56, 4, 46, 54, 16, ramp(FL, 0.15, 0.9, 0.6)); for (let y = 10; y < 104; y += 6) v.top((col, x, yy) => (yy === y && (x + y) % 3 ? FL[1] : null));
+    B.obj({ id: 'tickBody', body: v, paints: two, glow: [], shadow: 3, light: 3 }); }
+  // 기름 주머니
+  { const v = new Vox(77, 77, 34), c = 38; v.ell(c, c, 6, 37, 37, 26, (x, y, z, u) => AMB[Math.max(0, Math.min(6, Math.round(1 + u * 4.4 + (hash3(x >> 1, y >> 1, z) - 0.5) * 1.2)))]);
+    for (let k = 0; k < 9; k++) v.top((col, x, y) => (Math.hypot(x - (c - 12 + (k % 3) * 3), y - (c - 14 + Math.floor(k / 3) * 3)) < 1.2 ? AMB[6] : null));   // 윤기
+    B.obj({ id: 'tickSac', body: v, glow: [], shadow: 6, light: 3 }); }
+  // 뼈 껍질 반쪽 (왼쪽 / 오른쪽): 이음매 쪽이 톱니
+  for (const side of [0, 1]) { const R = 56, v = new Vox(R + 1, R * 2 + 1, 38), c = R;
+    for (let z = 0; z < 38; z++) for (let y = 0; y <= R * 2; y++) for (let x = 0; x <= R; x++) {
+      const wx = side ? x : x - R, dx = wx / R, dy = (y - c) / R, dz = z / 36, d = dx * dx + dy * dy + dz * dz;
+      if (d > 1 || d < 0.83) continue;
+      if (Math.abs(wx) < 2 && ((y >> 2) & 1)) continue;   // 톱니 이음매
+      const rib = Math.round(Math.atan2(dy, Math.abs(dx) + 0.3) * 7 + 20) % 2;
+      v.put(x, y, z, BN[Math.max(0, Math.min(6, 1 + rib + Math.round(dz * 3.4 + (hash3(x >> 1, y >> 1, z) - 0.5))))]);
+    }
+    B.obj({ id: 'tickShell' + side, body: v, paints: two, glow: [], shadow: 2, light: 3 }); }
+  // 머리: 뼈 가면에 붉은 눈 셋
+  { const v = new Vox(43, 39, 20), c = 21; v.ell(c, 18, 4, 19, 17, 13, ramp(BN, 0.2, 1, 0.5)); v.ell(c, 30, 3, 10, 8, 8, ramp(BN, 0.1, 0.8, 0.4));
+    for (const [ex, ey] of [[-8, 22], [8, 22], [0, 27]]) { v.ell(c + ex, ey, 12, 3, 3, 3, hex('#1c0a04')); v.ell(c + ex, ey + 0.5, 12.5, 1.8, 1.8, 1.8, GLOW.red); }
+    for (let x = c - 14; x <= c + 14; x += 4) v.top((col, xx, y) => (xx === x && y < 20 ? BN[2] : null));
+    B.obj({ id: 'tickHead', body: v, paints: two, glow: [GLOW.red], shadow: 4, light: 3 }); }
+}
+
 // ================================================================ 납작 이펙트 (탄·폭발·연기·보석)
 const W1 = [255, 255, 255];
 // 아군 기관포 탄: 길쭉한 빛줄기 (세로로 그려 두고 게임이 진행 방향으로 돌리고 색을 입힘). 머리는 위쪽
@@ -381,6 +505,11 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   B.flat({ id: 'spark', cells: [[sp]], fw: 3, fh: 3, additive: true, glow: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
   const dt = new Img(1, 1); dt.dot(0, 0, W1); B.flat({ id: 'dot', cells: [[dt]], fw: 1, fh: 1, pivot: [0, 0], anims: { a: { row: 0, frames: 1, fps: 1 } } });
   const gl = new Img(33, 33); gl.disc(16.5, 16.5, 16, W1, (d) => (1 - d) * (1 - d) * 0.8); B.flat({ id: 'glowdot', cells: [[gl]], fw: 33, fh: 33, additive: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
+}
+// 기름 웅덩이: 땅에 번진 검은 기름 (무지갯빛 윤기)
+{
+  const im = new Img(41, 29); im.disc(20, 14, 19, (d, x, y) => (hash3(x >> 1, y >> 1, 4) > 0.86 ? hex('#3a48b8') : hash3(x, y, 7) > 0.93 ? hex('#28b888') : hex('#0c0810')), (d, x, y) => (d > 0.8 - hash3(x >> 2, y >> 2, 5) * 0.35 ? 0 : 0.88), 13);
+  B.flat({ id: 'puddle', cells: [[im]], fw: 41, fh: 29, anims: { a: { row: 0, frames: 1, fps: 1 } } });
 }
 // 보석: 청록 육각 결정이 빙글 도는 8프레임 (면마다 밝기가 달라 도는 것처럼 보임)
 {
