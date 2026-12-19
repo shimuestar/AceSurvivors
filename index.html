@@ -163,90 +163,132 @@
   #testpanel button.tog.on { background: #1f6f9a; border-color: #7fe3ff; }
 
   /* ───── 격납고: 다섯 축 테크 트리 ───── */
-  .panel.hangar { width: 1420px; flex: none; max-height: none; overflow: visible; padding: 12px 16px 12px; text-align: left; }
-  .hg-top { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: center; justify-content: center; font-size: 14px; color: #c8dafc; margin-bottom: 10px; }
-  .hg-top h2 { margin: 0 8px 0 0; font-size: 20px; }
-  .hg-top b { color: #fff; font-size: 16px; font-variant-numeric: tabular-nums; }
-  .hg-top .lv em { display: inline-block; width: 90px; height: 5px; margin-left: 8px; background: #16243a; border-radius: 3px; overflow: hidden; vertical-align: middle; }
-  .hg-top .lv em i { display: block; height: 100%; background: #9be04a; }
-  .hg-top .pt.has b { color: #ffe070; } .hg-top .pt.has { color: #ffe070; }
-  .hg-top .st { color: #8fa6c4; }
+  /* ───── 격납고: 레트로 점 테두리 틀 (--fr-hg-*) · 글자는 픽셀 글꼴 제 크기(10 / 12 / 15px)만 씀 ───── */
+  .panel.hangar { width: 1420px; flex: none; max-height: none; overflow: visible; padding: 8px 14px 10px; text-align: left; font: 12px/1.3 Galmuri11, sans-serif; color: #dfe6ee; }
+  .panel.hangar small, .panel.hangar .sm { font: 10px/1.3 Galmuri9, Galmuri11, sans-serif; }
   .gem { color: #5ef08a; margin-right: 2px; }
+  /* 윗줄: 제목 + 명판 */
+  .hg-top { display: flex; gap: 10px; align-items: stretch; margin-bottom: 10px; }
+  .hg-top h2 { margin: 0 14px 0 4px; font: 30px/1.25 Galmuri14, Galmuri11, sans-serif; align-self: center; }
+  .hg-top h2::after { margin: 2px 0 0; width: 100%; }
+  .hg-stat { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 96px; padding: 2px 10px 3px; border: 6px solid transparent; border-image: var(--fr-sunk) 3 fill / 6px stretch; image-rendering: pixelated; }
+  .hg-stat small { color: #7f93b8; letter-spacing: 0.06em; }
+  .hg-stat b { font: 15px/1.2 Galmuri14, Galmuri11, sans-serif; font-weight: 400; color: #fff; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+  .hg-stat.lv { min-width: 150px; } .hg-stat.lv b { display: flex; align-items: center; gap: 8px; }
+  .hg-stat .xp { flex: 1; height: 8px; background: #05070e; box-shadow: 0 0 0 1px #000, 0 0 0 2px #2a3762; }
+  .hg-stat .xp i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #9be04a 0 4px, #6aa82e 4px 5px); }
+  .hg-stat.pt b { color: #8fa0c0; } .hg-stat.pt.has b { color: #ffd43b; animation: pxblink 1s steps(1) infinite; }
+  .hg-stat.gm b { color: #8af0a8; }
+  .hg-stat.st { margin-left: auto; text-align: right; align-items: flex-end; } .hg-stat.st b { color: #7fe3ff; }
   /* 가운데 기체, 양옆에 축 둘씩 */
-  .hg-main { display: grid; grid-template-columns: minmax(0, 1fr) 262px minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 10px 22px; }
-  .hg-ax { position: relative; background: rgba(14, 24, 40, 0.72); border: 1px solid #22324a; border-radius: 4px; padding: 7px 8px 8px; }
-  .hg-ax.l { grid-column: 1; border-right: 3px solid var(--c); } .hg-ax.r { grid-column: 3; border-left: 3px solid var(--c); }
-  .hg-ax.t { grid-row: 1; } .hg-ax.b { grid-row: 2; }
-  .hg-ax::after { content: ''; position: absolute; top: 25px; width: 23px; height: 2px; background: var(--c); }
+  .hg-main { display: grid; grid-template-columns: minmax(0, 1fr) 256px minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 10px 20px; }
+  .hg-ax { position: relative; padding: 4px 6px 6px; border: 6px solid transparent; border-image: var(--fr-sunk) 3 fill / 6px stretch; image-rendering: pixelated; }
+  .hg-ax.l { grid-column: 1; } .hg-ax.r { grid-column: 3; } .hg-ax.t { grid-row: 1; } .hg-ax.b { grid-row: 2; }
+  .hg-ax::before { content: ''; position: absolute; top: -6px; bottom: -6px; width: 4px; background: var(--c); box-shadow: 0 0 0 1px #000; }
+  .hg-ax.l::before { right: -6px; } .hg-ax.r::before { left: -6px; }
+  .hg-ax::after { content: ''; position: absolute; top: 31px; width: 20px; height: 4px; background: var(--c); box-shadow: 0 0 0 1px #000; }
   .hg-ax.l::after { right: -26px; } .hg-ax.r::after { left: -26px; }
-  .hg-ax header { display: flex; align-items: stretch; gap: 8px; margin-bottom: 9px; height: 50px; }
+  .hg-ax header { display: flex; align-items: stretch; gap: 8px; margin-bottom: 10px; height: 54px; }
   .hg-ax.r header { flex-direction: row-reverse; }
-  .hg-ax h3, .hg-ship h3 { margin: 0; font-size: 16px; color: var(--c); align-self: center; min-width: 58px; text-align: center; }
+  .hg-ax .ttl { display: flex; align-items: center; gap: 7px; min-width: 112px; }
+  .hg-ax.r .ttl { flex-direction: row-reverse; text-align: right; }
+  .hg-ax .emb { flex: none; width: 28px; height: 28px; padding: 4px; background: #05070e; box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--c), 0 0 0 3px #000; }
+  .hg-ax .emb .pxi { width: 28px; height: 28px; }
+  .hg-ax h3, .hg-ship h3 { margin: 0; font: 15px/1.15 Galmuri14, Galmuri11, sans-serif; font-weight: 400; color: var(--c); text-shadow: 1px 1px 0 #000; }
+  .hg-ax h3 small { display: block; color: #6f84a8; letter-spacing: 0.1em; text-shadow: none; }
   /* 트리: 뿌리 가지 · 1단 · 가지 · 2단 · 가지 · 3단. 왼쪽 축은 칸 순서를 뒤집음 */
-  .hg-tree { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr); grid-template-rows: repeat(6, 24px); gap: 4px 0; }
-  .hg-tree.flip { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr) 18px; }
-  .hg-e { grid-row: 1 / -1; overflow: visible; pointer-events: none; }
+  .hg-tree { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr); grid-template-rows: repeat(6, 28px); gap: 4px 0; margin-bottom: 14px; }
+  .hg-tree.flip { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr) 16px; }
+  .hg-e { grid-row: 1 / -1; overflow: visible; pointer-events: none; shape-rendering: crispEdges; }
   .hg-tree.flip .hg-e { transform: scaleX(-1); }
-  .hg-e path { fill: none; stroke: #34455e; stroke-width: 2; }
-  .hg-e path.on { stroke: var(--c); } .hg-e path.can { stroke: #ffe070; stroke-dasharray: 4 3; }
-  .hg-lock { grid-row: 6; align-self: end; justify-self: center; font-size: 10px; color: #e08a6a; white-space: nowrap; pointer-events: none; transform: translateY(15px); }
-  /* 항목 버튼 */
-  .hg-n { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 22px; grid-template-rows: 1fr 1fr; gap: 2px; min-width: 0; background: rgba(20, 34, 54, 0.92); border: 1px solid #2c3d56; border-radius: 3px; padding: 2px; }
-  .hg-n .body { grid-row: 1 / 3; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 5px; align-content: center; align-items: center; text-align: left; font: inherit; color: #d9e2ea; background: none; border: 0; padding: 2px 3px; cursor: pointer; }
-  .hg-n .pxi { width: 20px; height: 20px; }
-  .hg-n b { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; }
-  .hg-n .row { grid-column: 1 / 3; display: flex; align-items: center; gap: 4px; font-size: 11px; color: #8fa6c4; white-space: nowrap; min-width: 0; height: 16px; }
-  .hg-n .row small { font-size: 11px; }
-  .hg-n.core { flex: 1; border-color: color-mix(in srgb, var(--c) 65%, #2c3d56); background: rgba(26, 42, 64, 0.96); }
-  .hg-n.core .body { grid-template-columns: minmax(0, 1fr); padding: 2px 6px; }
-  .hg-n:hover, .hg-n.sel { border-color: #c8dafc; }
-  .hg-n.can { border-color: #ffe070; border-style: dashed; } .hg-n.can .row small { color: #ffe070; font-weight: 700; }
-  .hg-n.pts .body > *, .hg-n.frame:not(.core) .body > *, .hg-n.prev .body > * { opacity: 0.45; }
-  .hg-n.unequip b { color: #8fa6c4; }
-  /* + 강화 · − 되돌리기 */
-  .hg-n .plus, .hg-n .minus { display: flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; font-weight: 700; border-radius: 2px; user-select: none; }
-  .hg-n .plus.gem { color: #0c1a10; background: #8be05a; cursor: pointer; } .hg-n .plus.gem:hover { background: #b8ff7a; }
-  .hg-n .plus.pt { color: #241c04; background: #ffd84a; cursor: pointer; } .hg-n .plus.pt:hover { background: #fff0a0; }
-  .hg-n .plus.off { color: #4a5a72; background: rgba(34, 46, 66, 0.9); }
-  .hg-n .minus { color: #dbe6f6; background: rgba(58, 78, 110, 0.95); cursor: pointer; } .hg-n .minus:hover { background: #a23a32; color: #fff; }
-  .hg-n .minus.off { color: #3c4a60; background: rgba(34, 46, 66, 0.6); cursor: default; } .hg-n .minus.none { visibility: hidden; }
-  .hg-n .body.padsel { outline: 2px solid #ffd43b !important; outline-offset: 1px !important; }
-  .pips { display: inline-flex; gap: 2px; flex: none; }
-  .pips i { width: 4px; height: 9px; background: #22324a; border-radius: 1px; }
-  .pips i.on { background: #9be04a; } .pips i.lock { background: #1a2230; box-shadow: inset 0 0 0 1px #3a2a2a; }
-  .use { display: inline-flex; gap: 3px; margin-left: auto; flex: none; } .use i { font-style: normal; font-size: 10px; }
+  .hg-e path { fill: none; stroke: #000; stroke-width: 4; }
+  .hg-e path.ln { stroke: #2c3858; stroke-width: 2; }
+  .hg-e path.ln.on { stroke: var(--c); } .hg-e path.ln.can { stroke: #ffd43b; stroke-dasharray: 4 4; animation: hgflow 0.6s steps(4) infinite; }
+  .hg-e path.fl { stroke: #fff; stroke-width: 2; stroke-dasharray: 2 14; animation: hgflow2 0.8s steps(8) infinite; opacity: 0.85; }
+  @keyframes hgflow { to { stroke-dashoffset: -8; } }
+  @keyframes hgflow2 { to { stroke-dashoffset: -16; } }
+  .hg-lock { grid-row: 6; align-self: end; justify-self: center; font: 10px/1 Galmuri9, sans-serif; color: #c8785a; white-space: nowrap; pointer-events: none; transform: translateY(14px); }
+  /* 항목: 아이콘 칸 + 이름 · 레벨 눈금 · 가격/소모 + 오른쪽에 + / − */
+  .hg-n { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 20px; grid-template-rows: 1fr 1fr; gap: 2px 3px; min-width: 0; padding: 0 0 0 1px;
+    border: 6px solid transparent; border-image: var(--fr-hg-lock) 4 fill / 8px stretch; image-rendering: pixelated; }
+  .hg-n.open { border-image-source: var(--fr-hg-open0); } .hg-n.open.has { border-image-source: var(--fx); }
+  .hg-n.can { border-image-source: var(--fr-hg-can); animation: hgcan 1s steps(1) infinite; }
+  @keyframes hgcan { 50% { border-image-source: var(--fr-hg-can2); } }
+  .hg-n:hover, .hg-n.sel { border-image-source: var(--fr-card-hi) !important; }
+  .hg-n .body { grid-row: 1 / 3; min-width: 0; display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 1px 5px; align-content: center; align-items: center; text-align: left; font: inherit; color: #eef2f6; background: none; border: 0; padding: 0; cursor: pointer; }
+  .hg-n .ico { grid-row: 1 / 4; width: 28px; height: 28px; padding: 1px; background: #05070e; box-shadow: 0 0 0 1px #000; }
+  .hg-n .pxi { width: 28px; height: 28px; }
+  .hg-n b { font: 12px/1.2 Galmuri11, sans-serif; font-weight: 400; white-space: nowrap; overflow: hidden; text-shadow: 1px 1px 0 #000; }
+  .hg-n .row { display: flex; align-items: center; gap: 5px; font: 10px/1.1 Galmuri9, Galmuri11, sans-serif; color: #8fa0c0; white-space: nowrap; min-width: 0; height: 11px; }
+  .hg-n.core { flex: 1; border-image-source: var(--fx); }
+  .hg-n.core .body { grid-template-columns: minmax(0, 1fr); padding: 0 4px; gap: 3px 6px; }
+  .hg-n.core b { font: 15px/1.15 Galmuri14, Galmuri11, sans-serif; font-weight: 400; }
+  .hg-n.can .row small { color: #ffd43b; }
+  .hg-n.pts b, .hg-n.frame:not(.core) b, .hg-n.prev b { color: #66759a; text-shadow: none; }
+  .hg-n.pts .ico, .hg-n.frame:not(.core) .ico, .hg-n.prev .ico { opacity: 0.75; }
+  .hg-n.unequip b { color: #8fa0c0; }
+  .hg-n .cost { color: #c8f08a; } .hg-n .cost.max { color: #7fe3ff; } .hg-n .cost.no { color: #8fa0c0; }
+  /* 레벨 눈금: 검은 테 네모 */
+  .pips { display: inline-flex; gap: 2px; flex: none; padding: 1px 0; }
+  .pips i { width: 5px; height: 7px; background: #1a2440; box-shadow: 0 0 0 1px #000; }
+  .pips i.on { background: var(--c, #9be04a); } .pips i.lock { background: #0a0e1a; box-shadow: 0 0 0 1px #2a1c1c; }
+  .hg-n.core .pips i { width: 9px; height: 8px; }
+  .use { display: inline-flex; gap: 4px; margin-left: auto; flex: none; } .use i { font-style: normal; }
   .use .e, .uses .e { color: #6cc4f0; } .use .c, .uses .c { color: #b89af0; } .uses i { font-style: normal; }
-  /* 가운데 기체 */
-  .hg-ship { position: relative; grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; gap: 6px; background: rgba(14, 24, 40, 0.72); border: 1px solid #2c4a3a; border-top: 3px solid var(--c); border-radius: 4px; padding: 0 14px 10px; }
-  .hg-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-  .hg-links line { stroke-width: 2; opacity: 0.8; }
-  .hg-ship .hg-pad { position: relative; height: 150px; display: flex; align-items: center; justify-content: center; }
-  .hg-ship .hg-pad::before { content: ''; position: absolute; left: 50%; top: 84px; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; background: radial-gradient(circle, #1a2c44 0%, #101a2c 62%, rgba(16, 26, 44, 0) 70%); border: 1px solid #2c3d56; }
-  .hg-ship .ship { position: relative; top: 9px; width: 150px; height: 150px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 6px 4px rgba(0, 0, 0, 0.55)); }
-  .hg-ship h3 { position: absolute; left: 0; right: 0; top: 4px; font-size: 13px; letter-spacing: 2px; }
-  .hg-ship > .hg-n { z-index: 1; min-height: 50px; }
-  .hg-bars { display: grid; gap: 6px; margin-top: 2px; }
-  .hg-bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; font-size: 12px; color: #b8c4cf; }
-  .hg-bar label { font-weight: 700; color: #e8f0f8; font-size: 12px; }
-  .hg-bar .track { grid-column: 1 / 3; position: relative; height: 9px; background: #13202f; border: 1px solid #2c3d56; border-radius: 3px; }
-  .hg-bar .track i { position: absolute; left: 0; top: 0; bottom: 0; background: #3aa0d8; border-radius: 2px; }
-  .hg-bar.c .track i { background: #8a6ad8; }
-  .hg-bar .track u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; }
-  .hg-bar .num b { color: #fff; }
-  .hg-bar .note { grid-column: 1 / 3; color: #8fa6c4; font-size: 11px; }
-  .hg-bar.good .note { color: #ffe070; } .hg-bar.good .track i { background: #e0b83a; }
-  .hg-bar.bad .note { color: #ff8a7a; font-weight: 700; } .hg-bar.bad .track i { background: #e0503a; }
-  .hg-detail { flex: 1; min-height: 132px; background: rgba(8, 14, 24, 0.85); border: 1px solid #22324a; border-radius: 3px; padding: 7px 9px; font-size: 12px; line-height: 1.45; color: #b8c8dc; }
-  .hg-detail h4 { margin: 0 0 3px; font-size: 14px; color: #e8f0f8; } .hg-detail h4 small { font-size: 11px; color: #8fa6c4; font-weight: 400; margin-left: 4px; }
-  .hg-detail p { margin: 0 0 3px; } .hg-detail .pt { color: #ffe070; } .hg-detail .gm { color: #8af0a8; }
-  .hg-detail .st.ok { color: #c8f08a; } .hg-detail .st.no { color: #ff9a8a; } .hg-detail .st.can { color: #ffe070; } .hg-detail .st.max { color: #8fa6c4; }
-  .hg-detail .warn { color: #e0a04a; } .hg-detail .hint { color: #6f84a0; font-size: 11px; margin-top: 4px; }
+  /* + 강화 · − 되돌리기: 점 테두리 키 */
+  .hg-n .plus, .hg-n .minus { display: flex; align-items: center; justify-content: center; font: 15px/1 Galmuri14, sans-serif; user-select: none; padding-bottom: 2px;
+    border: 4px solid transparent; border-image: var(--fr-hg-off) 3 fill / 6px stretch; image-rendering: pixelated; color: #3c4a6a; }
+  .hg-n .plus.gem { border-image-source: var(--fr-hg-plus); color: #0c2408; cursor: pointer; } .hg-n .plus.gem:hover { border-image-source: var(--fr-hg-plus-hi); }
+  .hg-n .plus.pt { border-image-source: var(--fr-hg-pt); color: #2a1c00; cursor: pointer; } .hg-n .plus.pt:hover { border-image-source: var(--fr-hg-pt-hi); }
+  .hg-n .minus { border-image-source: var(--fr-hg-minus); color: #e6ecf4; cursor: pointer; } .hg-n .minus:hover { border-image-source: var(--fr-hg-minus-hi); color: #fff; }
+  .hg-n .plus.gem:active, .hg-n .plus.pt:active, .hg-n .minus:active { transform: translateY(1px); }
+  .hg-n .minus.off { border-image-source: var(--fr-hg-off); color: #2c3856; cursor: default; } .hg-n .minus.none { visibility: hidden; }
+  .hg-n .plus.off { padding-bottom: 0; } .hg-n .minus.off:active { transform: none; }
+  .hg-n .body.padsel { outline: none !important; }
+  .hg-n:has(.body.padsel) { border-image-source: var(--fr-card-sel) !important; }
+  /* 가운데 기체: 격납고 바닥(착륙 패드) 위에 기체 */
+  .hg-ship { position: relative; grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; gap: 7px; padding: 0 6px 6px; border: 6px solid transparent; border-image: var(--fr-sunk) 3 fill / 6px stretch; image-rendering: pixelated; }
+  .hg-bay { position: relative; height: 204px; margin: 0 -6px; overflow: hidden; background-color: #0a1022;
+    background-image: linear-gradient(#141e3a 1px, transparent 1px), linear-gradient(90deg, #141e3a 1px, transparent 1px); background-size: 16px 16px; background-position: 6px 6px; }
+  .hg-bay::before, .hg-bay::after { content: ''; position: absolute; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(135deg, #ffd43b 0 6px, #12141c 6px 12px); box-shadow: 0 0 0 1px #000; }
+  .hg-bay::before { top: 0; } .hg-bay::after { bottom: 0; }
+  .hg-bay .pad { position: absolute; left: 50%; top: 104px; width: 164px; height: 164px; margin: -82px 0 0 -82px; border-radius: 50%; background: #0e1830; box-shadow: 0 0 0 2px #000, 0 0 0 4px #2c3d62, 0 0 0 6px #000; }
+  .hg-bay .pad::before { content: ''; position: absolute; inset: 10px; border-radius: 50%; border: 2px dashed #3d5488; animation: hgspin 12s steps(48) infinite; }
+  .hg-bay .pad::after { content: ''; position: absolute; inset: 34px; border-radius: 50%; border: 2px solid #1c2a4c; }
+  @keyframes hgspin { to { transform: rotate(360deg); } }
+  .hg-bay .lamp { position: absolute; width: 4px; height: 4px; background: #ffd43b; box-shadow: 0 0 0 1px #000; animation: pxblink 1s steps(1) infinite; }
+  .hg-bay .lamp.a { left: 14px; top: 16px; } .hg-bay .lamp.b { right: 14px; top: 16px; animation-delay: 0.5s; } .hg-bay .lamp.c { left: 14px; bottom: 16px; animation-delay: 0.5s; } .hg-bay .lamp.d { right: 14px; bottom: 16px; }
+  .hg-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; shape-rendering: crispEdges; }
+  .hg-links line { stroke-width: 4; } .hg-links line.o { stroke: #000; stroke-width: 6; }
+  .hg-ship .ship { position: absolute; left: 50%; top: 104px; width: 174px; height: 174px; margin: -87px 0 0 -87px; image-rendering: pixelated; animation: hgbob 2s steps(2) infinite; }
+  @keyframes hgbob { 50% { transform: translateY(-3px); } }
+  .hg-ship .shade { position: absolute; left: 50%; top: 122px; width: 96px; height: 44px; margin-left: -48px; border-radius: 50%; background: rgba(0, 0, 0, 0.45); }
+  .hg-ship h3 { position: absolute; left: 50%; top: 174px; transform: translateX(-50%); white-space: nowrap; padding: 1px 8px 2px; background: #0a1022; box-shadow: 0 0 0 1px #000, 0 0 0 2px #2c3d62; }
+  .hg-ship h3 small { margin-left: 8px; color: #8fa0c0; }
+  .hg-ship > .hg-n { z-index: 1; min-height: 44px; }
+  .hg-bars { display: grid; gap: 7px; margin: 2px 2px 0; }
+  .hg-bar { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-items: center; color: #b8c4d8; }
+  .hg-bar label { color: #eef2f6; text-shadow: 1px 1px 0 #000; } .hg-bar.e label { color: #6cc4f0; } .hg-bar.c label { color: #b89af0; }
+  .hg-bar .track { grid-column: 1 / 3; position: relative; height: 10px; margin: 0 2px; background: #05070e; box-shadow: 0 0 0 1px #000, 0 0 0 2px #2a3762; }
+  .hg-bar .track i { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, #3aa8e8 0 5px, #1c5a8c 5px 6px); }
+  .hg-bar.c .track i { background: repeating-linear-gradient(90deg, #9a78f0 0 5px, #4c3a8c 5px 6px); }
+  .hg-bar .track u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; box-shadow: 0 0 0 1px #000; }
+  .hg-bar .num b { color: #fff; font-weight: 400; }
+  .hg-bar .note { grid-column: 1 / 3; color: #7f93b8; font: 10px/1.3 Galmuri9, sans-serif; }
+  .hg-bar.good .note { color: #ffd43b; } .hg-bar.good .track i { background: repeating-linear-gradient(90deg, #ffd43b 0 5px, #a87a14 5px 6px); }
+  .hg-bar.bad .note { color: #ff7a6a; } .hg-bar.bad .track i { background: repeating-linear-gradient(90deg, #ff5a4a 0 5px, #8c2a20 5px 6px); }
+  .hg-detail { flex: 1 1 0; height: 150px; min-height: 150px; box-sizing: border-box; overflow: hidden; padding: 2px 6px; line-height: 1.45; color: #b8c8dc; border: 6px solid transparent; border-image: var(--fr-card-gray) 4 fill / 8px stretch; image-rendering: pixelated; }
+  .hg-detail h4 { margin: 0 0 4px; font: 15px/1.2 Galmuri14, Galmuri11, sans-serif; font-weight: 400; color: #fff; text-shadow: 1px 1px 0 #000; }
+  .hg-detail h4 small { color: #8fa0c0; margin-left: 4px; text-shadow: none; }
+  .hg-detail p { margin: 0 0 3px; } .hg-detail b { font-weight: 400; color: #fff; } .hg-detail .pt { color: #ffd43b; } .hg-detail .gm { color: #8af0a8; }
+  .hg-detail .st.ok { color: #c8f08a; } .hg-detail .st.no { color: #ff9a8a; } .hg-detail .st.can { color: #ffd43b; } .hg-detail .st.max { color: #7fe3ff; }
+  .hg-detail .warn { color: #e0a04a; } .hg-detail .hint { color: #6f84a8; font: 10px/1.4 Galmuri9, sans-serif; margin-top: 5px; }
   .panel.hangar .btns { margin-top: 10px; justify-content: center; }
   @media (max-width: 699px) {
     .panel.hangar { width: 100%; max-height: 100%; overflow: auto; }
-    .hg-main { grid-template-columns: 1fr; grid-template-rows: none; }
+    .hg-top { flex-wrap: wrap; } .hg-main { grid-template-columns: 1fr; grid-template-rows: none; }
     .hg-ax.l, .hg-ax.r, .hg-ship { grid-column: 1; grid-row: auto; } .hg-ship { order: -1; }
-    .hg-ax::after, .hg-links { display: none; } .hg-ax.r header { flex-direction: row; }
+    .hg-ax::after, .hg-ax::before, .hg-links { display: none; } .hg-ax.r header, .hg-ax.r .ttl { flex-direction: row; }
   }
 body.padmode, body.padmode * { cursor: none !important; }
 
@@ -14006,6 +14048,8 @@ window.PXSTYLE = {
   const TAG_COL = { '수동': '#ffd43b', '자동': '#5ef2ff', '기체': '#8cf5a0' };
   G.iconImg = iconImg;
   G.cardIcon = (card) => iconImg(CARD_ICON[card.id] || 'hull', TAG_COL[card.tag] || '#ffffff');
+  CARD_ICON.boostRegen = 'wing'; CARD_ICON.rollCd = 'wing';
+  G.nodeIcon = (id, col) => iconImg(CARD_ICON[id] || 'hull', col);   // 격납고 트리: 축 색 아이콘
 
   // 픽셀 글꼴(갈무리)이 도착하면 글자를 다시 찍음. 못 받으면 일반 글꼴을 점으로 바꿔 씀
   try {
@@ -14155,9 +14199,10 @@ window.PXSTYLE = {
   // 축마다 장치(뿌리)에서 1단 → 2단 → 3단으로 가지가 뻗는 트리: 선으로 이어진 앞 항목을 열어야 다음 항목을 열 수 있음. 왼쪽 축은 왼쪽으로, 오른쪽 축은 오른쪽으로 자람
   // 항목의 + 를 눌러야 개방/강화, − 는 한 단계 되돌리기. 몸통을 누르거나 가리키면 가운데 설명 칸에 설명만 나옴 (패드: 고르면 설명 · A 강화 · X 되돌리기)
   const HG_TIP = {}, HG_DESC = { hull: '최대 HP +25' };
-  const HG_DEFAULT = '<h4>격납고</h4><p>레벨이 오르면 받는 <b class="pt">개방 포인트</b>로 항목을 열고, 연 항목은 <b class="gm">보석</b>으로 강화합니다. 선으로 이어진 앞 항목을 열어야 다음 항목이 열립니다.</p>' +
-    '<p>⚡ 에너지와 ▣ 연산을 쓰는 항목이 늘면 <b>동력로</b>와 <b>연산 장치</b>도 함께 올려야 합니다.</p><p class="hint">항목의 <b>+</b> 로 개방·강화, <b>−</b> 로 한 단계 되돌리기. 항목을 가리키면 여기에 설명이 나옵니다.</p>';
-  const HG_ROW = 56, HG_MID = 26, HG_H = 164, HG_GAP = 26, HG_ROOT = 18;   // 트리 한 줄 간격 · 항목 가운데 높이 · 트리 높이 · 가지 칸 너비 · 뿌리 칸 너비
+  const HG_EMB = { shield: ['shield', 'SHIELD'], engine: ['wing', 'ENGINE'], power: ['flare', 'POWER'], cpu: ['drone', 'CPU'] }, HG_GRAY = '#5a6a8c';
+  const HG_DEFAULT = '<h4>격납고</h4><p><b class="pt">★ 개방 포인트</b>로 항목을 열고 <b class="gm">◆ 보석</b>으로 강화합니다. 선으로 이어진 앞 항목부터 열립니다.</p>' +
+    '<p>⚡·▣ 을 쓰는 항목이 늘면 동력로와 연산 장치도 올리세요.</p><p class="hint">[+] 개방·강화 &nbsp;[−] 되돌리기 · 항목을 가리키면 설명이 나옵니다</p>';
+  const HG_ROW = 64, HG_MID = 30, HG_H = 188, HG_GAP = 24, HG_ROOT = 16;   // 트리 한 줄 간격 · 항목 가운데 높이 · 트리 높이 · 가지 칸 너비 · 뿌리 칸 너비
   function hgShipImg() {
     const lv = G.prof.lv; let url = '';
     try { url = G.shipImg({ turret: lv.turret > 0, pod: lv.pod > 0, laser: lv.laser > 0, wingGuns: lv.barrels > 0 }); } catch (e) { /* 그림 없이 */ }
@@ -14180,7 +14225,7 @@ window.PXSTYLE = {
     const plus = (id, kind, tip) => '<span class="plus ' + (kind || 'off') + '"' + (kind ? ' data-node="' + id + '" role="button"' : '') + ' title="' + tip + '">+</span>';
     const minus = (id, lv, hide) => '<span class="minus' + (hide ? ' none' : lv > 0 ? '' : ' off') + '"' + (lv > 0 && !hide ? ' data-refund="' + id + '" role="button"' : '') + ' title="한 단계 되돌리기 (보석 전액 환불)">−</span>';
     const useLine = (e, c) => (e || c ? '<p class="uses">레벨마다 ' + (e ? '<i class="e">⚡ 에너지 ' + e + '</i> ' : '') + (c ? '<i class="c">▣ 연산 ' + c + '</i>' : '') + '</p>' : '');
-    const HOW = '<p class="hint"><b>+</b> (패드 A) 강화 &nbsp;/&nbsp; <b>−</b> (패드 X) 한 단계 되돌리기 · 보석 전액 환불</p>';
+    const HOW = '<p class="hint">[+] 강화 · [−] 되돌리기 (보석 전액 환불)</p>';
     const bar = (cls, name, usev, sup, note, state) => { const top = Math.max(usev, sup) * 1.12 || 1;
       return '<div class="hg-bar ' + cls + ' ' + state + '"><label>' + name + '</label><span class="num"><b>' + (+usev.toFixed(1)) + '</b> / ' + sup + '</span>' +
         '<div class="track"><i style="width:' + (usev / top * 100).toFixed(1) + '%"></i><u style="left:' + (sup / top * 100).toFixed(1) + '%"></u></div><span class="note">' + note + '</span></div>'; };
@@ -14199,12 +14244,15 @@ window.PXSTYLE = {
         s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>';
       HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>레벨마다: ' + desc + '</p>' + useLine(n.e, n.c) +
         (off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') + long + (s === 'open' ? HOW : '');
-      return '<div class="hg-n ' + s + (off ? ' unequip' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '"' + (place ? ' style="' + place + '"' : '') + '>' +
-        '<button class="body" data-body="' + n.id + '">' + G.cardIcon(d) + '<b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '<small>' + short + '</small>' + use(n.e, n.c) + '</span></button>' +
+      const dim = s !== 'open' && s !== 'can';
+      return '<div class="hg-n ' + s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '" style="--c:' + col + (place ? ';' + place : '') + '">' +
+        '<button class="body" data-body="' + n.id + '"><span class="ico">' + G.nodeIcon(n.id, dim ? HG_GRAY : s === 'can' ? '#ffd43b' : col) + '</span><b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '</span>' +
+        '<span class="row"><small class="cost' + (s !== 'open' ? ' no' : cost == null ? ' max' : '') + '">' + short + '</small>' + use(n.e, n.c) + '</span></button>' +
         plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, lv) + '</div>';
     };
     // 가지: 앞 칸의 높이 y0 에서 뒤 칸의 높이 y1 로 꺾여 들어가는 선
-    const edge = (y0, y1, w, cls) => '<path class="' + cls + '" d="M0,' + y0 + (y0 === y1 ? '' : ' H' + (w / 2) + ' V' + y1) + ' H' + w + '"/>';
+    const line = (d, cls) => '<path d="' + d + '"/><path class="ln ' + cls + '" d="' + d + '"/>' + (cls === 'on' ? '<path class="fl" d="' + d + '"/>' : '');
+    const edge = (y0, y1, w, cls) => line('M0,' + y0 + (y0 === y1 ? '' : ' H' + (w / 2) + ' V' + y1) + ' H' + w, cls);
     const eCls = (id) => { const s = G.treeState(id); return s === 'open' ? 'on' : s === 'can' ? 'can' : ''; };
     const yOf = (n) => n.row * HG_ROW + HG_MID;
     // 축 하나: 머리에 장치(뿌리), 그 아래 트리. 왼쪽 축(side l)은 칸 순서를 뒤집어 기체 쪽에서 바깥으로 자라게 함
@@ -14214,13 +14262,13 @@ window.PXSTYLE = {
       HG_TIP[a.id] = '<h4 style="color:' + a.col + '">' + a.core + ' <small>Lv ' + lv + ' / ' + TR.coreMax + '</small></h4><p>레벨마다: ' + a.desc + '</p>' + useLine(a.e, a.c) +
         (cost == null ? (lv >= TR.coreMax ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st no">지금 프레임으로는 Lv ' + cap + '까지입니다. 프레임 등급을 올리면 더 강화할 수 있습니다.</p>') :
           '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') + HOW;
-      let h = '<section class="hg-ax ' + pos + '" style="--c:' + a.col + '"><header><h3>' + a.name + '</h3>' +
-        '<div class="hg-n core' + (G.hgSel === a.id ? ' sel' : '') + '" data-info="' + a.id + '"><button class="body" data-body="' + a.id + '"><b>' + a.core + '</b><span class="row">' + pips(lv, TR.coreMax, cap) +
-        '<small>' + (cost == null ? (lv >= TR.coreMax ? '최대' : '프레임 ' + (f.frame + 1) + '등급') : gem(cost)) + '</small>' + use(a.e, a.c) + '</span></button>' +
+      let h = '<section class="hg-ax ' + pos + '" style="--c:' + a.col + ';--fx:var(--fr-hg-' + a.id + ')"><header><div class="ttl"><span class="emb">' + G.iconImg(HG_EMB[a.id][0], a.col) + '</span><h3>' + a.name + '<small>' + HG_EMB[a.id][1] + '</small></h3></div>' +
+        '<div class="hg-n core' + (G.hgSel === a.id ? ' sel' : '') + '" data-info="' + a.id + '"><button class="body" data-body="' + a.id + '"><b>' + a.core + ' <small>Lv ' + lv + '</small></b><span class="row">' + pips(lv, TR.coreMax, cap) +
+        '<small class="cost' + (cost == null ? (lv >= TR.coreMax ? ' max' : ' no') : '') + '">' + (cost == null ? (lv >= TR.coreMax ? '최대' : '프레임 ' + (f.frame + 1) + '등급 필요') : gem(cost)) + '</small>' + use(a.e, a.c) + '</span></button>' +
         plus(a.id, cost != null && f.gems >= cost ? 'gem' : '', '강화') + minus(a.id, lv) + '</div></header><div class="hg-tree' + (L ? ' flip' : '') + '">';
       // 뿌리 가지: 장치에서 내려와 1단 항목으로
       h += '<svg class="hg-e" style="grid-column:' + colOf(1) + '" width="' + HG_ROOT + '" height="' + HG_H + '" viewBox="0 0 ' + HG_ROOT + ' ' + HG_H + '">';
-      for (const n of ns) if (n.tier === 1) h += '<path class="' + eCls(n.id) + '" d="M' + (HG_ROOT / 2) + ',-9 V' + yOf(n) + ' H' + HG_ROOT + '"/>';
+      for (const n of ns) if (n.tier === 1) h += line('M' + (HG_ROOT / 2) + ',-11 V' + yOf(n) + ' H' + HG_ROOT, eCls(n.id));
       h += '</svg>';
       for (let t = 2; t <= 3; t++) {
         h += '<svg class="hg-e" style="grid-column:' + colOf(t * 2 - 1) + '" width="' + HG_GAP + '" height="' + HG_H + '" viewBox="0 0 ' + HG_GAP + ' ' + HG_H + '">';
@@ -14228,7 +14276,7 @@ window.PXSTYLE = {
         h += '</svg>';
       }
       for (const n of ns) h += node(n, a.col, 'grid-column:' + colOf(n.tier * 2) + ';grid-row:' + (n.row * 2 + 1) + ' / span 2');
-      for (let t = 1; t <= 3; t++) if (f.frame < t) h += '<span class="hg-lock" style="grid-column:' + colOf(t * 2) + '">' + t + '단 · 프레임 ' + t + '등급 필요</span>';
+      for (let t = 1; t <= 3; t++) if (f.frame < t) h += '<span class="hg-lock" style="grid-column:' + colOf(t * 2) + '">▲ ' + t + '단 · 프레임 ' + t + '등급 필요</span>';
       return h + '</div></section>';
     };
     // 가운데: 기체
@@ -14237,22 +14285,30 @@ window.PXSTYLE = {
       '<p>지금: ' + f.frame + '단 항목까지 · 장치 Lv ' + cap + '까지</p>' + (fc == null ? '<p class="st max">최고 등급입니다.</p>' : '<p class="st' + (f.gems >= fc ? ' ok' : ' no') + '">등급 올리기 ' + gem(fc) + (f.gems >= fc ? ' (되돌릴 수 없음)' : ' — 보석이 모자랍니다') + '</p>');
     const AX = {}; for (const a of TR.axes) AX[a.id] = a;
     // 기체에서 네 축으로 가는 선: 위쪽 둘은 곧장, 아래쪽 둘은 가장자리 레일을 타고 내려가 아래 칸 머리로
-    const L = (x1, y1, x2, y2, col, tf) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + col + '"' + (tf ? ' transform="' + tf + '"' : '') + '/>';
-    const links = '<svg class="hg-links" aria-hidden="true">' +
-      L('50%', 84, 0, 26, AX.shield.col) + L('50%', 84, '100%', 26, AX.power.col) +
-      L('50%', 84, 6, 146, AX.engine.col) + L(6, 146, 6, '50%', AX.engine.col) + '<svg y="50%" overflow="visible">' + L(6, 0, 6, 31, AX.engine.col) + L(6, 31, 0, 31, AX.engine.col) + '</svg>' +
-      L('50%', 84, '100%', 146, AX.cpu.col, 'translate(-6 0)') + '<svg x="100%" overflow="visible">' + L(-6, 146, -6, '50%', AX.cpu.col) + '</svg>' +
-      '<svg x="100%" y="50%" overflow="visible">' + L(-6, 0, -6, 31, AX.cpu.col) + L(-6, 31, 0, 31, AX.cpu.col) + '</svg></svg>';
+    const L1 = (x1, y1, x2, y2, col, tf) => '<line' + (col ? ' stroke="' + col + '"' : ' class="o"') + ' x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"' + (tf ? ' transform="' + tf + '"' : '') + '/>';
+    const SY = 110, TY = 39, RY = 208, BY = 44, RX = 2;   // 기체 가운데 높이 · 위 칸 머리 높이 · 레일이 시작하는 높이 · 아래 칸 머리(가운데 줄에서 아래로) · 레일의 가장자리 거리
+    const cable = (o) => {
+      const c = (col) => (o ? null : col);
+      return L1('50%', SY, 0, TY, c(AX.shield.col)) + L1('50%', SY, '100%', TY, c(AX.power.col)) +
+        L1('50%', SY, RX, RY, c(AX.engine.col)) + L1(RX, RY, RX, '50%', c(AX.engine.col)) + '<svg y="50%" overflow="visible">' + L1(RX, 0, RX, BY, c(AX.engine.col)) + L1(RX, BY, 0, BY, c(AX.engine.col)) + '</svg>' +
+        L1('50%', SY, '100%', RY, c(AX.cpu.col), 'translate(-' + RX + ' 0)') + '<svg x="100%" overflow="visible">' + L1(-RX, RY, -RX, '50%', c(AX.cpu.col)) + '</svg>' +
+        '<svg x="100%" y="50%" overflow="visible">' + L1(-RX, 0, -RX, BY, c(AX.cpu.col)) + L1(-RX, BY, 0, BY, c(AX.cpu.col)) + '</svg>';
+    };
+    const links = '<svg class="hg-links" aria-hidden="true">' + cable(true) + cable(false) + '</svg>';
     // 설명 칸이 모든 항목의 설명을 쓸 수 있도록 축과 기체 항목을 먼저 만들어 둠
     const axH = {}; for (const a of TR.axes) axH[a.id] = axis(a, (a.side === 'l' ? 'l ' : 'r ') + (a.id === 'shield' || a.id === 'power' ? 't' : 'b'));
     const hullH = node(hn, H.col, '');
-    let h = '<div class="panel hangar"><div class="hg-top"><h2>격납고</h2><span class="lv">Lv <b>' + f.level + '</b><em><i style="width:' + (xpK * 100).toFixed(0) + '%"></i></em></span>' +
-      '<span class="pt' + (f.pts > 0 ? ' has' : '') + '">개방 포인트 <b>' + f.pts + '</b></span><span class="gm">보석 <b>' + gem(f.gems) + '</b></span>' +
-      '<span class="st">다음 출격: STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</span></div><div class="hg-main">' +
+    let skin = ''; try { skin = R.skinName(); } catch (e) { /* 이름 없이 */ }
+    let h = '<div class="panel hangar"><div class="hg-top"><h2>격납고</h2>' +
+      '<div class="hg-stat lv"><small>LEVEL</small><b>' + f.level + '<span class="xp"><i style="width:' + (xpK * 100).toFixed(0) + '%"></i></span></b></div>' +
+      '<div class="hg-stat pt' + (f.pts > 0 ? ' has' : '') + '"><small>개방 포인트</small><b>★ ' + f.pts + '</b></div>' +
+      '<div class="hg-stat gm"><small>보석</small><b>' + gem(f.gems) + '</b></div>' +
+      '<div class="hg-stat st"><small>다음 출격</small><b>STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</b></div></div><div class="hg-main">' +
       axH.shield + axH.engine +
-      '<section class="hg-ship" style="--c:' + H.col + '">' + links + '<div class="hg-pad">' + hgShipImg() + '</div><h3>' + H.name + '</h3>' +
-      '<div class="hg-n core frame' + (G.hgSel === 'frame' ? ' sel' : '') + '" data-info="frame"><button class="body" data-body="frame"><b>' + H.core + ' ' + f.frame + '등급</b><span class="row">' + pips(f.frame, TR.frame.max) +
-      '<small>' + (fc == null ? '최고 등급' : '등급 올리기 ' + gem(fc)) + '</small></span></button>' + plus('frame', fc != null && f.gems >= fc ? 'gem' : '', '등급 올리기') + minus('frame', 0, true) + '</div>' + hullH +
+      '<section class="hg-ship" style="--c:' + H.col + ';--fx:var(--fr-hg-hull)"><div class="hg-bay"><i class="pad"></i><i class="lamp a"></i><i class="lamp b"></i><i class="lamp c"></i><i class="lamp d"></i></div>' +
+      links + '<i class="shade"></i>' + hgShipImg() + '<h3>' + H.name + (skin ? '<small>' + skin + '</small>' : '') + '</h3>' +
+      '<div class="hg-n core frame' + (G.hgSel === 'frame' ? ' sel' : '') + '" data-info="frame"><button class="body" data-body="frame"><b>' + H.core + ' <small>' + f.frame + '등급</small></b><span class="row">' + pips(f.frame, TR.frame.max) +
+      '<small class="cost' + (fc == null ? ' max' : '') + '">' + (fc == null ? '최고 등급' : '등급 올리기 ' + gem(fc)) + '</small></span></button>' + plus('frame', fc != null && f.gems >= fc ? 'gem' : '', '등급 올리기') + minus('frame', 0, true) + '</div>' + hullH +
       '<div class="hg-bars">' + bar('e', '⚡ 에너지', B.eUse, B.eSup, eNote, B.fire > 1 ? 'good' : B.slow < 1 ? 'bad' : '') + bar('c', '▣ 연산', B.cUse, B.cCap, cNote, B.auto < 1 ? 'bad' : '') + '</div>' +
       '<div class="hg-detail">' + (HG_TIP[G.hgSel] || HG_DEFAULT) + '</div></section>' +
       axH.power + axH.cpu + '</div>';
@@ -14921,6 +14977,9 @@ window.PXSTYLE = {
     'btn-alt': btn('#5ec8f2'), 'btn-alt-hi': btn('#8fe0ff'), 'btn-alt-dn': btn('#5ec8f2', true),
     'btn-ghost': btn('#3c4a6e'), 'btn-ghost-hi': btn('#53648f'), 'btn-ghost-dn': btn('#3c4a6e', true),
     'card-수동': card('#e6b422', '#18203c'), 'card-자동': card('#3fc8dc', '#14223a'), 'card-기체': card('#5cc878', '#152438'),
+    'hg-shield': card('#62d4ff', '#10233a'), 'hg-engine': card('#ffb43a', '#261c10'), 'hg-power': card('#ffe070', '#24220e'), 'hg-cpu': card('#b08aff', '#1c183a'), 'hg-hull': card('#9be08a', '#13261a'),
+    'hg-open0': card('#7888aa', '#151d36'), 'hg-lock': card('#2e3854', '#0c1222'), 'hg-can': card('#ffd43b', '#2a2610'), 'hg-can2': card('#a8861c', '#1c1a10'),
+    'hg-plus': btn('#7be04a'), 'hg-plus-hi': btn('#b8ff7a'), 'hg-pt': btn('#ffd43b'), 'hg-pt-hi': btn('#fff2a8'), 'hg-minus': btn('#4a5a86'), 'hg-minus-hi': btn('#d04a3e'), 'hg-off': btn('#1a2138', true),
     'card-hi': card('#ffffff', '#222c50'), 'card-gray': card('#5a6a8c', '#151d36'), 'card-sel': card('#ffd43b', '#262a3a')
   };
   for (const k in V) root.setProperty('--fr-' + k, V[k]);
