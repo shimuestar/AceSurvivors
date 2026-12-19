@@ -50,6 +50,23 @@ rep(`      const y = y0;\n      const ek = emk(e);\n      if (ek < 1) {`, `     
 rep(`    krSteam(); krSevDraw();\n    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0`, `    SK.mute = false;\n    krSteam(); krSevDraw();\n    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0`, '공중 끝');
 rep(`      if (e.type === 'boss') { bossAltDraw(e, cv, x, y);`, `      if (e.type === 'boss') { if (!SK.mute) bossAltDraw(e, cv, x, y);`, '보스 몸');
 
+// 광선 갑충: 자세 계산은 그대로 돌리되 몸은 엔진이 그림. 꼬리 마디 위치를 넘기고, 광선이 나가는 자리는 눌린 화면에 맞춤
+rep(`      const pp = P(u, v); blit(B.orb[i][i & 1], pp[0], pp[1]); tps.push(pp);`, `      const pp = P(u, v); blit(B.orb[i][i & 1], pp[0], pp[1]); tps.push(pp);\n      if (SK.mute) (e._uv || (e._uv = []))[i] = [u, v];`, '갑충 꼬리 넘김');
+rep(`    e._tp = tps.map((q) => [q[0] + ox0, q[1] + oy0]); e._pp = [orgP[0] + ox0, orgP[1] + oy0]; e._ap = [abP[0] + ox0, abP[1] + oy0];\n    ctx.drawImage(B.buf, ox0, oy0);\n    if (flash) {`,
+  `    const qy = (v) => (SK.mute ? oy0 + c0 + (v - c0) * SK.sq : v + oy0);\n    e._tp = tps.map((q) => [q[0] + ox0, qy(q[1])]); e._pp = [orgP[0] + ox0, qy(orgP[1])]; e._ap = [abP[0] + ox0, qy(abP[1])];\n    if (!SK.mute) ctx.drawImage(B.buf, ox0, oy0);\n    if (flash && !SK.mute) {`, '갑충 몸');
+// 가오리
+rep(`    const put = (cv, qx, qy) => ctx.drawImage(cv, b0x, b0y, bw_, bh_, ox0 + b0x + qx, oy0 + b0y + qy, bw_, bh_);`, `    const put = (cv, qx, qy) => { if (!SK.mute) ctx.drawImage(cv, b0x, b0y, bw_, bh_, ox0 + b0x + qx, oy0 + b0y + qy, bw_, bh_); };`, '가오리 몸');
+rep(`    for (let i = 4; i < TN - 1; i++) {\n      const a = tp[i], b = tp[i + 1], x0 = Math.round(a[0] - 0.5 + ox0)`, `    if (!SK.mute) for (let i = 4; i < TN - 1; i++) {\n      const a = tp[i], b = tp[i + 1], x0 = Math.round(a[0] - 0.5 + ox0)`, '가오리 꼬리');
+rep(`    { const tx = tip[0] - tq[0], ty = tip[1] - tq[1], tn = Math.hypot(tx, ty) || 1, hx = tip[0] - 0.5 + ox0`, `    if (!SK.mute) { const tx = tip[0] - tq[0], ty = tip[1] - tq[1], tn = Math.hypot(tx, ty) || 1, hx = tip[0] - 0.5 + ox0`, '가오리 꼬리 끝');
+// 군체 모함
+rep(`    const tent = (a0, len, segs, th0, bulb, ph, sway, flow) => {   // 촉수 한 가닥: 뿌리 굵고 끝 가늘게, 물결 + 뒤로 끌림\n`, `    const tent = (a0, len, segs, th0, bulb, ph, sway, flow) => {   // 촉수 한 가닥: 뿌리 굵고 끝 가늘게, 물결 + 뒤로 끌림\n      if (SK.mute) return;\n`, '모함 촉수');
+rep(`    if (st.rim.a > 0) { const t = tint(cv, st.rim.foe); ctx.globalAlpha = st.rim.a; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(t, x0 + dx, y0 + dy, w, h); ctx.globalAlpha = 1; }\n    ctx.drawImage(cv, x0, y0, w, h);\n    if (e.flash > 0) { ctx.globalAlpha = 0.35; ctx.drawImage(tint(cv, '#ffffff'), x0, y0, w, h); ctx.globalAlpha = 1; }\n    if (chg > 0) { ctx.globalAlpha = 0.2 * chg; ctx.drawImage(tint(cv, '#c6ff7a'), x0, y0, w, h); ctx.globalAlpha = 1; }`,
+  `    if (!SK.mute) {\n    if (st.rim.a > 0) { const t = tint(cv, st.rim.foe); ctx.globalAlpha = st.rim.a; for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) ctx.drawImage(t, x0 + dx, y0 + dy, w, h); ctx.globalAlpha = 1; }\n    ctx.drawImage(cv, x0, y0, w, h);\n    if (e.flash > 0) { ctx.globalAlpha = 0.35; ctx.drawImage(tint(cv, '#ffffff'), x0, y0, w, h); ctx.globalAlpha = 1; }\n    if (chg > 0) { ctx.globalAlpha = 0.2 * chg; ctx.drawImage(tint(cv, '#c6ff7a'), x0, y0, w, h); ctx.globalAlpha = 1; }\n    }`, '모함 갓');
+rep(`      if (k < n) { const wv = Math.sin(now * 6 + k * 1.7);`, `      if (k < n && !SK.mute) { const wv = Math.sin(now * 6 + k * 1.7);`, '모함 벌집 칸');
+// 기름 풍선
+rep(`    if (st.rim.a > 0 && up >= 1) { ctx.globalAlpha = st.rim.a; const t = tint(fr, st.rim.foe);`, `    if (st.rim.a > 0 && up >= 1 && !SK.mute) { ctx.globalAlpha = st.rim.a; const t = tint(fr, st.rim.foe);`, '풍선 테두리');
+rep(`    ctx.drawImage(im, Math.round(x - w / 2), Math.round(y - h * 0.36) + bob, w, h);`, `    if (!SK.mute) ctx.drawImage(im, Math.round(x - w / 2), Math.round(y - h * 0.36) + bob, w, h);`, '풍선 몸');
+
 // ---- 플레이어: 몸은 엔진이, 분사·쉴드·비행운 같은 빛과 선은 예전 그리기가 겹쳐 그림
 rep(`    let y = (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;\n    x += hk.ox; y += hk.oy;`,
   `    let y = SK.on ? Y(p.y) : (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;\n    const skx0 = x, sky0 = y;\n    x += hk.ox; y += hk.oy;`, '플레이어 위치');

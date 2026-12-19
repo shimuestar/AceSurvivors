@@ -16,7 +16,7 @@
   const SK = window.SK = {
     on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
     // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
-    ported: { shooter: 1, swarm: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1 },
+    ported: { shooter: 1, swarm: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1 },
     stats: null,
   };
   let ace = null, skcv = null;
@@ -36,7 +36,7 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb']) D[id] = ace.object_id(id);
+    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag']) D[id] = ace.object_id(id);
     for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
     for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem']) F[id] = ace.sheet_id(id);
     SK.ready = true; SK.state = 'on';
@@ -225,6 +225,15 @@
         }
         case 'gnat': obj(D.gnat, 0, x, y, e.a - Math.PI / 2, AIR - 2, fl, 1, (e.sd || 0) * 3); break;
         case 'larva': obj(D.larva, 0, x, y, e.a - Math.PI / 2, AIR - 3, fl, 1, (e.sd || 0) * 3); break;
+        case 'wasp': wasp(e, x, y, fl); break;
+        case 'manta': manta(e, x, y, fl); break;
+        case 'carrier': carrier(e, x, y, fl); break;
+        case 'gasbag': {
+          const d = window.CFG.enemy.gasbag, up = e.up == null ? 1 : e.up, fz = e.fuse != null ? 1 - Math.max(0, e.fuse) / d.fuse : 0;
+          const sc = (0.4 + 0.6 * (1 - (1 - up) * (1 - up))) * (1 + 0.35 * fz), bob = Math.round(Math.sin(now * 2.2 + (e.sd || 0) * 30) * 1.5);
+          obj(D.gasbag, fz > 0 && Math.sin(now * (30 + 50 * fz)) > 0 ? 1 : 0, x, y, 0, Math.max(0, Math.round(up * (AIR - 8)) - bob), fl, sc, (e.sd || 0) * 5);
+          break;
+        }
         case 'hive': obj(D['hive' + hiveOpen(e)], 0, x, y, 0, 0, fl * 0.5, 1, 0); break;
         case 'boss': {
           const bob = Math.round(Math.sin(now * 0.9) * 3);
@@ -233,6 +242,47 @@
         }
       }
     }
+  }
+
+  // 광선 갑충: 몸 + 부푸는 배 + 꼬리 마디 사슬 (마디 위치는 예전 그리기가 계산해 e._uv 로 넘김: 몸 기준 앞 u · 오른쪽 v, 화면 점)
+  const WASP_R = [3, 2.9, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1, 2, 1.9, 1.8, 1.7];
+  function wasp(e, x, y, fl) {
+    const dW = window.CFG.enemy.wasp, A = e.face != null ? e.face : e.a, fx = Math.cos(A), fy = Math.sin(A), turn = A - Math.PI / 2;
+    let sw = 0;
+    if (e.lst === 'aim') { const k = 1 - e.lt / dW.aim; sw = k > 0.6 ? 2 : k > 0.2 ? 1 : 0; } else if (e.lst === 'fire') sw = 2; else if (e.lst === 'rest') sw = e.lt > 0.25 ? 1 : 0;
+    const uv = e._uv;
+    if (uv) for (let i = 0; i < uv.length; i++) {
+      const u = uv[i][0], v = uv[i][1], last = i === uv.length - 1;
+      obj(D.orb, last ? 4 : 0, x + fx * u - fy * v, y + fy * u + fx * v, 0, AIR - 8 + (i > 3 ? 1 : 0), fl, last ? 0.7 + 0.2 * sw : (WASP_R[i] || 1.7) / 3, 0);
+    }
+    obj(D['waspAbd' + sw], sw ? 1 : 0, x - fx * 6.5, y - fy * 6.5, turn, AIR - 10, fl, 1, 0);
+    obj(D.wasp, dmg(e), x, y, turn, AIR - 8, fl, 1, (e.sd || 0) * 3);
+  }
+  // 모래바람 가오리: 날갯짓 6장 / 예고(V자) / 돌진(젖힘) 가운데 골라 그림. 꼬리는 끌려오는 사슬 (e._tl: 월드 좌표)
+  function manta(e, x, y, fl) {
+    const A = e.face != null ? e.face : e.a, wk = e._wk || 0, dk = e._dk || 0, bk = e._bk || 0, steel = (e._hk || 0) > 0.45 ? 4 : 0;
+    const def = dk > 0.5 ? D.mantaD : wk > 0.5 || bk > 0.5 ? D.mantaW : D['manta' + (((Math.floor(((e._wp || 0) % TAU) / TAU * 6) % 6) + 6) % 6)];
+    const tl = e._tl;
+    if (tl) for (let i = 1; i < tl.length; i++) obj(D.orb, 5, x + (tl[i].x - e.x) / S, y + (tl[i].y - e.y) / S, 0, AIR - 6, fl, 0.42 - 0.02 * i, 0);
+    const jx = wk > 0.5 ? Math.round(Math.sin(now * 47 + (e.sd || 0) * 7) * (wk - 0.4) * 1.4) : 0;
+    obj(def, steel + dmg(e), x + jx, y, A - Math.PI / 2, AIR - 10, fl, 1, 0);
+  }
+  // 군체 모함: 큰 갓(문 열림 3단계) + 뒤로 끌리는 긴 촉수 8가닥 + 둘레의 짧은 촉수
+  function carrier(e, x, y, fl) {
+    const G = window.G, U = window.U, K = window.CFG.enemy.carrier, chg = e.cst === 'windup' ? 1 - Math.max(0, e.ct) / K.windup : 0, ln = e.cst === 'launch' ? 1 : 0;
+    const pul = Math.sin((e.ph || 0) * 2.4), pk = Math.max(0, pul), sc = 1 + 0.03 * pul + 0.08 * chg * chg - 0.04 * ln, mvA = e.a + Math.PI, Rx = 32, Ry = 27;
+    const tent = (a0, len, segs, th0, bulb, ph, sway, flow) => {
+      let px = x + Math.cos(a0) * Rx * sc * 0.92, py = y + Math.sin(a0) * Ry * sc * 0.92, a = a0;
+      for (let j = 1; j <= segs; j++) {
+        const k = j / segs; a += U.angDiff(a, mvA) * (flow || 0.1) * k + Math.sin(G.t * 3.3 + ph - j * 0.75) * sway;
+        const sl = (len / segs) * (1 + 0.25 * pk); px += Math.cos(a) * sl; py += Math.sin(a) * sl;
+        obj(D.orb, bulb && j === segs ? 4 : 3, px, py, 0, AIR - 12 - Math.round(k * 6), fl, bulb && j === segs ? 0.45 : (th0 / 3) * (1 - k * 0.6) * 0.62, 0);
+      }
+    };
+    for (let i = 0; i < 8; i++) tent(mvA + (i - 3.5) * 0.26, 22 + ((i * 7) % 3) * 6, 9, 3, true, i * 1.9, 0.11);
+    for (let i = 0; i < 16; i++) { const a0 = ((i + 0.25) / 16) * TAU; if (Math.abs(U.angDiff(a0, mvA)) < 0.9) continue; tent(a0, (12 + (i % 3) * 4) * (0.85 + 0.3 * pk), 6, 2, false, i * 0.8, 0.2, 0.32 * (1 - 0.6 * pk)); }
+    const g = e.gate || 0;
+    obj(D['carrier' + (g > 0.7 ? 2 : g > 0.25 ? 1 : 0)], dmg(e), x, y, 0, AIR - 14, fl * 0.5, sc, 0);
   }
 
   // ---------------------------------------------------------------- 플레이어

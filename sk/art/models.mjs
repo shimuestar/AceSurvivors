@@ -236,6 +236,113 @@ B.obj({ id: 'tree2', body: tree(5), shadow: 9, sway: 0.25 });
   B.obj({ id: 'raft', body: raft, glow: [GLOW.eye], shadow: 1, loop: 3, bob: (t) => Math.round(Math.sin((t / 3) * Math.PI * 2)) });
 }
 
+// ================================================================ 마디·촉수용 공 (게임이 위치를 정해 사슬처럼 늘어놓음)
+// 색: 0 갑충 등딱지 · 1 살 · 2 뼈 · 3 연보라 촉수 · 4 빛나는 침 끝 · 5 모래 벌레 · 6 문어 살
+const SHELLP = pal('#140a1c', '#2a1636', '#432452', '#5e3670', '#7e4e8e', '#a678b4');
+const WORMP = pal('#3a2616', '#6a4a2a', '#9a7444', '#c8a060', '#ecd49a');
+const KRAK = pal('#2a0a3a', '#4a1466', '#7a2a9a', '#b04ac8', '#e88af0');
+{
+  const mk = (pl) => (v) => v.paint((c, x, y, z) => pl[Math.max(0, Math.min(pl.length - 1, Math.round((c[0] / 255) * (pl.length - 1))))]);
+  const v = new Vox(7, 7, 7);
+  v.ell(3, 3, 3, 3, 3, 3, (x, y, z) => { const l = Math.max(0, Math.min(1, 0.2 + z / 7 * 0.75 + (hash3(x, y, z) - 0.5) * 0.15)); const g = Math.round(l * 255); return [g, g, g]; });
+  const glowP = (v2) => v2.paint((c) => (c[0] > 150 ? GLOW.eyeHot : GLOW.eye));
+  B.obj({ id: 'orb', body: v, paints: [mk(SHELLP), mk(P.flesh), mk(P.bone), mk(pal('#3a1a5a', '#7c45b5', '#a874dc', '#d4b0f5')), glowP, mk(WORMP), mk(KRAK)], glow: [GLOW.eye, GLOW.eyeHot], shadow: 3 });
+}
+
+// ================================================================ 광선 갑충: 세운 딱지날개, 떠는 속날개, 부푸는 배 (배·꼬리는 따로)
+{
+  const body = (f) => {
+    const v = new Vox(23, 25, 10), c = 11, Sh = SHELLP;
+    // 다리 세 쌍: 뒤로 접혀 늘어짐
+    for (const sx of [-1, 1]) for (const [y0, len] of [[15, 4], [12, 5], [9, 5]]) { v.tube(c + sx * 2, y0, 2, c + sx * (2 + len * 0.7), y0 - len * 0.6, 1, 0.5, Sh[1]); v.put(Math.round(c + sx * (2 + len * 0.7)), Math.round(y0 - len * 0.6) - 1, 0, P.bone[1]); }
+    // 속날개: 얇고 밝은 막 (두 장이 번갈아 위아래)
+    for (const sx of [-1, 1]) for (let k = 1; k <= 9; k++) { const z = 5 + (f ? Math.round(k * 0.35) : -Math.round(k * 0.2)); for (let w = -1; w <= 1; w++) v.put(c + sx * (2 + k), 11 - Math.round(k * 0.5) + w, Math.max(1, z), P.wing[(k + w) & 1 ? 1 : 2]); }
+    // 가슴
+    v.ell(c, 13, 4, 3.6, 4.2, 3.2, ramp(Sh, 0.25, 0.9, 0.4));
+    for (let y = 10; y <= 16; y++) v.top((col, x, yy) => (x === c && yy === y ? Sh[5] : null));
+    // 딱지날개: 경첩에서 뒤·바깥으로 치켜든 두 장
+    for (const sx of [-1, 1]) for (let k = 0; k <= 6; k++) { const x = c + sx * (2.3 + k * 0.45), y = 11 - k * 0.95, z = 5 + Math.round(k * 0.5); v.ell(x, y, z, 1.6, 1.4, 0.9, ramp(Sh, 0.45, 1, 0.3)); }
+    // 머리와 턱, 더듬이, 눈
+    v.ell(c, 19.5, 4, 2.6, 2.6, 2.3, ramp(Sh, 0.2, 0.8, 0.4));
+    for (const sx of [-1, 1]) { v.tube(c + sx * 1.3, 21.5, 3, c + sx * 2.4, 23.6, 3, 0.5, P.bone[2]); v.put(c + sx * 2, 20, 6, hex('#ffb347')); v.tube(c + sx * 1.6, 21, 6, c + sx * 4, 23, 8, 0.4, Sh[3]); }
+    return v;
+  };
+  B.obj({ id: 'wasp', body: [body(0), body(1)], fps: 14, paints: HURT, glow: [hex('#ffb347')], shadow: 3, light: 2 });
+  // 배: 모을수록 부풀고 속에서 빛이 비침 (색 1 = 빛남)
+  [3.2, 4.1, 5].forEach((r, i) => {
+    const s = 13, v = new Vox(s, s + 2, 11), c = 6;
+    v.ell(c, 7, 5, r, r * 1.25, r, ramp(SHELLP, 0.2, 0.95, 0.4));
+    for (let k = -2; k <= 2; k++) v.skin((x, y, z, col) => (y === 7 + k * 2 && z > 4 ? SHELLP[1] : null));   // 마디 줄
+    const lit = (v2) => v2.skin((x, y, z, col) => { const d = Math.hypot(x - c, y - 7); return z > 5 && d < r * 0.75 ? (d < r * 0.4 ? GLOW.eyeHot : GLOW.eye) : (y & 1) && z > 3 ? hex('#8fd24a') : null; });
+    B.obj({ id: 'waspAbd' + i, body: v, paints: [(q) => q, lit], glow: [GLOW.eye, GLOW.eyeHot], shadow: 3, light: 2 });
+  });
+}
+
+// ================================================================ 모래바람 가오리: 날개 두 마디가 물결치는 넓은 몸 (날갯짓 6장 + 예고 + 돌진)
+{
+  const SAND = pal('#3a2a22', '#5e4634', '#86694a', '#b08e62', '#d6b888', '#f0dcb0');
+  const STEEL = pal('#1c2029', '#343c4a', '#566274', '#8795a8', '#bccad8', '#f4f9ff');
+  const pose = (f1, f2, sweep) => {
+    const v = new Vox(55, 41, 17), c = 27, cy = 20, z0 = 6;
+    // 날개: 안쪽 마디(길이 11) + 바깥 마디(길이 14). 각도만큼 위로 꺾이고 sweep 만큼 뒤로 젖혀짐
+    for (const sx of [-1, 1]) for (let i = 0; i <= 50; i++) {
+      const s = i / 2, in1 = Math.min(s, 11), out = Math.max(0, s - 11);
+      const lat = 4 + Math.cos(f1) * in1 + Math.cos(f1 + f2) * out, hz = z0 + Math.sin(f1) * in1 + Math.sin(f1 + f2) * out;
+      const k = s / 25, chord = 15 * (1 - k * k) + 1.5, back = sweep * s * 0.9 + k * k * 5;
+      for (let j = -chord / 2; j <= chord / 2; j += 0.5) {
+        const y = cy + 2 + j - back, x = c + sx * lat, edge = Math.abs(j) > chord / 2 - 1.2 || k > 0.92;
+        const col = edge ? SAND[1] : SAND[2 + ((Math.round(s) + Math.round(j * 0.5)) % 3 === 0 ? 2 : Math.round(k * 1.4) + 1)];
+        v.put(Math.round(x), Math.round(y), Math.round(hz), col);
+        if (k < 0.5 && Math.abs(j) < chord / 2 - 2) v.put(Math.round(x), Math.round(y), Math.round(hz) - 1, SAND[1]);
+      }
+    }
+    // 몸통: 두툼한 등줄기, 앞으로 뾰족한 머리
+    v.ell(c, cy, z0, 5, 11, 3.4, ramp(SAND, 0.2, 0.9, 0.4));
+    v.ell(c, cy + 9, z0, 3.4, 5, 2.6, ramp(SAND, 0.3, 0.95, 0.3));
+    for (let y = cy - 8; y <= cy + 10; y++) v.top((col, x, yy) => (x === c && yy === y ? SAND[5] : null));
+    for (const sx of [-1, 1]) { v.tube(c + sx * 2, cy + 12, z0, c + sx * 3.6, cy + 16, z0 - 1, 0.7, P.bone[2]); v.put(c + sx * 2, cy + 9, z0 + 3, GLOW.jet); }   // 머리 뿔, 눈
+    v.tube(c, cy - 10, z0, c, cy - 16, z0, (t) => 1.6 - t, SAND[2]);   // 꼬리 뿌리
+    return v;
+  };
+  // 머리가 쇠처럼 굳음 (돌진): 앞쪽 3분의 1이 강철색
+  const steel = (v) => v.paint((col, x, y, z) => (y >= 26 + Math.abs(x - 27) * 0.5 ? STEEL[Math.max(0, Math.min(5, 1 + Math.round((col[0] + col[1] + col[2]) / 765 * 5)))] : null));
+  const paints = []; for (const st of [0, 1]) for (let d = 0; d < 4; d++) paints.push((v) => { const q = HURT[d](v); return st ? steel(q) : q; });
+  for (let i = 0; i < 6; i++) { const ph = (i / 6) * Math.PI * 2; B.obj({ id: 'manta' + i, body: pose(0.06 + 0.36 * Math.sin(ph), 0.46 * Math.sin(ph - 1.05), 0), paints, glow: [GLOW.jet], shadow: 6, light: 2 }); }
+  B.obj({ id: 'mantaW', body: pose(0.72, 0.42, -0.12), paints, glow: [GLOW.jet], shadow: 6, light: 2 });   // 예고: 날개를 V자로 치켜듦
+  B.obj({ id: 'mantaD', body: pose(-0.1, 0.14, 0.3), paints, glow: [GLOW.jet], shadow: 6, light: 2 });     // 돌진: 뒤로 젖힘
+}
+
+// ================================================================ 군체 모함: 큰 갓에 출입문 넷 (닫힘·반·열림), 벌집 칸이 빛남
+{
+  const mk = (open) => {
+    const v = new Vox(63, 51, 19), c = 31, cy = 25, A = P.alien;
+    v.ell(c, cy, 3, 30, 24, 15, (x, y, z, u) => ramp(A, 0.1, 0.95, 0.6)(x, y, z, u));
+    v.ell(c, cy, 0, 26, 20, 4, null, true);                       // 갓 아래는 비어 있음
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283; for (let r = 8; r <= 29; r++) v.top((col, x, y) => (x === Math.round(c + Math.cos(a) * r) && y === Math.round(cy + Math.sin(a) * r * 0.8) ? A[1] : null)); }   // 늑골 줄무늬
+    v.skin((x, y, z, col) => (z <= 4 && (x + y) % 3 === 0 ? P.bone[1] : null));   // 갓 테두리 돌기
+    // 벌집 칸: 등 한가운데 빛나는 유충 방
+    for (let r = -2; r <= 2; r++) for (let q = -3; q <= 3; q++) { const x = q * 3.6 + (r & 1) * 1.8, y = r * 3.1 + 1; if ((x / 11.5) ** 2 + ((y - 1) / 8.6) ** 2 > 1) continue; v.top((col, xx, yy) => (xx === Math.round(c + x) && yy === Math.round(cy + y) ? ((q + r) & 1 ? GLOW.eye : GLOW.eyeHot) : null)); }
+    // 출입문 넷: 뼈 테를 두른 구멍, 열리면 속이 초록으로 빛남
+    for (const [ux, uy] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) {
+      const gx = c + ux * 29, gy = cy + uy * 23;
+      v.ell(gx, gy, 9, 5, 4.4, 4, ramp(P.bone, 0.2, 1, 0.3));
+      if (open > 0) { v.ell(gx, gy, 11, 1.4 + open * 2.2, 1.2 + open * 2, 4, null, true); v.ell(gx, gy, 7.5, 1.4 + open * 2.2, 1.2 + open * 2, 1, open > 0.6 ? GLOW.eyeHot : GLOW.eye); }
+      else v.top((col, xx, yy) => (Math.abs(xx - gx) < 2.5 && Math.round(yy) === Math.round(gy) ? A[0] : null));   // 닫힌 틈
+    }
+    v.ell(c, cy + 17, 9, 3, 2, 1.6, GLOW.eye);                    // 앞쪽 눈 무리
+    return v;
+  };
+  [0, 0.5, 1].forEach((o, i) => B.obj({ id: 'carrier' + i, body: mk(o), paints: HURT, glow: [GLOW.eye, GLOW.eyeHot], shadow: 3, light: 3 }));
+}
+
+// ================================================================ 기름 풍선: 호박색 가죽 주머니가 출렁 (색 1 = 터지기 직전 달아오름)
+{
+  const AMB = pal('#4a1604', '#7a2c06', '#aa480a', '#d66a0e', '#f48e1c', '#ffb640', '#ffdc84');
+  const mk = (f) => { const v = new Vox(15, 15, 15), c = 7; v.ell(c, c, 8, 6 + f * 0.6, 6 + f * 0.6, 6 - f * 0.5, ramp(AMB, 0.15, 1, 0.5)); v.cyl(c, c, 0, 3, (u) => 1.6 - u * 0.4, P.flesh[1]); v.skin((x, y, z) => (z === 8 && (x + y) % 4 === 0 ? AMB[1] : null)); v.put(c - 2, c - 2, 13, AMB[6]); return v; };
+  const hot = (v) => v.paint((col, x, y, z) => (z > 3 ? mix(col, GLOW.jetHot, 0.55) : null));
+  B.obj({ id: 'gasbag', body: [mk(0), mk(1)], fps: 3, paints: [(v) => v, hot], glow: [], shadow: 8, light: 2 });
+}
+
 // ================================================================ 납작 이펙트 (탄·폭발·연기·보석)
 const W1 = [255, 255, 255];
 // 아군 기관포 탄: 길쭉한 빛줄기 (세로로 그려 두고 게임이 진행 방향으로 돌리고 색을 입힘). 머리는 위쪽
