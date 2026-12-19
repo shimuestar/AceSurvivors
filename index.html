@@ -374,7 +374,7 @@ window.CFG = {
     counterLock: 0.55,    // 회피 뒤 반격 미사일이 락온해 나가기까지 (실시간)
     slowmoScale: 0.3,     // 슬로모션 배속
     counterWindow: 2.5,   // 반격(무료 미사일, 처음 1발) 가능 시간
-    magnet: 110           // 경험치 수집 반경
+    magnet: 110           // 보석 수집 반경
   },
 
   // 기본 무기: 기관포 - 공중 전용. auto: true 면 버튼 없이 계속 자동 발사
@@ -628,7 +628,7 @@ window.CFG = {
     { id: 'hull', tag: '기체', name: '장갑 보강', max: 5, desc: '최대 HP +25, HP 30 회복', apply: (m, p) => { p.maxHp += 25; p.hp = Math.min(p.maxHp, p.hp + 30); } },
     { id: 'turn', tag: '기체', name: '기동 날개', max: 4, desc: '선회력 +12%', apply: (m) => { m.turn *= 1.12; } },
     { id: 'rollCd', tag: '기체', name: '롤 냉각', max: 3, desc: '롤 재사용 대기 -20%', apply: (m) => { m.rollCd *= 0.8; } },
-    { id: 'magnet', tag: '기체', name: '수집 자석', max: 3, desc: '경험치 수집 범위 +50%', apply: (m) => { m.magnet *= 1.5; } }
+    { id: 'magnet', tag: '기체', name: '수집 자석', max: 3, desc: '보석 수집 범위 +50%', apply: (m) => { m.magnet *= 1.5; } }
   ];
 
   const heal = { id: 'heal', tag: '기체', name: '응급 수리', max: 999, desc: 'HP 40 회복', apply: (m, p) => { p.hp = Math.min(p.maxHp, p.hp + 40); } };
@@ -744,7 +744,7 @@ window.CFG = {
       gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       emp: 0, beamOn: false, beamC: 0, beamCd: 0, flares: C.flare.max, flareT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
-      level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0,
+      level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0, gems: 0,
       cards: {},
       mods: baseMods()
     };
@@ -762,7 +762,7 @@ window.CFG = {
   G.saveRun = function () {
     const p = G.player;
     G.runs[G.stageIx] = { level: p.level, xp: p.xp, xpNeed: p.xpNeed, pending: G.pending, cards: Object.assign({}, p.cards), hp: Math.round(p.hp), maxHp: p.maxHp, shield: Math.round(p.shield),
-      kills: p.kills, time: Math.round(G.clearTime || G.t), at: Date.now(), from: (G.carried != null ? G.carried + 1 : 0) };
+      kills: p.kills, gems: Math.floor(p.gems || 0), time: Math.round(G.clearTime || G.t), at: Date.now(), from: (G.carried != null ? G.carried + 1 : 0) };
     try { localStorage.setItem('ace.runs', JSON.stringify(G.runs)); } catch (e) { /* 저장 안 되는 환경 */ }
   };
   G.runNote = function (r) { const n = Object.keys(r.cards).reduce((a, k) => a + (k === 'heal' ? 0 : r.cards[k] || 0), 0); return 'Lv ' + r.level + ' · 카드 ' + n + '장 · 최대 HP ' + r.maxHp + ' (시작 시 HP·쉴드 가득)' + (r.pending > 0 ? ' · 남은 레벨업 ' + r.pending : ''); };
@@ -772,7 +772,7 @@ window.CFG = {
     if (r) {   // 앞 스테이지를 클리어한 상태 그대로
       const p = G.player;
       rebuild(r.cards);
-      p.level = r.level; p.xp = r.xp; p.xpNeed = r.xpNeed; G.pending = r.pending || 0;
+      p.level = r.level; p.xp = r.xp; p.xpNeed = r.xpNeed; G.pending = r.pending || 0; p.gems = r.gems || 0;
       p.hp = p.maxHp; p.shield = p.maxShield;
       G.carried = G.stageIx - 1;
     }
@@ -899,6 +899,7 @@ window.CFG = {
       boom(w.x, w.y, w.r * (w.msl ? 1.6 : 2.4), '#ff9f5a'); const f = G.fx[G.fx.length - 1]; f.deb = w.msl ? null : w.type; f.grnd = land ? 1 : 0; f.splash = land ? 0 : 1;
       G.sfx(w.msl ? 'boomAir' : 'boomGround', w.x, w.y);
       if (w.xp > 0 && !(G.test && !G.test.xp)) {
+        gainXp(w.xp, w);
         const n = Math.min(10, Math.ceil(w.xp));
         for (let i = 0; i < n; i++) { if (G.gems.length > 400) break; const a = U.rand(TAU), s = U.rand(20, 90); G.gems.push({ x: w.x, y: w.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: w.xp / n, life: 40 }); }
       }
@@ -964,6 +965,7 @@ window.CFG = {
     if (e.owner) e.owner.kids--;
     const v = d.xp;
     if (v > 0 && !(G.test && !G.test.xp)) {
+      gainXp(v, e);
       const n = Math.min(10, Math.ceil(v));
       for (let i = 0; i < n; i++) {
         if (G.gems.length > 400) break;
@@ -3510,6 +3512,14 @@ window.CFG = {
   }
   G.spawnWorm = spawnWorm; G.wormHit = wormHit; G.wormBombed = wormBombed; G.wormSegs = wormSegs; G.updateWorms = updateWorms;
 
+  // 경험치: 적을 처치하면 바로 들어옴. xpScale 은 레벨 차 보정을 넣을 자리 (나중에: 높은 레벨로 낮은 레벨 적을 잡으면 덜 받음). foe = 처치한 적
+  function xpScale(p, foe) { return 1; }
+  function gainXp(v, foe) {
+    const p = G.player; if (!p || !(v > 0)) return;
+    p.xp += v * xpScale(p, foe);
+    while (p.xp >= p.xpNeed) { p.xp -= p.xpNeed; p.level++; p.xpNeed = xpNeed(p.level); G.pending++; }
+  }
+  G.gainXp = gainXp;
   function updateGems(dt) {
     const p = G.player, mr = C.player.magnet * p.mods.magnet;
     for (const g of G.gems) {
@@ -3518,10 +3528,9 @@ window.CFG = {
       const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
       if (d < 18) {
         g.dead = true;
-        p.xp += g.v;
+        p.gems = (p.gems || 0) + g.v;   // 보석 = 돈 (경험치는 처치할 때 이미 받음)
         G.sfx('pick');
         G.fx.push({ k: 'pick', x: g.x, y: g.y, t: 0, T: 0.32 });
-        while (p.xp >= p.xpNeed) { p.xp -= p.xpNeed; p.level++; p.xpNeed = xpNeed(p.level); G.pending++; }
         continue;
       }
       if (d < mr || g.pull) {
@@ -13540,7 +13549,14 @@ window.PXSTYLE = {
       plate(bx0, ky, kw, lh + 3);
       const ix = bx0 + 6, iy = ky + 1 + (lh >> 1);   // 조준선 그림
       rect(ix - 3, iy, 2, 1, '#ff8a92'); rect(ix + 2, iy, 2, 1, '#ff8a92'); rect(ix, iy - 3, 1, 2, '#ff8a92'); rect(ix, iy + 2, 1, 2, '#ff8a92'); rect(ix, iy, 1, 1, '#ffffff');
-      T(ks, bx0 + kw - 4, ky + 2, { align: 'right' }); }
+      T(ks, bx0 + kw - 4, ky + 2, { align: 'right' });
+      // 보석(돈): 격추 수 옆 작은 판. 주울 때 숫자가 잠깐 밝아짐
+      const gn = Math.floor(p.gems || 0); if (RT.gemN !== gn) { if (gn > (RT.gemN || 0)) RT.gemT = now; RT.gemN = gn; }
+      const gs = String(gn), gw2 = textW(gs, Fs) + 18, gx2 = bx0 + kw + 3, hot = now - (RT.gemT || -9) < 0.25;
+      plate(gx2, ky, gw2, lh + 3);
+      const jx = gx2 + 6, jy = ky + 1 + (lh >> 1);   // 보석 그림
+      rect(jx, jy - 3, 1, 1, '#f0ff8a'); rect(jx - 1, jy - 2, 3, 1, '#c8f06a'); rect(jx - 2, jy - 1, 5, 2, '#5fc83a'); rect(jx - 2, jy - 1, 2, 1, '#f0ff8a'); rect(jx - 1, jy + 1, 3, 1, '#3a9a2a'); rect(jx, jy + 2, 1, 1, '#2a6a22');
+      T(gs, gx2 + gw2 - 4, ky + 2, { align: 'right', color: hot ? '#ffffff' : undefined }); }
 
     // 가운데 위: 목표(둥지 그림 · 시간) / 보스 체력
     if (G.boss) {
@@ -13910,6 +13926,7 @@ window.PXSTYLE = {
       '<span>시간 <b>' + mmss(G.deathWhy === 'time' ? G.crashAt : G.t) + '</b></span>' +
       '<span>레벨 <b>' + p.level + '</b></span>' +
       '<span>격추 <b>' + p.kills + '</b></span>' +
+      '<span>보석 <b>' + Math.floor(p.gems || 0) + '</b></span>' +
       '<span>저스트 회피 <b>' + p.perfects + '</b></span>' +
       '<span>둥지 <b>' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal + '</b></span></div>';
   }
@@ -14118,7 +14135,7 @@ window.PXSTYLE = {
     ['freeze', '적 정지', '적이 움직이지도 쏘지도 않음'],
     ['immortal', '적 불사', '허수아비: 맞아도 죽지 않고 피해만 기록'],
     ['spawner', '적 자동 생성', '일반 게임처럼 공중 적이 계속 몰려옴'],
-    ['xp', '경험치 획득', '켜면 적을 잡을 때 레벨업 카드가 뜸'],
+    ['xp', '경험치 획득', '켜면 적을 잡을 때 경험치가 오르고 보석이 떨어짐'],
     ['infMsl', '스킬 무한', '미사일·EMP 게이지·플레어가 줄지 않고 레이저 냉각 없음'],
     ['infBoost', '부스터 무한', '부스터 연료가 줄지 않음']
   ];
