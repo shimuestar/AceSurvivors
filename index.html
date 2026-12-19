@@ -181,9 +181,9 @@
   .hg-stat.gm b { color: #8af0a8; }
   .hg-stat.st { margin-left: auto; text-align: right; align-items: flex-end; } .hg-stat.st b { color: #7fe3ff; }
   /* 가운데 기체, 양옆에 축 둘씩 */
-  .hg-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 256px minmax(0, 1fr); grid-template-rows: 1fr 1fr; gap: 10px 20px; }
+  .hg-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 256px minmax(0, 1fr); gap: 10px 20px; }
+  .hg-col { grid-row: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; } .hg-col.l { grid-column: 1; } .hg-col.r { grid-column: 3; }
   .hg-ax { position: relative; display: flex; flex-direction: column; padding: 4px 6px 6px; border: 6px solid transparent; border-image: var(--fr-sunk) 3 fill / 6px stretch; image-rendering: pixelated; }
-  .hg-ax.l { grid-column: 1; } .hg-ax.r { grid-column: 3; } .hg-ax.t { grid-row: 1; } .hg-ax.b { grid-row: 2; }
   .hg-ax::before { content: ''; position: absolute; top: -6px; bottom: -6px; width: 4px; background: var(--c); box-shadow: 0 0 0 1px #000; }
   .hg-ax.l::before { right: -6px; } .hg-ax.r::before { left: -6px; }
   .hg-ax::after { content: ''; position: absolute; top: 31px; width: 20px; height: 4px; background: var(--c); box-shadow: 0 0 0 1px #000; }
@@ -198,7 +198,7 @@
   .hg-ax h3, .hg-ship h3 { margin: 0; font: 15px/1.15 Galmuri14, Galmuri11, sans-serif; font-weight: 400; color: var(--c); text-shadow: 1px 1px 0 #000; }
   .hg-ax h3 small { display: block; color: #6f84a8; letter-spacing: 0.1em; text-shadow: none; }
   /* 트리: 뿌리 가지 · 1단 · 가지 · 2단 · 가지 · 3단. 왼쪽 축은 칸 순서를 뒤집음 */
-  .hg-tree { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr); grid-template-rows: repeat(6, 28px); gap: 4px 0; margin-bottom: 14px; }
+  .hg-tree { position: relative; display: grid; grid-template-columns: 16px minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr); grid-template-rows: repeat(6, 24px); gap: 4px 0; margin-bottom: 14px; }
   .hg-tree.flip { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr) 16px; }
   .hg-e { grid-row: 1 / -1; overflow: visible; pointer-events: none; shape-rendering: crispEdges; }
   .hg-tree.flip .hg-e { transform: scaleX(-1); }
@@ -237,7 +237,7 @@
   .use { display: inline-flex; gap: 4px; margin-left: auto; flex: none; } .use i { font-style: normal; }
   .use .e, .uses .e { color: #6cc4f0; } .use .c, .uses .c { color: #b89af0; } .uses i { font-style: normal; }
   /* + 강화 · − 되돌리기: 점 테두리 키 */
-  .hg-n .plus, .hg-n .minus { display: flex; align-items: center; justify-content: center; font: 15px/1 Galmuri14, sans-serif; user-select: none; padding-bottom: 2px;
+  .hg-n .plus, .hg-n .minus { display: flex; align-items: center; justify-content: center; font: 15px/11px Galmuri14, sans-serif; user-select: none; padding-bottom: 1px; min-height: 0; overflow: hidden;
     border: 4px solid transparent; border-image: var(--fr-hg-off) 3 fill / 6px stretch; image-rendering: pixelated; color: #3c4a6a; }
   .hg-n .plus.gem { border-image-source: var(--fr-hg-plus); color: #0c2408; cursor: pointer; } .hg-n .plus.gem:hover { border-image-source: var(--fr-hg-plus-hi); }
   .hg-n .plus.pt { border-image-source: var(--fr-hg-pt); color: #2a1c00; cursor: pointer; } .hg-n .plus.pt:hover { border-image-source: var(--fr-hg-pt-hi); }
@@ -248,7 +248,7 @@
   .hg-n .body.padsel { outline: none !important; }
   .hg-n:has(.body.padsel) { border-image-source: var(--fr-card-sel) !important; }
   /* 가운데 기체: 격납고 바닥(착륙 패드) 위에 기체 */
-  .hg-ship { position: relative; grid-column: 2; grid-row: 1 / 3; display: flex; flex-direction: column; gap: 7px; padding: 0 6px 6px; border: 6px solid transparent; border-image: var(--fr-sunk) 3 fill / 6px stretch; image-rendering: pixelated; }
+  .hg-ship { position: relative; grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 7px; padding: 0 6px 6px; border: 6px solid transparent; border-image: var(--fr-sunk) 3 fill / 6px stretch; image-rendering: pixelated; }
   .hg-bay { position: relative; height: 204px; margin: 0 -6px; overflow: hidden; background-color: #0a1022;
     background-image: linear-gradient(#141e3a 1px, transparent 1px), linear-gradient(90deg, #141e3a 1px, transparent 1px); background-size: 16px 16px; background-position: 6px 6px; }
   .hg-bay::before, .hg-bay::after { content: ''; position: absolute; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(135deg, #ffd43b 0 6px, #12141c 6px 12px); box-shadow: 0 0 0 1px #000; }
@@ -290,7 +290,7 @@
   @media (max-width: 699px) {
     .panel.hangar { display: block; width: 100%; max-height: 100%; overflow: auto; }
     .hg-top { flex-wrap: wrap; } .hg-main { grid-template-columns: 1fr; grid-template-rows: none; }
-    .hg-ax.l, .hg-ax.r, .hg-ship { grid-column: 1; grid-row: auto; } .hg-ship { order: -1; }
+    .hg-col.l, .hg-col.r, .hg-ship { grid-column: 1; grid-row: auto; } .hg-ship { order: -1; } .hg-ax { flex: none !important; }
     .hg-ax::after, .hg-ax::before, .hg-links { display: none; } .hg-ax.r header, .hg-ax.r .ttl { flex-direction: row; }
   }
 body.padmode, body.padmode * { cursor: none !important; }
@@ -1078,7 +1078,7 @@ window.CFG = {
     e.dead = true;
     if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
-    p.kills++;
+    p.kills++; shKill(e);
     if (e.type === 'oiltick') tickDie(e);
     if (e.type === 'gasbag') gasbagBlast(e); else if (e.type === 'rigpipe') rigPipeCut(e); else if (e.type === 'rig') rigDie(e);
     if (e.type === 'carrier') { G.cfalls = G.cfalls || []; G.cfalls.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * 40, vy: Math.sin(e.a) * 40, t: 0, T: 1.7, pop: 0.15, r: e.r, ph: e.ph || 0, stock: e.stock || 0, gate: e.gate || 0 }); G.shake = Math.max(G.shake, 5); }
@@ -1138,18 +1138,19 @@ window.CFG = {
   }
 
   // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
-  function hurt(d, kind, sx, sy) {
+  function hurt(d, kind, sx, sy, elem) {
     const p = G.player;
     if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing' || p.crash != null) return false;   // 추락 중엔 더 맞지 않음
     if (G.diff) d *= G.diff.dmg;   // 스테이지 난이도
     if (p.armor) d *= 1 - p.armor;   // 프레임 등급의 방어력
+    d *= shFocus(sx, sy);   // 진행 방향 집중
     p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1 };
     if (kind === 'missile') G.shake = Math.max(G.shake, 10);
     if (kind === 'missile' || kind === 'touch') G.sfx('hitMissile', p.x, p.y);
     if (G.test && G.test.god) { p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true; }   // 맞은 표시만
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
     p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
-    if (p.shield > 0) { const s = Math.min(p.shield, d); p.shield -= s; d -= s; p.shieldFlash = 0.25; }
+    d = shTake(d, kind, sx, sy, elem);   // 덧쉴드·쉴드가 먼저 받음 (화염은 열 차단막만큼만)
     if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt'); }
     else { G.rumble(0.25, 0.4, 90); G.sfx('shield'); }   // 쉴드로 막음
     if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.fx[G.fx.length - 1].deb = 'player'; G.state = 'dead'; G.bank(); G.sfx('death'); }
@@ -1161,7 +1162,7 @@ window.CFG = {
     const p = G.player, P = C.player, M = C.missile;
     if (p.counterT > 0 || p.rollPerfect || p.cLock) return;   // 롤 한 번에 한 번만
     p.rollPerfect = true;
-    p.perfects++;
+    p.perfects++; shDodge();
     G.slowT = P.slowmoTime;
     text(p.x, p.y - 34, 'EVADED', '#7dfcff');
     G.rumble(1, 0.2, 240);
@@ -1449,6 +1450,7 @@ window.CFG = {
     // 쉴드 재충전
     if (p.shieldT > 0) p.shieldT -= dt;
     else if (p.shield < p.maxShield) p.shield = Math.min(p.maxShield, p.shield + P.shieldRegen * p.mods.shieldRegen * dt);
+    shTick(dt);
 
     // 수동 무기
     p.assist = assistTarget();
@@ -2455,7 +2457,7 @@ window.CFG = {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       if (b.life <= 0) { b.dead = true; continue; }
       for (const e of G.enemies) {
-        if (e.dead || e.ground || e.type === 'worm') continue;   // 기관포는 공중 전용 (잠행충은 아래 마디 판정)
+        if (e.dead || (e.ground && !b.refl) || e.type === 'worm') continue;   // 기관포는 공중 전용 (잠행충은 아래 마디 판정). 반사 장막이 되돌린 탄은 지상도 맞힘
         if (e.type === 'gnat' || e.type === 'larva') { if (segDist2(ox, oy, b.x, b.y, e.x, e.y) < 16 * 16 && b.lastG !== e) { b.lastG = e; damage(e, b.dmg, true, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, '#d4b0f5'); if ((b.gk = (b.gk || 0) + 1) >= 4) { b.dead = true; break; } } continue; }
         const dx = e.x - b.x, dy = e.y - b.y, rr = e.r + 4;
         if (dx * dx + dy * dy < rr * rr) { damage(e, b.dmg, false, b.auto ? '자동 포탑' : '기관포'); spark(b.x, b.y, b.tier ? b.tier.color : '#fff3b0'); b.dead = true; break; }
@@ -2524,7 +2526,7 @@ window.CFG = {
         if (p.rollAge < P.perfectWindow && d2 < P.grazeR * P.grazeR) perfect(b.src);
       } else {
         const rr = b.r + P.hitR;
-        if (d2 < rr * rr && hurt(b.dmg, 'bullet', b.x, b.y)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); continue; }
+        if (d2 < rr * rr && hurt(b.dmg, 'bullet', b.x, b.y)) { b.dead = true; spark(b.x, b.y, '#ff7ab8'); shReflect(b); continue; }
       }
       // 스침: 맞지 않고 가까이 지나간 탄은 한 발에 한 번 EMP 게이지를 채움
       if (!b.grazed && d2 < C.emp.grazeR * C.emp.grazeR) { b.grazed = true; G.grazeGain(C.emp.graze, b.x, b.y); }
@@ -3147,7 +3149,7 @@ window.CFG = {
     R.ftk = (R.ftk || 0) - dt; if (R.ftk > 0) return;
     const nx = R.x + pl.ox, ny = R.y + pl.oy - pl.lz;
     for (let d = 26; d <= FL.len; d += 20) { const a = rigJetA(R, d); if (a == null) continue;
-      if (Math.hypot(p.x - nx - Math.cos(a) * d, p.y - ny - Math.sin(a) * d) < FL.w0 + d * FL.spread + 6) { R.ftk = FL.tick; if (hurt(FL.dmg, 'bullet', nx, ny)) { R.fhit = G.t; sootPlayer(0.4); } return; } }
+      if (Math.hypot(p.x - nx - Math.cos(a) * d, p.y - ny - Math.sin(a) * d) < FL.w0 + d * FL.spread + 6) { R.ftk = FL.tick; if (hurt(FL.dmg, 'bullet', nx, ny, 'fire')) { R.fhit = G.t; sootPlayer(0.4); } return; } }
   }
   function rigMortar(R, pl) {
     if (R.dead) return;
@@ -3183,9 +3185,9 @@ window.CFG = {
         f.t += dt; if (f.t >= f.T) { f.dead = true; continue; }
         if (f.t < M.rise) continue;   // 아직 솟는 중: 기체 높이에 닿지 않음
         const pd = Math.hypot(p.x - f.x, p.y - f.y);
-        if (!f.up) { f.up = true; f.tk = M.tick; if (pd < f.r * 0.7 && hurt(M.hit, 'missile', f.x, f.y)) { f.hitT = G.t; sootPlayer(0.6); } if (pd < 300) G.shake = Math.max(G.shake, 4); continue; }   // 아가리가 기체 높이로 터져 올라오는 순간
+        if (!f.up) { f.up = true; f.tk = M.tick; if (pd < f.r * 0.7 && hurt(M.hit, 'missile', f.x, f.y, 'fire')) { f.hitT = G.t; sootPlayer(0.6); } if (pd < 300) G.shake = Math.max(G.shake, 4); continue; }   // 아가리가 기체 높이로 터져 올라오는 순간
         f.tk -= dt;
-        if (f.tk <= 0 && f.t < f.T - 0.4 && pd < f.r * 0.92) { f.tk = M.tick; if (hurt(M.dmg, 'bullet', f.x, f.y)) { f.hitT = G.t; sootPlayer(0.4); } }
+        if (f.tk <= 0 && f.t < f.T - 0.4 && pd < f.r * 0.92) { f.tk = M.tick; if (hurt(M.dmg, 'bullet', f.x, f.y, 'fire')) { f.hitT = G.t; sootPlayer(0.4); } }
       }
       G.rigFires = G.rigFires.filter((f) => !f.dead);
     }
@@ -3194,7 +3196,7 @@ window.CFG = {
       for (const c of G.gasClouds) {
         c.t += dt; if (c.t >= c.T) { c.dead = true; continue; }
         c.tk -= dt;
-        if (c.tk <= 0 && c.t < c.T - 0.5 && Math.hypot(p.x - c.x, p.y - c.y) < c.r * 0.85) { c.tk = CL.tick; if (hurt(CL.dmg, 'bullet', c.x, c.y)) { c.hitT = G.t; sootPlayer(0.4); } }
+        if (c.tk <= 0 && c.t < c.T - 0.5 && Math.hypot(p.x - c.x, p.y - c.y) < c.r * 0.85) { c.tk = CL.tick; if (hurt(CL.dmg, 'bullet', c.x, c.y, 'fire')) { c.hitT = G.t; sootPlayer(0.4); } }
       }
       G.gasClouds = G.gasClouds.filter((c) => !c.dead);
     }
@@ -3461,12 +3463,17 @@ window.CFG = {
     ],
     // 기체(가운데): 프레임 등급과 장갑. 네 축이 여기에 달림
     hull: { name: '기체', core: '프레임', desc: '선체 +30 · 받는 피해 -4% · 속도 -3% · 다음 단 개방 · 장치 레벨 한도 +3', col: '#9be08a' },
-    // 트리: req = 먼저 열어야 하는 앞 항목(없으면 장치에서 바로 뻗음) · row = 화면에서 놓이는 줄(0~2, 반 줄 가능)
+    // 트리: req = 먼저 열어야 하는 앞 항목(없으면 장치에서 바로 뻗음) · row = 화면에서 놓이는 줄(0부터, 반 줄 가능. 축의 줄 수는 가장 아래 항목에 맞춰짐)
     nodes: [
       { id: 'hull', ax: 'frame', tier: 1, e: 0, c: 0 },
-      { id: 'shieldRegen', ax: 'shield', tier: 1, row: 1, e: 1, c: 0 },
-      { id: 'empRadius', ax: 'shield', tier: 2, row: 1, req: 'shieldRegen', e: 1, c: 1 },
-      { id: 'empStun', ax: 'shield', tier: 3, row: 0.5, req: 'empRadius', e: 2, c: 0 }, { id: 'empGain', ax: 'shield', tier: 3, row: 1.5, req: 'empRadius', e: 0, c: 1 },
+      // 실드 축 (5줄): 회복 가지(재충전 → 처치 충전 → 과충전 / 회피 충전) · EMP 가지 · 방벽 가지(열 차단막 → 진행 방향 집중 → 흡수 전환) · 반격 가지(방전 가시 → 붕괴 방전 → 반사 장막)
+      { id: 'shieldRegen', ax: 'shield', tier: 1, row: 1, e: 1, c: 0 }, { id: 'heatWard', ax: 'shield', tier: 1, row: 3, e: 1, c: 0 }, { id: 'thorns', ax: 'shield', tier: 1, row: 4, e: 1, c: 0 },
+      { id: 'killCharge', ax: 'shield', tier: 2, row: 0, req: 'shieldRegen', e: 1, c: 0 }, { id: 'dodgeCharge', ax: 'shield', tier: 2, row: 1, req: 'shieldRegen', e: 0, c: 1 },
+      { id: 'empRadius', ax: 'shield', tier: 2, row: 2, req: 'shieldRegen', e: 1, c: 1 },
+      { id: 'focus', ax: 'shield', tier: 2, row: 3, req: 'heatWard', e: 1, c: 1 }, { id: 'burst', ax: 'shield', tier: 2, row: 4, req: 'thorns', e: 2, c: 0 },
+      { id: 'overcharge', ax: 'shield', tier: 3, row: 0, req: 'killCharge', e: 2, c: 0 },
+      { id: 'empStun', ax: 'shield', tier: 3, row: 1, req: 'empRadius', e: 2, c: 0 }, { id: 'empGain', ax: 'shield', tier: 3, row: 2, req: 'empRadius', e: 0, c: 1 },
+      { id: 'absorb', ax: 'shield', tier: 3, row: 3, req: 'focus', e: 0, c: 1 }, { id: 'reflect', ax: 'shield', tier: 3, row: 4, req: 'burst', e: 1, c: 1 },
       { id: 'rollCd', ax: 'engine', tier: 1, row: 1, e: 1, c: 0 },
       { id: 'boostRegen', ax: 'engine', tier: 2, row: 0, req: 'rollCd', e: 1, c: 0 }, { id: 'flareMax', ax: 'engine', tier: 2, row: 1, req: 'rollCd', e: 0, c: 1 }, { id: 'flareCd', ax: 'engine', tier: 2, row: 2, req: 'rollCd', e: 1, c: 0 },
       { id: 'counter', ax: 'engine', tier: 3, row: 0, req: 'boostRegen', e: 0, c: 2 }, { id: 'flareCount', ax: 'engine', tier: 3, row: 1, req: 'flareMax', e: 0, c: 1 },
@@ -3552,6 +3559,116 @@ window.CFG = {
   };
   window.addEventListener('pagehide', () => { if (G.state === 'playing' || G.state === 'paused') G.bank(); });
   G.openHangar = function () { G.test = null; G.state = 'hangar'; G.choiceVer++; };
+  // ================================================================ 실드 기술 (격납고 실드 축의 항목 9종)
+  //   over: 과충전 — wait 초 동안 가득 찬 채 맞지 않으면, 레벨마다 최대치의 cap 만큼까지 덧쉴드가 초당 rate(최대치 비율)로 참
+  //   dodge: 회피 충전 — 저스트 회피마다 최대치의 이 비율 × 레벨 회복 · kill/killSmall: 처치 충전 — 처치마다 회복(레벨당), 날파리·유생은 killSmall
+  //   heat: 열 차단막 — 화염 피해 중 쉴드가 대신 받는 몫(레벨당). 없으면 화염은 쉴드를 그대로 지나감
+  //   focus: 진행 방향 집중 — 부스터 중 나아가는 방향 ±cone 도에서 오는 피해 -cut × 레벨, 반대쪽은 +rear · minV 이 속도보다 느리면 꺼짐
+  //   burst: 붕괴 방전 — 쉴드가 깨질 때 반경 r + rPer × 레벨 안의 탄을 지우고 공중 적에게 dmg × 레벨 · cd 재사용 대기
+  //   reflect: 반사 장막 — 쉴드가 완전히 막은 탄을 chance × 레벨 확률로 쏜 적에게 되돌림 · mul 피해 배율(최소 min)
+  //   thorns: 방전 가시 — 쉴드가 있는 동안 몸에서 reach 안의 공중 적에게 every 초마다 dmg × 레벨 · larva 유생을 태울 확률(레벨당) · tent 기체를 잡은 촉수 초당 피해(레벨당)
+  //   absorb: 흡수 전환 — 쉴드로 막은 피해 1마다 EMP 게이지 emp × 레벨, 부스터 연료 boost × 레벨(초)
+  C.shieldTech = {
+    over: { wait: 3, cap: 0.15, rate: 0.06 }, dodge: 0.1, kill: 0.5, killSmall: 0.15, heat: 0.3,
+    focus: { cone: 75, cut: 0.2, rear: 0.15, minV: 60 },
+    burst: { r: 90, rPer: 30, dmg: 10, cd: 8 },
+    reflect: { chance: 0.2, speed: 950, life: 0.9, mul: 2, min: 12, tier: { color: '#d8fbff', width: 4, glow: '#62d4ff' } },
+    thorns: { reach: 26, dmg: 4, every: 0.35, larva: 0.35, tent: 7 },
+    absorb: { emp: 0.4, boost: 0.008 }
+  };
+  { const add = (id, name, desc) => Cards.defs.push({ id, tag: '기체', name, max: 3, desc, apply: (m) => { m[id] = (m[id] || 0) + 1; } });
+    add('overcharge', '과충전', '쉴드가 가득 찬 채 3초간 맞지 않으면 덧쉴드가 최대치의 15%까지 더 참');
+    add('dodgeCharge', '회피 충전', '저스트 회피에 성공하면 쉴드를 최대치의 10% 회복');
+    add('killCharge', '처치 충전', '적을 처치할 때마다 쉴드 +0.5 (날파리·유생은 +0.15)');
+    add('heatWard', '열 차단막', '화염 피해의 30%를 쉴드가 대신 받음 (없으면 화염은 쉴드를 그대로 지나감)');
+    add('focus', '진행 방벽', '부스터 중 나아가는 방향에서 오는 피해 -20%, 대신 뒤쪽 피해 +15%');
+    add('burst', '붕괴 방전', '쉴드가 깨지는 순간 주변 탄을 지우고 가까운 공중 적에게 피해 10 (범위 +30, 8초마다)');
+    add('reflect', '반사 장막', '쉴드가 막은 탄을 20% 확률로 쏜 적에게 되돌려 보냄');
+    add('thorns', '방전 가시', '쉴드가 있는 동안 몸에 닿는 공중 적에게 전기 피해 4, 다가오는 유생을 35% 확률로 태움, 기체를 잡은 촉수를 지짐');
+    add('absorb', '흡수 전환', '쉴드로 막은 피해가 EMP 게이지(피해 1당 +0.4%)와 부스터 연료로 바뀜'); }
+  // 쉴드를 즉시 채움 (재충전 대기와 상관없이)
+  function shAdd(v) { const p = G.player; if (v > 0 && p.shield < p.maxShield) { p.shield = Math.min(p.maxShield, p.shield + v); p.shGain = G.t; } }
+  function shKill(e) { const p = G.player, lv = p && p.mods.killCharge, T = C.shieldTech; if (lv && G.state === 'playing') shAdd((e.type === 'gnat' || e.type === 'larva' ? T.killSmall : T.kill) * lv); }
+  function shDodge() { const p = G.player, lv = p.mods.dodgeCharge; if (lv) shAdd(p.maxShield * C.shieldTech.dodge * lv); }
+  // 진행 방향 집중: 부스터 중 나아가는 쪽(기수가 아니라 실제로 움직이는 방향)으로 쉴드가 몰림. 피해에 곱할 값을 돌려줌
+  function shFocus(sx, sy) {
+    const p = G.player, lv = p.mods.focus, F = C.shieldTech.focus;
+    if (!lv || !p.boosting || sx == null || p.shield + (p.over || 0) <= 0) return 1;
+    const v = Math.hypot(p.vx, p.vy); if (v < F.minV) return 1;
+    const dx = sx - p.x, dy = sy - p.y, dd = Math.hypot(dx, dy); if (dd < 1) return 1;
+    const c = (dx * p.vx + dy * p.vy) / (dd * v), lim = Math.cos(F.cone * Math.PI / 180);
+    if (c >= lim) { p.focusHit = G.t; return 1 - F.cut * lv; }
+    return c <= -lim ? 1 + F.rear : 1;
+  }
+  // 쉴드가 피해를 받음: 덧쉴드 → 쉴드 순서로 깎고, 선체로 넘어가는 피해를 돌려줌. elem 'fire' 는 열 차단막 레벨만큼만 쉴드가 받음
+  function shTake(d, kind, sx, sy, elem) {
+    const p = G.player, m = p.mods, T = C.shieldTech, had = p.shield + (p.over || 0);
+    const pass = elem === 'fire' ? d * (1 - Math.min(1, T.heat * (m.heatWard || 0))) : 0;
+    let ds = d - pass, blocked = 0;
+    if (p.over > 0 && ds > 0) { const s = Math.min(p.over, ds); p.over -= s; ds -= s; blocked += s; }
+    if (p.shield > 0 && ds > 0) { const s = Math.min(p.shield, ds); p.shield -= s; ds -= s; blocked += s; }
+    if (blocked > 0) p.shieldFlash = 0.25;
+    p.fullT = 0;
+    if (blocked > 0 && ds + pass <= 0) p.blockT = G.t;   // 완전히 막음 (반사 장막이 봄)
+    if (blocked > 0 && m.absorb) {
+      const A = T.absorb, before = p.emp;
+      if (G.equipped('emp') && p.emp < C.emp.cost) { p.emp = Math.min(C.emp.cost, p.emp + blocked * A.emp * m.absorb); if (before < C.emp.cost && p.emp >= C.emp.cost) { text(p.x, p.y - 34, 'EMP 준비', '#7dfcff'); G.sfx('ready'); } }
+      p.boost = Math.min(C.player.boostMax, p.boost + blocked * A.boost * m.absorb); p.absorbT = G.t;
+    }
+    if (m.burst && had > 0.5 && p.shield + (p.over || 0) <= 0) shBurst();
+    return ds + pass;
+  }
+  // 붕괴 방전: 쉴드가 깨지는 순간의 작은 자동 EMP
+  function shBurst() {
+    const p = G.player, B = C.shieldTech.burst, lv = p.mods.burst;
+    if (G.t < (p.burstT || 0)) return;
+    p.burstT = G.t + B.cd;
+    const R = B.r + B.rPer * lv, lag = (d) => 0.02 + 0.12 * Math.min(1, d / R);
+    let n = 0;
+    for (const b of G.ebullets) { if (b.dead) continue; const dx = b.x - p.x, dy = b.y - p.y, dd = dx * dx + dy * dy; if (dd < R * R) { b.dead = true; if (++n <= 200) G.fx.push({ k: 'bzap', x: b.x, y: b.y, r: b.r, t: -lag(Math.sqrt(dd)), T: 0.42 }); } }
+    for (const e of G.enemies) {
+      if (e.dead || e.ground || e.low || e.type === 'worm') continue;
+      const d = Math.hypot(e.x - p.x, e.y - p.y);
+      if (d < R + e.r) { G.fx.push({ k: 'zap', x: e.x, y: e.y, r: Math.min(e.r, 30), t: -lag(d), T: 0.35 }); damage(e, B.dmg * lv, false, '붕괴 방전'); }
+    }
+    G.fx.push({ k: 'emp', x: p.x, y: p.y, r: R, t: 0, T: 0.45 });
+    text(p.x, p.y - 34, '붕괴 방전', '#7dfcff'); G.sfx('k2Zap', p.x, p.y); if (n > 0) G.sfx('empFizz'); G.shake = Math.max(G.shake, 5);
+  }
+  // 반사 장막: 쉴드가 완전히 막은 탄을 쏜 적에게(없으면 온 방향으로) 되돌림. 되돌린 탄은 지상의 적도 맞힘
+  function shReflect(b) {
+    const p = G.player, lv = p.mods.reflect, K = C.shieldTech.reflect;
+    if (!lv || p.blockT !== G.t || Math.random() >= K.chance * lv) return;
+    const s = b.src && !b.src.dead ? b.src : null, a = s ? Math.atan2(s.y - b.y, s.x - b.x) : Math.atan2(-b.vy, -b.vx);
+    G.pbullets.push({ x: b.x, y: b.y, vx: Math.cos(a) * K.speed, vy: Math.sin(a) * K.speed, life: K.life, dmg: Math.max(K.min, b.dmg * K.mul), target: s, tier: K.tier, dead: false, refl: true });
+    G.fx.push({ k: 'graze', x: b.x, y: b.y, t: 0, T: 0.25 }); G.sfx('barnClink', b.x, b.y);
+  }
+  // 매 프레임: 과충전이 차오름 + 방전 가시
+  function shTick(dt) {
+    const p = G.player, m = p.mods, T = C.shieldTech;
+    if (m.overcharge) {
+      const cap = p.maxShield * T.over.cap * m.overcharge;
+      if (p.shield >= p.maxShield && p.shieldT <= 0) { p.fullT = (p.fullT || 0) + dt; if (p.fullT >= T.over.wait && (p.over || 0) < cap) p.over = Math.min(cap, (p.over || 0) + p.maxShield * T.over.rate * dt); }
+      else p.fullT = 0;
+      if (p.over > cap) p.over = cap;
+    } else p.over = 0;
+    if (m.thorns && p.shield > 0 && p.crash == null) {
+      const K = T.thorns, lv = m.thorns;
+      for (const e of G.enemies) {
+        if (e.dead || e.ground || e.low || e.type === 'worm') continue;
+        if (Math.hypot(e.x - p.x, e.y - p.y) > e.r + K.reach) continue;
+        if (e.type === 'larva') { if (e.thRoll == null) e.thRoll = Math.random() < K.larva * lv; if (!e.thRoll) continue; }
+        if (G.t - (e.thT || -9) < K.every) continue;
+        e.thT = G.t; p.thornFx = { x: e.x, y: e.y, t: G.t };
+        G.fx.push({ k: 'zap', x: e.x, y: e.y, r: Math.min(e.r, 16), t: 0, T: 0.25 });
+        if (G.t - (p.thSnd || -9) > 0.15) { p.thSnd = G.t; G.sfx('k2Zap', e.x, e.y); }
+        damage(e, K.dmg * lv, true, '방전 가시');
+      }
+      const g = p.grab;
+      if (g && !g.dead && g.st === 'hold') { g.tentHp -= K.tent * lv * dt; if (G.t - (g.thT || -9) > 0.22) { g.thT = G.t; g.tentHitT = G.t; p.thornFx = { x: p.x + (g.x - p.x) * 0.3, y: p.y + (g.y - p.y) * 0.3, t: G.t }; } if (g.tentHp <= 0) { leechLetGo(g, true); text(p.x, p.y - 34, '촉수 절단!', '#c6ff6a'); } }
+    }
+  }
+  G.lib.shTake = shTake;
+  G.lib.sh = { shDodge, shBurst, shTick, shAdd };
   function placeAmbush() {
     G.buried = []; G.worms = []; G.wormT = null;
     const st = G.stage() || {}, n = st.ambush || 0, K = C.ambush;
@@ -3981,7 +4098,7 @@ window.CFG = {
     const p = G.player, P = C.player;
     p.cards = {}; p.mods = baseMods(); p.maxHp = P.hp; p.maxShield = P.shield;
     for (const d of Cards.defs) for (let i = 0; i < (counts[d.id] || 0); i++) Cards.take(p, d);
-    p.hp = p.maxHp; p.shield = p.maxShield; p.msl = C.missile.max + p.mods.mslMax; p.flares = C.flare.max + p.mods.flareMax;
+    p.hp = p.maxHp; p.shield = p.maxShield; p.over = 0; p.fullT = 0; p.msl = C.missile.max + p.mods.mslMax; p.flares = C.flare.max + p.mods.flareMax;
   }
   G.testSetCard = function (id, lv) {
     const def = Cards.defs.find((d) => d.id === id);
@@ -5972,6 +6089,150 @@ window.PXSPRITES = {
       '..1111111111..',
       '...11111111...',
       '....111111....',
+      '..............',
+      '..............'
+    ],
+    shOver: [
+      '......ww......',
+      '.....wwww.....',
+      '....ww..ww....',
+      '.111111111111.',
+      '.1ww111111221.',
+      '.1w1111111221.',
+      '.1w1111111221.',
+      '.111111111221.',
+      '..1111111221..',
+      '..1111111221..',
+      '...11111221...',
+      '....111221....',
+      '.....1221.....',
+      '......11......'
+    ],
+    shDodge: [
+      '..............',
+      '....111111....',
+      '...11....11...',
+      '..11......11..',
+      '..1........1..',
+      '.11...ww...11.',
+      '.11..wwww..11.',
+      '.11..wwww..11.',
+      '.11...ww......',
+      '..1.......1...',
+      '..11.....111..',
+      '...11...11111.',
+      '....1111..1...',
+      '..............'
+    ],
+    shKill: [
+      '......11......',
+      '......11......',
+      '...11111111...',
+      '..11......11..',
+      '..1........1..',
+      '..1...ww...1..',
+      '111..wwww..111',
+      '111..wwww..111',
+      '..1...ww...1..',
+      '..1........1..',
+      '..11......11..',
+      '...11111111...',
+      '......11......',
+      '......11......'
+    ],
+    shHeat: [
+      '......1.......',
+      '.....11.......',
+      '.....111......',
+      '....1111..1...',
+      '....11111.11..',
+      '...111w1111...',
+      '..111ww11111..',
+      '..11www1w111..',
+      '.111wwwww111..',
+      '.11wwwwwww11..',
+      '.11wwwwwww11..',
+      '..11wwwww11...',
+      '...1122211....',
+      '....22222.....'
+    ],
+    shFocus: [
+      '...11111111...',
+      '.111......111.',
+      '11..........11',
+      '1.....ww.....1',
+      '.....wwww.....',
+      '....ww11ww....',
+      '...ww.11.ww...',
+      '......11......',
+      '......11......',
+      '......11......',
+      '......11......',
+      '......22......',
+      '......22......',
+      '..............'
+    ],
+    shBurst: [
+      '....11..11....',
+      '..11......11..',
+      '.1....ww....1.',
+      '.1...w..w...1.',
+      '1...w....w...1',
+      '...w..11..w...',
+      '..w..1111..w..',
+      '..w..1111..w..',
+      '...w..11..w...',
+      '1...w....w...1',
+      '.1...w..w...1.',
+      '.1....ww....1.',
+      '..11......11..',
+      '....11..11....'
+    ],
+    shReflect: [
+      '11............',
+      '11.........ww.',
+      '11........ww..',
+      '11.......ww...',
+      '11......ww....',
+      '11.....ww.....',
+      '11...www......',
+      '11...www......',
+      '11.....11.....',
+      '11......11....',
+      '11.......11.1.',
+      '11........111.',
+      '11.......1111.',
+      '11............'
+    ],
+    shThorns: [
+      '.......111....',
+      '......111.....',
+      '.....111......',
+      '....111.......',
+      '...1111111....',
+      '..11111111....',
+      '......111.....',
+      '.....111......',
+      '....ww1.......',
+      '...ww.........',
+      '..ww..........',
+      '.ww...........',
+      '.w............',
+      '..............'
+    ],
+    shAbsorb: [
+      '.....1111.....',
+      '...11111111...',
+      '...1......1...',
+      '...1.wwww.1...',
+      '...1......1...',
+      '...1.wwww.1...',
+      '...1......1...',
+      '...1.wwww.1...',
+      '...1......1...',
+      '...1.2222.1...',
+      '...1......1...',
+      '...11111111...',
       '..............',
       '..............'
     ]
@@ -12949,7 +13210,28 @@ window.PXSTYLE = {
       const r = 31 / S, k2 = p.shield / p.maxShield;
       if (p.shieldFlash > 0) { glowRing(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9); glow(x + 0.5, y + 0.5, r * 1.2, st.shieldCol, 0.35); }
       else glowRing(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3)));
+      // 과충전: 덧쉴드가 찬 만큼 바깥에 금빛 겹
+      if (p.over > 0.5) glowRing(x + 0.5, y + 0.5, r + 3 / S + 1, 0.5, '#ffe070', (0.25 + 0.55 * Math.min(1, p.over / (p.maxShield * 0.45))) * (0.8 + 0.2 * Math.sin(now * 5)));
+      // 진행 방향 집중: 부스터 중 나아가는 쪽에 두꺼운 호. 막는 순간 하얗게 번쩍
+      if (p.mods.focus && p.boosting && Math.hypot(p.vx, p.vy) > 60) {
+        const va = Math.atan2(p.vy, p.vx), hit = G.t - (p.focusHit || -9) < 0.15, fr = r + 2;
+        for (let i = -5; i <= 5; i++) { const a = va + i * 0.21, k = 1 - Math.abs(i) / 6.5; glow(x + 0.5 + Math.cos(a) * fr, y + 0.5 + Math.sin(a) * fr, (hit ? 5 : 3.6) * (0.6 + 0.4 * k), hit ? '#ffffff' : st.shieldCol, (hit ? 1 : 0.75) * k); }
+        // 또렷한 점선 호 두 겹 (바깥은 밝게, 안쪽은 쉴드 색)
+        const n = Math.max(10, Math.round(fr * 2.4));
+        for (let i = -n; i <= n; i++) { const a = va + (i / n) * 1.15, k = 1 - Math.abs(i) / (n * 1.15);
+          ctx.globalAlpha = Math.min(1, (hit ? 1 : 0.55 + 0.25 * Math.sin(now * 14 + i * 0.7)) * (0.35 + 0.65 * k));
+          rect(Math.round(x + Math.cos(a) * (fr + 1)), Math.round(y + Math.sin(a) * (fr + 1)), 1, 1, '#ffffff');
+          rect(Math.round(x + Math.cos(a) * fr), Math.round(y + Math.sin(a) * fr), 1, 1, hit ? '#ffffff' : st.shieldCol); }
+        ctx.globalAlpha = 1;
+      }
+      // 방전 가시: 닿은 적에게 튀는 전기 줄기
+      if (p.thornFx && G.t - p.thornFx.t < 0.1) {
+        let ax = x, ay = y; const tx = X(p.thornFx.x), ty = Y(p.thornFx.y);
+        for (let j = 1; j <= 4; j++) { const q = j / 4, nx = x + (tx - x) * q + (j < 4 ? (Math.random() - 0.5) * 5 : 0), ny = y + (ty - y) * q + (j < 4 ? (Math.random() - 0.5) * 5 : 0); line(Math.round(ax), Math.round(ay), Math.round(nx), Math.round(ny), j & 1 ? '#ffffff' : '#9fe8ff', 1); ax = nx; ay = ny; }
+        glow(tx + 0.5, ty + 0.5, 5, '#9fe8ff', 0.7);
+      }
     }
+    if (p.shGain && G.t - p.shGain < 0.25) glowRing(x + 0.5, y + 0.5, (31 / S) * (1.35 - 1.4 * (G.t - p.shGain)), 0.6, '#b8f6ff', 0.7 * (1 - (G.t - p.shGain) / 0.25));   // 쉴드를 즉시 얻음(처치·회피 충전): 안으로 조여드는 고리
     if (p.counterT > 0) glowRing(x + 0.5, y + 0.5, 38 / S, 0.7, st.hud.acc, 0.5 + 0.4 * Math.sin(G.t * 30));
     // [ ] 로 기체를 바꾼 직후 잠깐 이름 표시
     const since = performance.now() - skinMsgAt;
@@ -13790,6 +14072,7 @@ window.PXSTYLE = {
     segBar(gx, y0 + 5, gw, 5, p.hp / p.maxHp, blink ? '#ffffff' : '#ff8a4a', blink ? '#ffd0d0' : '#c8243a', 12);
     T('SHLD', lx, y0 + 2 + lh, { color: H.dim });
     segBar(gx, y0 + 6 + lh, gw, 3, p.shield / p.maxShield, '#b8f6ff', '#2a8fd8', 1);
+    if (p.over > 0.5) { const ow = Math.max(1, Math.round(gw * Math.min(1, p.over / p.maxShield))); rect(gx, y0 + 6 + lh, ow, 3, '#ffe070'); ctx.globalAlpha = 0.5; rect(gx, y0 + 6 + lh, ow, 1, '#ffffff'); ctx.globalAlpha = 1; }   // 과충전: 덧쉴드만큼 금빛
     T('EXP', lx, y0 + 2 + lh * 2, { color: H.dim });
     segBar(gx, y0 + 6 + lh * 2, gw, 3, p.xp / p.xpNeed, '#f0ff8a', '#5fc83a', 1);
     // 격추 수: 배지 아래 작은 판
@@ -14048,7 +14331,7 @@ window.PXSTYLE = {
   const CARD_ICON = {
     gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
-    turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
+    turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
   const TAG_COL = { '수동': '#ffd43b', '자동': '#5ef2ff', '기체': '#8cf5a0' };
   G.iconImg = iconImg;
@@ -14207,7 +14490,9 @@ window.PXSTYLE = {
   const HG_EMB = { shield: ['shield', 'SHIELD'], engine: ['wing', 'ENGINE'], power: ['flare', 'POWER'], cpu: ['drone', 'CPU'] }, HG_GRAY = '#5a6a8c';
   const HG_DEFAULT = '<h4>격납고</h4><p><b class="pt">★ 개방 포인트</b>로 항목을 열고 <b class="gm">◆ 보석</b>으로 강화합니다. 선으로 이어진 앞 항목부터 열립니다.</p>' +
     '<p>⚡·▣ 을 쓰는 항목이 늘면 동력로와 연산 장치도 올리세요.</p><p class="hint">[+] 개방·강화 &nbsp;[−] 되돌리기 · 항목을 가리키면 설명이 나옵니다</p>';
-  const HG_ROW = 64, HG_MID = 30, HG_H = 188, HG_GAP = 24, HG_ROOT = 16;   // 트리 한 줄 간격 · 항목 가운데 높이 · 트리 높이 · 가지 칸 너비 · 뿌리 칸 너비
+  const HG_ROW = 56, HG_MID = 26, HG_GAP = 24, HG_ROOT = 16, HG_AX0 = 96;   // 트리 한 줄 간격 · 항목 가운데 높이 · 가지 칸 너비 · 뿌리 칸 너비 · 축 칸에서 트리 말고 차지하는 높이(머리·여백·테두리)
+  const hgRows = (id) => Math.ceil(Math.max(2, ...C.tree.nodes.filter((n) => n.ax === id).map((n) => n.row)) + 1);   // 그 축의 트리 줄 수
+  const hgAxH = (id) => HG_AX0 + hgRows(id) * HG_ROW;   // 축 칸의 기본 높이 (세로로 남는 자리도 이 비율로 나눔)
   function hgShipImg() {
     const lv = G.prof.lv; let url = '';
     try { url = G.shipImg({ turret: lv.turret > 0, pod: lv.pod > 0, laser: lv.laser > 0, wingGuns: lv.barrels > 0 }); } catch (e) { /* 그림 없이 */ }
@@ -14262,15 +14547,15 @@ window.PXSTYLE = {
     const yOf = (n) => n.row * HG_ROW + HG_MID;
     // 축 하나: 머리에 장치(뿌리), 그 아래 트리. 왼쪽 축(side l)은 칸 순서를 뒤집어 기체 쪽에서 바깥으로 자라게 함
     const axis = (a, pos) => {
-      const lv = f.core[a.id], cost = G.treeCost(a.id), L = a.side === 'l', ns = TR.nodes.filter((n) => n.ax === a.id);
+      const lv = f.core[a.id], cost = G.treeCost(a.id), L = a.side === 'l', ns = TR.nodes.filter((n) => n.ax === a.id), rows = hgRows(a.id), HG_H = rows * HG_ROW - 4;
       const colOf = (k) => (L ? 7 - k : k);   // 칸: 1 뿌리 가지 · 2 1단 · 3 가지 · 4 2단 · 5 가지 · 6 3단
       HG_TIP[a.id] = '<h4 style="color:' + a.col + '">' + a.core + ' <small>Lv ' + lv + ' / ' + TR.coreMax + '</small></h4><p>레벨마다: ' + a.desc + '</p>' + useLine(a.e, a.c) +
         (cost == null ? (lv >= TR.coreMax ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st no">지금 프레임으로는 Lv ' + cap + '까지입니다. 프레임 등급을 올리면 더 강화할 수 있습니다.</p>') :
           '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') + HOW;
-      let h = '<section class="hg-ax ' + pos + '" style="--c:' + a.col + ';--fx:var(--fr-hg-' + a.id + ')"><header><div class="ttl"><span class="emb">' + G.iconImg(HG_EMB[a.id][0], a.col) + '</span><h3>' + a.name + '<small>' + HG_EMB[a.id][1] + '</small></h3></div>' +
+      let h = '<section class="hg-ax ' + pos + '" style="--c:' + a.col + ';--fx:var(--fr-hg-' + a.id + ');flex:' + hgAxH(a.id) + ' 1 0px"><header><div class="ttl"><span class="emb">' + G.iconImg(HG_EMB[a.id][0], a.col) + '</span><h3>' + a.name + '<small>' + HG_EMB[a.id][1] + '</small></h3></div>' +
         '<div class="hg-n core' + (G.hgSel === a.id ? ' sel' : '') + '" data-info="' + a.id + '"><button class="body" data-body="' + a.id + '"><b>' + a.core + ' <small>Lv ' + lv + '</small></b><span class="row">' + pips(lv, TR.coreMax, cap) +
         '<small class="cost' + (cost == null ? (lv >= TR.coreMax ? ' max' : ' no') : '') + '">' + (cost == null ? (lv >= TR.coreMax ? '최대' : '프레임 ' + (f.frame + 1) + '등급 필요') : gem(cost)) + '</small>' + use(a.e, a.c) + '</span></button>' +
-        plus(a.id, cost != null && f.gems >= cost ? 'gem' : '', '강화') + minus(a.id, lv) + '</div></header><div class="hg-tw"><div class="hg-tree' + (L ? ' flip' : '') + '">';
+        plus(a.id, cost != null && f.gems >= cost ? 'gem' : '', '강화') + minus(a.id, lv) + '</div></header><div class="hg-tw"><div class="hg-tree' + (L ? ' flip' : '') + '" style="grid-template-rows:repeat(' + rows * 2 + ',24px)">';
       // 뿌리 가지: 장치에서 내려와 1단 항목으로
       h += '<svg class="hg-e" style="grid-column:' + colOf(1) + '" width="' + HG_ROOT + '" height="' + HG_H + '" viewBox="0 0 ' + HG_ROOT + ' ' + HG_H + '">';
       for (const n of ns) if (n.tier === 1) h += line('M' + (HG_ROOT / 2) + ',-900 V' + yOf(n) + ' H' + HG_ROOT, eCls(n.id));
@@ -14281,7 +14566,7 @@ window.PXSTYLE = {
         h += '</svg>';
       }
       for (const n of ns) h += node(n, a.col, 'grid-column:' + colOf(n.tier * 2) + ';grid-row:' + (n.row * 2 + 1) + ' / span 2');
-      for (let t = 1; t <= 3; t++) if (f.frame < t) h += '<span class="hg-lock" style="grid-column:' + colOf(t * 2) + '">▲ ' + t + '단 · 프레임 ' + t + '등급 필요</span>';
+      for (let t = 1; t <= 3; t++) if (f.frame < t) h += '<span class="hg-lock" style="grid-column:' + colOf(t * 2) + ';grid-row:' + rows * 2 + '">▲ ' + t + '단 · 프레임 ' + t + '등급 필요</span>';
       return h + '</div></div></section>';
     };
     // 가운데: 기체
@@ -14292,12 +14577,15 @@ window.PXSTYLE = {
     // 기체에서 네 축으로 가는 선: 위쪽 둘은 곧장, 아래쪽 둘은 가장자리 레일을 타고 내려가 아래 칸 머리로
     const L1 = (x1, y1, x2, y2, col, tf) => '<line' + (col ? ' stroke="' + col + '"' : ' class="o"') + ' x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"' + (tf ? ' transform="' + tf + '"' : '') + '/>';
     const SY = 110, TY = 39, RY = 208, BY = 44, RX = 2;   // 기체 가운데 높이 · 위 칸 머리 높이 · 레일이 시작하는 높이 · 아래 칸 머리(가운데 줄에서 아래로) · 레일의 가장자리 거리
+    // 위아래 칸이 갈리는 높이(비율): 축 칸 높이가 트리 줄 수에 비례하므로 좌우가 다를 수 있음
+    const split = (top, bot) => { const k = hgAxH(top) / (hgAxH(top) + hgAxH(bot)); return [(k * 100).toFixed(3) + '%', BY + (0.5 - k) * 10]; };
+    const [PL, BL] = split('shield', 'engine'), [PR, BR] = split('power', 'cpu');
     const cable = (o) => {
       const c = (col) => (o ? null : col);
       return L1('50%', SY, 0, TY, c(AX.shield.col)) + L1('50%', SY, '100%', TY, c(AX.power.col)) +
-        L1('50%', SY, RX, RY, c(AX.engine.col)) + L1(RX, RY, RX, '50%', c(AX.engine.col)) + '<svg y="50%" overflow="visible">' + L1(RX, 0, RX, BY, c(AX.engine.col)) + L1(RX, BY, 0, BY, c(AX.engine.col)) + '</svg>' +
-        L1('50%', SY, '100%', RY, c(AX.cpu.col), 'translate(-' + RX + ' 0)') + '<svg x="100%" overflow="visible">' + L1(-RX, RY, -RX, '50%', c(AX.cpu.col)) + '</svg>' +
-        '<svg x="100%" y="50%" overflow="visible">' + L1(-RX, 0, -RX, BY, c(AX.cpu.col)) + L1(-RX, BY, 0, BY, c(AX.cpu.col)) + '</svg>';
+        L1('50%', SY, RX, RY, c(AX.engine.col)) + L1(RX, RY, RX, PL, c(AX.engine.col)) + '<svg y="' + PL + '" overflow="visible">' + L1(RX, 0, RX, BL, c(AX.engine.col)) + L1(RX, BL, 0, BL, c(AX.engine.col)) + '</svg>' +
+        L1('50%', SY, '100%', RY, c(AX.cpu.col), 'translate(-' + RX + ' 0)') + '<svg x="100%" overflow="visible">' + L1(-RX, RY, -RX, PR, c(AX.cpu.col)) + '</svg>' +
+        '<svg x="100%" y="' + PR + '" overflow="visible">' + L1(-RX, 0, -RX, BR, c(AX.cpu.col)) + L1(-RX, BR, 0, BR, c(AX.cpu.col)) + '</svg>';
     };
     const links = '<svg class="hg-links" aria-hidden="true">' + cable(true) + cable(false) + '</svg>';
     // 설명 칸이 모든 항목의 설명을 쓸 수 있도록 축과 기체 항목을 먼저 만들어 둠
@@ -14309,14 +14597,14 @@ window.PXSTYLE = {
       '<div class="hg-stat pt' + (f.pts > 0 ? ' has' : '') + '"><small>개방 포인트</small><b>★ ' + f.pts + '</b></div>' +
       '<div class="hg-stat gm"><small>보석</small><b>' + gem(f.gems) + '</b></div>' +
       '<div class="hg-stat st"><small>다음 출격</small><b>STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</b></div></div><div class="hg-main">' +
-      axH.shield + axH.engine +
+      '<div class="hg-col l">' + axH.shield + axH.engine + '</div>' +
       '<section class="hg-ship" style="--c:' + H.col + ';--fx:var(--fr-hg-hull)"><div class="hg-bay"><i class="pad"></i><i class="lamp a"></i><i class="lamp b"></i><i class="lamp c"></i><i class="lamp d"></i></div>' +
       links + '<i class="shade"></i>' + hgShipImg() + '<h3>' + H.name + (skin ? '<small>' + skin + '</small>' : '') + '</h3>' +
       '<div class="hg-n core frame' + (G.hgSel === 'frame' ? ' sel' : '') + '" data-info="frame"><button class="body" data-body="frame"><b>' + H.core + ' <small>' + f.frame + '등급</small></b><span class="row">' + pips(f.frame, TR.frame.max) +
       '<small class="cost' + (fc == null ? ' max' : '') + '">' + (fc == null ? '최고 등급' : '등급 올리기 ' + gem(fc)) + '</small></span></button>' + plus('frame', fc != null && f.gems >= fc ? 'gem' : '', '등급 올리기') + minus('frame', 0, true) + '</div>' + hullH +
       '<div class="hg-bars">' + bar('e', '⚡ 에너지', B.eUse, B.eSup, eNote, B.fire > 1 ? 'good' : B.slow < 1 ? 'bad' : '') + bar('c', '▣ 연산', B.cUse, B.cCap, cNote, B.auto < 1 ? 'bad' : '') + '</div>' +
       '<div class="hg-detail">' + (HG_TIP[G.hgSel] || HG_DEFAULT) + '</div></section>' +
-      axH.power + axH.cpu + '</div>';
+      '<div class="hg-col r">' + axH.power + axH.cpu + '</div></div>';
     return h + '<div class="btns"><button class="btn" data-act="loadout">스킬 장착 · 출격 (Enter)</button><button class="btn ghost" data-act="title">스테이지 선택 (Esc)</button></div></div>';
   }
   // 격납고는 창 전체를 채움: 기본 크기(너비 1420)에서 창에 맞는 배율을 구한 뒤, 남는 쪽은 칸을 늘려서 메움. 아주 좁은 창(세로 휴대폰)은 한 줄 배치로 넘어감
