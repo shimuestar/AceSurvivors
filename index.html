@@ -469,7 +469,7 @@ window.CFG = {
     { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, hp: 1, dmg: 1, spawn: 1, boss: 1, time: 600 },
     { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.3, time: 600 },
     { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.6, time: 600 },
-    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 거북 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, rig: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.9, time: 600 }
+    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 거북 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.9, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -844,6 +844,7 @@ window.CFG = {
     }
     G.hivesTotal = G.hivesLeft = hives.length;
     placeRigs();
+    placeTicks();
     placeAmbush();
     placeBarnacles();
   }
@@ -2747,7 +2748,7 @@ window.CFG = {
       if (!c0 || c0.ny < K.front || U.dist(x, y, S / 2, S / 2) < 650) continue;
       if (cen.some((q) => U.dist(x, y, q.x, q.y) < K.gap)) continue;
       if (G.enemies.some((e) => e.ground && U.dist(x, y, e.x, e.y) < 150)) continue;
-      if ((G.rigs || []).some((q) => U.dist(x, y, q.x, q.y) < 520)) continue;
+      if ((G.rigs || []).concat(G.oilTicks || []).some((q) => U.dist(x, y, q.x, q.y) < 520)) continue;
       // 등고선을 따라 양옆으로 늘어섬. 자리마다 절벽 가장자리에 다시 붙임
       const kind = cen.length % 2 ? 'ring' : 'brood', bi = cen.length >> 1;
       if (kind === 'ring' && tries < 30000 && cen.some((q) => q.kind === 'ring' && U.dist(x, y, q.x, q.y) < K.ringGap)) continue;
@@ -3173,7 +3174,7 @@ window.CFG = {
   // openMin: 기름이 바닥나 열린 뒤 최소 이만큼은 열려 있음 · calmR/calmT: 기체가 이 거리 밖에 이만큼 머물면 싸움을 멈추고 다시 채유
   // ring: 껍질 위 공명 따개비 수 · regen: 부서진 따개비가 다시 돋기까지 · cost: 한 마리 돋는 기름 · headY: 머리 자리(몸 가운데 기준 아래쪽) · trunk: 주둥이 길이
   C.tick = { shutT: 0.75, openT: 1.1, drain: 0.045, fill: 0.085, fight: 0.35, openMin: 5, calmR: 950, calmT: 5, ring: 4, regen: [5, 7], cost: 0.15, heal: 0.3, headY: 150, trunk: 74,
-    slots: [[-50, -44], [50, -44], [-60, 26], [60, 26]], slide: 46, barnX: 130, lz: 34 };
+    slots: [[-50, -44], [50, -44], [-60, 26], [60, 26]], slide: 46, barnX: 130, foot: 215, gap: 1300, lz: 34 };
   function tickSlot(T, ix) {   // 껍질 위 따개비 자리: 껍질이 벌어지면 반쪽과 함께 바깥으로 밀려남
     const K = C.tick, q = K.slots[ix], sg = q[0] < 0 ? -1 : 1;
     return [T.x + q[0] * (1 - T.sh) + sg * K.barnX * T.sh, T.y + q[1] - K.lz * (1 - 0.55 * T.sh)];
@@ -3196,6 +3197,26 @@ window.CFG = {
     return T;
   }
   G.spawnTick = spawnTick;
+  // 스테이지 배치: 넓은 모래 위에, 서로 멀리, 다른 지상 적·싱크홀을 피해 놓음 (다리와 주둥이가 닿는 범위까지 모래여야 함)
+  function placeTicks() {
+    G.oilTicks = []; G.ticksTotal = G.ticksLeft = 0;
+    const st = G.stage() || {}, n = st.tick || 0, K = C.tick;
+    if (!n || !W.ambushSpot) return;
+    const S = C.world.size, rnd = U.rng(C.world.seed + 947), sinks = W.sinkholes ? W.sinkholes() : [], RR = K.foot;
+    const sand = (x, y) => W.ambushSpot(x, y) > -9;
+    for (let tries = 0; G.oilTicks.length < n && tries < 30000; tries++) {
+      const x = 500 + rnd() * (S - 1000), y = 500 + rnd() * (S - 1000);
+      if (U.dist(x, y, S / 2, S / 2) < 900) continue;
+      if (G.oilTicks.concat(G.rigs || []).some((q) => U.dist(x, y, q.x, q.y) < (tries < 20000 ? K.gap : K.gap * 0.6))) continue;
+      if (G.enemies.some((e) => e.ground && !e.onRig && e.type !== 'oiltick' && e.type !== 'rig' && e.type !== 'rigpipe' && U.dist(x, y, e.x, e.y) < 440)) continue;
+      if (sinks.some((k) => Math.hypot(U.wrapD(k.x - x, S), U.wrapD(k.y - y, S)) < k.R + RR + (tries < 12000 ? 150 : 90))) continue;
+      let ok = sand(x, y) && sand(x, y + K.headY + K.trunk + 30);
+      for (let i = 0; ok && i < 16; i++) { const a = (i * TAU) / 16; ok = sand(x + Math.cos(a) * RR, y + Math.sin(a) * RR) && sand(x + Math.cos(a) * RR * 0.5, y + Math.sin(a) * RR * 0.5) && sand(x + Math.cos(a) * (RR + 130), y + Math.sin(a) * (RR + 130)); }
+      if (!ok) continue;
+      spawnTick(x, y);
+    }
+    G.ticksTotal = G.ticksLeft = G.oilTicks.length;
+  }
   function tickDie(e) {
     const T = e.tick; if (!T || T.dead) return;
     T.dead = true; T.deadT = G.t; T.st = 'dead'; rigJetStop(T);
@@ -3210,7 +3231,9 @@ window.CFG = {
     if (G.test) return;
     const p = G.player, heal = Math.round(p.maxHp * C.tick.heal);
     if (p.crash == null) { p.hp = Math.min(p.maxHp, p.hp + heal); G.after(1.9, () => text(p.x, p.y - 36, '수리 +' + heal, '#8dffb0')); }
-    G.say('유정 진드기 파괴', 3);
+    if (G.test || !G.ticksTotal) { G.say('유정 진드기 파괴', 3); return; }
+    G.ticksLeft = Math.max(0, (G.ticksLeft || 1) - 1);
+    G.say('유정 진드기 파괴  ' + (G.ticksTotal - G.ticksLeft) + ' / ' + G.ticksTotal, 3);
   }
   function updateTicks(dt) {
     const L = G.oilTicks; if (!L || !L.length) return;
@@ -3292,7 +3315,7 @@ window.CFG = {
       if (W.ambushSpot(x, y) < lee) return false;
       for (const k of sinks) if (Math.hypot(U.wrapD(k.x - x, S), U.wrapD(k.y - y, S)) < k.R * 2.5) return false;
       for (const e of G.enemies) if (e.ground && U.dist(x, y, e.x, e.y) < 170) return false;
-      for (const q of G.rigs || []) if (U.dist(x, y, q.x, q.y) < 480) return false;
+      for (const q of (G.rigs || []).concat(G.oilTicks || [])) if (U.dist(x, y, q.x, q.y) < 480) return false;
       return true;
     };
     for (let tries = 0; G.buried.length < n && tries < 9000; tries++) {
