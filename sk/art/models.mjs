@@ -1,0 +1,283 @@
+// Ace Survivors 의 그림 (Susuki 엔진용 스프라이트 스택 + 납작 이펙트).
+// 모든 그림은 코드입니다: 복셀을 빚어 단면 시트로 내보냅니다. 크기 단위는 화면 점(px) = 게임 월드 2.
+// 앞쪽은 +y (단면 그림의 아래). 공중 기체는 게임이 고도를 줘서 띄웁니다.
+import { Vox, Img, Book, pal, hex, mix, mul, ramp, hash3 } from './vox.mjs';
+
+// ---------------------------------------------------------------- 팔레트 (기존 게임의 색을 이어받음)
+const P = {
+  hullJet: pal('#2a2e33', '#454b52', '#666e76', '#8f979d', '#bcc3c6', '#eceff0'),
+  hullCraft: pal('#15171d', '#20242c', '#2e333d', '#424956', '#5e6878', '#8590a2'),
+  accRed: pal('#5c1414', '#a8282a', '#e8483a', '#ff9a7a'),
+  accOrange: pal('#6a1a0c', '#b8341a', '#ee5a2a', '#ff9a5a'),
+  glass: pal('#0a2a33', '#11505e', '#1f8a96', '#5fd6dc', '#d8fbff'),
+  metal: pal('#14161e', '#1f2330', '#2c3243', '#3d4559', '#5a6478'),
+  alien: pal('#1e0e33', '#36195a', '#542a85', '#7c45b5', '#a874dc', '#d4b0f5'),
+  bone: pal('#4a3d5c', '#76668c', '#a596b8', '#d4cae2'),
+  glow: pal('#245c16', '#45a326', '#7fd94e', '#c6ff7a', '#f2ffd8'),
+  wing: pal('#6c5aa8', '#9a88d6', '#c4b8f0'),
+  sam: pal('#240a1a', '#45122c', '#6d1d3c', '#9a2f4c', '#c95b72'),
+  flesh: pal('#3a0a1e', '#6a1430', '#a01f4f', '#d6336c', '#ff8fb0'),
+  leaf: pal('#1f5a1c', '#2e7424', '#3f8f2c', '#5aa83a', '#86d43e'),
+  trunk: pal('#3a2616', '#5a3a20', '#7a5230'),
+  rock: pal('#5e5a55', '#7d7871', '#a19c94', '#c4bfb6'),
+  sand: pal('#b99a5c', '#d9bf82', '#ead49a'),
+};
+// 빛나는 색 (엔진이 이 색의 점에서 빛무리를 냄): 정확히 이 값으로만 칠함
+const GLOW = { eye: hex('#c6ff7a'), eyeHot: hex('#f2ffd8'), jet: hex('#ffb43a'), jetHot: hex('#fff6c8'), ion: hex('#62d4ff'), red: hex('#ff3b5f'), gem: hex('#b6ff6a'), pink: hex('#ff4fa3') };
+
+const B = new Book();
+
+// ================================================================ 플레이어 기체
+// 쌍발 전투기: 날렵한 동체, 뒤로 젖힌 삼각 날개, 쌍 수직 꼬리날개
+function jet(bank) {   // bank: -2..2 (선회 기울기). 기울면 한쪽 날개가 올라가고 반대쪽이 내려감
+  const v = new Vox(27, 31, 11), cx = 13, H = P.hullJet;
+  const lift = (x) => Math.round(((x - cx) / 12) * bank * 1.6);   // 날개 끝이 오르내림
+  // 주 날개 (얇은 판): 앞전은 뒤로 젖혀지고 끝은 좁음
+  for (let x = 0; x <= 26; x++) {
+    const dx = Math.abs(x - cx); if (dx > 12) continue;
+    const y0 = 5 + dx * 0.25, y1 = 20 - dx * 1.05, z = 4 + lift(x);
+    for (let y = Math.round(y0); y <= Math.round(y1); y++) { v.put(x, y, z, H[3]); if (dx < 9 && y < y1 - 1) v.put(x, y, z + 1, y > y1 - 4 ? H[5] : H[4]); }
+    if (dx >= 10) for (let y = Math.round(y0); y <= Math.round(y1); y++) v.put(x, y, z + 1, P.accRed[2]);   // 날개 끝 붉은 띠
+  }
+  // 꼬리 수평날개
+  for (let x = cx - 6; x <= cx + 6; x++) { const dx = Math.abs(x - cx), z = 4 + lift(x * 1 + (x - cx)); for (let y = 1; y <= 5 - Math.round(dx * 0.3); y++) v.put(x, y, z, H[3]), v.put(x, y, z + 1, H[4]); }
+  // 동체
+  v.ell(cx, 15, 5, 3.2, 14, 3.2, ramp(H, 0.35, 1, 0.3));
+  v.ell(cx, 26, 5, 1.6, 4, 1.6, ramp(H, 0.6, 1, 0.2));        // 기수
+  // 엔진 두 개와 분사구
+  for (const ex of [cx - 2, cx + 2]) { v.tube(ex, 2, 5, ex, 9, 5, 1.7, P.metal[3]); v.put(ex, 0, 5, GLOW.jet); v.put(ex, 1, 5, GLOW.jetHot); v.put(ex, 0, 4, GLOW.jet); v.put(ex, 1, 6, GLOW.jet); }
+  // 수직 꼬리날개 두 장 (바깥으로 살짝 벌어짐)
+  for (const s of [-1, 1]) for (let z = 6; z <= 10; z++) for (let y = 2; y <= 7 - (z - 6); y++) v.put(cx + s * (3 + (z > 8 ? 1 : 0)), y + (z - 6), z, z === 10 ? P.accRed[2] : H[4]);
+  // 조종석 유리
+  v.ell(cx, 20, 8, 1.7, 3.6, 1.5, ramp(P.glass, 0.3, 1, 0.2));
+  v.put(cx, 21, 9, P.glass[4]);
+  // 등의 붉은 줄
+  for (let y = 9; y <= 15; y++) v.top((c, x, yy) => (x === cx && yy === y ? P.accRed[2] : null));
+  return v;
+}
+// 쐐기형 우주정: 어두운 삼각 선체, 주황 발광 줄, 가운데 등뼈
+function craft(bank) {
+  const v = new Vox(27, 31, 10), cx = 13, H = P.hullCraft;
+  const lift = (x) => Math.round(((x - cx) / 12) * bank * 1.6);
+  for (let x = 0; x <= 26; x++) {
+    const dx = Math.abs(x - cx); if (dx > 12) continue;
+    const yTip = 28 - dx * 2.05, yBack = 3 + (dx > 8 ? (dx - 8) * 0.8 : 0) - (dx < 3 ? 0 : 0), z = 3 + lift(x), th = dx < 4 ? 3 : dx < 8 ? 2 : 1;
+    for (let y = Math.round(yBack); y <= Math.round(yTip); y++) for (let k = 0; k < th; k++) v.put(x, y, z + k, H[2 + Math.min(k, 2)]);
+    if (dx >= 9) for (let y = Math.round(yBack); y <= Math.round(yTip); y++) v.put(x, y, z + th - 1, P.accOrange[2]);
+  }
+  v.ell(cx, 14, 5.5, 2.6, 11, 2.6, ramp(H, 0.4, 1, 0.3));
+  v.ell(cx, 17, 7.6, 1.6, 3.6, 1.3, ramp(P.glass, 0.2, 0.9, 0.2));
+  for (const ex of [cx - 5, cx + 5]) { v.tube(ex, 3, 4, ex, 8, 4, 1.5, P.metal[2]); v.put(ex, 2, 4, GLOW.jet); v.put(ex, 1, 4, GLOW.jetHot); v.put(ex, 2, 5, GLOW.jet); }
+  for (let y = 6; y <= 20; y += 1) v.top((c, x, yy) => (yy === y && Math.abs(x - cx) === 6 ? P.accOrange[3] : null));
+  for (let z = 6; z <= 9; z++) for (let y = 3; y <= 8 - (z - 6); y++) v.put(cx, y + (z - 6), z, z === 9 ? P.accOrange[2] : H[4]);
+  return v;
+}
+// 기수 축으로 15도씩 굴린 24장: 선회할 때 기울고, 회피 기동 때 한 바퀴 돎. 모든 장의 중심이 같은 높이(15)라 굴러도 제자리.
+for (const [id, fn] of [['jet', jet], ['craft', craft]]) { const base = fn(0); for (let i = 0; i < 24; i++) B.obj({ id: `${id}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), glow: [GLOW.jet, GLOW.jetHot] }); }
+
+// 다친 모습: 단계가 오를수록 겉에 찢긴 자국(어두운 살)과 체액(연두)이 늘어남. 색 변형 0..3 으로 둠
+const HURT = [0, 1, 2, 3].map((st) => (v) => (st ? v.skin((x, y, z, c) => { if (c === GLOW.eye || c === GLOW.eyeHot || c === GLOW.red || c === GLOW.pink) return null; const r = hash3(x >> 1, y >> 1, z + 31); return r < st * 0.07 ? hex('#12060c') : r < st * 0.11 ? hex('#5a9a1e') : r > 1 - st * 0.035 ? hex('#8fd43a') : null; }) : v));
+
+// ================================================================ 외계 공중 적
+// 사격형: 통통한 보라 몸통, 앞의 뼈 뿔 둘, 초록 눈, 얇은 날개
+function shooter(f) {
+  const v = new Vox(21, 21, 9), cx = 10, A = P.alien, flap = [0, 1, 2, 1][f];
+  for (const s of [-1, 1]) for (let x = 1; x <= 7; x++) for (let y = 6 + Math.round(x * 0.4); y <= 13 - Math.round(x * 0.3); y++) v.put(cx + s * (2 + x), y, 4 + Math.round((x / 7) * (flap - 1)), P.wing[x % 2 ? 1 : 2]);
+  v.ell(cx, 10, 4, 4.6, 6.4, 3.6, ramp(A, 0.25, 0.85, 0.5));
+  v.ell(cx, 6, 4.5, 3.2, 3.4, 2.6, ramp(A, 0.15, 0.6, 0.5));          // 배(뒤)
+  for (const s of [-1, 1]) v.tube(cx + s * 2, 15, 4, cx + s * 3.4, 19.5, 3, (t) => 1.1 - t * 0.6, ramp(P.bone, 0.4, 1, 0));
+  v.put(cx, 15, 6, GLOW.eye); v.put(cx - 1, 15, 6, GLOW.eye); v.put(cx + 1, 15, 6, GLOW.eye); v.put(cx, 16, 5, GLOW.eyeHot); v.put(cx, 14, 7, GLOW.eye);
+  for (let y = 4; y <= 12; y += 3) v.top((c, x, yy) => (yy === y && Math.abs(x - cx) <= 2 ? A[1] : null));
+  return v;
+}
+B.obj({ id: 'shooter', body: [0, 1, 2, 3].map(shooter), fps: 12, paints: HURT, glow: [GLOW.eye, GLOW.eyeHot], shadow: 4 });
+// 돌진형: 작고 뾰족한 몸에 반투명 날개
+function swarm(f) {
+  const v = new Vox(15, 17, 7), cx = 7, A = P.alien, flap = [0, 2, 0, -1][f];
+  for (const s of [-1, 1]) for (let x = 1; x <= 5; x++) for (let y = 5; y <= 10 - Math.round(x * 0.6); y++) v.put(cx + s * (1 + x), y, 3 + Math.round((x / 5) * flap * 0.9), P.wing[(x + y) % 3]);
+  v.ell(cx, 8, 3, 2.4, 6.5, 2.2, ramp(A, 0.35, 1, 0.5));
+  v.tube(cx, 13, 3, cx, 16, 3, (t) => 1 - t * 0.7, ramp(P.bone, 0.5, 1, 0));
+  v.put(cx, 11, 5, GLOW.red); v.put(cx, 12, 4, GLOW.red);
+  return v;
+}
+B.obj({ id: 'swarm', body: [0, 1, 2, 3].map(swarm), fps: 16, paints: HURT, glow: [GLOW.red], shadow: 3 });
+
+// 가시 해파리: 반투명한 보라 갓, 둘레의 뼈 가시 여덟, 가운데 빛나는 기관
+{
+  const v = new Vox(35, 35, 11), c = 17, J = pal('#3a1a5c', '#5a2f8a', '#8250b8', '#aa7ce0', '#d0b0f5');
+  v.ell(c, c, 2, 13, 13, 8.5, ramp(J, 0.1, 1, 0.7));
+  v.ell(c, c, 0, 11, 11, 3, null, true);                                         // 갓 아래는 비어 있음
+  for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * 6.283; v.tube(c + Math.cos(a) * 11, c + Math.sin(a) * 11, 3, c + Math.cos(a) * 16.5, c + Math.sin(a) * 16.5, 2, (t) => 1.5 - t * 1.1, ramp(P.bone, 0.3, 1, 0)); v.put(Math.round(c + Math.cos(a) * 16.5), Math.round(c + Math.sin(a) * 16.5), 2, GLOW.eye); }
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; for (let r = 4; r <= 11; r++) v.top((col, x, y) => (x === Math.round(c + Math.cos(a) * r) && y === Math.round(c + Math.sin(a) * r) ? J[1] : null)); }   // 갓의 방사 줄무늬
+  v.ell(c, c, 9.4, 3.2, 3.2, 1.6, (x, y) => (Math.hypot(x - c, y - c) < 1.6 ? GLOW.eyeHot : GLOW.eye));
+  B.obj({ id: 'jelly', body: v, paints: HURT, glow: [GLOW.eye, GLOW.eyeHot], shadow: 3, light: 2 });
+}
+// 날파리: 아주 작은 몸에 파르르 떠는 날개 / 유생 따개비: 분홍 살덩이에 갈고리 다리
+{
+  const gn = (f) => { const v = new Vox(9, 9, 4), c = 4; v.ell(c, 4, 1.5, 1.3, 3.2, 1.3, ramp(P.alien, 0.4, 1, 0.3)); for (const sx of [-1, 1]) for (let x = 1; x <= 3; x++) v.put(c + sx * x, 4 + (f ? 0 : 1), 2 + (f ? 1 : 0) * (x > 1 ? 1 : 0), P.wing[2]); v.put(c, 7, 2, GLOW.red); return v; };
+  B.obj({ id: 'gnat', body: [gn(0), gn(1)], fps: 30, glow: [GLOW.red], shadow: 1 });
+  const lv = (f) => { const v = new Vox(11, 11, 5), c = 5; v.ell(c, 5, 2, 2.6, 3.6, 2.2, ramp(P.flesh, 0.3, 1, 0.5)); for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) v.tube(c + sx * 2, 3 + k * 2, 2, c + sx * (4 + (f + k) % 2), 3 + k * 2 + (f ? 1 : -1), 0, 0.6, P.bone[2]); v.put(c, 8, 3, GLOW.pink); return v; };
+  B.obj({ id: 'larva', body: [lv(0), lv(1)], fps: 7, glow: [GLOW.pink], shadow: 1 });
+}
+
+// ================================================================ 지상 적
+// 포탑: 살덩이 받침 위에 뼈 포신. 포신은 오브젝트 방향(+y)을 향함
+{
+  const v = new Vox(21, 21, 11), c = 10;
+  v.cyl(c, c, 0, 3, (u) => 9 - u * 2, ramp(P.alien, 0.05, 0.5, 0.6));
+  v.ell(c, c, 5, 6, 6, 4, ramp(P.alien, 0.3, 0.9, 0.5));
+  v.tube(c, c + 2, 7, c, c + 10, 8, 1.5, ramp(P.bone, 0.3, 1, 0));
+  v.put(c, c + 10, 8, GLOW.pink); v.put(c, c + 10, 9, GLOW.pink);
+  v.put(c - 3, c + 3, 7, GLOW.eye); v.put(c + 3, c + 3, 7, GLOW.eye);
+  B.obj({ id: 'turret', body: v, paints: HURT, glow: [GLOW.eye, GLOW.pink], shadow: 1 });
+}
+// 지대공 포자낭: 검붉은 껍질 꽃봉오리, 가운데 포자 구멍이 빛남
+{
+  const v = new Vox(21, 21, 12), c = 10;
+  v.cyl(c, c, 0, 2, 9, ramp(P.sam, 0, 0.4, 0.5));
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; v.tube(c + Math.cos(a) * 6, c + Math.sin(a) * 6, 2, c + Math.cos(a) * 3.2, c + Math.sin(a) * 3.2, 10, (t) => 2.6 - t * 1.2, ramp(P.sam, 0.2, 1, 0.4)); }
+  v.cyl(c, c, 3, 8, 2.6, GLOW.red);
+  B.obj({ id: 'sam', body: v, paints: HURT, glow: [GLOW.red], shadow: 1 });
+}
+// 둥지: 큰 살덩이 언덕. open 0..3 으로 꽃잎이 벌어지며 속의 빛나는 알집이 드러남
+function hive(open) {
+  const v = new Vox(57, 57, 24), c = 28, A = P.alien;
+  v.cyl(c, c, 0, 5, (u) => 27 - u * 5, ramp(A, 0, 0.45, 0.7));
+  v.ell(c, c, 7, 19, 19, 10, ramp(A, 0.2, 0.75, 0.6));
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2 + 0.3, r = 22 + (k % 2) * 3; v.tube(c + Math.cos(a) * 12, c + Math.sin(a) * 12, 4, c + Math.cos(a) * r, c + Math.sin(a) * r, 0, (t) => 2.4 - t * 1.2, ramp(A, 0.1, 0.5, 0.4)); }
+  const R = 9 + open * 1.2;
+  v.ell(c, c, 15, R, R, 6.5, null, true);                                   // 입구를 파냄
+  v.ell(c, c, 10, 8, 8, 5, (x, y, z) => (hash3(x, y, z) < 0.3 + open * 0.12 ? GLOW.eye : P.glow[1]));
+  for (let k = 0; k < 6; k++) {                                              // 꽃잎 여섯 장: 닫히면 가운데로 모이고 열리면 바깥으로 눕음
+    const a = (k / 6) * Math.PI * 2, lean = open / 3, r0 = 9.5, r1 = r0 - 7 * (1 - lean) + 5 * lean, z1 = 21 - lean * 7;
+    v.tube(c + Math.cos(a) * r0, c + Math.sin(a) * r0, 13, c + Math.cos(a) * r1, c + Math.sin(a) * r1, z1, (t) => 4.2 - t * 2.6, ramp(P.flesh, 0.1, 0.9, 0.5));
+  }
+  for (let k = 0; k < 14; k++) { const a = hash3(k, 1, 7) * 6.283, r = 11 + hash3(k, 2, 7) * 9; v.top((col, x, y) => (Math.hypot(x - c - Math.cos(a) * r, y - c - Math.sin(a) * r) < 1 ? GLOW.eye : null)); }
+  return v;
+}
+for (let o = 0; o <= 3; o++) B.obj({ id: 'hive' + o, body: hive(o), glow: [GLOW.eye], shadow: 2, light: 2 });
+
+// ================================================================ 보스: 모체
+// 커다란 보라 살덩이. 둘레의 꽃잎 여덟 장은 따로 움직이는 부품이고, 가운데 눈이 빛남
+{
+  const v = new Vox(75, 75, 30), c = 37, A = pal('#1e0e33', '#36195a', '#542a85', '#7c45b5', '#a874dc');
+  v.ell(c, c, 13, 26, 26, 13, ramp(A, 0.1, 0.9, 0.6));
+  v.ell(c, c, 22, 15, 15, 7, ramp(A, 0.5, 1, 0.5));
+  v.ell(c, c + 8, 24, 7, 6, 5, null, true);
+  v.ell(c, c + 7, 22, 6, 5, 4, (x, y, z) => (Math.hypot(x - c, y - c - 8) < 2.6 ? hex('#140a24') : Math.hypot(x - c, y - c - 8) < 4.2 ? GLOW.eyeHot : GLOW.eye));
+  for (let k = 0; k < 24; k++) { const a = hash3(k, 5, 3) * 6.283, r = 10 + hash3(k, 6, 3) * 14; v.top((col, x, y) => (Math.hypot(x - c - Math.cos(a) * r, y - c - Math.sin(a) * r) < 1.2 ? P.flesh[3] : null)); }
+  const petal = new Vox(17, 25, 12);
+  petal.ell(8, 12, 5, 6.5, 11, 5, ramp(pal('#140a24', '#2a1347', '#45226e', '#663a9c', '#8c5cc4'), 0.15, 1, 0.6));
+  petal.tube(8, 18, 6, 8, 24, 3, (t) => 2 - t * 1.4, ramp(P.bone, 0.3, 1, 0));
+  for (let y = 4; y <= 18; y += 4) petal.top((col, x, yy) => (yy === y && Math.abs(x - 8) <= 3 ? P.flesh[2] : null));
+  const parts = [];
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; parts.push({ body: petal, at: [c + Math.sin(a) * -27, c + Math.cos(a) * 27], z: 4, turn: (t) => a + Math.sin(t * 1.6 + k * 0.8) * 0.16, move: (t) => { const p = Math.sin(t * 1.6 + k * 0.8) * 2; return [Math.sin(a) * -p, Math.cos(a) * p]; }, lift: (t) => Math.round(Math.sin(t * 1.6 + k * 0.8 + 1) * 1.4) }); }
+  const rage = (q) => q.paint((c) => (c === GLOW.eye || c === GLOW.eyeHot ? null : [Math.min(255, Math.round(c[0] * 1.35 + 26)), Math.round(c[1] * 0.8), Math.round(c[2] * 0.78)]));   // 분노: 붉게 달아오름
+  B.obj({ id: 'boss', body: v, parts, loop: Math.PI * 2 / 1.6 * 4, paints: [(q) => q, rage], glow: [GLOW.eye, GLOW.eyeHot], shadow: 8, light: 3 });
+}
+
+// ================================================================ 지형 위 소품
+function tree(seed) {
+  const v = new Vox(15, 15, 16), c = 7;
+  v.cyl(c, c, 0, 7, 1.2, ramp(P.trunk, 0.2, 1, 0.3));
+  for (let k = 0; k < 4; k++) v.ell(c + (hash3(seed, k, 1) - 0.5) * 5, c + (hash3(seed, k, 2) - 0.5) * 5, 9 + k * 1.4, 4.6 - k * 0.5, 4.6 - k * 0.5, 2.6, ramp(P.leaf, 0.1 + k * 0.12, 0.7 + k * 0.1, 0.9));
+  return v;
+}
+B.obj({ id: 'tree', body: tree(1), paints: [(v) => v, (v) => v.paint((c) => (c[1] > c[0] + 20 ? mul(c, 0.86) : null)), (v) => v.paint((c) => (c[1] > c[0] + 20 ? mix(c, [150, 190, 60], 0.3) : null))], shadow: 9, sway: 0.25 });
+B.obj({ id: 'tree2', body: tree(5), shadow: 9, sway: 0.25 });
+{
+  const v = new Vox(11, 11, 5); v.ell(5, 5, 1.5, 4.5, 4.5, 3, ramp(P.leaf, 0.2, 1, 0.9)); B.obj({ id: 'bush', body: v, shadow: 1, sway: 0.3 });
+  const r = new Vox(15, 13, 7); r.ell(7, 6, 1, 6.5, 5.5, 5.5, ramp(P.rock, 0.1, 1, 0.8)); r.ell(3, 8, 0, 3, 2.6, 3, ramp(P.rock, 0, 0.8, 0.8)); B.obj({ id: 'rock', body: r, shadow: 0 });
+  // 야자: 휜 줄기 끝에서 잎이 사방으로 늘어짐 (잎은 넓적한 판, 끝이 처짐)
+  const p = new Vox(23, 23, 19), pc = 11; for (let z = 0; z <= 13; z++) { const ox = Math.round(Math.sin(z * 0.22) * 2); p.put(pc + ox, pc, z, P.trunk[z % 2 ? 1 : 2]); p.put(pc + ox + 1, pc, z, P.trunk[0]); }
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283 + 0.2, L = 9; for (let i = 1; i <= L; i++) { const u = i / L, x = pc + 2 + Math.cos(a) * i, y = pc + Math.sin(a) * i, z = 14 + Math.round(Math.sin(u * 2.4) * 2.4 - u * u * 3.5), wd = u < 0.75 ? 1.3 : 0.7; p.ell(x, y, z, wd, wd, 0.6, P.leaf[1 + ((i + k) % 3)]); } }
+  p.ell(pc + 2, pc, 14, 1.6, 1.6, 1.2, P.trunk[1]);
+  B.obj({ id: 'palm', body: p, shadow: 14, sway: 0.35 });
+  // 큰 바위, 바위산 덩어리 (초원 회색 / 사막 붉은 갈색). 모서리가 깎인 덩어리 여럿을 쌓음
+  const RKD = pal('#4a2a22', '#6b4034', '#8a5a44', '#a8765a', '#c8997a');
+  const crag = (id, w, hh, n, seed, PR) => {
+    const v = new Vox(w, w, hh), c = (w - 1) / 2;
+    for (let k = 0; k < n; k++) {
+      // 각진 바윗덩이: 위로 갈수록 좁아지는 다각형 기둥 (꼭대기는 한쪽으로 쏠려 비스듬함)
+      const a = hash3(seed, k, 1) * 6.283, r = hash3(seed, k, 2) * w * 0.22, top = Math.max(2, Math.round(hh * (0.4 + 0.6 * hash3(seed, k, 3)) * (1 - r / w) - 1)), rad = w * (0.2 + 0.15 * hash3(seed, k, 4));
+      const x = c + Math.cos(a) * r, y = c + Math.sin(a) * r, sides = 5 + Math.floor(hash3(seed, k, 5) * 3), rot = hash3(seed, k, 6) * 6.283, lean = [(hash3(seed, k, 7) - 0.5) * rad * 0.8, (hash3(seed, k, 8) - 0.5) * rad * 0.8];
+      for (let z = 0; z <= top; z++) {
+        const u = z / top, rr = rad * (1 - u * 0.62) * (z % 4 === 3 ? 0.9 : 1), pts = [];
+        for (let i = 0; i < sides; i++) { const q = rot + (i / sides) * 6.283, jr = rr * (0.78 + 0.44 * hash3(seed + k, i, 9)); pts.push([x + lean[0] * u + Math.cos(q) * jr, y + lean[1] * u + Math.sin(q) * jr * 0.9]); }
+        v.poly(pts, z, z, ramp(PR, 0.05 + u * 0.75, 0.25 + u * 0.75, 0.9));
+      }
+    }
+    v.top((col, x, y, z) => (hash3(x, y, seed) > 0.82 ? mul(col, 1.14) : hash3(x >> 1, y >> 1, seed + 1) < 0.14 ? mul(col, 0.78) : null));
+    B.obj({ id, body: v, shadow: 0, light: 2 });
+  };
+  crag('rockL', 21, 9, 4, 3, P.rock); crag('crag', 27, 17, 5, 7, P.rock); crag('cragL', 35, 27, 7, 11, P.rock);
+  crag('drock', 15, 6, 3, 21, RKD); crag('dcrag', 27, 16, 5, 23, RKD); crag('dcragL', 37, 28, 8, 29, RKD);
+  // 선인장: 기둥과 굽은 팔 (가시는 밝은 점)
+  const CA = pal('#1e4a2a', '#2f6a36', '#4a8a44', '#74ac5a');
+  const cactus = (id, arms, hh) => {
+    const v = new Vox(13, 13, hh + 1), c = 6;
+    v.cyl(c, c, 0, hh, 1.7, ramp(CA, 0.2, 1, 0.6));
+    arms.forEach(([dx, z0, len]) => { v.tube(c, c, z0, c + dx * 3.4, c, z0, 1.1, ramp(CA, 0.3, 0.9, 0.5)); v.tube(c + dx * 3.4, c, z0, c + dx * 3.4, c, z0 + len, 1.1, ramp(CA, 0.4, 1, 0.5)); });
+    v.skin((x, y, z) => (hash3(x, y, z) > 0.9 ? hex('#e8e6c0') : null));
+    v.put(c, c, hh, hex('#ff6a9a'));
+    B.obj({ id, body: v, shadow: 0 });
+  };
+  cactus('cactus', [[-1, 5, 5], [1, 7, 4]], 14); cactus('cactus2', [[1, 4, 4]], 10);
+  // 지상 적의 살덩이 받침, 바다 포탑이 올라탄 부유체
+  const pad = new Vox(27, 27, 4); pad.cyl(13, 13, 0, 3, (u) => 12.5 - u * 4, ramp(P.flesh, 0, 0.6, 0.8), (u) => 11.5 - u * 4);
+  for (let k = 0; k < 7; k++) { const a = hash3(k, 3, 9) * 6.283; pad.tube(13, 13, 1, 13 + Math.cos(a) * 12.5, 13 + Math.sin(a) * 12, 0, (t) => 1.8 - t * 1.2, ramp(P.flesh, 0.1, 0.5, 0.4)); }
+  B.obj({ id: 'pad', body: pad, shadow: 0 });
+  // 바다 포탑을 머리에 인 문어: 물 위로 둥근 머리가 솟고, 다리 여덟이 물결 위로 구불거림
+  const raft = new Vox(37, 37, 7), rc = 18, OC = pal('#2a1240', '#45226e', '#663a9c', '#8c5cc4', '#b48ae0');
+  raft.ell(rc, rc, 1, 10, 10, 5.5, ramp(OC, 0.15, 1, 0.6));
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283 + 0.4; let px = rc + Math.cos(a) * 8, py = rc + Math.sin(a) * 8; for (let i = 1; i <= 9; i++) { const u = i / 9, q = a + Math.sin(i * 0.9 + k) * 0.5, nx = px + Math.cos(q) * 1.1, ny = py + Math.sin(q) * 1.1; raft.ell(nx, ny, Math.max(0, 1.2 - u * 1.2 + (i % 4 === 2 ? 1 : 0)), 1.6 - u * 0.9, 1.6 - u * 0.9, 1.1, ramp(OC, 0.2, 0.9, 0.5)); px = nx; py = ny; } }
+  for (const sx of [-1, 1]) { raft.put(rc + sx * 4, rc + 8, 3, GLOW.eye); raft.put(rc + sx * 4, rc + 8, 4, GLOW.eye); }
+  for (let k = 0; k < 10; k++) { const a = hash3(k, 4, 2) * 6.283, r = 3 + hash3(k, 5, 2) * 5; raft.top((col, x, y) => (Math.hypot(x - rc - Math.cos(a) * r, y - rc - Math.sin(a) * r) < 0.9 ? P.flesh[3] : null)); }
+  B.obj({ id: 'raft', body: raft, glow: [GLOW.eye], shadow: 1, loop: 3, bob: (t) => Math.round(Math.sin((t / 3) * Math.PI * 2)) });
+}
+
+// ================================================================ 납작 이펙트 (탄·폭발·연기·보석)
+const W1 = [255, 255, 255];
+// 아군 기관포 탄: 길쭉한 노란 빛줄기 (세로로 그려 두고 게임이 진행 방향으로 돌림)
+{
+  const im = new Img(5, 13); for (let y = 0; y < 13; y++) { const a = y < 2 ? 0.5 : 1 - (y / 13) * 0.75; im.dot(2, y, y < 5 ? W1 : hex('#ffe27a'), a); if (y < 8) { im.dot(1, y, hex('#ffb43a'), a * 0.55); im.dot(3, y, hex('#ffb43a'), a * 0.55); } }
+  B.flat({ id: 'pbullet', cells: [[im]], fw: 5, fh: 13, pivot: [2, 2], additive: true, glow: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
+}
+// 적 탄: 분홍 구슬 (작은 것 / 큰 것), 살짝 맥동
+for (const [id, r] of [['ebullet', 3], ['ebulletL', 5]]) {
+  const s = r * 2 + 5, cells = [[0, 1].map((f) => { const im = new Img(s, s), c = s / 2; im.disc(c, c, r + 1.6 + f * 0.6, hex('#ff4fa3'), (d) => 0.35 * (1 - d)); im.disc(c, c, r, hex('#3a0626')); im.disc(c, c, r - 1, hex('#ff4fa3')); im.disc(c - 0.5, c - 0.5, Math.max(1, r - 2.2), W1); return im; })];
+  B.flat({ id, cells, fw: s, fh: s, glow: true, anims: { a: { row: 0, frames: 2, fps: 6, loop: true } } });
+}
+// 폭발: 번쩍 → 불덩이 → 연기 고리 (8프레임)
+function boom(id, R, cols) {
+  const s = R * 2 + 4, c = s / 2, cells = [[]];
+  for (let f = 0; f < 8; f++) {
+    const im = new Img(s, s), u = f / 7, r = R * (0.35 + 0.65 * Math.sqrt(u));
+    if (f < 2) im.disc(c, c, r, W1, 1);
+    else {
+      im.disc(c, c, r, (d, x, y) => cols[Math.min(cols.length - 1, Math.floor((d * 0.8 + u * 0.9 + (hash3(x, y, f) - 0.5) * 0.3) * cols.length))], (d, x, y) => (d > 0.55 + (1 - u) * 0.45 - hash3(x >> 1, y >> 1, 9) * 0.3 ? (1 - u) * 0.6 : 1 - u * u));
+      if (u > 0.3) im.disc(c, c, r * (u - 0.2), W1, 0, 1), im.disc(c, c, r * Math.min(1, (u - 0.25) * 1.25), [0, 0, 0], 0);
+    }
+    cells[0].push(im);
+  }
+  B.flat({ id, cells, fw: s, fh: s, additive: false, glow: true, anims: { a: { row: 0, frames: 8, fps: 20 } } });
+}
+boom('boom', 11, pal('#fff6c8', '#ffd27a', '#ff9a3d', '#e8483a', '#6a1a0c'));
+boom('boomL', 22, pal('#fff6c8', '#ffd27a', '#ff9a3d', '#e8483a', '#6a1a0c'));
+boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
+// 연기 한 덩이 (4단계로 옅어짐), 불티, 빛 점
+{
+  const cells = [[]]; for (let f = 0; f < 4; f++) { const im = new Img(11, 11); im.disc(5.5, 5.5, 2.6 + f * 0.8, (d, x, y) => (hash3(x, y, 3) > 0.5 ? hex('#c5ccd6') : hex('#f1f4f8')), (d, x, y) => (d > 0.7 && hash3(x, y, f) > 0.5 ? 0 : 0.75 - f * 0.17)); cells[0].push(im); }
+  B.flat({ id: 'smoke', cells, fw: 11, fh: 11, anims: { a: { row: 0, frames: 4, fps: 6 } } });
+  const sp = new Img(3, 3); sp.dot(1, 1, W1); sp.dot(0, 1, hex('#ffd27a'), 0.7); sp.dot(2, 1, hex('#ffd27a'), 0.7); sp.dot(1, 0, hex('#ffd27a'), 0.7); sp.dot(1, 2, hex('#ffd27a'), 0.7);
+  B.flat({ id: 'spark', cells: [[sp]], fw: 3, fh: 3, additive: true, glow: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
+  const dt = new Img(1, 1); dt.dot(0, 0, W1); B.flat({ id: 'dot', cells: [[dt]], fw: 1, fh: 1, pivot: [0, 0], anims: { a: { row: 0, frames: 1, fps: 1 } } });
+  const gl = new Img(33, 33); gl.disc(16.5, 16.5, 16, W1, (d) => (1 - d) * (1 - d) * 0.8); B.flat({ id: 'glowdot', cells: [[gl]], fw: 33, fh: 33, additive: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
+}
+// 경험 보석: 초록 마름모, 반짝임 4프레임
+{
+  const cells = [[0, 1, 2, 3].map((f) => { const im = new Img(7, 9); for (let y = 0; y < 9; y++) { const hw = 3 - Math.abs(y - 4) * 0.75; for (let x = 0; x < 7; x++) if (Math.abs(x - 3) <= hw) im.dot(x, y, x < 3 ? hex('#7fd94e') : x === 3 ? hex('#c6ff7a') : hex('#45a326')); } im.dot(2, 2 + f, W1); if (f === 1) im.dot(3, 1, W1); return im; })];
+  B.flat({ id: 'gem', cells, fw: 7, fh: 9, pivot: [3, 8], height: 6, glow: true, anims: { a: { row: 0, frames: 4, fps: 6, loop: true } } });
+}
+
+export default B;

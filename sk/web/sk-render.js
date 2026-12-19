@@ -1,0 +1,284 @@
+// Ace Survivors → Susuki 엔진 그리기 어댑터.
+//
+// 게임 규칙(JavaScript)은 그대로 두고, 화면만 Susuki 엔진(WebAssembly + WebGPU)이 그립니다.
+// 매 프레임 게임 상태에서 "무엇이 어디에 있는지"를 숫자 배열 하나로 만들어 엔진에 넘깁니다 (배열 구성은 sk/engine/src/lib.rs 의 frame 참고).
+// 아직 엔진으로 옮기지 않은 것(HUD, 탄, 이펙트, 일부 적)은 예전 2D 그리기가 엔진 화면 위의 투명한 캔버스에 겹쳐 그립니다.
+// 엔진을 켤 수 없는 브라우저(WebGPU 없음)에서는 예전 화면 그대로 돌아갑니다. F9: 엔진 화면 ↔ 예전 화면.
+(function () {
+  'use strict';
+  const SQ = 0.75;      // 카메라 기울기: 세로가 이만큼 눌려 보임 (엔진 기본값)
+  const AIR = 34;       // 공중 기체가 떠 있는 높이 (px)
+  const S = 2;          // 게임 월드 2 = 화면 점 1
+  const WPX = 2560;     // 맵 한 바퀴 (px)
+  const CELL = 10, NC = WPX / CELL;   // 소품(나무·바위)을 놓는 칸
+  const HEAD = 48, TAU = Math.PI * 2;
+
+  const SK = window.SK = {
+    on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
+    // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
+    ported: { shooter: 1, swarm: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1 },
+    stats: null,
+  };
+  let ace = null, skcv = null;
+  const D = {}, F = {};
+  let bw = 0, bh = 0, shx = 0, shy = 0, camx = 0, K = 0, now = 0;
+  let objs = new Float32Array(10 * 2048), no = 0, sprs = new Float32Array(16 * 2048), ns = 0, lits = new Float32Array(7 * 16), nl = 0;
+  const extra = new Float32Array(64);
+  let buf = new Float32Array(HEAD);
+
+  // ---------------------------------------------------------------- 엔진 켜기
+  SK.start = async function (mod, pack, wgsl) {
+    const game = document.getElementById('game');
+    skcv = document.createElement('canvas'); skcv.id = 'sk';
+    skcv.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;background:#101820';
+    skcv.width = Math.max(16, game.width); skcv.height = Math.max(16, game.height);
+    skcv.style.width = game.style.width; skcv.style.height = game.style.height;
+    game.before(skcv);
+    try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
+    ace = mod;
+    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva']) D[id] = ace.object_id(id);
+    for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
+    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem']) F[id] = ace.sheet_id(id);
+    SK.ready = true; SK.state = 'on';
+    SK.apply();
+    window.dispatchEvent(new Event('resize'));
+  };
+  SK.fail = function (e) {
+    SK.ready = false; SK.on = false; SK.state = 'off'; SK.error = String(e && e.message || e);
+    console.warn('[SK] 엔진을 켜지 못해 예전 화면으로 실행합니다:', SK.error);
+    note('새 그래픽 엔진(WebGPU)을 켤 수 없어 예전 화면으로 실행 중');
+  };
+  // 엔진 화면을 쓸지에 맞춰 캔버스 배경을 바꿈 (엔진 화면일 때 게임 캔버스는 투명한 덧그림 층)
+  SK.apply = function () {
+    const game = document.getElementById('game'), use = SK.ready && SK.use;
+    if (skcv) skcv.style.display = use ? 'block' : 'none';
+    game.style.background = use ? 'transparent' : '';
+  };
+  SK.resize = function (game) {
+    if (!skcv) return;
+    skcv.style.width = game.style.width; skcv.style.height = game.style.height;
+    if (skcv.width !== game.width || skcv.height !== game.height) { skcv.width = game.width; skcv.height = game.height; if (ace) ace.resize(game.width, game.height); }
+  };
+  let noteEl = null;
+  function note(msg) {
+    if (!noteEl) { noteEl = document.createElement('div'); noteEl.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:50;padding:6px 12px;background:rgba(8,12,20,.82);color:#cfe3f5;font:12px/1.4 sans-serif;border:1px solid #3a4a62;border-radius:4px;pointer-events:none;transition:opacity .6s'; document.body.appendChild(noteEl); }
+    noteEl.textContent = msg; noteEl.style.opacity = '1';
+    clearTimeout(note.t); note.t = setTimeout(() => { noteEl.style.opacity = '0'; }, 5000);
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'F9' || !SK.ready) return;
+    e.preventDefault(); SK.use = !SK.use; SK.apply(); note(SK.use ? '엔진 화면 (Susuki)' : '예전 화면 (2D 캔버스)');
+  });
+
+  // ---------------------------------------------------------------- 프레임 시작: 카메라
+  // 공중 높이(AIR)의 한 점 G.cam 이 화면 한가운데 오도록 엔진 카메라를 놓음. 예전 그리기의 Y() 도 같은 식을 씀 (index 쪽 패치).
+  SK.begin = function (w, h, sx, sy, t) {
+    bw = w; bh = h; shx = sx; shy = sy; now = t;
+    const G = window.G;
+    camx = Math.round(G.cam.x / S);
+    K = Math.round((G.cam.y / S) * SQ) - AIR;
+    SK.oy = K - (bh >> 1) + shy;
+    SK.lift = 0; SK.mute = false;
+  };
+
+  // ---------------------------------------------------------------- 배열 채우기
+  function obj(def, paint, x, y, turn, alt, flash, scale, phase, sway) {
+    if (def == null || def < 0) return;
+    if ((no + 1) * 10 > objs.length) { const n = new Float32Array(objs.length * 2); n.set(objs); objs = n; }
+    const o = no++ * 10;
+    objs[o] = def; objs[o + 1] = paint || 0; objs[o + 2] = x; objs[o + 3] = y; objs[o + 4] = turn || 0; objs[o + 5] = alt || 0;
+    objs[o + 6] = flash || 0; objs[o + 7] = scale || 1; objs[o + 8] = phase || 0; objs[o + 9] = sway == null ? -1 : sway;
+  }
+  // layer: 0 단단함(조명·외곽선·그림자) / 1 겹쳐 그림 / 2 더해 그림 / 3 더해 그리고 빛남 / 4 겹쳐 그리고 빛남
+  function spr(sheet, x, y, alt, o) {
+    if (sheet == null || sheet < 0) return;
+    if ((ns + 1) * 16 > sprs.length) { const n = new Float32Array(sprs.length * 2); n.set(sprs); sprs = n; }
+    const q = ns++ * 16, c = (o && o.col) || null;
+    sprs[q] = sheet; sprs[q + 1] = 0; sprs[q + 2] = x; sprs[q + 3] = y; sprs[q + 4] = alt || 0; sprs[q + 5] = 0;
+    sprs[q + 6] = (o && o.t) || 0; sprs[q + 7] = (o && o.flash) || 0; sprs[q + 8] = (o && o.scale) || 1; sprs[q + 9] = (o && o.spin) || 0;
+    sprs[q + 10] = c ? c[0] : 255; sprs[q + 11] = c ? c[1] : 255; sprs[q + 12] = c ? c[2] : 255; sprs[q + 13] = o && o.a != null ? o.a * 255 : 255;
+    sprs[q + 14] = o && o.layer != null ? o.layer : 1; sprs[q + 15] = (o && o.bias) || 0;
+  }
+  function light(x, y, r, k, col) {
+    if (nl >= 16) return;
+    const q = nl++ * 7; lits[q] = x; lits[q + 1] = y; lits[q + 2] = r; lits[q + 3] = k; lits[q + 4] = col[0]; lits[q + 5] = col[1]; lits[q + 6] = col[2];
+  }
+  // 화면에 걸치는가 (px 좌표, m: 여유)
+  function seen(x, y, m) {
+    const sx = x - camx, sy = y * SQ - K;   // 화면 가운데 기준 (땅 높이)
+    return sx > -(bw / 2 + m) && sx < bw / 2 + m && sy > -(bh / 2 + m + 60) && sy < bh / 2 + m + 40;
+  }
+  function h3(a, b, c) {
+    let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 1274126177)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+
+  // ---------------------------------------------------------------- 지형 해시 상수 (셰이더가 W.height 를 똑같이 계산하도록)
+  let hashSeed = null;
+  function hashParams(seed) {
+    if (hashSeed === seed) return;
+    hashSeed = seed;
+    const U = window.U, per = [7, 20, 57], add = [0, 11, 23];
+    for (let o = 0; o < 3; o++) {
+      const P = (seed + add[o]) * 1442695041, low = Number(BigInt(P) & 0xffffffffn), ulp = P >= 2 ** 54 ? 4 : P >= 2 ** 53 ? 2 : 1;
+      extra[o * 3] = low & 0xffff; extra[o * 3 + 1] = low >>> 16; extra[o * 3 + 2] = ulp;
+      // 검산: 셰이더와 같은 식이 게임의 해시와 같은 값을 내는지 (격자 전부)
+      let bad = 0;
+      for (let iy = 0; iy < per[o] && !bad; iy++) for (let ix = 0; ix < per[o]; ix++) {
+        let s = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + low) >>> 0;
+        if (ulp === 4) { const r = s & 3; if (r === 1) s -= 1; else if (r === 3) s += 1; else if (r === 2) s += (s & 4) === 0 ? -2 : 2; }
+        else if (ulp === 2) { if (s & 1) s += (s & 2) === 0 ? -1 : 1; }
+        let h = Math.imul(s ^ (s >>> 13), 1274126177); h ^= h >>> 16;
+        if ((h >>> 0) / 4294967296 !== U.noiseP(ix, iy, seed + add[o], per[o])) { bad = 1; break; }
+      }
+      if (bad) console.warn('[SK] 지형 해시가 게임과 다릅니다 (seed ' + seed + ', 겹 ' + o + ')');
+      SK.hashOk = SK.hashOk !== false && !bad;
+    }
+  }
+
+  // ---------------------------------------------------------------- 소품: 칸마다 한 번 정해 두고 씀
+  let propKey = null; const props = new Map();
+  function propCell(ci, cj) {
+    const W = window.W, G = window.G, U = window.U, key = cj * NC + ci;
+    let v = props.get(key);
+    if (v !== undefined) return v;
+    v = null;
+    const r = h3(ci, cj, 1), px = ci * CELL + 2 + h3(ci, cj, 2) * 6, py = cj * CELL + 2 + h3(ci, cj, 3) * 6, h = W.height(px * S, py * S), tn = h3(ci, cj, 4) * TAU;
+    if (W.theme === 'desert') {
+      if (h > 0.8) {
+        const up = h - 0.8;
+        if (up > 0.055 && r < 0.5) v = [D.dcragL, 0, px, py, tn];
+        else if (up > 0.02 && r < 0.75) v = [D.dcrag, 0, px, py, tn];
+        else if (r < 0.7) v = [D.drock, 0, px, py, tn];
+      } else if (h < 0.77) {
+        let inSink = false;
+        for (const k of G.sinks || []) if (Math.hypot(U.wrapD(px * S - k.x, 5120), U.wrapD(py * S - k.y, 5120)) < k.R * 1.3) inSink = true;
+        if (!inSink) {
+          const veg = U.noiseP((px * 16) / WPX, (py * 16) / WPX, W.seed + 91, 16);
+          if (r < (veg > 0.57 ? 0.035 : 0.006)) v = [h3(ci, cj, 5) < 0.6 ? D.cactus : D.cactus2, 0, px, py, tn];
+          else if (r > 0.992) v = [D.drock, 0, px, py, tn];
+        }
+      }
+    } else if (h >= 0.75) {
+      const up = h - 0.75;
+      if (up > 0.05 && r < 0.45) v = [D.cragL, 0, px, py, tn];
+      else if (up > 0.018 && r < 0.7) v = [D.crag, 0, px, py, tn];
+      else if (r < 0.55) v = [r < 0.25 ? D.rockL : D.rock, 0, px, py, tn];
+    } else if (h >= 0.56) {
+      const f = U.noiseP((px * 24) / WPX, (py * 24) / WPX, W.seed + 77, 24), dens = f > 0.57 ? 0.8 : f > 0.51 ? 0.28 : 0.025;
+      if (r < dens) v = [h3(ci, cj, 5) < 0.7 ? D.tree : D.tree2, Math.floor(h3(ci, cj, 6) * 3), px, py, tn];
+      else if (r < dens + 0.035) v = [D.bush, 0, px, py, tn];
+      else if (r > 0.99) v = [D.rock, 0, px, py, tn];
+    } else if (h > 0.539 && h < 0.553 && r < 0.045) v = [D.palm, 0, px, py, tn];
+    // 둥지 군락 안에는 나무가 서지 않음
+    if (v && G.creeps) for (const c of G.creeps) if (Math.hypot(U.wrapD(px * S - c.x, 5120), U.wrapD(py * S - c.y, 5120)) < c.r * 0.95) { v = null; break; }
+    props.set(key, v);
+    return v;
+  }
+  function scenery() {
+    const W = window.W, G = window.G;
+    const key = W.seed + ':' + W.theme + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0);
+    if (key !== propKey) { propKey = key; props.clear(); }
+    const cyw = K / SQ, x0 = Math.floor((camx - bw / 2 - 24) / CELL), x1 = Math.floor((camx + bw / 2 + 24) / CELL);
+    const y0 = Math.floor((cyw - (bh / 2 + 10) / SQ) / CELL), y1 = Math.floor((cyw + (bh / 2 + 44) / SQ) / CELL);
+    for (let cj = y0; cj <= y1; cj++) for (let ci = x0; ci <= x1; ci++) {
+      const wi = ((ci % NC) + NC) % NC, wj = ((cj % NC) + NC) % NC, v = propCell(wi, wj);
+      if (v) obj(v[0], v[1], v[2] + (ci - wi) * CELL, v[3] + (cj - wj) * CELL, v[4], 0, 0, 1, v[2] * 0.37, null);
+    }
+  }
+
+  // ---------------------------------------------------------------- 적
+  const dmg = (e) => { if (!e.maxHp) return 0; const k = e.hp / e.maxHp; return k > 0.66 ? 0 : k > 0.33 ? 1 : k > 0.15 ? 2 : 3; };
+  function hiveOpen(e) {   // 꽃잎이 벌어진 정도 0..3 (예전 그림의 hiveBloom 과 같은 박자)
+    const b = e.bloom;
+    if (b == null) return 0;
+    let o;
+    if (b < 0.35) o = 0; else if (b < 0.62) o = (b - 0.35) / 0.27; else if (b < 0.95) o = 1; else o = Math.max(0, 1 - (b - 0.95) / 0.35);
+    return Math.max(0, Math.min(3, Math.round(o * 3)));
+  }
+  function enemies() {
+    const G = window.G;
+    for (const e of G.enemies) {
+      if (e.dead || !SK.ported[e.type]) continue;
+      const x = e.x / S, y = e.y / S;
+      if (!seen(x, y, 90)) continue;
+      const fl = e.flash > 0 ? (e.type === 'boss' ? 0.25 : 0.7) : 0;
+      switch (e.type) {
+        case 'shooter': case 'swarm': {
+          let sc = 1, alt = AIR - 4;
+          if (e.emerge && G.t - e.born < e.emerge) { const ek = (G.t - e.born) / e.emerge; sc = 0.35 + 0.65 * (1 - (1 - ek) * (1 - ek)); alt = 6 + (AIR - 10) * ek; }
+          obj(D[e.type], dmg(e), x, y, e.a - Math.PI / 2, alt, fl, sc, e.x * 0.013 + e.y * 0.007);
+          break;
+        }
+        case 'turret': case 'sam': {
+          const rise = e.rise != null && e.rise < 1 ? Math.max(0.2, e.rise) : 1;
+          if (e.sea) obj(D.raft, 0, x, y, 0, 0, 0, 1, e.x * 0.01);
+          else obj(D.pad, 0, x, y, (e.x * 0.37) % TAU, 0, 0, 1);
+          obj(D[e.type], dmg(e), x, y, e.type === 'turret' ? e.a - Math.PI / 2 : 0, e.sea ? 6 : 1, fl, rise, 0);
+          break;
+        }
+        case 'jelly': {   // 위아래로 오르내리며 헤엄: 오므렸다 폄
+          const pk = Math.max(0, Math.sin((e.pulse || 0) * TAU)), z = e.z || 0;
+          obj(D.jelly, dmg(e), x, y, e.spin || 0, AIR - 8 + Math.round(z * 9), fl, (1 - 0.08 * pk) * (1 + 0.1 * z), 0);
+          break;
+        }
+        case 'gnat': obj(D.gnat, 0, x, y, e.a - Math.PI / 2, AIR - 2, fl, 1, (e.sd || 0) * 3); break;
+        case 'larva': obj(D.larva, 0, x, y, e.a - Math.PI / 2, AIR - 3, fl, 1, (e.sd || 0) * 3); break;
+        case 'hive': obj(D['hive' + hiveOpen(e)], 0, x, y, 0, 0, fl * 0.5, 1, 0); break;
+        case 'boss': {
+          const bob = Math.round(Math.sin(now * 0.9) * 3);
+          obj(D.boss, e.hp < e.maxHp * 0.5 ? 1 : 0, x, y, 0, AIR - 16 + bob, fl, 1, 0);
+          break;
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 플레이어
+  function player() {
+    const G = window.G, p = G.player, pl = SK.pl;
+    if (!p || !pl || G.state === 'dead') return;
+    const list = D[pl.ship] || D.jet;
+    let phi = -pl.phi, alt = AIR - 15, turn = p.a - Math.PI / 2, sc = 1, fl = pl.flash || 0;
+    if (p.crash != null) {   // 추락: 빙글빙글 돌며 땅으로
+      const k = Math.min(1, p.crash / window.CFG.world.crashTime);
+      phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1 - 0.12 * k;
+    }
+    const ix = ((Math.round(phi / (TAU / 24)) % 24) + 24) % 24;
+    obj(list[ix], 0, p.x / S + pl.dx, p.y / S + pl.dy / SQ, turn, alt, fl, sc, 0);
+  }
+
+  // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
+  SK.end = function () {
+    const G = window.G, W = window.W;
+    no = 0; ns = 0; nl = 0;
+    hashParams(W.seed);
+    scenery(); enemies(); player();
+    // 바닥 셰이더에 넘기는 것: 싱크홀(가까운 8개), 둥지 군락(5개)
+    let e = 9, nSink = 0, nCreep = 0;
+    if (W.theme === 'desert' && G.sinks) for (const k of G.sinks) {
+      if (nSink >= 8 || !seen(k.x / S, k.y / S, k.R / S * 1.4)) continue;
+      const st = W.sinkState ? W.sinkState(k.ph, G.t) : null;
+      extra[e++] = k.x / S; extra[e++] = k.y / S; extra[e++] = k.R / S; extra[e++] = st ? st.flow : 0; nSink++;
+    }
+    if (G.creeps) for (const c of G.creeps) {
+      if (nCreep >= 5 || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
+      extra[e++] = c.x / S; extra[e++] = c.y / S; extra[e++] = c.r / S; extra[e++] = Math.min(1, c.k); nCreep++;
+    }
+    const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;
+    if (buf.length < n) buf = new Float32Array(n * 2);
+    buf.fill(0, 0, HEAD);
+    buf[0] = camx; buf[1] = K / SQ; buf[2] = SQ; buf[3] = 1; buf[4] = -shx; buf[5] = -shy; buf[6] = now % 3600; buf[7] = no; buf[8] = ns; buf[9] = nl;
+    buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
+    buf[24] = W.theme === 'desert' ? 1 : 0; buf[25] = W.dry ? 0.06 : 0; buf[26] = nSink; buf[27] = nCreep;
+    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    let at = HEAD;
+    buf.set(objs.subarray(0, no * 10), at); at += no * 10;
+    buf.set(sprs.subarray(0, ns * 16), at); at += ns * 16;
+    buf.set(lits.subarray(0, nl * 7), at); at += nl * 7;
+    buf.set(extra.subarray(0, e), at); at += e;
+    try { ace.frame(buf.subarray(0, at)); } catch (err) { SK.fail(err); SK.apply(); }
+    SK.stats = { objects: no, sprites: ns, lights: nl };
+  };
+})();

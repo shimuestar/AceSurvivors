@@ -1,0 +1,25 @@
+# Ace Survivors 의 그리기 엔진 연결 모듈.
+# 게임 규칙은 JavaScript(index.html) 그대로이고, 화면은 Susuki 엔진(https://github.com/Baylel-Games/susuki, MIT)이 그립니다.
+# 이 크레이트는 그 사이를 잇는 얇은 층입니다: JavaScript 가 매 프레임 넘기는 숫자 배열을 Susuki 의 Scene 으로 옮겨 그리게 합니다.
+[package]
+name = "ace"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+susuki = { git = "https://github.com/Baylel-Games/susuki", rev = "c791459" }
+wgpu = "31"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+console_error_panic_hook = "0.1"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement", "console"] }
+
+[profile.release]
+opt-level = 3
+debug = false
+lto = true

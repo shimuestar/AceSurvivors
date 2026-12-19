@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>sk gallery</title>
+<style>html,body{margin:0;background:#111}canvas{image-rendering:pixelated;width:1280px;height:720px;display:block}</style>
+<canvas id="c" width="640" height="360"></canvas>
+<script src="../pkg/ace.js"></script>
+<script type="module">
+const init = wasm_bindgen, ace = wasm_bindgen;
+const q = new URLSearchParams(location.search);
+const pack = new Uint8Array(await (await fetch('../pkg/assets.pack')).arrayBuffer());
+const wgsl = await (await fetch('../ground.wgsl')).text();
+await init({ module_or_path: '../pkg/ace_bg.wasm' });
+const cv = document.getElementById('c');
+try { await ace.init(cv, pack, wgsl); } catch (e) { document.title = 'ERR ' + e; throw e; }
+const ids = (q.get('ids') || 'jet,jetL2,jetR2,craft,craftL2,shooter,swarm,turret,sam,hive0,hive3,boss,tree,tree2,bush,rock,palm').split(',');
+const flats = (q.get('flats') || 'pbullet,ebullet,ebulletL,boom,boomL,boomG,smoke,spark,gem').split(',');
+const alt = +(q.get('alt') || 0), sq = +(q.get('sq') || 0.75), sp = +(q.get('sp') || 1);
+let t = +(q.get('t') || 0);
+function draw() {
+  const objs = [], sprs = [];
+  let x = 40, y = 60, rowH = 0;
+  for (const id of ids) {
+    const n = ace.object_id(id); if (n < 0) { console.log('missing', id); continue; }
+    const [w, h, cnt] = ace.object_info(n), step = Math.max(w, h) + 14;
+    for (let k = 0; k < 4; k++) {
+      if (x + step > 630) { x = 40; y += rowH + 10; rowH = 0; }
+      objs.push(n, 0, x + step / 2, y + step / 2 + cnt, t * 0.7 + k * Math.PI / 2 + 0.4, alt, 0, 1, 0, -1);
+      x += step; rowH = Math.max(rowH, step + cnt);
+    }
+  }
+  x = 30; y = 335;
+  for (const id of flats) {
+    const n = ace.sheet_id(id); if (n < 0) { console.log('missing', id); continue; }
+    for (let k = 0; k < 4; k++) { sprs.push(n, 0, x, y, 6, 0, t + k * 0.1, 0, 1, k * 0.5, 255, 255, 255, 255, id === 'gem' ? 0 : 1, 0); x += 16 + (id.startsWith('boom') ? 20 : 0); }
+    x += 10;
+  }
+  const head = new Float32Array(48);
+  head.set([320, 180 / sq, sq, sp, 0, 0, t, objs.length / 10, sprs.length / 16, 0, 4096, 4096, 1, 1, 1, 1, 1, 0, 0, 0, -1, 0, 0, 0]);
+  const buf = new Float32Array(48 + objs.length + sprs.length); buf.set(head); buf.set(objs, 48); buf.set(sprs, 48 + objs.length);
+  ace.frame(buf);
+}
+window.step = (tt) => { t = tt; draw(); return Array.from(ace.seen()); };
+draw(); document.title = 'OK';
+if (!q.get('still')) { const loop = () => { t += 1 / 60; draw(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script>
