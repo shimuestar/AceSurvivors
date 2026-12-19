@@ -13984,6 +13984,7 @@ window.PXSTYLE = {
 
   // ---------------------------------------------------------------- 화면 크기
   // 캔버스 자체가 저해상도 점 화면입니다. 화면에는 정수배로만 키워 점 크기가 고르게 보입니다.
+  const CAM_WIDE = 1.12;   // 자동 화면 거리를 정수 단계보다 이만큼 더 넓게
   R.resize = function (cv) {
     const dpr = window.devicePixelRatio || 1, panel = document.body.classList.contains('testing') ? 280 : 0;
     const cssW = Math.max(240, window.innerWidth - panel), cssH = Math.max(160, window.innerHeight);
@@ -13993,8 +13994,9 @@ window.PXSTYLE = {
     const opts = [base]; while (opts.length < 4 && opts[opts.length - 1] > 1 && (cssH * dpr / (opts[opts.length - 1] - 1)) * ST.S <= 1700) opts.push(opts[opts.length - 1] - 1);
     let auto = 0; for (let i = 1; i < opts.length; i++) if (base / opts[i] <= 1.6) auto = i;   // 기본: 1.6배 넘게 넓어지지 않는 가장 먼 단계
     const ci = G.camFar == null ? auto : Math.max(0, Math.min(opts.length - 1, G.camFar));
-    const kd = opts[ci];                                                       // 점 하나 = 화면 픽셀 kd 개
-    G.cam3 = { opts: opts.map(k => base / k), i: ci, auto };
+    // 자동일 때는 그 단계보다 CAM_WIDE 배만큼만 더 넓게 봄 (정수 단계 사이의 중간 거리: 점 크기가 정수배가 아니라서 점이 아주 약간 고르지 않게 보일 수 있음. 단계를 직접 고르면 정수배 그대로)
+    const kd = G.camFar == null ? opts[ci] / CAM_WIDE : opts[ci];              // 점 하나 = 화면 픽셀 kd 개
+    G.cam3 = { opts: opts.map(k => base / k), i: ci, auto, autoX: base / (opts[auto] / CAM_WIDE) };
     const w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd);
     cv.width = w; cv.height = h;
     cv.style.width = (w * kd) / dpr + 'px'; cv.style.height = (h * kd) / dpr + 'px';
@@ -14330,9 +14332,9 @@ window.PXSTYLE = {
       '<b class="sv">' + Math.round(G.mouseSens * 100) + '%</b><button class="kbind sm" data-act="sens-reset">100%</button></div>' +
       '<p class="hint">기수가 마우스 커서 쪽으로 도는 빠르기입니다. 높일수록 빨리 돌아요. 게임 중에도 일시정지 → 조작 설정에서 바꿀 수 있습니다.</p>' +
       (() => { const c = G.cam3; if (!c) return ''; let h = '<div class="camrow"><span class="lb">화면 거리</span>';
-        h += '<button class="kbind sm' + (G.camFar == null ? ' on' : '') + '" data-act="cam-auto">자동 (×' + c.opts[c.auto].toFixed(2) + ')</button>';
+        h += '<button class="kbind sm' + (G.camFar == null ? ' on' : '') + '" data-act="cam-auto">자동 (×' + (c.autoX || c.opts[c.auto]).toFixed(2) + ')</button>';
         c.opts.forEach((r, i) => { h += '<button class="kbind sm' + (G.camFar != null && c.i === i ? ' on' : '') + '" data-act="cam-' + i + '">' + (i === 0 ? '가깝게 ' : '') + '×' + r.toFixed(2) + '</button>'; });
-        return h + '</div><p class="hint">숫자가 클수록 카메라가 뒤로 빠져 더 넓게 보입니다 (점은 작아짐). 고를 수 있는 단계는 화면 크기에 따라 달라집니다.</p>'; })() +
+        return h + '</div><p class="hint">숫자가 클수록 카메라가 뒤로 빠져 더 넓게 보입니다 (점은 작아짐). 고를 수 있는 단계는 화면 크기에 따라 달라집니다. 자동은 단계 사이의 중간 거리라 점이 아주 약간 고르지 않게 보일 수 있고, 단계를 직접 고르면 점이 고르게 보입니다.</p>'; })() +
       '<h3 class="sub2">수동 스킬 키</h3>' +
       '<p class="goal">바꿀 칸을 누른 뒤, 쓰고 싶은 <b>키보드 키</b>나 <b>마우스 버튼</b>(좌·우·휠·옆 버튼)을 누르세요.<br>칸마다 두 개까지 지정할 수 있고, 다른 칸에 있던 키를 고르면 그 칸에서는 빠집니다.</p>' +
       '<table class="binds"><tr><th>칸</th><th>장착 스킬</th><th>키 1</th><th>키 2</th></tr>' + G.loadout.map((id, i) => {
