@@ -467,6 +467,171 @@ const hotVein = (v) => v.skin((x, y, z, col) => ((x * 3 + y * 5 + z * 7) % 11 ==
     B.obj({ id: 'tickHead', body: v, paints: two, glow: [GLOW.red], shadow: 4, light: 3 }); }
 }
 
+// ================================================================ 사막에 묻힌 마을·시가지의 흔적 (스테이지 4)
+// 모형은 "온전한 건물"을 빚은 뒤 아래쪽 몇 층을 잘라 내(모래에 묻힌 만큼) 여러 단계로 내보냅니다. 발치에는 바람에 쌓인 모래.
+{
+  const WL = pal('#5c4e42', '#7c6c5c', '#b4a288', '#dccdb0'), HOLE = hex('#2c201e'), WIN = hex('#3a3236'), FLOOR = hex('#4e4038');
+  const SAND = pal('#bf7444', '#e2a05c', '#efb672', '#f7cb8c');
+  const ROOF = [pal('#8d8474', '#b9ae9a', '#dad0bc'), pal('#6a6662', '#8c8880', '#aeaaa0'), pal('#6f8480', '#93a8a2', '#b9cac2'), pal('#8a6048', '#ae7c5c', '#cf9e7a')];
+  const TILE = [pal('#5e2c22', '#8a4430', '#b05e40', '#d48a60'), pal('#3c4450', '#566270', '#74808e', '#9aa6b0'), pal('#4c5038', '#6c7250', '#8c9468', '#b0b88a')];
+  const RUB = pal('#4c4442', '#746a64', '#a0958a', '#cdc1ae'), CARC = pal('#8a4a2c', '#97a6aa', '#cfc8b8', '#56646c', '#a8823e'), METAL = pal('#5e3c2c', '#8e5c40', '#c08a62');
+  const ASPH = pal('#39353a', '#4b4548', '#5f5753'), LINE = hex('#a2957c');
+  const M = 1;                                                         // 둘레 여백
+  const wave = (x, y, s) => 0.5 + 0.27 * Math.sin(x * 0.37 + s * 1.3) + 0.23 * Math.sin(y * 0.43 + x * 0.11 + s * 2.1);   // 느리게 변하는 값 0..1
+  const sandAt = (x, y, z) => SAND[Math.max(0, Math.min(3, 1 + z + (hash3(x, y, 41) > 0.62 ? 1 : 0) - (hash3(x >> 1, y >> 1, 42) < 0.22 ? 1 : 0)))];
+  // 아래 n 층을 잘라 냄 (모래에 묻힘)
+  const sink = (v, n) => { const o = new Vox(v.w, v.h, Math.max(1, v.d - n)); v.each((x, y, z, c) => { if (c && z >= n) o.put(x, y, z - n, c); }); return o; };
+  // (발치에 모래를 쌓지는 않음: 엔진이 오브젝트 둘레에 외곽선을 그리므로 모래까지 건물 윤곽처럼 보임. 모래는 지붕·바닥 위에만 얹음)
+  const drift = (v) => v;
+  // ---- 지붕 없는 집: 벽만 남음 (윗선이 들쭉날쭉, 한쪽은 무너짐)
+  const wallHouse = (a, b, H, seed) => {
+    const v = new Vox(2 * a + 1 + 2 * M, 2 * b + 1 + 2 * M, H), x0 = M, x1 = M + 2 * a, y0 = M, y1 = M + 2 * b;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const edge = x === x0 || x === x1 || y === y0 || y === y1, mid = x === x0 + Math.round(a * 1.1) && y > y0 + 2;   // 바깥벽 / 칸막이벽
+      if (!edge && !mid) { v.put(x, y, 0, hash3(x, y, seed) > 0.86 ? RUB[1 + Math.floor(hash3(x, y, seed + 1) * 3)] : wave(x, y, seed + 5) > 0.62 ? sandAt(x, y, 0) : FLOOR); continue; }
+      const t = wave(x * 1.7, y * 1.7, seed + 2), fall = t > 0.74 ? 0 : t > 0.64 ? 1 : H - (hash3(x, y, seed + 3) < 0.4 ? 1 : 0) - (hash3(x >> 1, y >> 1, seed + 4) < 0.25 ? 1 : 0) - (mid ? 1 : 0);
+      for (let z = 0; z < fall; z++) {
+        const win = edge && z >= 2 && z <= 3 && H >= 5 && ((x === x0 || x === x1) ? (y - y0) % 4 === 2 : (x - x0) % 4 === 2);
+        if (!win) v.put(x, y, z, z === fall - 1 ? WL[hash3(x, y, seed + 6) > 0.5 ? 3 : 2] : WL[z < 2 ? 1 : 2]);
+      }
+      if (fall <= 1 && hash3(x, y, seed + 7) > 0.4) v.put(x + (hash3(x, y, 8) > 0.5 ? 1 : -1), y + (hash3(x, y, 9) > 0.5 ? 1 : -1), 0, RUB[1 + Math.floor(hash3(x, y, seed + 9) * 3)]);
+    }
+    for (let i = 0; i < 2; i++) for (let z = 0; z < 3; z++) v.del(x0 + a - 1 + i, y1, z);   // 문 자리
+    return v;
+  };
+  // ---- 맞배지붕 집: 기와가 군데군데 빠지고 한쪽이 뚫림
+  const gableHouse = (a, b, k, seed) => {
+    const WH = 3, top = WH + Math.ceil((b + 1) * 0.55) + 1, v = new Vox(2 * a + 3 + 2 * M, 2 * b + 3 + 2 * M, top);
+    const x0 = M + 1, x1 = x0 + 2 * a, y0 = M + 1, y1 = y0 + 2 * b, cy = y0 + b, T = TILE[k], hx = x0 + a + Math.round((hash3(seed, 1, 1) - 0.5) * a), hy = cy + (hash3(seed, 2, 1) > 0.5 ? 2 : -2);
+    for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+      const inside = x >= x0 && x <= x1 && y >= y0 && y <= y1, zr = WH + Math.floor((b + 1 - Math.abs(y - cy)) * 0.55), end = x === x0 || x === x1;
+      if (inside) for (let z = 0; z < zr; z++) v.put(x, y, z, (end || y === y0 || y === y1) ? WL[z < 1 ? 1 : end && z >= WH ? 3 : 2] : HOLE);
+      const gone = a > 8 && Math.hypot(x - hx, (y - hy) * 1.3) < 1.5 + hash3(x, y, seed) * 0.9;
+      if (gone) { if (inside && (x - x0) % 3 === 1) v.put(x, y, zr - 1, hex('#6a5038')); continue; }   // 뚫린 자리: 서까래가 보임
+      let c = y === cy ? T[3] : y < cy ? T[2] : T[1];
+      if (hash3(x, y, seed + 2) < 0.05) c = T[0]; else if (x % 4 === 0 && y !== cy) c = mul(c, 0.9); else if (Math.abs(y - cy) > b - 1 && hash3(x >> 1, y, seed + 3) < 0.45) c = mix(c, SAND[2], 0.6);
+      if (inside || !end) v.put(x, y, zr, c);
+    }
+    return v;
+  };
+  // ---- 평지붕 건물: 창 줄, 옥상 난간·설비, 무너져 뚫린 자리
+  const flatBldg = (a, b, H, k, seed) => {
+    const v = new Vox(2 * a + 1 + 2 * M, 2 * b + 1 + 2 * M, H + 3), x0 = M, x1 = M + 2 * a, y0 = M, y1 = M + 2 * b, R = ROOF[k];
+    const hx = x0 + a + (hash3(seed, 3, 1) - 0.5) * a * 1.2, hy = y0 + b + (hash3(seed, 4, 1) - 0.5) * b * 1.2, hr = hash3(seed, 10, 1) < 0.42 ? 0.01 : Math.min(a, b) * (0.36 + hash3(seed, 5, 1) * 0.3);   // 절반쯤은 지붕이 멀쩡함
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const ex = x === x0 || x === x1, ey = y === y0 || y === y1, edge = ex || ey;
+      const hd = Math.hypot(x - hx, y - hy) / hr + (hash3(x, y, seed) - 0.5) * 0.35, cut = hd < 1 ? Math.min(H, hd < 0.6 ? 4 : 2) : 0;   // 뚫린 자리는 몇 층 내려앉음
+      for (let z = 0; z < H - cut; z++) {
+        let c = HOLE;
+        if (edge) { const win = z % 3 === 1 && z < H - 1 && !(ex && ey) && (ex ? (y - y0) % 3 !== 0 : (x - x0) % 3 !== 0); c = win ? (hash3(x, y + z, seed + 1) > 0.8 ? HOLE : WIN) : WL[z < 2 ? 1 : hash3(x + z, y, seed + 2) > 0.85 ? 1 : 2]; }
+        if (z === H - cut - 1) c = cut ? (hash3(x, y, seed + 3) > 0.7 ? RUB[1 + Math.floor(hash3(x, y, seed + 4) * 3)] : HOLE) : R[hash3(x >> 1, y >> 1, seed + 5) < 0.2 ? 0 : hash3(x, y, seed + 6) > 0.85 ? 2 : 1];
+        v.put(x, y, z, c);
+      }
+      if (edge && !cut && hash3(x >> 1, y >> 1, seed + 7) > 0.12) v.put(x, y, H, R[2]);   // 난간 (군데군데 떨어져 나감)
+    }
+    // 옥상: 계단실, 실외기, 환기통. 낮게 남은(거의 묻힌) 건물은 옥상에 모래가 얹힘
+    const free = (x, y) => Math.hypot(x - hx, y - hy) / hr > 1.35;
+    const bx = x0 + 2 + Math.floor(hash3(seed, 6, 1) * (2 * a - 7)), by = y0 + 2 + Math.floor(hash3(seed, 7, 1) * (2 * b - 6));
+    if (free(bx + 2, by + 1)) { v.box(bx, by, H, bx + 3, by + 2, H + 1, WL[2]); v.box(bx, by, H + 2, bx + 3, by + 2, H + 2, R[2]); v.put(bx + 1, by + 2, H, HOLE); }
+    for (let i = 0; i < 3; i++) { const ux = x0 + 2 + Math.floor(hash3(seed, 8, i) * (2 * a - 4)), uy = y0 + 2 + Math.floor(hash3(seed, 9, i) * (2 * b - 4)); if (free(ux, uy) && !v.get(ux, uy, H)) { v.box(ux, uy, H, ux + 1, uy + 1, H, METAL[1 + (i % 2)]); v.put(ux, uy, H, METAL[0]); } }
+    if (H <= 4) for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) if (wave(x, y, seed + 9) > 0.6 && v.get(x, y, H - 1) && !v.get(x, y, H)) v.put(x, y, H - 1, sandAt(x, y, 1));
+    return v;
+  };
+  // ---- 뼈대만 남은 건물: 기둥과 층 바닥 (위층일수록 많이 떨어져 나감)
+  const frameBldg = (a, b, H, seed) => {
+    const v = new Vox(2 * a + 1 + 2 * M, 2 * b + 1 + 2 * M, H), x0 = M, y0 = M, nx = Math.round((2 * a) / 5), ny = Math.round((2 * b) / 5), gx = (i) => x0 + Math.round((i * 2 * a) / nx), gy = (j) => y0 + Math.round((j * 2 * b) / ny);
+    const G0 = ROOF[1];
+    for (let y = y0; y <= y0 + 2 * b; y++) for (let x = x0; x <= x0 + 2 * a; x++) v.put(x, y, 0, wave(x, y, seed + 30) > 0.62 ? sandAt(x, y, 0) : hash3(x, y, seed + 31) > 0.8 ? RUB[1] : hash3(x >> 1, y >> 1, seed + 32) > 0.5 ? FLOOR : mul(FLOOR, 0.82));
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const top = hash3(i, j, seed) < 0.2 ? Math.floor(H * (0.3 + hash3(i, j, seed + 1) * 0.4)) : H - (hash3(i, j, seed + 2) < 0.3 ? 1 : 0);
+      for (let z = 0; z < top; z++) v.put(gx(i), gy(j), z, WL[z < 2 ? 1 : 2]);
+    }
+    for (let z = 5; z < H; z += 6) {
+      const lvl = (z + 1) / H, keep = 0.72 - lvl * 0.34;
+      for (let y = y0; y <= y0 + 2 * b; y++) for (let x = x0; x <= x0 + 2 * a; x++) {
+        const beam = (x - x0) % 1 === 0 && (y === y0 || y === y0 + 2 * b || x === x0 || x === x0 + 2 * a);
+        if (!v.get(x, y, z - 1) && !beam && wave(x * 1.3, y * 1.3, seed + z) + (hash3(x, y, seed + z) - 0.5) * 0.2 > keep) continue;
+        if (beam && wave(x * 2.1, y * 2.1, seed + z + 3) > 0.8) continue;
+        v.put(x, y, z, beam ? WL[2] : G0[hash3(x >> 1, y >> 1, seed + z) < 0.25 ? 0 : hash3(x, y, seed + z + 1) > 0.8 ? 2 : 1]);
+      }
+    }
+    for (let i = 0; i < a * b * 0.35; i++) { const x = x0 + Math.floor(hash3(i, 1, seed) * 2 * a), y = y0 + Math.floor(hash3(i, 2, seed) * 2 * b); v.put(x, y, 0, RUB[1 + Math.floor(hash3(i, 3, seed) * 3)]); if (hash3(i, 4, seed) > 0.7) v.put(x, y, 1, RUB[2]); }
+    return v;
+  };
+  // ---- 무너진 더미
+  const rubble = (r, seed) => {
+    const v = new Vox(2 * r + 1, 2 * r + 1, 6), c = r;
+    for (let i = 0; i < r * 2.2; i++) {
+      const an = hash3(i, 1, seed) * 6.283, d = Math.sqrt(hash3(i, 2, seed)) * (r - 3), x = Math.round(c + Math.cos(an) * d), y = Math.round(c + Math.sin(an) * d * 0.85);
+      const w = 1 + Math.floor(hash3(i, 3, seed) * 3), h = 1 + Math.floor(hash3(i, 4, seed) * 2), t = Math.max(0, Math.round((1 - d / r) * 3.4 - hash3(i, 5, seed) * 1.5)), col = RUB[1 + Math.floor(hash3(i, 6, seed) * 3)];
+      v.box(x - w, y - h, 0, x + w, y + h, t, (px, py, z, u) => (z === t ? col : mul(col, 0.8)));
+      if (hash3(i, 7, seed) > 0.72) { v.put(x + w, y, t + 1, METAL[0]); v.put(x + w + 1, y, t + 2, METAL[0]); }   // 튀어나온 철근
+    }
+    v.top((col, x, y, z) => (wave(x, y, seed) > 0.72 && z < 2 ? sandAt(x, y, 1) : hash3(x, y, seed + 8) > 0.9 ? RUB[0] : null));
+    return v;
+  };
+  // ---- 물탱크: 다리 넷 위의 녹슨 통
+  const tank = () => {
+    const v = new Vox(11 + 2 * M, 11 + 2 * M, 9), c = 5 + M;
+    for (const [dx, dy] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) for (let z = 0; z < 3; z++) v.put(c + dx, c + dy, z, METAL[0]);
+    v.cyl(c, c, 3, 7, 4.3, (x, y, z) => (hash3(x, z, 5) > 0.8 ? METAL[0] : z % 2 ? METAL[1] : METAL[2]));
+    v.cyl(c, c, 8, 8, 3.4, METAL[2]); v.put(c + 1, c - 1, 8, HOLE); v.put(c, c, 8, hex('#e0b48c'));
+    for (let z = 0; z < 8; z++) v.put(c + 5, c, z, z % 2 ? METAL[0] : hex('#8a8078'));   // 사다리
+    return v;
+  };
+  // ---- 버려진 차
+  const car = (k) => {
+    const v = new Vox(11, 7, 3), col = CARC[k];
+    v.box(3, 2, 0, 7, 4, 0, (x, y) => (hash3(x, y, k) > 0.8 ? METAL[0] : mul(col, 0.8)));
+    v.box(4, 2, 1, 6, 4, 1, (x, y) => (x === 4 || x === 6 ? hex('#2a2c34') : hash3(x, y, k + 9) > 0.85 ? METAL[1] : col));
+    v.put(5, 3, 1, mul(col, 1.15)); v.put(3, 3, 0, hex('#d8d0b8')); v.put(7, 3, 0, hex('#6a2420'));
+    return v;
+  };
+  // ---- 도로 조각 (한 겹): pat 0 온전 / 1 가장자리가 모래에 먹힘 / 2 군데군데만 드러남
+  const road = (w, pat, seed) => {
+    const v = new Vox(17, w, 1), mid = (w - 1) / 2;
+    for (let y = 0; y < w; y++) for (let x = 0; x < 17; x++) {
+      const e = Math.min(y, w - 1 - y), n = wave(x * 1.9, y * 1.9, seed) + (hash3(x, y, seed) - 0.5) * 0.3;
+      if (pat === 1 && e < n * 2.6 - 0.6) continue;
+      if (pat === 2 && Math.abs(y - mid - (wave(x * 1.1, 0, seed + 8) - 0.5) * (w - 3)) > 0.9 + wave(x * 2.3, 1, seed + 9) * 1.2) continue;
+      let c = ASPH[hash3(x >> 1, y >> 1, seed + 1) < 0.42 ? 0 : 1];
+      if (w >= 7 && y === mid && x % 9 < 4 && hash3(x, y, seed + 2) > 0.3) c = LINE;
+      else if (Math.abs(wave(x * 3.1, y * 3.1, seed + 3) - 0.5) < 0.03) c = mul(ASPH[0], 0.75);
+      else if (e === 0 && hash3(x, y, seed + 4) < 0.6) c = mix(c, SAND[1], 0.5);
+      else if (hash3(x, y, seed + 5) < 0.06) c = ASPH[2];
+      else if (pat && hash3(x, y, seed + 6) < 0.12) c = mix(c, SAND[1], 0.6);
+      v.put(x, y, 0, c);
+    }
+    return v;
+  };
+  // ---- 밭 터: 옅은 이랑 자국과 둘레 (모래가 비쳐 보이게 줄만 그림)
+  const field = (a, b, seed) => {
+    const v = new Vox(2 * a + 1, 2 * b + 1, 1), F0 = mix(SAND[1], hex('#9a5236'), 0.3), F1 = mix(SAND[1], hex('#9a5236'), 0.62), F2 = mix(SAND[1], hex('#6a4028'), 0.6);
+    for (let y = 0; y <= 2 * b; y++) for (let x = 0; x <= 2 * a; x++) {
+      const e = Math.min(x, y, 2 * a - x, 2 * b - y);
+      if (e < (wave(x * 0.9, y * 0.9, seed) - 0.35) * 9) continue;                    // 가장자리는 모래에 먹힘
+      v.put(x, y, 0, e === 0 ? F2 : y % 3 === 0 ? (hash3(x, y, seed + 1) > 0.2 ? F1 : F0) : hash3(x, y, seed + 2) > 0.9 ? SAND[2] : F0);
+    }
+    return v;
+  };
+  const O = (id, body, more) => B.obj({ id, body, shadow: 0, light: 2, ...more });
+  [['S', 7, 5], ['L', 10, 7]].forEach(([s, a, b], i) => {
+    const w = wallHouse(a, b, 5, 51 + i * 7);
+    O('ruWall' + s + '0', drift(w.clone(), 60 + i, 0.45)); O('ruWall' + s + '1', drift(sink(w, 3), 62 + i, 0.9));
+    [0, 3, 5].forEach((n, lv) => O('ruGable' + s + lv, drift(sink(gableHouse(a, b, 0, 71 + i * 5), n), 80 + i + lv, 0.4 + lv * 0.25), { paints: [0, 1, 2].map((k) => () => drift(sink(gableHouse(a, b, k, 71 + i * 5), n), 80 + i + lv, 0.4 + lv * 0.25)) }));
+  });
+  [['S', 8, 8], ['M', 11, 9], ['L', 13, 11]].forEach(([s, a, b], i) => [3, 8, 14, 20].forEach((H, j) => {
+    const mk = (k) => drift(flatBldg(a, b, H, k, 101 + i * 11 + j * 3), 110 + i + j, H <= 4 ? 0.85 : 0.4);
+    O('ruFlat' + s + H, mk(0), { paints: [0, 1, 2, 3].map((k) => () => mk(k)) });
+  }));
+  [['S', 8, 8, [6, 12]], ['L', 12, 10, [6, 12, 18]]].forEach(([s, a, b, hs], i) => hs.forEach((H, j) => O('ruFrame' + s + H, drift(frameBldg(a, b, H, 131 + i * 9 + j * 4), 140 + i + j, 0.5))));
+  O('ruRubS', rubble(8, 151)); O('ruRubL', rubble(12, 157));
+  O('ruTank0', drift(tank(), 161, 0.4)); O('ruTank1', drift(sink(tank(), 4), 163, 0.8));
+  O('ruCar', drift(car(0), 171, 0.55), { paints: [0, 1, 2, 3, 4].map((k) => () => drift(car(k), 171, 0.55)), light: 1 });
+  for (const w of [5, 7, 9]) { [0, 1, 2].forEach((p) => O('ruRoad' + w + '_' + p, road(w, p, 181 + w + p * 5), { light: 1 })); O('ruRoad' + w + '_3', road(w, 0, 199 + w), { light: 1 }); }
+  O('ruFieldS', field(17, 10, 211), { light: 1 }); O('ruFieldL', field(24, 13, 217), { light: 1 });
+}
+
 // ================================================================ 납작 이펙트 (탄·폭발·연기·보석)
 const W1 = [255, 255, 255];
 // 아군 기관포 탄: 길쭉한 빛줄기 (세로로 그려 두고 게임이 진행 방향으로 돌리고 색을 입힘). 머리는 위쪽
@@ -504,7 +669,51 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   const sp = new Img(3, 3); sp.dot(1, 1, W1); sp.dot(0, 1, hex('#ffd27a'), 0.7); sp.dot(2, 1, hex('#ffd27a'), 0.7); sp.dot(1, 0, hex('#ffd27a'), 0.7); sp.dot(1, 2, hex('#ffd27a'), 0.7);
   B.flat({ id: 'spark', cells: [[sp]], fw: 3, fh: 3, additive: true, glow: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
   const dt = new Img(1, 1); dt.dot(0, 0, W1); B.flat({ id: 'dot', cells: [[dt]], fw: 1, fh: 1, pivot: [0, 0], anims: { a: { row: 0, frames: 1, fps: 1 } } });
-  const gl = new Img(33, 33); gl.disc(16.5, 16.5, 16, W1, (d) => (1 - d) * (1 - d) * 0.8); B.flat({ id: 'glowdot', cells: [[gl]], fw: 33, fh: 33, additive: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
+  const gl = new Img(33, 33); gl.disc(16.5, 16.5, 16.5, W1, (d) => (d < 0.35 ? 0.9 - (0.5 / 0.35) * d : (0.4 * (1 - d)) / 0.65)); B.flat({ id: 'glowdot', cells: [[gl]], fw: 33, fh: 33, pivot: [16, 16], additive: true, anims: { a: { row: 0, frames: 1, fps: 1 } } });
+}
+// ---- 빛 번짐과 입자: 예전 그리기의 glow·glowLine·glowRing 과 입자(불·연기·불티·피·파편)를 엔진이 그리도록 하는 조각 그림
+// 전부 흰색으로 그려 두고 게임이 색을 입힘. 빛은 더해 그림(밝아지기만 함), 입자는 겹쳐 그림.
+{
+  const one = { a: { row: 0, frames: 1, fps: 1 } }, four = { a: { row: 0, frames: 4, fps: 1, loop: true } };
+  // 둥근 빛: 가운데 0.9 → 반지름 35% 에서 0.4 → 가장자리 0 (예전 빛 그림과 같은 기울기)
+  const prof = (d) => (d < 0.35 ? 0.9 - (0.5 / 0.35) * d : (0.4 * (1 - d)) / 0.65);
+  const gs = new Img(9, 9); gs.disc(4.5, 4.5, 4.5, W1, prof); B.flat({ id: 'glowS', cells: [[gs]], fw: 9, fh: 9, pivot: [4, 4], additive: true, anims: one });
+  // 빛줄기 조각: 굵기 1·3·7·17점 × 길이 2·4·8·16점. 가운데 심이 가장 밝고 바깥 두 겹이 옅음 (예전 glowLine 의 세 겹 획과 같은 비율)
+  for (const H of [1, 3, 7, 17]) for (const L of [2, 4, 8, 16]) {
+    const im = new Img(L, H);
+    for (let y = 0; y < H; y++) { const d = Math.abs(y + 0.5 - H / 2) / (H / 2), al = H === 1 || d <= 0.9 / 3.2 ? 1 : d <= 1.8 / 3.2 ? 0.44 : 0.14; for (let x = 0; x < L; x++) im.dot(x, y, W1, al); }
+    B.flat({ id: 'gseg' + H + '_' + L, cells: [[im]], fw: L, fh: H, pivot: [L >> 1, H >> 1], additive: true, anims: one });
+  }
+  // 연기·먼지 덩이: 가장자리가 점묘로 거친 둥근 덩이. 오른쪽 아래는 그늘, 왼쪽 위는 밝음 (네 가지 모양)
+  const puffs = [0, 1, 2, 3].map((v) => {
+    const im = new Img(17, 17);
+    for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) {
+      const dx = x - 8, dy = y - 8, an = Math.atan2(dy, dx), d = Math.hypot(dx, dy) / (7.6 * (0.84 + 0.16 * Math.sin(an * 3 + v * 2.1) * Math.sin(an * 5 + v * 1.3 + 1)));
+      if (d > 1 || (d > 0.82 && hash3(x, y, 60 + v) < (d - 0.82) / 0.18)) continue;
+      const hl = Math.hypot(dx + 2.8, dy + 3.1) < 2.9, core = Math.hypot(dx + 1.2, dy + 1.2) < 5.6, g = hl ? 255 : core ? 214 : 150;
+      im.dot(x, y, [g, g, g]);
+    }
+    return im;
+  });
+  B.flat({ id: 'puff', cells: [puffs], fw: 17, fh: 17, pivot: [8, 8], anims: four });
+  // 불덩이: 들쭉날쭉한 불 혀. 가장자리는 어두운 테 (색을 입히면 검붉은 테가 됨)
+  const fires = [0, 1, 2, 3].map((v) => {
+    const im = new Img(17, 17);
+    for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) {
+      const dx = x - 8, dy = y - 8, dd = (dx * dx + dy * dy) / 60, h = hash3(x + v * 17, y, 211);
+      if (dd > 1 || h < dd * 0.9) continue;
+      const g = dd > 0.55 ? 140 : dd < 0.12 ? 255 : 232;
+      im.dot(x, y, [g, g, g]);
+    }
+    return im;
+  });
+  B.flat({ id: 'fireb', cells: [fires], fw: 17, fh: 17, pivot: [8, 8], glow: true, anims: four });
+  // 또렷한 원판: 반지름 0..12 점 (예전 그리기의 disc 와 같은 모양). 불꽃 마디·섬광에 씀
+  const discs = [...Array(13).keys()].map((ri) => { const im = new Img(25, 25), R2 = (ri + 0.5) * (ri + 0.5); for (let dy = -ri; dy <= ri; dy++) { const hw = ri < 1 ? 0 : Math.floor(Math.sqrt(R2 - dy * dy)); for (let dx = -hw; dx <= hw; dx++) im.dot(12 + dx, 12 + dy, W1); } return im; });
+  B.flat({ id: 'discW', cells: [discs], fw: 25, fh: 25, pivot: [12, 12], glow: true, anims: { a: { row: 0, frames: 13, fps: 1, loop: true } } });
+  // 파편·살점: 한쪽 면이 빛을 받는 길쭉한 조각
+  const ch = new Img(5, 2); for (let x = 0; x < 5; x++) { ch.dot(x, 0, W1); ch.dot(x, 1, [120, 120, 120]); } ch.dot(4, 1, [40, 40, 40]);
+  B.flat({ id: 'chip', cells: [[ch]], fw: 5, fh: 2, pivot: [2, 1], anims: one });
 }
 // 기름 웅덩이: 땅에 번진 검은 기름 (무지갯빛 윤기)
 {

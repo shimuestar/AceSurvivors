@@ -23,6 +23,9 @@ const adapter = fs.readFileSync(path.join(here, 'web/sk-render.js'), 'utf8');
 const wgsl = fs.readFileSync(path.join(here, 'ground.wgsl'), 'utf8');
 rep(`\nwindow.PXSPRITES = {`, `\n</script>\n<script type="text/plain" id="sk-wgsl">\n${wgsl}</script>\n<script>\n${adapter}</script>\n<script>\nwindow.PXSPRITES = {`, '어댑터 삽입');
 
+// ---- 사막 폐허: 터 목록과 함께, 건물 자리의 모래가 터 바닥보다 얼마나 높은지(묻힌 깊이)와 소품을 세우면 안 되는 자리를 내보냄
+rep(`  W.ruinSites = ruinSites;\n`, `  W.ruinSites = ruinSites;\n  W.ruinBlocked = ruinBlocked;\n  W.ruinBury = function (S0, u, v) {\n    const gx = Math.round(S0.x + u * S0.ca - v * S0.sa), gy = Math.round(S0.y + u * S0.sa + v * S0.ca), nr = DES_NOROCK;\n    DES_NOROCK = true; const h = desertH(gx, gy, RU_EMPTY, RU_EMPTY, [{ cx0: S0.x, cy0: S0.y, S: S0 }]) - S0.base; DES_NOROCK = nr;\n    return h;\n  };\n`, '폐허 내보내기');
+
 // ---- 좌표: 엔진 화면에서는 세로가 SK.sq 만큼 눌리고, 층마다 높이(SK.lift: 공중 = AIR, 지상 = 0)만큼 올려 그림
 rep(`const X = (x) => Math.round(x / S) - ox, Y = (y) => Math.round(y / S) - oy;`,
   `const SK = window.SK;\n  const X = (x) => Math.round(x / S) - ox, Y = (y) => (SK.on ? Math.floor((y / S) * SK.sq + 0.5) - SK.oy - SK.lift : Math.round(y / S) - oy);`, 'X, Y');
@@ -79,7 +82,7 @@ rep(`    if (e.burst && e.burst.tear) severed(e, now);`, `    if (e.burst && e.b
 rep(`  function rect(x, y, w, h, col) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }`, `  function rect(x, y, w, h, col) { if (SK.prim) return; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }`, 'rect');
 rep(`  function disc(cx, cy, r, col) {\n    if (!(r < 400)) return;`, `  function disc(cx, cy, r, col) {\n    if (!(r < 400) || SK.prim) return;`, 'disc');
 rep(`  function discFast(cx, cy, r, col) {\n    if (!(r < 400)) return;`, `  function discFast(cx, cy, r, col) {\n    if (!(r < 400) || SK.prim) return;`, 'discFast');
-rep(`  function line(x0, y0, x1, y1, col, w) {\n    ctx.fillStyle = col;`, `  function line(x0, y0, x1, y1, col, w) {\n    if (SK.prim) return;\n    ctx.fillStyle = col;`, 'line');
+rep(`  function line(x0, y0, x1, y1, col, w) {\n    ctx.fillStyle = col;`, `  function line(x0, y0, x1, y1, col, w) {\n    if (SK.prim) return;\n    if (SK.beam) return SK.cline(x0 + 0.5, y0 + 0.5, x1 + 0.5, y1 + 0.5, col, ctx.globalAlpha, w);\n    ctx.fillStyle = col;`, 'line');
 // 광선 문어: 자세 계산은 그대로. 다리·주둥이 마디는 공 사슬로, 머리는 스택 모형으로. 효과가 붙는 자리는 눌린 화면에 맞춤
 rep(`    const arms = krArms(e, P, ks, ds, sd, amp, spd, R);`, `    SK.cur = SK.mute ? { e, ox: c0, oy: c0, alt: SK.AIR } : null;\n    const arms = krArms(e, P, ks, ds, sd, amp, spd, R);`, '문어 기준점');
 rep(`  function krDrawArm(pts) {\n`, `  function krDrawArm(pts) {\n    if (SK.cur) { SK.arm(pts, pts.dark ? 8 : 6); return; }\n`, '문어 다리');
@@ -155,9 +158,23 @@ rep(`leechTop(); gems(); sights();`, `SK.prim = SK.on; leechTop(); SK.prim = fal
 
 // ---- 폭발·입자: 지상 표적의 것은 땅 높이에, 공중의 것은 기체 높이에 그림
 rep(`    if (GROUND_DEB[f.deb] || f.grnd) return groundParts(f);`, `    if (GROUND_DEB[f.deb] || f.grnd) { const n0 = PT.length; groundParts(f); for (let i = n0; i < PT.length; i++) PT[i].gr = 1; return; }`, '지상 입자 표시');
-rep(`  function partsDraw(layer) {\n    for (const q of PT) {\n      if (q.dl > 0) continue;`, `  function partsDraw(layer) {\n    for (const q of PT) {\n      if (q.dl > 0) continue;\n      if (SK.on) SK.lift = q.gr ? 0 : SK.AIR;`, '입자 높이');
+rep(`  function partsDraw(layer) {\n    for (const q of PT) {\n      if (q.dl > 0) continue;`, `  function partsDraw(layer) {\n    for (const q of PT) {\n      if (q.dl > 0) continue;\n      if (SK.on) { SK.lift = q.gr ? 0 : SK.AIR; if (SK.part(q, layer)) continue; }`, '입자 높이 + 엔진 입자');
+// ---- 빛 번짐(원·선·호·고리)과 연기 덩이: 월드를 그리는 동안은 엔진 스프라이트로
+rep(`  function glow(x, y, r, col, a) {\n`, `  function glow(x, y, r, col, a) {\n    if (SK.fx) return SK.glow(x, y, r, col, a);\n`, 'glow');
+rep(`  function glowLine(x0, y0, x1, y1, w, col, a) {\n`, `  function glowLine(x0, y0, x1, y1, w, col, a) {\n    if (SK.fx) return SK.gline(x0, y0, x1, y1, w, col, a);\n`, 'glowLine');
+rep(`  function glowArc(x, y, r, a0, a1, w, col, a) {\n`, `  function glowArc(x, y, r, a0, a1, w, col, a) {\n    if (SK.fx) return SK.gring(x, y, r, w, col, a, a0, a1);\n`, 'glowArc');
+rep(`  function glowRing(x, y, r, w, col, a) {\n`, `  function glowRing(x, y, r, w, col, a) {\n    if (SK.fx) return SK.gring(x, y, r, w, col, a);\n`, 'glowRing');
+// 기체 분사 불꽃의 마디와 폭발 섬광(또렷한 원판)
+rep(`        disc(Math.round(q[0] + dx * d), Math.round(q[1] + dy * d), k < 0.45 ? w : k < 0.8 ? w * 0.64 : w * 0.3, cols[k < 0.45 ? 0 : k < 0.8 ? 1 : 2]);`, `        (SK.fx ? SK.disc : disc)(Math.round(q[0] + dx * d), Math.round(q[1] + dy * d), k < 0.45 ? w : k < 0.8 ? w * 0.64 : w * 0.3, cols[k < 0.45 ? 0 : k < 0.8 ? 1 : 2]);`, '분사 불꽃 마디');
+rep(`            disc(Math.round(q[0] + ex * dd), Math.round(q[1] + ey * dd), rr, '#ffffff');`, `            (SK.fx ? SK.disc : disc)(Math.round(q[0] + ex * dd), Math.round(q[1] + ey * dd), rr, '#ffffff');`, '부스터 마디');
+rep(`        if (k < 0.18) { ctx.globalAlpha = 1 - k / 0.18; disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6'); ctx.globalAlpha = 1; }`, `        if (k < 0.18) { if (SK.fx) SK.disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6', 1 - k / 0.18); else { ctx.globalAlpha = 1 - k / 0.18; disc(x, y, Math.max(1, R0 * 0.35), '#fff8e6'); ctx.globalAlpha = 1; } }`, '폭발 섬광');
+rep(`  function puff(x, y, r, col, a) {\n    if (a <= 0.01 || r < 0.5) return;\n`, `  function puff(x, y, r, col, a) {\n    if (a <= 0.01 || r < 0.5) return;\n    if (SK.fx) return SK.puff(x, y, r, col, a);\n`, 'puff');
 rep(`    partsDraw(0);\n    for (const f of G.fx) {\n      const k = f.t / f.T;`, `    partsDraw(0);\n    for (const f of G.fx) {\n      const k = f.t / f.T;\n      if (SK.on) SK.lift = f.k === 'boom' && (GROUND_DEB[f.deb] || f.grnd) ? 0 : SK.AIR;`, '폭발 높이');
 rep(`    partsDraw(1);\n  }\n`, `    partsDraw(1);\n    if (SK.on) SK.lift = SK.AIR;\n  }\n`, '입자 끝');
+// 광선(갑충·문어)과 이펙트 목록의 또렷한 선(광선 심·번개)도 엔진 선으로
+rep(`    waspBeams(); krakenBeams();`, `    SK.beam = SK.fx; waspBeams(); krakenBeams(); SK.beam = false;`, '광선 심');
+rep(`    partsDraw(0);\n    for (const f of G.fx) {\n      const k = f.t / f.T;\n      if (SK.on) SK.lift`, `    partsDraw(0);\n    SK.beam = SK.fx;\n    for (const f of G.fx) {\n      const k = f.t / f.T;\n      if (SK.on) SK.lift`, '이펙트 선 켬');
+rep(`    partsDraw(1);\n    if (SK.on) SK.lift = SK.AIR;\n  }\n`, `    SK.beam = false;\n    partsDraw(1);\n    if (SK.on) SK.lift = SK.AIR;\n  }\n`, '이펙트 선 끔');
 
 // ---- 한 프레임: 엔진 화면이면 땅(지형·소품)은 엔진이 그리고, 예전 그리기는 층별 높이를 맞춰 덧그림
 rep(`    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); fog(); sinkTop(); gustLow();`,

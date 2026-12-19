@@ -23,6 +23,7 @@
   };
   let ace = null, skcv = null;
   const D = {}, F = {};
+  const RUIN_IDS = ['ruFrameS6', 'ruFrameS12', 'ruFrameL6', 'ruFrameL12', 'ruFrameL18', 'ruRubS', 'ruRubL', 'ruTank0', 'ruTank1', 'ruCar', 'ruFieldS', 'ruFieldL'];
   let bw = 0, bh = 0, shx = 0, shy = 0, camx = 0, K = 0, now = 0;
   let objs = new Float32Array(10 * 2048), no = 0, sprs = new Float32Array(16 * 2048), ns = 0, lits = new Float32Array(7 * 16), nl = 0;
   const extra = new Float32Array(64);
@@ -39,8 +40,13 @@
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
     for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const s of ['S', 'L']) { for (const n of [0, 1]) RUIN_IDS.push('ruWall' + s + n); for (const n of [0, 1, 2]) RUIN_IDS.push('ruGable' + s + n); }
+    for (const s of ['S', 'M', 'L']) for (const h of [3, 8, 14, 20]) RUIN_IDS.push('ruFlat' + s + h);
+    for (const w of [5, 7, 9]) for (const n of [0, 1, 2, 3]) RUIN_IDS.push('ruRoad' + w + '_' + n);
+    for (const id of RUIN_IDS) D[id] = ace.object_id(id);
     for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
-    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle']) F[id] = ace.sheet_id(id);
+    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW']) F[id] = ace.sheet_id(id);
+    for (const H of [1, 3, 7, 17]) for (const L of [2, 4, 8, 16]) F['gseg' + H + '_' + L] = ace.sheet_id('gseg' + H + '_' + L);
     SK.ready = true; SK.state = 'on';
     SK.apply();
     window.dispatchEvent(new Event('resize'));
@@ -80,7 +86,7 @@
     camx = Math.round(G.cam.x / S);
     K = Math.round((G.cam.y / S) * SQ) - AIR;
     SK.oy = K - (bh >> 1) + shy;
-    SK.lift = 0; SK.mute = false; SK.prim = false; SK.cur = null;
+    SK.lift = 0; SK.mute = false; SK.prim = false; SK.cur = null; SK.fx = true; SK.beam = false;
     no = 0; ns = 0; nl = 0;   // 예전 그리기가 도는 동안에도 엔진에 넘길 것을 쌓음 (다리 사슬·잠행충 마디)
   };
 
@@ -157,7 +163,7 @@
       } else if (h < 0.77) {
         let inSink = false;
         for (const k of G.sinks || []) if (Math.hypot(U.wrapD(px * S - k.x, 5120), U.wrapD(py * S - k.y, 5120)) < k.R * 1.3) inSink = true;
-        if (!inSink) {
+        if (!inSink && !(W.ruinBlocked && W.ruinBlocked(Math.round(px), Math.round(py)))) {
           const veg = U.noiseP((px * 16) / WPX, (py * 16) / WPX, W.seed + 91, 16);
           if (r < (veg > 0.57 ? 0.035 : 0.006)) v = [h3(ci, cj, 5) < 0.6 ? D.cactus : D.cactus2, 0, px, py, tn];
           else if (r > 0.992) v = [D.drock, 0, px, py, tn];
@@ -181,6 +187,43 @@
     props.set(key, v);
     return v;
   }
+  // ---------------------------------------------------------------- 사막에 묻힌 마을·시가지 (스테이지 4)
+  // 터와 건물 자리는 예전 그림과 같은 것(W.ruinSites)을 쓰고, 그 자리 모래가 건물 바닥보다 얼마나 높은지(W.ruinBury)로
+  // 얼마나 묻혔는지를 정함: 다 묻힌 것은 빼고, 반쯤 묻힌 것은 아래를 잘라 낸 모형을 씀.
+  let ruinKey = null, ruins = [];
+  function ruinList() {
+    const W = window.W, key = W.seed + ':' + W.theme;
+    if (key === ruinKey) return ruins;
+    ruinKey = key; ruins = [];
+    if (W.theme !== 'desert' || !W.ruinSites || !W.ruinBury) return ruins;
+    const near = (v, list) => list.reduce((p, q) => (Math.abs(q - v) < Math.abs(p - v) ? q : p));
+    for (const S0 of W.ruinSites()) {
+      const an = Math.atan2(S0.sa, S0.ca), put = (def, paint, u, v, turn) => { if (def != null && def >= 0) ruins.push([def, paint, S0.x + u * S0.ca - v * S0.sa, S0.y + u * S0.sa + v * S0.ca, turn]); };
+      for (const f of S0.fields) if (W.ruinBury(S0, f.u, f.v) < 0.5) put(f.a > 20 ? D.ruFieldL : D.ruFieldS, 0, f.u, f.v, an);
+      for (const r of S0.roads) {   // 길: 16점 조각을 이어 놓음. 양 끝과 모래가 높은 곳은 끊기거나 가장자리가 먹힘
+        const wd = r.hw >= 4 ? 9 : r.hw >= 3 ? 7 : 5;
+        for (let q = r.q0 + 8, i = 0; q < r.q1; q += 16, i++) {
+          const u = r.ax ? r.p : q, v = r.ax ? q : r.p, endF = Math.min(q - r.q0, r.q1 - q), hh = h3(i, Math.round(r.p * 7) + r.ax, S0.sd);
+          const cov = (0.55 - W.ruinBury(S0, u, v)) / 1.3 - (endF < 36 ? (1 - endF / 36) * 0.9 : 0) + (hh - 0.5) * 0.5;
+          if (cov < 0.12) continue;
+          put(D['ruRoad' + wd + '_' + (cov > 0.7 ? (hh < 0.5 ? 0 : 3) : cov > 0.4 ? 1 : 2)], 0, u, v, an + (r.ax ? Math.PI / 2 : 0) + (h3(i, 5, S0.sd) < 0.5 ? Math.PI : 0));
+        }
+      }
+      for (const b of S0.bl) {
+        const bury = Math.max(0, W.ruinBury(S0, b.u, b.v)), he = b.H - bury;
+        if (b.t === 5) { if (bury < 0.8) put(D.ruCar, b.col, b.u, b.v, an + Math.atan2(b.s, b.c)); continue; }
+        if (he < 0.6) continue;                                             // 모래에 다 묻힘
+        const k = he / b.H;
+        if (b.t === 3) { if (bury < 2) put(b.m > 13 ? D.ruRubL : D.ruRubS, 0, b.u, b.v, an + b.sd); }
+        else if (b.t === 4) put(he > 4 ? D.ruTank0 : D.ruTank1, 0, b.u, b.v, an + b.sd);
+        else if (b.t === 2) put(D['ruGable' + (b.a >= 8.5 ? 'L' : 'S') + (k > 0.7 ? 0 : k > 0.35 ? 1 : 2)], b.col % 3, b.u, b.v, an);
+        else if (b.t === 0 && b.H < 7) put(D['ruWall' + (b.a >= 8.5 ? 'L' : 'S') + (k > 0.6 ? 0 : 1)], 0, b.u, b.v, an + (b.sd & 1 ? Math.PI : 0));
+        else if (b.t === 0) { if (he < 3.5) put(b.a >= 10.5 ? D.ruRubL : D.ruRubS, 0, b.u, b.v, an); else put(b.a >= 10.5 ? D['ruFrameL' + near(he, [6, 12, 18])] : D['ruFrameS' + near(he, [6, 12])], 0, b.u, b.v, an + (b.sd & 1 ? Math.PI : 0)); }
+        else put(D['ruFlat' + (b.a >= 12 ? 'L' : b.a >= 9.5 ? 'M' : 'S') + near(he, [3, 8, 14, 20])], b.col % 4, b.u, b.v, an + (b.sd & 1 ? Math.PI : 0));
+      }
+    }
+    return ruins;
+  }
   function scenery() {
     const W = window.W, G = window.G;
     const key = W.seed + ':' + W.theme + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
@@ -190,6 +233,10 @@
     for (let cj = y0; cj <= y1; cj++) for (let ci = x0; ci <= x1; ci++) {
       const wi = ((ci % NC) + NC) % NC, wj = ((cj % NC) + NC) % NC, v = propCell(wi, wj);
       if (v) obj(v[0], v[1], v[2] + (ci - wi) * CELL, v[3] + (cj - wj) * CELL, v[4], 0, 0, 1, v[2] * 0.37, null);
+    }
+    for (const r of ruinList()) {
+      const x = r[2] + Math.round((camx - r[2]) / WPX) * WPX, y = r[3] + Math.round((cyw - r[3]) / WPX) * WPX;
+      if (seen(x, y, 48)) obj(r[0], r[1], x, y, r[4], 0, 0, 1, 0, null);
     }
   }
 
@@ -461,6 +508,110 @@
     if (!vp && m.rise && (G.t - (m.born || 0)) / m.rise < 1) return false;
     return true;
   };
+  // ---------------------------------------------------------------- 빛 번짐·입자
+  // 예전 그리기의 glow·glowLine·glowRing 과 입자를 엔진 스프라이트로 그림 (SK.fx: 월드를 그리는 동안만 켜짐. HUD 의 빛은 예전대로).
+  // 예전 그리기가 계산한 화면 점 (sx, sy) 는 지금 층의 높이(SK.lift)에 있는 것으로 보고 월드 좌표로 되돌려 놓음.
+  SK.fx = false;
+  const GA = 0.5;   // 빛 세기 (예전 GLOW_A)
+  function sprS(sheet, sx, sy, o) { spr(sheet, sx + camx - (bw >> 1) + shx, (sy + SK.oy + SK.lift) / SQ, SK.lift, o); }
+  SK.glow = function (x, y, r, col, a) {
+    a *= GA; r *= 0.75;
+    if (!(a > 0.01) || !(r > 0)) return;
+    if (r < 4.5) sprS(F.glowS, x, y, { col: rgb(col), a: Math.min(1, a), scale: r / 4.5, layer: 2 });
+    else sprS(F.glowdot, x, y, { col: rgb(col), a: Math.min(1, a), scale: r / 16.5, layer: 2 });
+  };
+  const segH = (th) => (th < 2.2 ? 1 : th < 4.5 ? 3 : th < 11 ? 7 : 17);
+  // 빛줄기: 굵기에 맞는 조각을 길이 16·8·4·2 로 이어 붙임. layer 2 = 더해 그림(빛), 4 = 겹쳐 그림(또렷한 심)
+  function segs(x0, y0, x1, y1, H, sc, c, a, layer) {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+    if (L < 0.75) { sprS(F['gseg' + H + '_2'], x0, y0, { col: c, a, scale: sc, layer }); return; }
+    const ux = dx / L, uy = dy / L, spin = Math.atan2(dy, dx);
+    let pos = 0;
+    for (const len of [16, 8, 4, 2]) { const l = len * sc; while (L - pos >= l - 0.01) { sprS(F['gseg' + H + '_' + len], x0 + ux * (pos + l / 2), y0 + uy * (pos + l / 2), { col: c, a, scale: sc, spin, layer }); pos += l; } }
+    if (L - pos > 0.6 || pos === 0) sprS(F['gseg' + H + '_2'], x1 - ux * sc, y1 - uy * sc, { col: c, a, scale: sc, spin, layer });
+  }
+  SK.gline = function (x0, y0, x1, y1, w, col, a) {
+    a = Math.min(1, a * GA * 1.1);
+    if (!(a > 0.01)) return;
+    const th = Math.max(1, w * 3.2), H = segH(th);
+    segs(x0, y0, x1, y1, H, H === 1 ? 1 : th / H, rgb(col), a, 2);
+  };
+  // 또렷한 선 (광선의 심·번개·불티): 한 점 굵기 조각을 굵기만큼 늘려 이어 붙임
+  SK.cline = function (x0, y0, x1, y1, col, a, w) { if (a > 0.02) segs(x0, y0, x1, y1, 1, Math.max(1, w || 1), rgb(col), Math.min(1, a), 4); };
+  SK.beam = false;   // 켜져 있는 동안 예전 그리기의 line() 을 엔진 선으로 (광선·이펙트를 그리는 구간)
+  // 고리·호: 짧은 빛줄기 조각을 둘레에 이어 붙임
+  SK.gring = function (x, y, r, w, col, a, a0, a1) {
+    a = Math.min(1, a * GA * 1.1);
+    if (!(a > 0.01) || !(r > 0)) return;
+    const th = Math.max(1, w * 3), H = segH(th), sc = H === 1 ? 1 : th / H, c = rgb(col), full = a0 == null, span = full ? TAU : a1 - a0;
+    const len = r < 4 ? 2 : r < 12 ? 4 : r < 36 ? 8 : 16, n = Math.max(full ? 6 : 1, Math.round((Math.abs(span) * r) / (len * sc))), sh = F['gseg' + H + '_' + len];
+    for (let i = 0; i < n; i++) { const an = (full ? 0 : a0) + ((i + 0.5) / n) * span; sprS(sh, x + Math.cos(an) * r, y + Math.sin(an) * r, { col: c, a, scale: sc, spin: an + Math.PI / 2, layer: 2 }); }
+  };
+  // 또렷한 원판 (불꽃 마디·섬광): 반지름 12점까지는 그 크기의 그림, 그보다 크면 늘림
+  SK.disc = function (x, y, r, col, a) {
+    if (!(r < 400)) return;
+    const ri = Math.max(0, Math.round(r));
+    sprS(F.discW, x, y, { col: rgb(col), a: a == null ? 1 : Math.min(1, a), t: Math.min(12, ri) + 0.5, scale: ri > 12 ? ri / 12 : 1, layer: 4 });
+  };
+  SK.puff = function (x, y, r, col, a) { sprS(F.puff, x, y, { col: lighter(rgb(col), 0.2), a: Math.min(1, a), scale: Math.max(0.12, r / 7.6), t: 0.5, layer: 1 }); };
+  // 입자 하나. 엔진이 그렸으면 true (예전 그리기는 건너뜀). 층(0 아래: 연기·먼지 / 1 위: 불·불티·피·파편)은 예전 순서 그대로.
+  const ease = (k) => 1 - (1 - k) * (1 - k), mixc = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const PKIND = { smoke: 0, dust: 0, trail: 0, fire: 1, spark: 1, blood: 1, meat: 1, shard: 1 };
+  SK.part = function (q, layer) {
+    const lay = PKIND[q.k];
+    if (lay === undefined) return false;
+    if (lay !== layer) return true;
+    const k = q.t / q.T, x = q.x / S, y = q.y / S, alt = SK.lift;
+    if (!seen(x, y, 60)) return true;
+    const v = (((q.vx * 7.3 + q.vy * 3.1) | 0) & 3) + 0.5;
+    switch (q.k) {
+      case 'smoke': {
+        const fin = Math.min(1, q.t / 0.25), r = (q.r * (1 + 1.6 * ease(k))) / S;
+        const a = q.dark ? 0.62 * fin * Math.pow(1 - k, 1.1) : 0.5 * fin * Math.pow(1 - k, 1.3);
+        const col = q.dark ? (k < 0.35 ? '#0c0a0a' : k < 0.7 ? '#181616' : '#262424') : q.col || (k < 0.25 ? '#3a3230' : k < 0.6 ? '#46454c' : '#5a5c64');
+        spr(F.puff, x, y, alt, { col: lighter(rgb(col), q.dark ? 0.12 : 0.25), a: Math.min(1, a * 1.3), scale: Math.max(0.12, r / 7.6), t: v, layer: 1 });
+        break;
+      }
+      case 'dust': {
+        const r = (q.r * (1 + 1.8 * ease(k))) / S, a = 0.42 * Math.min(1, q.t / 0.12) * Math.pow(1 - k, 1.5);
+        spr(F.puff, x, y, alt, { col: rgb(k < 0.3 ? '#8a7a60' : '#9a8c74'), a: Math.min(1, a * 1.3), scale: Math.max(0.12, r / 7.6), t: v, layer: 1 });
+        break;
+      }
+      case 'trail':
+        spr(F.puff, x, y, alt, { col: rgb(k < 0.3 ? '#6a5a52' : '#74757c'), a: 0.5 * (1 - k), scale: Math.max(0.12, ((q.r * (1 + k)) / S + 0.3) / 7.6), t: v, layer: 1 });
+        break;
+      case 'fire': {
+        const r = (q.r * (q.rag ? 0.8 + 1.2 * ease(k) : 0.7 + 1.1 * ease(k))) / S;
+        const col = q.rag ? (k < 0.15 ? '#fff0c8' : k < 0.35 ? '#ffc060' : k < 0.55 ? '#ff8a34' : k < 0.75 ? '#b8401a' : '#3e2c28') : (k < 0.12 ? '#fff4d8' : k < 0.3 ? '#ffd27a' : k < 0.5 ? '#ff9640' : k < 0.72 ? '#c8461e' : '#4a3430');
+        const a = k < 0.6 ? 1 : Math.max(0, (1 - k) / 0.4) * (q.rag ? 1 : 0.85), sc = Math.max(0.12, r / 7.75);
+        spr(F.fireb, x, y, alt, { col: rgb(col), a, scale: sc, t: v, layer: k < 0.72 ? 4 : 1 });
+        if (k < 0.25 && r > 1.5) spr(F.fireb, x, y, alt, { col: [255, 250, 240], a: 1, scale: sc * 0.32, t: v, layer: 4 });   // 아주 뜨거운 심
+        if (k < 0.55) { const gr = r * 1.8 * 0.75, ga = (0.55 - k) * 0.9 * GA; spr(gr < 4.5 ? F.glowS : F.glowdot, x, y, alt, { col: [255, 138, 58], a: Math.min(1, ga), scale: gr < 4.5 ? gr / 4.5 : gr / 16.5, layer: 2 }); }
+        break;
+      }
+      case 'spark': {
+        const ox = camx - (bw >> 1) + shx, x2 = x - ox, y2 = y * SQ - SK.oy - alt, x1 = (q.x - q.vx * 0.03) / S - ox, y1 = ((q.y - q.vy * 0.03) / S) * SQ - SK.oy - alt;
+        SK.cline(x1, y1, x2, y2, q.col || (k < 0.3 ? '#ffffff' : k < 0.6 ? '#ffe0a0' : '#ff9a4a'), 1 - k);
+        if (!q.col) SK.gline(x1, y1, x2, y2, 0.5, '#ffb060', (1 - k) * 0.7);
+        break;
+      }
+      case 'blood': {
+        const hz = Math.round((q.z || 0) / S), big = q.air ? (k > 0.6 ? 1 : q.sz) : q.sz, a = q.air ? (k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) / 0.5)) : 1;
+        spr(F.dot, x, y, alt + hz, { col: rgb(q.air && k >= 0.35 ? '#2a9a18' : '#5dff3a'), a, scale: big || 1, layer: 1 });
+        if (big > 1) spr(F.dot, x, y, alt + hz, { col: rgb('#c8ff9a'), a, scale: 1, layer: 1 });
+        break;
+      }
+      case 'meat': case 'shard': {
+        const hz = q.k === 'meat' ? Math.round((q.z || 0) / S) : 0, c = q.c || ['#2a2830', '#8a8490'];
+        const heat = q.hot ? Math.max(0, 1 - k * 2.2) : 0;
+        const a = q.k === 'shard' ? (k > 0.8 ? (1 - k) / 0.2 : 1) : q.air ? (k > 0.5 ? Math.max(0, 1 - (k - 0.5) / 0.5) : 1) : k > 0.85 ? (1 - k) / 0.15 : 1;
+        spr(F.chip, x, y, alt + hz, { col: heat > 0 ? mixc(rgb(c[1]), [255, 208, 138], heat) : lighter(rgb(c[1]), 0.1), a, scale: Math.max(0.5, ((q.sz || 2) + 1) / 5), spin: q.ang || 0, layer: heat > 0.2 ? 4 : 1 });
+        if (heat > 0.2) spr(F.glowS, x, y, alt, { col: [255, 138, 58], a: heat * 0.6 * GA, scale: 0.4, layer: 2 });
+        break;
+      }
+    }
+    return true;
+  };
   function gems() {
     const G = window.G;
     for (const g of G.gems) {
@@ -475,6 +626,7 @@
   // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
   SK.end = function () {
     const G = window.G, W = window.W;
+    SK.fx = false; SK.beam = false;
     hashParams(W.seed);
     scenery(); enemies(); ticks(); gems(); shots(); player();
     // 바닥 셰이더에 넘기는 것: 싱크홀(가까운 8개), 둥지 군락(5개)
