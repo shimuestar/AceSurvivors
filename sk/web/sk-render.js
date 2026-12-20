@@ -39,7 +39,7 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
@@ -256,6 +256,7 @@
   }
   function enemies() {
     const G = window.G;
+    if (G.barnRest) for (const q of G.barnRest) { const x = q.x / S, y = q.y / S; if (seen(x, y, 40)) obj(q.kind === 'ring' ? D.barnRs : D.barnBs, 0, x, y, (q.na || 0) - Math.PI / 2, 0, 0, 1, 0); }   // 깨진 따개비의 밑동
     for (const e of G.enemies) {
       if (e.dead || !SK.ported[e.type]) continue;
       const x = e.x / S, y = e.y / S;
@@ -452,13 +453,16 @@
     }
     const ix = ((Math.round(phi / (TAU / 24)) % 24) + 24) % 24;
     const px = p.x / S + pl.dx, py = p.y / S + pl.dy / SQ;
-    obj(list[ix], 0, px, py, turn, alt, fl, sc, 0);
+    // 광선·불에 지져지는 동안은 벌겋게 달궈진 색과 그을린 색이 번갈아 이글거리고, 벗어난 뒤에는 열·그을음이 식을 때까지 그을린 색
+    const searing = G.t - (p.burnT == null ? -9 : p.burnT) < 0.26 || G.t - (p.sootT == null ? -9 : p.sootT) < 0.5;
+    const pt = searing ? (Math.sin(now * 37) * Math.sin(now * 23 + 1) > -0.15 ? 2 : 1) : (p.heat || 0) > 0.22 || (p.soot || 0) > 0.22 ? 1 : 0;
+    obj(list[ix], pt, px, py, turn, alt, fl, sc, 0);
     // 추가 파츠 (강화로 붙은 것): 선체와 같은 자리에 겹쳐 그리면 엔진의 높이 판정이 선체 위아래로 끼워 맞춤
     const m = p.mods || {}, ship = D[pl.ship] ? pl.ship : 'jet';
-    if (m.pod > 0) obj(D[ship + '_pod'][ix], 0, px, py, turn, alt, fl, sc, 0);
-    if (m.barrels >= 2) obj(D[ship + '_gun'][ix], 0, px, py, turn, alt, fl, sc, 0);
-    if (m.laser > 0) obj(D[ship + '_laser'][ix], 0, px, py, turn, alt, fl, sc, 0);
-    if (m.turret > 0) obj(D[ship + '_turret'][ix], 0, px, py, turn, alt, fl, sc, 0);
+    if (m.pod > 0) obj(D[ship + '_pod'][ix], pt, px, py, turn, alt, fl, sc, 0);
+    if (m.barrels >= 2) obj(D[ship + '_gun'][ix], pt, px, py, turn, alt, fl, sc, 0);
+    if (m.laser > 0) obj(D[ship + '_laser'][ix], pt, px, py, turn, alt, fl, sc, 0);
+    if (m.turret > 0) obj(D[ship + '_turret'][ix], pt, px, py, turn, alt, fl, sc, 0);
   }
 
   // ---------------------------------------------------------------- 탄·미사일·폭탄·보석
@@ -560,11 +564,12 @@
   function segs(x0, y0, x1, y1, H, sc, c, a, layer) {
     if (SK.gc != null) { const g = SK.gc; SK.gc = null; segs(x0, g + (y0 - g) * SQ, x1, g + (y1 - g) * SQ, H, sc, c, a, layer); SK.gc = g; return; }   // 누운 선: 끝점을 먼저 눕혀 방향까지 맞춤
     const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
-    if (L < 0.75) { sprS(F['gseg' + H + '_2'], x0, y0, { col: c, a, scale: sc, layer }); return; }
+    const bias = SK.bias;
+    if (L < 0.75) { sprS(F['gseg' + H + '_2'], x0, y0, { col: c, a, scale: sc, layer, bias }); return; }
     const ux = dx / L, uy = dy / L, spin = Math.atan2(dy, dx);
     let pos = 0;
-    for (const len of [16, 8, 4, 2]) { const l = len * sc; while (L - pos >= l - 0.01) { sprS(F['gseg' + H + '_' + len], x0 + ux * (pos + l / 2), y0 + uy * (pos + l / 2), { col: c, a, scale: sc, spin, layer }); pos += l; } }
-    if (L - pos > 0.6 || pos === 0) sprS(F['gseg' + H + '_2'], x1 - ux * sc, y1 - uy * sc, { col: c, a, scale: sc, spin, layer });
+    for (const len of [16, 8, 4, 2]) { const l = len * sc; while (L - pos >= l - 0.01) { sprS(F['gseg' + H + '_' + len], x0 + ux * (pos + l / 2), y0 + uy * (pos + l / 2), { col: c, a, scale: sc, spin, layer, bias }); pos += l; } }
+    if (L - pos > 0.6 || pos === 0) sprS(F['gseg' + H + '_2'], x1 - ux * sc, y1 - uy * sc, { col: c, a, scale: sc, spin, layer, bias });
   }
   SK.gline = function (x0, y0, x1, y1, w, col, a) {
     a = Math.min(1, a * GA * 1.1);
@@ -586,11 +591,20 @@
     const flat = !SK.rnd && SK.gc == null, ky = flat ? SQ : 1;
     for (let i = 0; i < n; i++) { const an = (full ? 0 : a0) + ((i + 0.5) / n) * span, ca = Math.cos(an), sa = Math.sin(an); sprS(sh, x + ca * r, y + sa * r * ky, { col: c, a, scale: sc, spin: flat ? Math.atan2(ca * SQ, -sa) : an + Math.PI / 2, layer: 2 }); }
   };
+  // 또렷한 호: 평면에 누운 원의 한 토막을 한 점 굵기 조각으로 이어 붙임 (따개비 충격 고리의 흰 띠·예고 고리)
+  SK.carc = function (x, y, r, a0, a1, col, a, w) {
+    if (!(a > 0.02) || !(r > 0.5)) return;
+    const c = rgb(col), sc = Math.max(1, w || 1), span = a1 - a0, len = r < 4 ? 2 : r < 12 ? 4 : r < 36 ? 8 : 16, n = Math.max(1, Math.ceil((Math.abs(span) * r) / (len * sc))), sh = F['gseg1_' + len], bias = SK.bias;
+    a = Math.min(1, a);
+    for (let i = 0; i < n; i++) { const an = a0 + ((i + 0.5) / n) * span, ca = Math.cos(an), sa = Math.sin(an), sx = x + ca * r, sy = y + sa * r * SQ;
+      if (sx < -12 || sx > bw + 12 || sy < -12 || sy > bh + 12) continue;
+      sprS(sh, sx, sy, { col: c, a, scale: sc, spin: Math.atan2(ca * SQ, -sa), layer: 1, bias }); }
+  };
   // 또렷한 원판 (불꽃 마디·섬광): 반지름 12점까지는 그 크기의 그림, 그보다 크면 늘림
   SK.disc = function (x, y, r, col, a, layer) {   // 누운 평면 위(SK.gc)에서는 눌린 타원
     if (!(r < 400)) return;
     const ri = Math.max(0, Math.round(r));
-    sprS(SK.gc != null ? F.discG : F.discW, x, y, { col: rgb(col), a: a == null ? 1 : Math.min(1, a), t: Math.min(12, ri) + 0.5, scale: ri > 12 ? ri / 12 : 1, layer: layer || 4 });
+    sprS(SK.gc != null ? F.discG : F.discW, x, y, { col: rgb(col), a: a == null ? 1 : Math.min(1, a), t: Math.min(12, ri) + 0.5, scale: ri > 12 ? ri / 12 : 1, layer: layer || 4, bias: SK.bias });
   };
   // ---- 사막 이펙트 조각
   // 가로줄 (길이 w, 굵기 한 점)

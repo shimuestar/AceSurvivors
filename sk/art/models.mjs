@@ -73,7 +73,10 @@ function craft(bank) {
   return v;
 }
 // 기수 축으로 15도씩 굴린 24장: 선회할 때 기울고, 회피 기동 때 한 바퀴 돎. 모든 장의 중심이 같은 높이(15)라 굴러도 제자리.
-for (const [id, fn] of [['jet', jet], ['craft', craft]]) { const base = fn(0); for (let i = 0; i < 24; i++) B.obj({ id: `${id}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), glow: [GLOW.jet, GLOW.jetHot] }); }
+// 기체 색 3벌: 0 평소 · 1 그을림(광선·불에 탄 뒤 시커멓게) · 2 달궈짐(지져지는 동안 벌겋게). 분사구 빛은 그대로 둠
+const SOOT = hex('#1a0e0a'), SEAR = hex('#ff7a1a'), SHIP_KEEP = (c) => c === GLOW.jet || c === GLOW.jetHot || c === GLOW.eye || c === GLOW.eyeHot;
+const SHIP_PAINTS = [(v) => v, (v) => v.paint((c) => (SHIP_KEEP(c) ? null : mix(c, SOOT, 0.5))), (v) => v.paint((c) => (SHIP_KEEP(c) ? null : mix(c, SEAR, 0.5)))];
+for (const [id, fn] of [['jet', jet], ['craft', craft]]) { const base = fn(0); for (let i = 0; i < 24; i++) B.obj({ id: `${id}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), paints: SHIP_PAINTS, glow: [GLOW.jet, GLOW.jetHot] }); }
 
 // ---------------------------------------------------------------- 기체 추가 파츠 (강화하면 붙는 것)
 // 포드(날개 밑 미사일 포드) · 날개 기관포 · 레이저 발진기 · 포탑. 선체와 같은 틀(27 x 31) 안에 파츠만 빚어 선체와 똑같이 24장으로 굴림.
@@ -115,7 +118,7 @@ function shipPart(ship, part) {
 }
 for (const ship of ['jet', 'craft']) for (const part of ['pod', 'gun', 'laser', 'turret']) {
   const base = shipPart(ship, part);
-  for (let i = 0; i < 24; i++) B.obj({ id: `${ship}_${part}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), glow: [GLOW.eye, GLOW.eyeHot], shadow: 0 });
+  for (let i = 0; i < 24; i++) B.obj({ id: `${ship}_${part}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), paints: SHIP_PAINTS, glow: [GLOW.eye, GLOW.eyeHot], shadow: 0 });
 }
 
 // 다친 모습: 단계가 오를수록 겉에 찢긴 자국(어두운 살)과 체액(연두)이 늘어남. 색 변형 0..3 으로 둠
@@ -400,6 +403,16 @@ const KRAK = pal('#14030a', '#360816', '#5c1222', '#8a2230', '#b8403e', '#e0705a
     for (let k = 0; k < 5; k++) { const a = k * 1.4 + 0.5; v.ell(c + Math.cos(a) * 9.5, c + Math.sin(a) * 9.5, 1, 1.8, 1.8, 1.6, kind === 'B' ? ramp(P.flesh, 0.4, 1, 0.3) : ramp(S0, 0.2, 0.8, 0.3)); }   // 밑동의 새끼·알 주머니
     B.obj({ id: 'barn' + kind + i, body: v, paints: HURT, glow: [IN[kind][1], IN[kind][2]], shadow: 1, light: 2 });
   });
+  // 깨진 밑동: 껍데기 아랫부분만 남아 들쭉날쭉한 테두리 안에 어두운 속살이 보임
+  for (const kind of ['R', 'B']) {
+    const v = new Vox(23, 23, 7), c = 11, S0 = SH[kind];
+    v.cyl(c, c, 0, 5, (u) => 10.5 - u * 3.2, (x, y, z, u) => { const a = Math.atan2(y - c, x - c), rib = Math.round((a / 6.283) * 12 + 12) % 2; return S0[Math.max(0, Math.min(4, rib + Math.round(u * 2) + (hash3(x, y, z) > 0.75 ? -1 : 0)))]; });
+    v.each((x, y, z, col) => { if (!col) return; const a = Math.atan2(y - c, x - c), top = 2.2 + 2.4 * hash3(Math.round((a / 6.283) * 14 + 14), 3, 7) + 0.8 * hash3(x, y, 5); if (z > top) v.del(x, y, z); });   // 깨져 나간 테두리
+    v.cyl(c, c, 1, 6, (u) => 6.4 - u * 0.6, null); v.ell(c, c, 3, 6.2, 6.2, 2.6, null, true);                // 속이 빈 그릇
+    v.ell(c, c, 0.6, 6, 6, 1, (x, y) => (hash3(x, y, 9) > 0.72 ? IN[kind][0] : hash3(x, y, 4) > 0.8 ? hex('#7a1c30') : hex('#2a0c14')));   // 바닥에 남은 속살과 핏자국
+    for (let k = 0; k < 5; k++) { const a = k * 1.4 + 0.5; v.ell(c + Math.cos(a) * 9.5, c + Math.sin(a) * 9.5, 1, 1.8, 1.8, 1.4, ramp(S0, 0.1, 0.6, 0.3)); }
+    B.obj({ id: 'barn' + kind + 's', body: v, paints: [(q) => q], glow: [], shadow: 1 });
+  }
 }
 
 // ================================================================ 거머리 촉수: 보라 살덩이 몸통(가운데 구멍) + 금빛 빨판 (촉수는 공 사슬)

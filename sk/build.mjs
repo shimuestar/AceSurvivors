@@ -296,6 +296,60 @@ rep(`    if (G.state !== 'title' && G.state !== 'loadout' && G.state !== 'dead')
 rep(`    const w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd);\n    cv.width = w; cv.height = h;`, `    let w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd); w += w & 1; h += h & 1;\n    cv.width = w; cv.height = h;`, '짝수 크기');
 rep(`    G.view = { w: (w * kd) / dpr, h: (h * kd) / dpr, dpr: 1, zoom: kd / dpr / ST.S };\n  };`, `    G.view = { w: (w * kd) / dpr, h: (h * kd) / dpr, dpr: 1, zoom: kd / dpr / ST.S };\n    if (cv.id === 'game') SK.resize(cv);\n  };`, '엔진 캔버스 크기');
 
+// ---- 적 몸 위의 작은 덧그림(촉수 가닥·모으기 줄기·충격 호·김·번개·입)을 엔진 조각으로
+function wrapPr(name, args, pre, post) {
+  rep(`  function ${name}(${args}) {`, `  function ${name}(${args}) { const pr0 = SK.pr; SK.pr = SK.fx; ${pre || ''}const v = ${name}_(${args}); SK.pr = pr0; ${post || ''}return v; }\n  function ${name}_(${args}) {`, name + ' 덧그림');
+}
+// 가시 해파리: 뒤로 끌리는 촉수 여섯 가닥 (비행면에 누운 선)
+rep(`    const back = e.a + Math.PI, R = Math.round(e.r / S * zs);\n    for (let i = 0; i < 6; i++) {`, `    const back = e.a + Math.PI, R = Math.round(e.r / S * zs), jpr = SK.pr, jlf = SK.lift;\n    if (SK.fx) { SK.pr = true; SK.gc = y; SK.lift = jlf - jdz; }\n    for (let i = 0; i < 6; i++) {`, '해파리 촉수');
+rep(`      if (i % 2 === 0) rect(Math.round(px), Math.round(py), 1, 1, '#c6ff7a');   // 촉수 끝 발광\n    }`, `      if (i % 2 === 0) rect(Math.round(px), Math.round(py), 1, 1, '#c6ff7a');   // 촉수 끝 발광\n    }\n    SK.pr = jpr; SK.gc = null; SK.lift = jlf;`, '해파리 촉수 끝');
+// 갓이 오르내리는 높이만큼 촉수·빛·체력바도 함께 (갓 테두리 높이에 맞춤)
+rep(`  function jellyDraw(e, cv, x, y) {\n`, `  function jellyDraw(e, cv, x, y) {\n    const jdz = SK.fx ? 5 - Math.round((e.z || 0) * 9) : 0; y += jdz;\n`, '해파리 높이');
+// 날파리: 돌진 잔상 두 토막
+wrapPr('gnatDraw', 'e, cv, x, y', 'SK.gc = SK.fx ? y : null; ', 'SK.gc = null; ');
+// 광선 갑충: 배로 모여드는 줄기·점 고리·불꽃 (몸 위에 보이도록 깊이를 올림)
+wrapPr('waspCharge0', 'e', 'SK.bias = 14; ', 'SK.bias = 0; ');
+// 모래바람 가오리: 예고 때 끌려 오르는 모래알, 돌진 때 날개 끝 모래 줄기와 코앞의 충격 호
+rep(`    ctx = main;\n    const jx = wk > 0.5 ?`, `    ctx = main; const mpr = SK.pr; if (SK.fx) { SK.pr = true; SK.gc = y; }\n    const jx = wk > 0.5 ?`, '가오리 덧그림');
+rep(`    if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 8) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));\n  }\n  // 모래 띠:`, `    if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 8) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));\n    SK.pr = mpr; SK.gc = null;\n  }\n  // 모래 띠:`, '가오리 덧그림 끝');
+// 공명 따개비: 예고 고리와 충격 고리의 또렷한 띠는 누운 호 조각으로 (점 수천 개 대신), 틈의 점과 끊긴 끝의 빛도 타원 위에
+rep(`        for (let a = a0; a <= a1; a += 1.4 / pr) rect(`, `        if (SK.fx) SK.carc(cx, cy, pr, a0, a1, k > 0.5 ? '#e8ffff' : '#6fe8ff', 1, 1); else for (let a = a0; a <= a1; a += 1.4 / pr) rect(`, '예고 고리');
+wrapPr('barnRingsDraw', '');
+rep(`    const Q = G.barnRings; if (!Q || !Q.length) return;\n    const RG = C.enemy.barnacle.ring;`, `    const Q = G.barnRings; if (!Q || !Q.length) return;\n    const RG = C.enemy.barnacle.ring, KY = SK.fx ? SK.sq : 1;`, '고리 눕힘');
+rep(`py = Math.round(cy - 0.5 + Math.sin(a) * rd); if (px >= 0`, `py = Math.round(cy - 0.5 + Math.sin(a) * rd * KY); if (px >= 0`, '틈 점');
+rep(`        for (let a = a0; a < a1; a += stepA) {   // 또렷한 흰 띠 (잔물결)`, `        if (SK.fx) { SK.carc(cx, cy, rd, a0, a1, '#f2ffff', fade, 2); SK.carc(cx, cy, rd - 2.5, a0, a1, '#8fe8ff', fade * 0.9, 1); } else for (let a = a0; a < a1; a += stepA) {   // 또렷한 흰 띠 (잔물결)`, '고리 흰 띠');
+rep(`if (open) glow(cx + Math.cos(ae) * rd, cy + Math.sin(ae) * rd, 5, '#ffffff', 0.9 * fade);`, `if (open) glow(cx + Math.cos(ae) * rd, cy + Math.sin(ae) * rd * KY, 5, '#ffffff', 0.9 * fade);`, '끊긴 끝');
+// 깨진 따개비 밑동: 엔진의 스택 모형으로 (sk-render.js 의 enemies)
+rep(`    if (!G.barnRest || !G.barnRest.length) return;\n    for (const q of G.barnRest) { if (!vis(q.x, q.y, 60)) continue;`, `    if (!G.barnRest || !G.barnRest.length || SK.fx) return;\n    for (const q of G.barnRest) { if (!vis(q.x, q.y, 60)) continue;`, '따개비 밑동');
+// 문어의 물거품·김, 모으기·응축 줄기와 번개
+wrapPr('krSteam', '', 'SK.bias = 12; ', 'SK.bias = 0; ');
+wrapPr('krakenFx0', 'e', 'SK.bias = 14; ', 'SK.bias = 0; ');
+// 대왕 문어: 실 촉수(미리 그려 둔 그림 대신 매 프레임 엔진 선으로), 다리 끝 입·점액 줄·아가리·창 경고 점. 몸이 누운 평면(SK.gc) 위에 그림
+rep(`SK.cur = { e, ox: x, oy: y, alt: SK.AIR }; }\n`, `SK.cur = { e, ox: x, oy: y, alt: SK.AIR }; }\n    const k2pr = SK.pr; if (skk) { SK.pr = true; SK.gc = y; }\n`, '대왕 문어 덧그림');
+rep(`      if (FRAMENO - FB.f >= 2 || FRAMENO < FB.f) {\n        FB.f = FRAMENO; FB.tips.length = 0; const c2 = FB.c; c2.clearRect(0, 0, fs, fs); ctx = c2;`,
+  `      if (skk || FRAMENO - FB.f >= 2 || FRAMENO < FB.f) {\n        FB.f = skk ? -9 : FRAMENO; FB.tips.length = 0; const c2 = skk ? main : FB.c, FRx = skk ? Math.round(x) : FR, FRy = skk ? Math.round(y) : FR, hA = skk ? enterK : 1; if (!skk) { c2.clearRect(0, 0, fs, fs); ctx = c2; }`, '실 촉수');
+rep(`let px = FR + Math.cos(a0) * RB * 0.95, py = FR + Math.sin(a0) * RB * 0.95;`, `let px = FRx + Math.cos(a0) * RB * 0.95, py = FRy + Math.sin(a0) * RB * 0.95;`, '실 촉수 자리');
+rep(`          c2.globalAlpha = 0.6; for (const [x1, y1, x2, y2, u] of seg) line(`, `          c2.globalAlpha = 0.6 * hA; for (const [x1, y1, x2, y2, u] of seg) line(`, '실 촉수 테');
+rep(`          c2.globalAlpha = 0.95; for (const [x1, y1, x2, y2, u] of seg) line(`, `          c2.globalAlpha = 0.95 * hA; for (const [x1, y1, x2, y2, u] of seg) line(`, '실 촉수 심');
+rep(`          FB.tips.push([px - FR, py - FR]);`, `          FB.tips.push([px - FRx, py - FRy]);`, '실 촉수 끝');
+rep(`      main.globalAlpha = enterK; main.drawImage(FB.cv, Math.round(x) - FR, Math.round(y) - FR);`, `      main.globalAlpha = enterK; if (!skk) main.drawImage(FB.cv, Math.round(x) - FR, Math.round(y) - FR);`, '실 촉수 그림');
+rep(`    main.globalAlpha = enterK;\n    // ---- 2) 문어 다리 여덟 개`, `    main.globalAlpha = enterK; if (skk) SK.bias = 12;\n    // ---- 2) 문어 다리 여덟 개`, '다리 위 덧그림 깊이');
+rep(`    if (skk) { main.restore(); main.globalAlpha = 1; SK.cur = null; }\n  }`, `    if (skk) { main.restore(); main.globalAlpha = 1; SK.cur = null; SK.pr = k2pr; SK.gc = null; SK.bias = 0; }\n  }`, '대왕 문어 덧그림 끝');
+// 테슬라 코일: 범위 점선 고리와 사방 번개는 평면에 눕히고, 번개·코일 고리·구슬은 엔진 조각으로
+wrapPr('k2CoilsDraw', '');
+rep(`const TC = C.enemy.kraken2.tesla, run = G.state === 'playing', p = G.player, R = TC.r / S;\n    for (const c of G.k2coils) {`, `const TC = C.enemy.kraken2.tesla, run = G.state === 'playing', p = G.player, R = TC.r / S, KY = SK.fx ? SK.sq : 1;\n    for (const c of G.k2coils) {`, '코일 눕힘');
+rep(`rect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R), 1, 1, '#c79bff');`, `rect(Math.round(x + Math.cos(a) * R), Math.round(y + Math.sin(a) * R * KY), 1, 1, '#c79bff');`, '코일 범위 점');
+rep(`zig(x, y - 5, x + Math.cos(a) * l, y + Math.sin(a) * l, 2,`, `zig(x, y - 5, x + Math.cos(a) * l, y + Math.sin(a) * l * KY, 2,`, '코일 번개');
+// 잠행충: 솟구치는 몸에서 쏟아지는 모래알
+rep(`ctx.globalAlpha = 0.9 * (1 - u); rect(Math.round(gx), Math.round(y + 3 + u * (6 + q.h * 12)), 1, u < 0.5 ? 2 : 1, j & 1 ? '#f6dcae' : '#b0703e');`, `ctx.globalAlpha = 0.9 * (1 - u); (SK.fx ? SK.rect : rect)(Math.round(gx), Math.round(y + 3 + u * (6 + q.h * 12)), 1, u < 0.5 ? 2 : 1, j & 1 ? '#f6dcae' : '#b0703e', ctx.globalAlpha);`, '잠행충 모래알');
+
+// 기체의 그을림·달궈짐: 예전 그림을 색칠해 덧씌우는 대신 엔진 모형의 색(그을린 색·달궈진 색)으로 (sk-render.js 의 player)
+rep(`ctx.globalAlpha = Math.min(0.6, 0.15 + 0.5 * h); blit(tint(cv, '#1c0e08'), x, y);`, `ctx.globalAlpha = Math.min(0.6, 0.15 + 0.5 * h); if (!SK.fx) blit(tint(cv, '#1c0e08'), x, y);`, '그을림');
+rep(`    if (on) { ctx.globalAlpha = 0.35 + 0.3 * fl; blit(tint(cv, fl > 0.6 ? '#ffe2a0' : '#ff6a1a'), x, y); }`, `    if (on) { ctx.globalAlpha = 0.35 + 0.3 * fl; if (!SK.fx) blit(tint(cv, fl > 0.6 ? '#ffe2a0' : '#ff6a1a'), x, y); }`, '지져짐');
+rep(`    else { ctx.globalAlpha = 0.45 * h * (0.75 + 0.25 * Math.sin(now * 6)); blit(tint(cv, '#c82a08'), x, y); }`, `    else { ctx.globalAlpha = 0.45 * h * (0.75 + 0.25 * Math.sin(now * 6)); if (!SK.fx) blit(tint(cv, '#c82a08'), x, y); }`, '식는 열');
+rep(`ctx.globalAlpha = Math.min(0.55, 0.12 + 0.45 * h); blit(tint(cv, '#120c0a'), x, y);   // 그을음`, `ctx.globalAlpha = Math.min(0.55, 0.12 + 0.45 * h); if (!SK.fx) blit(tint(cv, '#120c0a'), x, y);   // 그을음`, '그을음');
+rep(`ctx.globalAlpha = (0.2 + 0.25 * fl) * (1 - since / 0.5); blit(tint(cv, '#ff7a1a'), x, y); }   // 불에 달궈짐`, `ctx.globalAlpha = (0.2 + 0.25 * fl) * (1 - since / 0.5); if (!SK.fx) blit(tint(cv, '#ff7a1a'), x, y); }   // 불에 달궈짐`, '불에 달궈짐');
+
 // ---- 조준: 기울어진 화면에서 커서가 가리키는 곳 (공중 높이의 평면)
 rep(`    const mx = (G.mouse.sx - v.w / 2) / v.zoom, my = (G.mouse.sy - v.h / 2) / v.zoom;`, `    const mx = (G.mouse.sx - v.w / 2) / v.zoom, my = (G.mouse.sy - v.h / 2) / v.zoom / (window.SK && SK.on ? SK.sq : 1);`, '조준');
 rep(`Math.max(1, Math.hypot(v.w, v.h) / 2 / v.zoom / 734)`, `Math.max(1, Math.hypot(v.w, v.h / (window.SK && SK.on ? SK.sq : 1)) / 2 / v.zoom / 734)`, '등장 거리');
