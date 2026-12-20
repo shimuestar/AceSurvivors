@@ -102,14 +102,8 @@
   };
 
   // ---------------------------------------------------------------- 배열 채우기
-  // 굵은 테두리 표시: 공중에 뜬 모형(높이 AIR_MIN 이상)은 flash 를 63단계로 잘라 홀수로, 나머지는 짝수로 넘김.
-  // 바닥 셰이더(sk/ground.wgsl 의 shade)가 그 홀짝을 읽어 공중의 것에만 2픽셀 테두리를 두름 (엔진에는 모형마다 표시를 넘길 다른 칸이 없음).
-  // TAG: 0 높이로 정함 / 1 높이와 상관없이 공중 것 / -1 높이와 상관없이 땅의 것
-  const AIR_MIN = 12;
-  let TAG = 0;
   function obj(def, paint, x, y, turn, alt, flash, scale, phase, sway) {
     if (def == null || def < 0) return;
-    { const q = Math.round(Math.min(1, Math.max(0, flash || 0)) * 63); flash = ((TAG > 0 || (!TAG && alt >= AIR_MIN)) ? q | 1 : q & 62) / 63; }
     if ((no + 1) * 10 > objs.length) { const n = new Float32Array(objs.length * 2); n.set(objs); objs = n; }
     const o = no++ * 10;
     objs[o] = def; objs[o + 1] = paint || 0; objs[o + 2] = x; objs[o + 3] = y; objs[o + 4] = turn || 0; objs[o + 5] = alt || 0;
@@ -306,9 +300,7 @@
         }
         case 'barnacle': {   // 덮개판이 벌어진 정도에 따라 3장 가운데 하나. 진드기 등껍질 위의 것은 그 높이에 얹음
           const op = e.op || 0, ck = e.clink != null ? G.t - e.clink : 9;
-          TAG = -1;   // 진드기 등 위에 높이 얹혀 있어도 땅의 것
           obj(D['barn' + (e.kind === 'brood' ? 'B' : 'R') + (op < 0.15 ? 0 : op < 0.6 ? 1 : 2)], dmg(e), x + (ck >= 0 && ck < 0.1 ? (Math.sin(now * 90) > 0 ? 1 : -1) : 0), y, (e.na || 0) - Math.PI / 2, SK.barnAlt(e), ck >= 0 && ck < 0.14 ? 0.6 : fl, 1, 0);
-          TAG = 0;
           break;
         }
         case 'leech': leech(e, x, y, fl); break;
@@ -526,7 +518,7 @@
       if (!m.homing) paint = 2;
       else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) paint = 1;
       const r = SK.rise(m);
-      if (r) { TAG = 1; obj(r.def, paint, x, y, turn, r.alt, 0, r.sc, 0); TAG = 0; }   // 땅에서 솟는 중인 미사일도 처음부터 굵은 테두리
+      if (r) obj(r.def, paint, x, y, turn, r.alt, 0, r.sc, 0);
       else obj(vp ? D.viper : D.emissile, paint, x, y, turn, AIR - 2, 0, 1, 0);
     }
     // 폭탄: 기체 높이에서 땅의 낙하 지점까지 떨어짐
@@ -837,7 +829,7 @@
     const pf0 = performance.now();
     hashParams(W.seed);
     scenery(); enemies();
-    TAG = -1; ticks(); TAG = 0;   // 진드기는 껍질이 들려도 땅의 것: 가는 테두리
+    ticks();
     gems(); shots(); player();
     const pf1 = performance.now();
     // 바닥 셰이더에 넘기는 것: 싱크홀(화면에 걸친 4개까지, 8칸씩), 둥지 군락(5개)

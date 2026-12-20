@@ -237,35 +237,19 @@ fn floor_colour(p: vec2<f32>) -> vec3<f32> {
   if (g.ground.x > 0.5) { return desert_world(sink_warp(w)); }
   return grass_world(w);
 }
-// ---- 공중에 뜬 것의 굵은 테두리
-// 엔진은 물체 둘레에 1픽셀 테두리를 두르는데, 배경 소품도 똑같아서 기체·몬스터·미사일이 배경과 잘 갈리지 않음.
-// 어댑터(sk-render.js 의 obj)가 공중에 뜬 모형의 flash 를 홀수 단계로, 나머지를 짝수 단계로 넘김 (63단계 → info.g 의 윗바이트 = 단계 * 255 / 63).
-fn flash_step(gbits: u32) -> u32 { return (((gbits >> 8u) & 255u) * 63u + 127u) / 255u; }
-fn air_at(p: vec2<i32>) -> bool {
-  let i = info_at(p);
-  return (i.g & OBJECT) != 0u && (flash_step(i.g) & 1u) == 1u;
-}
-// 두 픽셀 안에 공중 것이 있는가 (상하좌우 1·2칸과 대각선 1칸)
-fn air_near(p: vec2<i32>) -> bool {
-  return air_at(p + vec2<i32>(-1, 0)) || air_at(p + vec2<i32>(1, 0)) || air_at(p + vec2<i32>(0, -1)) || air_at(p + vec2<i32>(0, 1))
-    || air_at(p + vec2<i32>(-1, -1)) || air_at(p + vec2<i32>(1, -1)) || air_at(p + vec2<i32>(-1, 1)) || air_at(p + vec2<i32>(1, 1))
-    || air_at(p + vec2<i32>(-2, 0)) || air_at(p + vec2<i32>(2, 0)) || air_at(p + vec2<i32>(0, -2)) || air_at(p + vec2<i32>(0, 2));
+// ---- 테두리는 검정 한 가지 색
+// 엔진은 물체 둘레 1픽셀을 (6, 8, 14)로 칠한 뒤 그 위에 빛 번짐·시간대 색·안개를 얹어서, 불꽃이나 실드 옆, 모래 먼지 속에서는 테두리가 회색·갈색으로 떠 보임.
+// 여기서 테두리 픽셀(물체가 아닌데 상하좌우에 물체가 있는 픽셀)을 다시 찾아 순검정으로 덮음. 연기 같은 이펙트 그림은 이 뒤에 그대로 얹힘.
+fn outline_at(p: vec2<i32>) -> bool {
+  return is_object(p + vec2<i32>(-1, 0)) || is_object(p + vec2<i32>(1, 0)) || is_object(p + vec2<i32>(0, -1)) || is_object(p + vec2<i32>(0, 1));
 }
 // 낮게 흐르는 안개·모래 먼지: 땅(과 땅 그림자) 위에만 깔리고, 서 있는 것·날아다니는 것은 그 위로 솟음
 fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
-  var colour = colour0;
+  let colour = colour0;
   let is_obj = (info.g & OBJECT) != 0u;
-  let step = flash_step(info.g);
-  if (is_obj && (step & 1u) == 1u) {
-    // 공중 것 자신: 표시로 얹은 한 단계(흰색 쪽으로 1.6%)를 도로 덜어 냄
-    let a = f32((info.g >> 8u) & 255u) / 255.0;
-    let a0 = f32((step - 1u) * 255u / 63u) / 255.0;
-    if (a < 0.999) { colour = (colour - vec3<f32>(255.0) * a) / (1.0 - a) * (1.0 - a0) + vec3<f32>(255.0) * a0; }
-    return colour;
-  }
-  // 공중 것의 둘레 2픽셀: 땅이든 배경 소품이든 땅의 적이든 그 위에 어두운 테두리 (겹쳐 날아도 윤곽이 끊기지 않음)
-  if (g.light.z > 0.5 && air_near(vec2<i32>(p))) { return vec3<f32>(6.0, 8.0, 14.0); }
-  if (is_obj || g.ground2.x <= 0.0) { return colour; }
+  if (is_obj) { return colour; }
+  if (g.light.z > 0.5 && outline_at(vec2<i32>(p))) { return vec3<f32>(0.0); }
+  if (g.ground2.x <= 0.0) { return colour; }
   let w = world_at(p);
   let t = g.wind.w;
   let m = pn(w + vec2<f32>(t * 9.0, t * 3.0), 128.0, 31) * 0.6 + pn(w + vec2<f32>(t * 5.0, -t * 4.0), 64.0, 32) * 0.4;
