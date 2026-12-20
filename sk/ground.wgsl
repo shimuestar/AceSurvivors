@@ -202,7 +202,7 @@ fn desert_world(w: vec2<f32>) -> vec3<f32> {
   return c;
 }
 
-// 싱크홀이 숨 쉴 때 땅 자체가 반응: 구멍 둘레(반경의 1.6배)의 땅을 안쪽일수록 크게 돌리고 늘려서 읽음.
+// 싱크홀이 숨 쉴 때 땅 자체가 반응: 구멍 둘레(반경의 1.9배)의 땅을 안쪽일수록 크게 돌리고 늘려서 읽음.
 // 들숨 — 모래가 소용돌이로 감기고 구멍이 벌어지며 잔물결이 안으로 흘러듦 / 날숨 — 감긴 땅이 튕겨 풀리고 충격 물결이 밖으로 퍼짐
 fn sink_warp(w0: vec2<f32>) -> vec2<f32> {
   var w = w0;
@@ -212,20 +212,20 @@ fn sink_warp(w0: vec2<f32>) -> vec2<f32> {
     let R = ex(11 + i * 8);
     let tw = ex(13 + i * 8); let dl = ex(14 + i * 8); let m = ex(15 + i * 8); let ph = ex(16 + i * 8);
     if (tw == 0.0 && dl == 0.0 && m == 0.0) { continue; }
-    let RR = R * 1.6 + 2.0;
+    let RR = R * 1.9 + 2.0;
     let dv = wd(w, c);
     let rho = length(dv);
     if (rho >= RR || rho < 0.5) { continue; }
     let q = rho / RR;
     var ds = dl * (1.0 - q) * (1.0 - q);
-    if (m > 0.0) { ds = ds + 1.6 * m * sin(rho * 0.17 + ph) * (1.0 - q) / rho; }
+    if (m > 0.0) { ds = ds + 3.4 * m * sin(rho * 0.17 + ph) * (1.0 - q) / rho; }
     if (m <= -1.0) {
       let k = -1.0 - m;
       let e = 1.0 - pow(1.0 - k, 3.0);
       let dd = (rho - R * (0.35 + 2.05 * e)) / 13.0;
-      ds = ds + 5.0 * pow(1.0 - k, 1.3) * exp(-dd * dd) / rho;
+      ds = ds + 10.0 * pow(1.0 - k, 1.3) * exp(-dd * dd) / rho;
     }
-    let th = -tw * pow(1.0 - q, 1.7);
+    let th = -tw * pow(1.0 - q, 1.25);   // 바깥쪽 사구 능선까지 눈에 띄게 감김
     let cs = cos(th); let sn = sin(th);
     w = c + vec2<f32>(dv.x * cs - dv.y * sn, dv.x * sn + dv.y * cs) / (1.0 + ds);
   }

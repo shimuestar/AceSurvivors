@@ -741,15 +741,15 @@
     // 바닥 셰이더에 넘기는 것: 싱크홀(화면에 걸친 4개까지, 8칸씩), 둥지 군락(5개)
     let e = 9, nSink = 0, nCreep = 0;
     if (W.theme === 'desert' && G.sinks) for (const k of G.sinks) {
-      if (nSink >= 4 || !seen(k.x / S, k.y / S, k.R / S * 1.7)) continue;
+      if (nSink >= 4 || !seen(k.x / S, k.y / S, k.R / S * 2)) continue;
       const st = W.sinkState ? W.sinkState(k.ph, G.t) : null;
       extra[e++] = k.x / S; extra[e++] = k.y / S; extra[e++] = k.R / S; extra[e++] = st ? st.flow : 0;
-      // 숨에 따라 땅이 뒤틀리는 정도 (예전 그리기의 sinkWarp 와 같은 값): 비틀림 각, 벌어짐, 잔물결 세기 또는 -1-날숨 진행, 잔물결 위상
+      // 숨에 따라 땅이 뒤틀리는 정도 (예전 그리기의 sinkWarp 와 같은 꼴, 세기는 더 큼: 비틀림 1.6배·벌어짐 1.4배): 비틀림 각, 벌어짐, 잔물결 세기 또는 -1-날숨 진행, 잔물결 위상
       let tw = 0, dl = 0, m = 0;
       if (st && st.mode === 1) { const ramp = Math.min(1, st.k / 0.15); tw = 0.8 * Math.pow(st.k, 1.15); dl = 0.15 * ramp * (0.55 + 0.45 * st.k) + 0.012 * Math.sin(G.t * 5.2) * ramp; m = ramp; }
       else if (st && st.mode === 2) { tw = 0.8; dl = 0.15 - 0.07 * st.k; m = 1; }
       else if (st && st.mode === 3) { tw = 0.8 * Math.pow(1 - st.k, 3) * Math.cos(st.k * 7); dl = -0.2 * Math.sin(Math.min(1, st.k * 2.2) * Math.PI) * (1 - st.k); m = -1 - st.k; }
-      extra[e++] = tw; extra[e++] = dl; extra[e++] = m; extra[e++] = (G.t * 6.5) % TAU; nSink++;
+      extra[e++] = tw * 1.6; extra[e++] = dl * 1.4; extra[e++] = m; extra[e++] = (G.t * 6.5) % TAU; nSink++;
     }
     if (G.creeps) for (const c of G.creeps) {
       if (nCreep >= 5 || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
