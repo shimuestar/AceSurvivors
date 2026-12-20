@@ -388,6 +388,11 @@ body.padmode, body.padmode * { cursor: none !important; }
   .stages { display: flex; gap: 12px; justify-content: center; margin: 12px 0 6px; }
   .stage { flex: 1 1 0; min-width: 0; max-width: 210px; font: inherit; color: #cfd8ea; cursor: pointer; text-align: center; display: flex; flex-direction: column; gap: 3px;
     padding: 2px 6px 4px; background: none; border: 8px solid transparent; border-image: var(--fr-card-gray) 4 fill / 8px stretch; image-rendering: pixelated; }
+  .theme { margin: 8px 0 2px; } .theme h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 13px; font-weight: normal; text-align: left; padding: 0 4px 2px; border-bottom: 2px solid #2c3550; }
+  .theme h3 b { color: #ffd43b; text-shadow: 2px 2px 0 #000; letter-spacing: 1px; } .theme h3 small { color: #8796ae; font-size: 11px; }
+  .theme.th-grass h3 b { color: #8ce99a; } .theme.th-desert h3 b { color: #ffc078; }
+  .theme .stages { margin: 8px 0 2px; gap: 10px; } .theme .stage { max-width: none; } .theme .stage b { font-size: 15px; } .theme .stage em { font-size: 10.5px; }
+  .stage.boss .no { color: #ff8787; }
   .stage .no { color: #8796ae; font-size: 11px; letter-spacing: 1px; }
   .stage b { color: #ffffff; font-size: 16px; text-shadow: 2px 2px 0 #000; }
   .stage em { font-style: normal; font-size: 11px; color: #9fb3d9; line-height: 1.35; }
@@ -598,12 +603,18 @@ window.CFG = {
   // 주변에서 계속 몰려오는 공중 적
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
 
-  // 스테이지 (임시 3개). leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
+  // 테마: 스테이지를 묶는 단위. 스테이지의 theme(없으면 grass)으로 묶이고, 보스는 테마의 마지막 스테이지에만 나옴 (그 밖의 스테이지는 noBoss: 둥지를 모두 부수면 클리어)
+  themes: [{ id: 'grass', name: '초원 테마' }, { id: 'desert', name: '사막 테마' }],
+  // 스테이지. leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
-    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
-    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.1, time: 600 },
+    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, noBoss: true, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
+    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, noBoss: true, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.1, time: 600 },
     { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.4, time: 600 },
-    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 진드기 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.65, time: 600 }
+    { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 진드기 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, noBoss: true, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.65, time: 600 },
+    // 사막 5~7 (임시): 4와 같은 구성에 지형만 다르고 수·난이도가 조금씩 오름. 사막 보스는 아직 없어 7은 모체가 대신 나옴
+    { name: '묻힌 도시', desc: '둥지 4개 · 사막 구성 전부 · 매복·따개비 증가 · 적 체력 +110% · 피해 +50%', seed: 5120733, theme: 'desert', noBoss: true, hives: 4, ambush: 18, worm: 3, manta: true, barnacle: 9, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.1, groundHp: 2, hiveHp: 1.7, dmg: 1.5, spawn: 0.62, boss: 1.75, time: 600 },
+    { name: '검은 유전', desc: '둥지 5개 · 사막 구성 전부 · 유정 진드기 4 · 적 체력 +130% · 피해 +60%', seed: 6630219, theme: 'desert', noBoss: true, hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.3, groundHp: 2, hiveHp: 1.8, dmg: 1.6, spawn: 0.6, boss: 1.85, time: 600 },
+    { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 모체 (사막 보스가 생기기 전까지 임시) · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -847,6 +858,8 @@ window.CFG = {
   G.cleared = {};
   try { G.cleared = JSON.parse(localStorage.getItem('ace.cleared') || '{}') || {}; } catch (e) { G.cleared = {}; }
   G.stage = () => C.stages[G.stageIx];
+  G.themeOf = (i) => { const id = C.stages[i].theme || 'grass', ix = C.stages.map((s, k) => ((s.theme || 'grass') === id ? k : -1)).filter((k) => k >= 0); return { id, name: (C.themes.find((t) => t.id === id) || { name: id }).name, no: ix.indexOf(i) + 1, of: ix.length, list: ix }; };
+  G.bossName = (st) => { st = st || G.stage(); return st.noBoss ? '' : st.bossType === 'kraken2' ? '대왕 광선 문어' : '모체'; };
   G.setStage = function (i) {
     i = (i + C.stages.length) % C.stages.length;
     if (i === G.stageIx) return;
@@ -903,7 +916,7 @@ window.CFG = {
   G.start = function () {
     G.test = null; G.reset(); G.state = 'playing'; G.carried = null;
     const B = applyProfile();
-    G.say('스테이지 ' + (G.stageIx + 1) + ' · ' + G.stage().name + ' — 둥지 ' + C.world.hives + '개를 모두 파괴하라', 3.5);
+    G.say('스테이지 ' + (G.stageIx + 1) + ' · ' + G.stage().name + ' — 둥지 ' + C.world.hives + '개를 모두 파괴하라' + (G.stage().noBoss ? '' : ' (보스 스테이지)'), 3.5);
     if (B.slow < 1 || B.auto < 1) G.after(3.8, () => G.say((B.slow < 1 ? '에너지 부족: 연사·쉴드 회복 -' + Math.round((1 - B.slow) * 100) + '%' : '') + (B.slow < 1 && B.auto < 1 ? ' · ' : '') + (B.auto < 1 ? '연산 부족: 자동 무기 -' + Math.round((1 - B.auto) * 100) + '%' : ''), 3));
   };
 
@@ -1112,8 +1125,8 @@ window.CFG = {
         G.say('둥지 파괴  ' + (G.hivesTotal - G.hivesLeft) + ' / ' + G.hivesTotal, 2.5);
       } else if (!G.bossQueued) {
         G.bossQueued = true;
-        G.say(G.stage().bossType === 'kraken2' ? '모든 둥지 파괴 — 대왕 광선 문어가 깨어난다' : '모든 둥지 파괴 — 모체가 깨어난다', 3.5);
-        G.after(3, spawnBoss);
+        if (G.stage().noBoss) { G.say('모든 둥지 파괴 — 구역 확보', 3.5); G.after(2.2, () => { if (G.state === 'playing') stageClear(null); }); }
+        else { G.say(G.stage().bossType === 'kraken2' ? '모든 둥지 파괴 — 대왕 광선 문어가 깨어난다' : '모든 둥지 파괴 — 모체가 깨어난다', 3.5); G.after(3, spawnBoss); }
       }
     }
     if (e.type === 'boss' || e.type === 'kraken2') {
@@ -1121,13 +1134,17 @@ window.CFG = {
       for (let i = 0; i < 14; i++) G.after(i * 0.08, () => { boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'); if (i % 4 === 3) G.sfx('boomBig'); });
       G.shake = 18;
       if (G.test) return;   // 테스트 모드에서는 보스를 잡아도 클리어되지 않음
-      for (const o of G.enemies) if (!o.dead && !o.ground && o !== e) { o.dead = true; boom(o.x, o.y, o.r * 2, '#ffd27a'); }
-      G.ebullets.length = 0; G.emissiles.length = 0;
-      G.shake = 18;
-      G.clearTime = G.t;
-      G.cleared[G.stageIx] = Math.min(G.cleared[G.stageIx] || 1e9, Math.round(G.t)); try { localStorage.setItem('ace.cleared', JSON.stringify(G.cleared)); } catch (e2) { /* 저장 안 되는 환경 */ }
-      G.after(1.6, () => { G.bank(); G.state = 'clear'; G.sfx('clear'); });   // 클리어한 순간 상태를 기록 (다음 스테이지 이어하기)
+      stageClear(e);
     }
+  }
+  // 스테이지 클리어: 남은 공중 적과 탄을 지우고 기록한 뒤 클리어 화면으로. 보스를 잡았을 때, 또는 보스 없는 스테이지에서 둥지를 모두 부쉈을 때
+  function stageClear(e) {
+    for (const o of G.enemies) if (!o.dead && !o.ground && o !== e) { o.dead = true; boom(o.x, o.y, o.r * 2, '#ffd27a'); }
+    G.ebullets.length = 0; G.emissiles.length = 0;
+    G.shake = Math.max(G.shake, e ? 18 : 8);
+    G.clearTime = G.t;
+    G.cleared[G.stageIx] = Math.min(G.cleared[G.stageIx] || 1e9, Math.round(G.t)); try { localStorage.setItem('ace.cleared', JSON.stringify(G.cleared)); } catch (e2) { /* 저장 안 되는 환경 */ }
+    G.after(1.6, () => { G.bank(); G.state = 'clear'; G.sfx('clear'); });   // 클리어한 순간 상태를 기록 (다음 스테이지 이어하기)
   }
 
   function spawnBoss() {
@@ -15776,7 +15793,7 @@ window.PXSTYLE = {
         plate(tx, ty, ww, lh + 5); T(tm, tx + ww - 7, ty + 2, { align: 'right', color: clockCol(H.ink) }); }
     } else {
       const tm = clockStr(), n = G.hivesTotal || 0, left = G.hivesLeft || 0;
-      const label = G.test ? '테스트 모드' : n > 0 && left > 0 ? '둥지' : (G.stage && G.stage().bossType === 'kraken2' ? '대왕 문어 접근 중' : '모체 접근 중');
+      const label = G.test ? '테스트 모드' : n > 0 && left > 0 ? '둥지' : (G.stage && G.stage().noBoss ? '구역 확보' : G.stage && G.stage().bossType === 'kraken2' ? '대왕 문어 접근 중' : '모체 접근 중');
       const icons = !G.test && n > 0 && left > 0 ? n * 9 + 2 : 0, tw = textW(tm, Fs);
       const w = textW(label, Fs) + icons + tw + 26, x = cx - (w >> 1);
       plate(x, y0, w, lh + 6);
@@ -16119,6 +16136,9 @@ window.PXSTYLE = {
       case 'Digit2': case 'Numpad2': if (G.state === 'title') G.setStage(1); else G.choose(1); break;
       case 'Digit3': case 'Numpad3': if (G.state === 'title') G.setStage(2); else G.choose(2); break;
       case 'Digit4': case 'Numpad4': if (G.state === 'title') G.setStage(3); break;
+      case 'Digit5': case 'Numpad5': if (G.state === 'title') G.setStage(4); break;
+      case 'Digit6': case 'Numpad6': if (G.state === 'title') G.setStage(5); break;
+      case 'Digit7': case 'Numpad7': if (G.state === 'title') G.setStage(6); break;
       case 'ArrowLeft': if (G.state === 'title') G.setStage(G.stageIx - 1); break;
       case 'ArrowRight': if (G.state === 'title') G.setStage(G.stageIx + 1); break;
       case 'Enter': if (G.state === 'title') G.openHangar('normal'); break;
@@ -16333,10 +16353,12 @@ window.PXSTYLE = {
       '<div class="btns"><button class="btn ghost" data-act="bind-reset">키 기본값으로</button><button class="btn" data-act="bind-back">돌아가기 (Esc)</button></div></div>',
     title: () =>
       '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 픽셀 화면</p>' +
-      '<div class="stages">' + C.stages.map((s, i) => '<button class="stage' + (i === G.stageIx ? ' sel' : '') + '" data-stage="' + i + '">' +
-        '<span class="no">STAGE ' + (i + 1) + '</span><b>' + s.name + '</b><em>' + s.desc + '</em>' +
-        '<span class="clr">' + (G.cleared[i] ? '★ 클리어 ' + mmss(G.cleared[i]) : '　') + '</span></button>').join('') + '</div>' +
-      '<p class="goal">스테이지를 고르세요 (1~4 키, ← → 키). 둥지 ' + G.stage().hives + '개를 모두 파괴하면 ' + (G.stage().bossType === 'kraken2' ? '대왕 광선 문어' : '모체') + '가 나타납니다. 격추하면 클리어. 제한 시간 ' + Math.round(G.stage().time / 60) + '분.</p>' +
+      C.themes.map((th) => { const ix = C.stages.map((s, k) => ((s.theme || 'grass') === th.id ? k : -1)).filter((k) => k >= 0);
+        return '<div class="theme th-' + th.id + '"><h3><b>' + th.name + '</b><small>STAGE ' + (ix[0] + 1) + ' ~ ' + (ix[ix.length - 1] + 1) + ' · 보스는 마지막 스테이지</small></h3><div class="stages">' +
+          ix.map((i) => { const s = C.stages[i]; return '<button class="stage' + (i === G.stageIx ? ' sel' : '') + (s.noBoss ? '' : ' boss') + '" data-stage="' + i + '">' +
+            '<span class="no">STAGE ' + (i + 1) + (s.noBoss ? '' : ' · BOSS') + '</span><b>' + s.name + '</b><em>' + s.desc + '</em>' +
+            '<span class="clr">' + (G.cleared[i] ? '★ 클리어 ' + mmss(G.cleared[i]) : '　') + '</span></button>'; }).join('') + '</div></div>'; }).join('') +
+      '<p class="goal">스테이지를 고르세요 (1~7 키, ← → 키). 둥지 ' + G.stage().hives + '개를 모두 파괴하면 ' + (G.stage().noBoss ? '클리어.' : G.bossName() + '가 나타납니다. 격추하면 테마 클리어.') + ' 제한 시간 ' + Math.round(G.stage().time / 60) + '분.</p>' +
       '<div class="btns"><button class="btn" data-act="hangar-normal">일반 플레이 (Enter · A)</button>' +
       '<button class="btn alt" data-act="hangar-dev">격납고 모드 (H)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button><button class="btn ghost" data-act="keys">조작 설정</button></div>' +
@@ -16402,8 +16424,8 @@ window.PXSTYLE = {
       ? '<div class="panel"><h2 class="bad">격추됨</h2><p class="goal">테스트 모드에서 무적을 꺼 둔 상태였습니다.</p>' +
         '<button class="btn" data-act="test">테스트 다시 시작 (R)</button></div>'
       : '<div class="panel"><h2 class="bad">' + (G.deathWhy === 'time' ? '시간 초과' : '격추됨') + '</h2>' +
-        (G.deathWhy === 'time' ? '<p class="goal">' + Math.round(C.world.timeLimit / 60) + '분 안에 모체를 쓰러뜨리지 못해 연료가 바닥났습니다.</p>' : '') + stats() + resultButtons('격납고로'),
-    clear: () => '<div class="panel"><h2 class="good">스테이지 ' + (G.stageIx + 1) + ' 클리어</h2><p class="goal">' + G.stage().name + '</p>' + stats() +
+        (G.deathWhy === 'time' ? '<p class="goal">' + Math.round(C.world.timeLimit / 60) + '분 안에 ' + (G.stage().noBoss ? '둥지를 모두 파괴하지' : G.bossName() + '를 쓰러뜨리지') + ' 못해 연료가 바닥났습니다.</p>' : '') + stats() + resultButtons('격납고로'),
+    clear: () => '<div class="panel"><h2 class="good">스테이지 ' + (G.stageIx + 1) + ' 클리어</h2><p class="goal">' + G.stage().name + ' · ' + ((t) => t.name + ' ' + t.no + ' / ' + t.of + (t.no === t.of ? ' — 테마 클리어!' : ''))(G.themeOf(G.stageIx)) + '</p>' + stats() +
       (G.stageIx < C.stages.length - 1 ? '<div class="btns"><button class="btn" data-act="next">다음 스테이지 — 격납고로 (N)</button></div>' : '<p class="goal">마지막 스테이지까지 모두 클리어했습니다!</p>') + resultButtons('같은 스테이지 다시 — 격납고로')
   };
 

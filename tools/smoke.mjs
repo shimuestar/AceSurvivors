@@ -1,5 +1,5 @@
 // 스모크 테스트: 헤드리스 크롬으로 실행해 오류를 잡고, 간단한 봇으로 한 판을 빨리감기합니다.
-// 사용: node tools/smoke.mjs [--god] [--stage 1|2|3|4] [--shots 폴더] [--build 0|1|2|3]
+// 사용: node tools/smoke.mjs [--god] [--stage 1~7] [--shots 폴더] [--build 0|1|2|3]
 //   --build N: 스테이지 N개를 깨고 격납고에서 강화한 것으로 치는 프로필로 출격 (0 = 새 프로필 그대로)
 // playwright 가 필요합니다 (전역 설치면 PLAYWRIGHT_PATH 로 경로 지정).
 import { createRequire } from 'node:module';
