@@ -900,6 +900,20 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   for (const sx of [-1, 1]) { for (let y = 1; y <= 4; y++) g.put(c + sx * (y < 3 ? 3 : 2), y, 2, VP[1]); g.put(c + sx * 2, 9, 2, VP[1]); }
   g.put(c, 15, 2, VP[3]); g.put(c, 10, 4, GLOW.eye); g.put(c, 6, 4, VP[3]);
   B.obj({ id: 'viper', body: g, paints: [(v) => v, hot(hex('#e8ff3a')), grey], glow: [GLOW.eye], shadow: 2 });
+  // 솟아오르는 미사일: 기수를 든 모형 (20·40·60도). 몸 한가운데를 축으로 기울이고, 꼬리 끝이 바닥 단면에 닿게 높이를 잡음
+  const pitch = (src, deg) => {
+    const th = (deg * Math.PI) / 180, co = Math.cos(th), si = Math.sin(th), D = Math.ceil(src.h * si + src.d * co) + 1;
+    const o = new Vox(src.w, src.h, D), cy = (src.h - 1) / 2, cz = (src.d - 1) / 2, oz = (D - 1) / 2;
+    for (let z = 0; z < D; z++) for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+      const dy = y - cy, dz = z - oz;
+      for (const k of [0, 0.35, -0.35]) { const q = src.get(x, Math.round(cy + dy * co + dz * si + k), Math.round(cz - dy * si + dz * co)); if (q) { o.put(x, y, z, q); break; } }
+    }
+    return o;
+  };
+  for (const d of [20, 40, 60]) {
+    B.obj({ id: 'emissile_p' + d, body: pitch(e, d), paints: [(v) => v, hot(hex('#ff2a4a')), grey], glow: [GLOW.pink] });
+    B.obj({ id: 'viper_p' + d, body: pitch(g, d), paints: [(v) => v, hot(hex('#e8ff3a')), grey], glow: [GLOW.eye] });
+  }
 }
 // 폭탄: 검은 쇠공에 꼬리날개, 도화선 끝이 깜빡임
 {
@@ -957,6 +971,27 @@ function sandCrater(R, H, seed, old) {
     B.obj({ id: 'lumpB' + i, body: sandMound(7.6, 3.4, 12 + i * 7), paints: [(v) => v, fresh] });
     B.obj({ id: 'lumpL' + i, body: sandMound(4.8, 1.2, 13 + i * 7) });
   }
+}
+
+// ================================================================ 근접 신관 미사일 (대왕 문어): 보라 껍질에 구리 코일 세 줄, 뒤쪽 갈래 가시 셋, 앞에 전기 구슬
+// 색 1 = 곧 터짐 (구슬이 하얗게, 코일이 달아오름)
+{
+  const SH = pal('#12041c', '#3a1452', '#5a2478', '#9a62c8', '#c8a0ec'), CU = pal('#7a4a18', '#d89a3a', '#ffd27a', '#fff0c0');
+  const ORB = hex('#b48cff'), ORBH = hex('#f4ecff'), TIP = hex('#ffd27a');
+  const v = new Vox(9, 18, 7), c = 4, z = 3;
+  v.tube(c, 4, z, c, 12, z, (t) => (t > 0.85 ? 1.7 : t < 0.1 ? 1.8 : 2.3), ramp(SH, 0.25, 1, 0.35));
+  // 뒤쪽 갈래 가시: 가운데는 곧게, 양옆은 벌어짐
+  v.tube(c, 4, z, c, 0, z, 0.7, SH[1]); v.put(c, 0, z, TIP);
+  for (const sx of [-1, 1]) { v.tube(c + sx, 4, z, c + sx * 3, 1, z, 0.7, SH[1]); v.put(c + sx * 3, 1, z, ORB); }
+  // 구리 코일 세 줄: 몸을 감은 고리
+  for (const y of [5, 7, 10]) for (let x = 0; x < 9; x++) for (let q = 0; q < 7; q++) {
+    const r = Math.hypot(x - c, q - z);
+    if (r > 2.1 && r < 3.3) v.put(x, y, q, q >= z + 2 ? CU[2] : q >= z ? CU[1] : CU[0]);
+  }
+  // 앞 전기 구슬
+  v.ell(c, 14.5, z, 2.3, 2.3, 2.3, SH[1]); v.ell(c, 14.5, z + 0.4, 1.5, 1.5, 1.9, ORB); v.put(c, 15, z + 2, ORBH); v.put(c, 14, z + 2, ORBH);
+  const armed = (b) => b.paint((k) => (k === ORB || k === ORBH ? [255, 255, 255] : CU.includes(k) ? mix(k, [255, 240, 192], 0.55) : null));
+  B.obj({ id: 'prox', body: v, paints: [(b) => b, armed], glow: [ORB, ORBH, [255, 255, 255], TIP], shadow: 3 });
 }
 
 export default B;

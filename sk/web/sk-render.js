@@ -22,7 +22,7 @@
     stats: null,
   };
   let ace = null, skcv = null;
-  const D = {}, F = {};
+  const D = {}, F = {}, PITCH_OZ = {};
   const RUIN_IDS = ['ruFrameS6', 'ruFrameS12', 'ruFrameL6', 'ruFrameL12', 'ruFrameL18', 'ruRubS', 'ruRubL', 'ruTank0', 'ruTank1', 'ruCar', 'ruFieldS', 'ruFieldL'];
   let bw = 0, bh = 0, shx = 0, shy = 0, camx = 0, K = 0, now = 0;
   let objs = new Float32Array(10 * 2048), no = 0, sprs = new Float32Array(16 * 2048), ns = 0, lits = new Float32Array(7 * 16), nl = 0;
@@ -42,6 +42,8 @@
     for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
+    D.prox = ace.object_id('prox');
+    for (const id of ['emissile', 'viper']) for (const d of [20, 40, 60]) { const n = D[id + '_p' + d] = ace.object_id(id + '_p' + d); PITCH_OZ[n] = (ace.object_info(n)[2] - 1) / 2; }
     for (const s of ['S', 'L']) { for (const n of [0, 1]) RUIN_IDS.push('ruWall' + s + n); for (const n of [0, 1, 2]) RUIN_IDS.push('ruGable' + s + n); }
     for (const s of ['S', 'M', 'L']) for (const h of [3, 8, 14, 20]) RUIN_IDS.push('ruFlat' + s + h);
     for (const w of [5, 7, 9]) for (const n of [0, 1, 2, 3]) RUIN_IDS.push('ruRoad' + w + '_' + n);
@@ -490,17 +492,23 @@
       if (!seen(x, y, 30)) continue;
       obj(m.mini ? D.mini : D.missile, 0, x, y, m.a - Math.PI / 2, AIR - 2, 0, 1, 0);
     }
-    // 적 미사일: 솟아오르는 중과 근접 신관 탄은 예전 그리기가 그림
-    const M = C.emissile;
+    // 적 미사일. 땅에서 쏜 것은 기수를 들고 땅에서 기체 높이까지 실제로 솟아오름 (SK.rise)
+    const M = C.emissile, pl = G.player;
     for (const m of G.emissiles) {
-      if (!SK.emslEngine(m)) continue;
       const x = m.x / S, y = m.y / S;
       if (!seen(x, y, 30)) continue;
-      const vp = m.kind === 'viper';
+      const vp = m.kind === 'viper', turn = (m.va != null ? m.va : m.a) - Math.PI / 2;
+      if (m.kind === 'prox') {   // 근접 신관 테슬라 미사일: 가까워질수록 구슬이 빠르게 깜빡임
+        const dist = Math.hypot(pl.x - m.x, pl.y - m.y), arm = dist < 260 ? 1 - dist / 260 : 0;
+        obj(D.prox, arm > 0 && (Math.floor(now * (6 + 20 * arm)) & 1) ? 1 : 0, x, y, turn, AIR - 3, 0, 1, 0);
+        continue;
+      }
       let paint = 0;
       if (!m.homing) paint = 2;
       else if (m.life < M.blinkTime && Math.floor(m.life * (m.life < M.blinkTime * 0.4 ? 12 : 6) * 2) % 2 === 0) paint = 1;
-      obj(vp ? D.viper : D.emissile, paint, x, y, (m.va != null ? m.va : m.a) - Math.PI / 2, AIR - 2, 0, 1, 0);
+      const r = SK.rise(m);
+      if (r) obj(r.def, paint, x, y, turn, r.alt, 0, r.sc, 0);
+      else obj(vp ? D.viper : D.emissile, paint, x, y, turn, AIR - 2, 0, 1, 0);
     }
     // 폭탄: 기체 높이에서 땅의 낙하 지점까지 떨어짐
     for (const b of G.bombs) {
@@ -510,13 +518,26 @@
       obj(D.bomb, 0, x, y, now * 3 + b.tx, Math.round((AIR - 6) * (1 - k * k)), 0, 1 - 0.25 * k, 0);
     }
   }
-  // 이 적 미사일의 몸을 엔진이 그리는가 (예전 그리기도 같은 판단으로 건너뜀)
-  SK.emslEngine = function (m) {
-    if (m.kind === 'prox') return false;
-    const G = window.G, vp = m.kind === 'viper';
-    if (vp && m.rise && m.st === 'launch') return false;
-    if (!vp && m.rise && (G.t - (m.born || 0)) / m.rise < 1) return false;
-    return true;
+  // 솟아오르는 적 미사일의 자세. 솟는 중이 아니면 null.
+  // def 기울어진 모형 · alt 모형 바닥 높이 · sc 크기 · h 몸 한가운데 높이 · cy 몸 한가운데가 기체 높이보다 화면에서 얼마나 아래인지 · tl 꼬리까지 수평 거리 · td 꼬리가 한가운데보다 얼마나 아래인지
+  // (예전 그리기가 불꽃·연기를 같은 자리에 맞추려고 같이 씀)
+  SK.rise = function (m) {
+    if (!m.rise || m.kind === 'prox') return null;
+    const G = window.G, vp = m.kind === 'viper', age = G.t - (m.born || 0);
+    let e2, deg;
+    if (vp) {
+      if (m.st !== 'launch') return null;
+      const r0 = Math.min(1, age / m.rise), lv = Math.min(1, Math.max(0, (age - m.rise) / 0.25)), tk = lv * lv * (3 - 2 * lv);
+      e2 = r0 * r0 * (3 - 2 * r0); deg = (Math.acos(0.5 + 0.5 * tk) * 180) / Math.PI;   // 60도로 솟은 뒤 수평을 찾음
+    } else {
+      const ra = age / m.rise;
+      if (ra >= 1) return null;
+      e2 = ra * ra * (3 - 2 * ra); deg = 60 * (1 - e2);
+    }
+    const id = vp ? 'viper' : 'emissile', step = deg >= 50 ? 60 : deg >= 30 ? 40 : deg >= 10 ? 20 : 0;
+    const def = step ? D[id + '_p' + step] : D[id], oz = step ? PITCH_OZ[def] : 2, alt = Math.max(0, Math.round(AIR * e2 - oz));
+    const sc = 0.8 + 0.2 * e2, half = (vp ? 7 : 6) * sc, th = (step * Math.PI) / 180;
+    return { def, alt, sc, h: alt + oz, cy: AIR - alt - oz, tl: half * Math.cos(th), td: half * Math.sin(th) };
   };
   // ---------------------------------------------------------------- 빛 번짐·입자
   // 예전 그리기의 glow·glowLine·glowRing 과 입자를 엔진 스프라이트로 그림 (SK.fx: 월드를 그리는 동안만 켜짐. HUD 의 빛은 예전대로).
@@ -649,7 +670,7 @@
     const lay = PKIND[q.k];
     if (lay === undefined) return false;
     if (lay !== layer) return true;
-    const k = q.t / q.T, x = q.x / S, y = q.y / S, alt = SK.lift;
+    const k = q.t / q.T, x = q.x / S, y = q.y / S, alt = q.hz != null ? q.hz : SK.lift;   // hz: 이 입자만의 높이 (솟아오르는 미사일의 연기)
     if (!seen(x, y, 60)) return true;
     const v = (((q.vx * 7.3 + q.vy * 3.1) | 0) & 3) + 0.5;
     switch (q.k) {
