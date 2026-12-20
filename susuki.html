@@ -1326,7 +1326,7 @@ window.CFG = {
   // 폭탄 낙하 지점: 기본은 기수 앞 조준점. 조준점 근처에 지상 적이 있으면 그 적 위로 보정합니다.
   function bombTarget() {
     const p = G.player, b = C.bomb;
-    const x = p.x + Math.cos(p.a) * b.dist, y = p.y + Math.sin(p.a) * b.dist;
+    const x = p.x + Math.cos(p.a) * b.dist, y = p.y - (G.aimUp || 0) + Math.sin(p.a) * b.dist;
     let lock = null, bd = Infinity;
     if (b.assistR > 0 && G.opt.bombAssist) {
       for (const e of G.enemies) {
@@ -15866,6 +15866,7 @@ window.PXSTYLE = {
     ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
     SK.on = !!(SK.ready && SK.use && c.canvas.id === 'game');
+    G.aimUp = SK.on ? (SK.AIR * S) / SK.sq : 0;   // 화면 기준 폭탄 조준: 기체 그림 바로 아래로 보이는 땅을 기준점으로
     if (SK.on) { SK.begin(bw, bh, shx, shy, now); oy = SK.oy; ctx.clearRect(0, 0, bw, bh); }
     else { terrain(); cactiDraw(); sinkWarp(); }
     sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); if (!SK.on) fog(); sinkTop(); SK.lift = SK.AIR; gustLow(); wakeDraw(0); sandWind(); SK.prim = SK.on; leechTop(); SK.prim = false; SK.mute = SK.on; gems(); SK.mute = false; SK.lift = 0; sights(); SK.lift = SK.on ? SK.AIR : 0; barnResonance(); barnRingsDraw(); whirlDraw(0); gasCloudDraw(0); air(); wormTop(); markers();   // 안개는 땅 위, 기체·탄 아래

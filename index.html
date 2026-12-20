@@ -1326,7 +1326,7 @@ window.CFG = {
   // 폭탄 낙하 지점: 기본은 기수 앞 조준점. 조준점 근처에 지상 적이 있으면 그 적 위로 보정합니다.
   function bombTarget() {
     const p = G.player, b = C.bomb;
-    const x = p.x + Math.cos(p.a) * b.dist, y = p.y + Math.sin(p.a) * b.dist;
+    const x = p.x + Math.cos(p.a) * b.dist, y = p.y - (G.aimUp || 0) + Math.sin(p.a) * b.dist;
     let lock = null, bd = Infinity;
     if (b.assistR > 0 && G.opt.bombAssist) {
       for (const e of G.enemies) {
