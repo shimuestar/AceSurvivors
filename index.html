@@ -1146,15 +1146,30 @@ window.CFG = {
     if (G.diff) d *= G.diff.dmg;   // 스테이지 난이도
     if (p.armor) d *= 1 - p.armor;   // 프레임 등급의 방어력
     d *= shFocus(sx, sy);   // 진행 방향 집중
-    p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1 };
-    if (kind === 'missile') G.shake = Math.max(G.shake, 10);
-    if (kind === 'missile' || kind === 'touch') G.sfx('hitMissile', p.x, p.y);
-    if (G.test && G.test.god) { p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true; }   // 맞은 표시만
+    const hadSh = p.shield + (p.over || 0), big = kind === 'missile' || kind === 'touch';
+    const hf = p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1, sh: hadSh > 0.5 ? 'block' : '', hull: hadSh <= 0.5 };
+    if (G.test && G.test.god) {   // 맞은 표시만
+      if (kind === 'missile') G.shake = Math.max(G.shake, hf.sh ? 4 : 10);
+      if (hf.sh) G.sfx(big ? 'shieldBlast' : 'shield', p.x, p.y); else if (big) G.sfx('hitMissile', p.x, p.y);
+      p.inv = C.player.hitInvuln; p.shieldFlash = 0.25; return true;
+    }
     p.inv = C.player.hitInvuln;   // 한 프레임에 여러 발이 겹쳐 즉사하는 것을 막는 짧은 무적
     p.shieldT = C.player.shieldDelay * p.mods.shieldDelay;
     d = shTake(d, kind, sx, sy, elem);   // 덧쉴드·쉴드가 먼저 받음 (화염은 열 차단막만큼만)
-    if (d > 0) { p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt'); }
-    else { G.rumble(0.25, 0.4, 90); G.sfx('shield'); }   // 쉴드로 막음
+    const broke = hadSh > 0.5 && p.shield + (p.over || 0) <= 0;
+    hf.hull = d > 0; hf.sh = broke ? 'break' : hadSh > 0.5 && d <= 0 ? 'block' : '';
+    if (broke) {   // 실드가 깨짐: 유리 깨지는 소리 + 전원이 꺼지는 소리, 아주 짧은 멈칫
+      G.shake = Math.max(G.shake, kind === 'missile' ? 10 : 8); G.rumble(0.9, 0.5, 220); G.hitStop = Math.max(G.hitStop || 0, 0.05);
+      G.sfx('shieldBreak', p.x, p.y); text(p.x, p.y - 34, 'SHIELD DOWN', '#8fe4ff'); p.shBreakT = G.t;
+    } else if (hf.sh === 'block') {   // 실드가 다 막음: 막 너머의 둔탁한 소리, 화면은 거의 흔들리지 않음
+      if (kind === 'missile') G.shake = Math.max(G.shake, 4);
+      G.rumble(0.25, 0.4, 90); G.sfx(big ? 'shieldBlast' : 'shield', p.x, p.y);
+    }
+    if (d > 0) {   // 선체까지 들어옴 (실드 없을 때의 느낌)
+      if (kind === 'missile') G.shake = Math.max(G.shake, 10);
+      if (big) G.sfx('hitMissile', p.x, p.y);
+      p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt');
+    }
     if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.fx[G.fx.length - 1].deb = 'player'; G.state = 'dead'; G.bank(); G.sfx('death'); }
     return true;
   }
@@ -1323,6 +1338,7 @@ window.CFG = {
     return lock ? { x: lock.x, y: lock.y, lock } : { x, y, lock: null };
   }
   G.bombTarget = bombTarget;
+  G.hurt = hurt;   // 점검용: 기체에 피해를 줌 (피해, 종류, 쏜 자리 x, y)
 
   function dropBomb() {
     const p = G.player, b = C.bomb, t = bombTarget();
@@ -4827,6 +4843,24 @@ window.CFG = {
     perfect: { gap: 0.2, play() { tone('sine', 110, 40, 0.8, 0.35); [880, 1320, 1760, 2640].forEach((f, i) => tone('triangle', f, f, 0.35, 0.09, i * 0.05)); } },
     hurt: { gap: 0.06, play() { nz({ type: 'bandpass', f0: 2400, f1: 1200, dur: 0.06, vol: 0.8, att: 0.0008, q: 1.1, dist: true }); os({ type: 'triangle', f0: vary(520, 0.1), f1: 240, dur: 0.12, vol: 0.3, att: 0.001, rv: 0.25 }); nz({ type: 'lowpass', f0: 1000, f1: 150, dur: 0.16, vol: 0.8, att: 0.001, dist: true }); } },
     hitMissile: { gap: 0.1, play() { blast(1.15); nz({ type: 'bandpass', f0: 1900, f1: 700, dur: 0.16, vol: 0.4, att: 0.0008, q: 1.5, dist: true }); os({ type: 'triangle', f0: 340, f1: 120, dur: 0.22, vol: 0.12, att: 0.001, rv: 0.4 }); os({ type: 'triangle', f0: 517, f1: 190, dur: 0.18, vol: 0.08, delay: 0.01, rv: 0.4 }); } },
+    // 실드 너머에서 터지는 큰 공격: 폭음은 먹먹하게 눌리고, 막이 '우웅' 하고 울림
+    shieldBlast: { gap: 0.08, play() {
+      nz({ type: 'lowpass', f0: 900, f1: 120, dur: 0.3, vol: 0.8, att: 0.002, buf: 'brown', dist: true, rv: 0.4 });
+      nz({ type: 'bandpass', f0: 1300, f1: 500, dur: 0.12, vol: 0.5, att: 0.001, q: 1.4, rv: 0.4 });
+      os({ type: 'sine', f0: vary(520, 0.05), f1: 150, dur: 0.42, vol: 0.42, att: 0.002, rv: 0.5 });
+      os({ type: 'sine', f0: vary(1040, 0.05), f1: 520, dur: 0.3, vol: 0.12, att: 0.002, rv: 0.6 });
+      os({ type: 'triangle', f0: 200, f1: 70, dur: 0.3, vol: 0.3, att: 0.003, dist: true });
+    } },
+    // 실드가 깨짐: 쨍 하고 금이 가며 유리처럼 부서져 흩어지고, 발생기 전원이 꺼지며 음이 뚝 떨어짐
+    shieldBreak: { gap: 0.2, play() {
+      nz({ type: 'highpass', f0: 3500, f1: 6500, dur: 0.07, vol: 0.7, att: 0.0008, q: 0.8 });
+      nz({ type: 'bandpass', f0: 5200, f1: 2200, dur: 0.28, vol: 0.5, att: 0.001, q: 2.2, rv: 0.5 });
+      for (let i = 0; i < 7; i++) { const f = 1800 + Math.random() * 3600; os({ type: 'sine', f0: f, f1: f * 0.82, dur: 0.09 + Math.random() * 0.12, vol: 0.1 + Math.random() * 0.08, delay: 0.02 + i * 0.03 + Math.random() * 0.03, att: 0.001, rv: 0.6 }); }
+      os({ type: 'sawtooth', f0: 880, f1: 55, dur: 0.6, vol: 0.2, att: 0.004, rv: 0.4 });
+      os({ type: 'sine', f0: 440, f1: 40, dur: 0.7, vol: 0.34, att: 0.004, rv: 0.4 });
+      nz({ type: 'lowpass', f0: 600, f1: 60, dur: 0.35, vol: 0.7, att: 0.002, buf: 'brown', dist: true });
+      crackle(9, 0.05, 0.6, 0.35);
+    } },
     shield: { gap: 0.06, play() { nz({ type: 'bandpass', f0: 900, f1: 400, dur: 0.1, vol: 0.55, att: 0.001, q: 1.2, rv: 0.35 }); os({ type: 'sine', f0: vary(420, 0.06), f1: 140, dur: 0.28, vol: 0.38, att: 0.002, rv: 0.45 }); os({ type: 'triangle', f0: 230, f1: 90, dur: 0.24, vol: 0.22, att: 0.003, dist: true }); nz({ type: 'lowpass', f0: 500, f1: 80, dur: 0.22, vol: 0.4, att: 0.002, buf: 'brown' }); } },
     death: { gap: 0.5, play() { blast(2.2); blast(1.4); tone('sawtooth', 300, 30, 1.2, 0.2); } },
     boostOn: { gap: 0.15, play() {   // 점화: 터지듯 붙는 불꽃(찌그러뜨림) + 몸으로 느껴지는 저음 + 위로 치솟는 바람 소리
@@ -12954,7 +12988,69 @@ window.PXSTYLE = {
   // ---------------------------------------------------------------- 피격 연출: 기체 흔들림, 붉은 번쩍임, 불꽃·연기
   const BH = { last: -9, n: 0, arcs: null };   // 레이저 끝 타격 박동
   const FTR = new WeakMap(), FTRAILS = [];   // 플레어 연기 꼬리
-  let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0, smoke0 = 1;
+  let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0, smoke0 = 1, hitSh = '';
+  // 실드가 받은 공격의 연출 기록 (hitAt/hitA: 막은 순간과 맞은 쪽, brkAt/brkA: 깨진 순간과 맞은 쪽)
+  const SHX = { hitAt: -9, hitA: 0, big: false, brkAt: -9, brkA: 0 };
+  // ---------------------------------------------------------------- 실드가 공격을 받았을 때 (선체 피격과 다른 느낌)
+  //  막음: 맞은 자리가 하얗게 빛나며 그 둘레의 막이 두껍게 드러나고, 빛 두 줄기가 막 둘레를 양쪽으로 타고 돌아 반대편에서 사라짐
+  //  깨짐: 막 전체가 하얗게 번쩍인 뒤 부풀어 터짐(고리 두 겹), 끊어진 막 토막이 깜박이며 밀려나고, 선체 위로 전기가 지직거림.
+  //        그 뒤 실드가 돌아오기 전까지 발생기가 가끔 헛불꽃을 튀김
+  function shRing(x, y, r, w, col, a) { glowRing(x, y, r, w, col, a); }
+  function shieldHitFx(p, x, y) {
+    const r = 31 / S, col = st.shieldCol, cx = x + 0.5, cy = y + 0.5;
+    const th = now - SHX.hitAt;
+    if (th >= 0 && th < 0.42 && p.shield > 0.5) {
+      const k = th / 0.42, ia = SHX.hitA, big = SHX.big, ix = cx + Math.cos(ia) * r, iy = cy + Math.sin(ia) * r;
+      if (th < 0.2) { const f = 1 - th / 0.2; glow(ix, iy, (big ? 9 : 6) * (0.6 + 0.4 * f), '#ffffff', 0.95 * f); glow(ix, iy, big ? 14 : 9, col, 0.5 * f); }
+      const sp = (big ? 1.25 : 0.8) * (0.5 + 0.5 * Math.min(1, th / 0.08)), fa = Math.pow(1 - k, 1.4), n = Math.max(6, Math.round(r * sp * 1.6));
+      for (let i = -n; i <= n; i++) {
+        const a = ia + (i / n) * sp, e = 1 - Math.abs(i) / (n + 1);
+        ctx.globalAlpha = Math.min(1, fa * (0.3 + 0.7 * e));
+        rect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1, e > 0.6 && th < 0.12 ? '#ffffff' : col);
+        if (big) rect(Math.round(x + Math.cos(a) * (r + 1)), Math.round(y + Math.sin(a) * (r + 1)), 1, 1, col);
+      }
+      ctx.globalAlpha = 1;
+      const w = Math.PI * (1 - (1 - k) * (1 - k));
+      for (const sd of [-1, 1]) for (let j = 0; j < 4; j++) {
+        const off = w - j * 0.17; if (off <= 0) continue;
+        const a = ia + sd * off, q = (1 - j / 4) * (1 - k);
+        glow(cx + Math.cos(a) * r, cy + Math.sin(a) * r, (big ? 4.2 : 3.2) * (0.6 + 0.4 * q), j ? col : '#ffffff', 0.85 * q);
+      }
+    }
+    const tb = now - SHX.brkAt;
+    if (tb < 0) return;
+    if (tb < 0.5) {
+      const k = tb / 0.5, e = 1 - (1 - k) * (1 - k) * (1 - k);
+      if (tb < 0.07) { glow(cx, cy, r * 1.5, '#ffffff', 0.8 * (1 - tb / 0.07)); shRing(cx, cy, r, 2, '#ffffff', 1); }
+      shRing(cx, cy, r * (1 + 1.5 * e), 1.6 * (1 - k) + 0.3, k < 0.3 ? '#ffffff' : col, 0.9 * Math.pow(1 - k, 1.3));
+      if (tb > 0.06) { const k2 = (tb - 0.06) / 0.44, e2 = 1 - (1 - k2) * (1 - k2); shRing(cx, cy, r * (0.9 + 0.8 * e2), 0.7, col, 0.5 * (1 - k2)); }
+      if (tb < 0.3) {
+        const kk = tb / 0.3, rr = r * (1 + 0.35 * kk), tick = Math.floor(now * 40);
+        for (let i = 0; i < 8; i++) {
+          if (hash2(i, tick, 733) < 0.3 + 0.5 * kk) continue;
+          const a0 = (i / 8) * TAU + SHX.brkA + 0.39;
+          ctx.globalAlpha = 1 - kk;
+          for (let j = -2; j <= 2; j++) { const a = a0 + j * 0.09; rect(Math.round(x + Math.cos(a) * rr), Math.round(y + Math.sin(a) * rr), 1, 1, j === 0 ? '#ffffff' : col); }
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (tb < 0.6 && Math.floor(now * 30) % 3 !== 0) {   // 선체 위의 전기 줄기
+      const fa = 1 - tb / 0.6;
+      for (let i = 0; i < 2; i++) {
+        const a = rnd(0, TAU), b = a + Math.PI + rnd(-1.2, 1.2), bd = r * rnd(0.2, 0.9), bx = x + Math.cos(b) * bd, by = y + Math.sin(b) * bd;
+        let ax = x + Math.cos(a) * r * 0.9, ay = y + Math.sin(a) * r * 0.9; const sx0 = ax, sy0 = ay;
+        ctx.globalAlpha = fa;
+        for (let j = 1; j <= 4; j++) { const q = j / 4, nx = sx0 + (bx - sx0) * q + (j < 4 ? rnd(-3, 3) : 0), ny = sy0 + (by - sy0) * q + (j < 4 ? rnd(-3, 3) : 0); line(Math.round(ax), Math.round(ay), Math.round(nx), Math.round(ny), j & 1 ? '#ffffff' : '#9fe8ff', 1); ax = nx; ay = ny; }
+        ctx.globalAlpha = 1;
+        glow(bx + 0.5, by + 0.5, 3, '#9fe8ff', 0.6 * fa);
+      }
+    }
+    if (tb >= 0.6 && tb < 3 && p.shield <= 0.5 && hash2(Math.floor(now * 14), 5, 911) > 0.8) {   // 꺼진 발생기의 헛불꽃
+      const a = hash2(Math.floor(now * 14), 9, 912) * TAU;
+      glow(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3.4, col, 0.7); rect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1, '#ffffff');
+    }
+  }
   const HIT = { missile: { dur: 0.55, amp: 3.2, push: 3, flash: 0.32, smoke: 1.4 }, touch: { dur: 0.4, amp: 2.2, push: 2, flash: 0.24, smoke: 0.6 }, bullet: { dur: 0.2, amp: 1, push: 1, flash: 0.12, smoke: 0 } };
   function hitKick(p) {
     const h = p.hitFx;
@@ -12962,16 +13058,30 @@ window.PXSTYLE = {
       hitId = h.id;
       // 큰 피격 연출이 진행 중일 때 작은 탄이 맞으면 흔들림을 덮어쓰지 않고 불똥만 더함 (예전에는 미사일 흔들림이 탄 흔들림으로 바뀌어 사라짐)
       const cur = HIT[hitK] || HIT.touch, keep = h.k === 'bullet' && hitK !== 'bullet' && now - hitAt < cur.dur;
-      if (!keep) { hitAt = now; hitK = h.k; hitA = h.a; }
+      // sh: 'block' 실드가 다 막음 / 'break' 이번 공격에 실드가 깨짐 / '' 실드 없음. hull: 선체까지 피해가 들어옴
+      const sh = h.sh || '', hull = h.hull || !sh;
+      if (!keep || sh === 'break') { hitAt = now; hitK = sh === 'break' && h.k === 'bullet' ? 'touch' : h.k; hitA = h.a; hitSh = hull ? '' : sh; }
       const c = HIT[h.k] || HIT.touch, ix = p.x - Math.cos(h.a) * 8, iy = p.y - Math.sin(h.a) * 8, big = h.k !== 'bullet';
-      if (PT.length < 1400) {
+      if (hull && PT.length < 1400) {
         for (let i = 0; i < (big ? 18 : 7); i++) { const a = h.a + Math.PI + rnd(-1.3, 1.3), v = rnd(140, big ? 420 : 280); PT.push({ k: 'spark', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, big ? 0.4 : 0.25), drag: 3.5, dl: 0 }); }
         if (big) {
           for (let i = 0; i < 12; i++) { const a = rnd(0, TAU), v = rnd(20, 90); PT.push({ k: 'fire', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.2, 0.45), r: rnd(2.5, 5), drag: 4, dl: rnd(0, 0.04) }); }
           for (let i = 0; i < 5; i++) { const a = h.a + Math.PI + rnd(-1, 1), v = rnd(80, 220); PT.push({ k: 'shard', x: ix, y: iy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.5, 1), drag: 1.8, dl: 0, ang: rnd(0, TAU), spin: rnd(-14, 14), sz: 2, hot: Math.random() < 0.5, c: (DEB.player || DEB.def).c, st: 0 }); }
         } else for (let i = 0; i < 2; i++) PT.push({ k: 'fire', x: ix, y: iy, vx: rnd(-30, 30), vy: rnd(-30, 30), t: 0, T: rnd(0.08, 0.12), r: rnd(1.2, 1.8), drag: 4, dl: 0 });
       }
-      if (c.smoke > smokeT) { smokeT = c.smoke; smoke0 = c.smoke; }
+      if (sh === 'block') {   // 실드가 막음: 불·파편·연기 없이, 맞은 자리에서 푸른 불티가 막을 따라 양옆으로 미끄러져 흩어짐
+        SHX.hitAt = now; SHX.hitA = h.a + Math.PI; SHX.big = big;
+        const sx = p.x - Math.cos(h.a) * 31, sy = p.y - Math.sin(h.a) * 31;
+        if (PT.length < 1400) for (let i = 0; i < (big ? 14 : 6); i++) { const a = h.a + Math.PI + (i & 1 ? 1 : -1) * rnd(1.1, 1.9), v = rnd(90, big ? 300 : 190); PT.push({ k: 'spark', x: sx, y: sy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.1, big ? 0.3 : 0.2), drag: 4, dl: 0, col: Math.random() < 0.4 ? '#ffffff' : '#8fe4ff' }); }
+      } else if (sh === 'break') {   // 실드가 깨짐: 막이 유리처럼 조각나 사방으로 튐 (맞은 반대쪽으로 더 멀리)
+        SHX.brkAt = now; SHX.brkA = h.a + Math.PI; SHX.hitAt = -9;
+        if (PT.length < 1400) {
+          const bx = Math.cos(h.a) * 70, by = Math.sin(h.a) * 70;
+          for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU + rnd(-0.12, 0.12), v = rnd(70, 230); PT.push({ k: 'shard', lit: 1, x: p.x + Math.cos(a) * 29, y: p.y + Math.sin(a) * 29, vx: Math.cos(a) * v + bx, vy: Math.sin(a) * v + by, t: 0, T: rnd(0.45, 0.95), drag: 2.4, dl: 0, ang: rnd(0, TAU), spin: rnd(-20, 20), sz: i % 3 ? 2 : 3, hot: false, c: ['#3f9fd0', i & 1 ? '#e8fbff' : '#8fe4ff'], st: 0 }); }
+          for (let i = 0; i < 20; i++) { const a = rnd(0, TAU), v = rnd(160, 460); PT.push({ k: 'spark', x: p.x + Math.cos(a) * 26, y: p.y + Math.sin(a) * 26, vx: Math.cos(a) * v + bx, vy: Math.sin(a) * v + by, t: 0, T: rnd(0.12, 0.38), drag: 3.5, dl: 0, col: i & 1 ? '#ffffff' : '#8fe4ff' }); }
+        }
+      }
+      if (hull && c.smoke > smokeT) { smokeT = c.smoke; smoke0 = c.smoke; }
     }
     const c = HIT[hitK] || HIT.touch, ht = now - hitAt, o = { ox: 0, oy: 0, tint: null, glow: 0, a: hitA };
     if (smokeT > 0 && G.state === 'playing') {   // 미사일에 맞은 뒤: 기체에서 잠깐 연기가 샘
@@ -12981,9 +13091,13 @@ window.PXSTYLE = {
     if (ht < c.dur) {
       const k = 1 - ht / c.dur, dk = k * k, w = Math.sin(ht * 70);
       const px = Math.cos(hitA), py = Math.sin(hitA);   // 맞은 반대쪽으로 밀리며 좌우로 떨림
-      o.ox = Math.round(px * c.push * dk + -py * w * c.amp * dk); o.oy = Math.round(py * c.push * dk + px * w * c.amp * dk);
-      if (ht < c.flash) { o.tint = Math.floor(ht * 30) & 1 ? '#ffffff' : '#ff3b30'; o.ta = (hitK === 'bullet' ? 0.4 : 0.7) * (1 - ht / c.flash * 0.5); }
-      if (hitK !== 'bullet') o.glow = Math.max(0, 1 - ht / 0.3);
+      const sk = hitSh === 'block' ? 0.3 : hitSh === 'break' ? 0.75 : 1;   // 실드가 받으면 기체는 덜 흔들림
+      o.ox = Math.round((px * c.push * dk + -py * w * c.amp * dk) * sk); o.oy = Math.round((py * c.push * dk + px * w * c.amp * dk) * sk);
+      if (hitSh === 'break') { if (ht < 0.22) { o.tint = Math.floor(ht * 30) & 1 ? '#ffffff' : '#7fdcff'; o.ta = 0.6 * (1 - ht / 0.22 * 0.5); } }   // 깨질 때는 붉은색 대신 희푸르게
+      else if (!hitSh) {
+        if (ht < c.flash) { o.tint = Math.floor(ht * 30) & 1 ? '#ffffff' : '#ff3b30'; o.ta = (hitK === 'bullet' ? 0.4 : 0.7) * (1 - ht / c.flash * 0.5); }
+      }
+      if (hitK !== 'bullet' && !hitSh) o.glow = Math.max(0, 1 - ht / 0.3);
     }
     return o;
   }
@@ -13273,6 +13387,7 @@ window.PXSTYLE = {
         glow(tx + 0.5, ty + 0.5, 5, '#9fe8ff', 0.7);
       }
     }
+    shieldHitFx(p, x, y);
     if (p.shGain && G.t - p.shGain < 0.25) glowRing(x + 0.5, y + 0.5, (31 / S) * (1.35 - 1.4 * (G.t - p.shGain)), 0.6, '#b8f6ff', 0.7 * (1 - (G.t - p.shGain) / 0.25));   // 쉴드를 즉시 얻음(처치·회피 충전): 안으로 조여드는 고리
     if (p.counterT > 0) glowRing(x + 0.5, y + 0.5, 38 / S, 0.7, st.hud.acc, 0.5 + 0.4 * Math.sin(G.t * 30));
     // [ ] 로 기체를 바꾼 직후 잠깐 이름 표시
@@ -13678,6 +13793,7 @@ window.PXSTYLE = {
         rect(Math.round(x + ca * hl), Math.round(y + sa * hl), 1, 1, '#000000');
         ctx.globalAlpha = 1;
         if (heat > 0.2) glow(fX(q.x), fY(q.y), 2.2, '#ff8a3a', heat * 0.6);
+        if (q.lit) glow(fX(q.x), fY(q.y), 2.4, q.c[1], 0.55 * fade);
       }
     }
   }

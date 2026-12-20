@@ -280,6 +280,7 @@ function wrapRound(name, args) {
 }
 for (const [n, a] of [['waspCharge', 'e'], ['waspBeams', ''], ['krakenFx', 'e'], ['krakenBeams', ''], ['markers', '']]) wrapRound(n, a);
 rep(`  function glowRing(x, y, r, w, col, a) {`, `  function glowRingR(x, y, r, w, col, a) { const r0 = SK.rnd; SK.rnd = true; glowRing(x, y, r, w, col, a); SK.rnd = r0; }\n  function glowRing(x, y, r, w, col, a) {`, '둥근 고리 함수');
+rep(`  function shRing(x, y, r, w, col, a) { glowRing(x, y, r, w, col, a); }`, `  function shRing(x, y, r, w, col, a) { glowRingR(x, y, r, w, col, a); }`, '실드 피격 고리');
 rep(`      if (p.shieldFlash > 0) { glowRing(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9);`, `      if (p.shieldFlash > 0) { glowRingR(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9);`, '쉴드 번쩍');
 // 쉴드는 공 모양 막: 윤곽은 둥글게 두고, 엔진 화면에서는 허리에 누운 고리를 옅게 하나 더 둘러 입체로 보이게
 rep(`      else glowRing(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3)));`,

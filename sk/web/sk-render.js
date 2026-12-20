@@ -804,7 +804,7 @@
         const hz = q.k === 'meat' ? Math.round((q.z || 0) / S) : 0, c = q.c || ['#2a2830', '#8a8490'];
         const heat = q.hot ? Math.max(0, 1 - k * 2.2) : 0;
         const a = q.k === 'shard' ? (k > 0.8 ? (1 - k) / 0.2 : 1) : q.air ? (k > 0.5 ? Math.max(0, 1 - (k - 0.5) / 0.5) : 1) : k > 0.85 ? (1 - k) / 0.15 : 1;
-        spr(F.chip, x, y, alt + hz, { col: heat > 0 ? mixc(rgb(c[1]), [255, 208, 138], heat) : lighter(rgb(c[1]), 0.1), a, scale: Math.max(0.5, ((q.sz || 2) + 1) / 5), spin: q.ang || 0, layer: heat > 0.2 ? 4 : 1 });
+        spr(F.chip, x, y, alt + hz, { col: heat > 0 ? mixc(rgb(c[1]), [255, 208, 138], heat) : lighter(rgb(c[1]), 0.1), a, scale: Math.max(0.5, ((q.sz || 2) + 1) / 5), spin: q.ang || 0, layer: heat > 0.2 || q.lit ? 4 : 1 });   // lit: 스스로 빛나는 조각 (깨진 실드)
         if (heat > 0.2) spr(F.glowS, x, y, alt, { col: [255, 138, 58], a: heat * 0.6 * GA, scale: 0.4, layer: 2 });
         break;
       }
