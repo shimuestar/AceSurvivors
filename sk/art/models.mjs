@@ -340,6 +340,11 @@ const KRAK = pal('#14030a', '#360816', '#5c1222', '#8a2230', '#b8403e', '#e0705a
   v.ell(3, 3, 3, 3, 3, 3, (x, y, z) => { const l = Math.max(0, Math.min(1, 0.2 + z / 7 * 0.75 + (hash3(x, y, z) - 0.5) * 0.15)); const g = Math.round(l * 255); return [g, g, g]; });
   const glowP = (v2) => v2.paint((c) => (c[0] > 150 ? GLOW.eyeHot : GLOW.eye));
   B.obj({ id: 'orb', body: v, paints: [mk(SHELLP), mk(P.flesh), mk(P.bone), mk(pal('#3a1a5a', '#7c45b5', '#a874dc', '#d4b0f5')), glowP, mk(WORMP), mk(KRAK), mk(pal('#5a3a10', '#a87a1c', '#f0be36', '#fff0a0')), mk(pal('#1c0a14', '#3a1424', '#5a1e30', '#7c2c3e', '#a04452', '#c46a70'))], glow: [GLOW.eye, GLOW.eyeHot], shadow: 3 });
+  // 그림자 없는 구슬: 맨 위에 빈 단면을 하나 얹고 그것을 그림자 단면으로 지정 (엔진은 빈 단면이면 그림자를 안 그림).
+  // 높이 뜬 촉수 마디용: 마디마다 땅에 찍히는 그림자 점줄이 촉수가 더 길게 이어진 것처럼 보이던 것을 없앰
+  const vH = new Vox(7, 7, 8);
+  vH.ell(3, 3, 3, 3, 3, 3, (x, y, z) => { const l = Math.max(0, Math.min(1, 0.2 + z / 7 * 0.75 + (hash3(x, y, z) - 0.5) * 0.15)); const g = Math.round(l * 255); return [g, g, g]; });
+  B.obj({ id: 'orbH', body: vH, paints: [mk(SHELLP), mk(P.flesh), mk(P.bone), mk(pal('#3a1a5a', '#7c45b5', '#a874dc', '#d4b0f5')), glowP, mk(WORMP), mk(KRAK), mk(pal('#5a3a10', '#a87a1c', '#f0be36', '#fff0a0')), mk(pal('#1c0a14', '#3a1424', '#5a1e30', '#7c2c3e', '#a04452', '#c46a70'))], glow: [GLOW.eye, GLOW.eyeHot], shadow: 7 });
 }
 
 // ================================================================ 광선 갑충: 세운 딱지날개, 떠는 속날개, 부푸는 배 (배·꼬리는 따로)

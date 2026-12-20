@@ -4004,6 +4004,7 @@ window.CFG = {
     if (sx || sy) {
       p.x += sx; p.y += sy; G.cam.x += sx; G.cam.y += sy;
       if (G.mouse && G.mouse.x !== undefined) { G.mouse.x += sx; G.mouse.y += sy; }
+      if (p.thornFx) { p.thornFx.x += sx; p.thornFx.y += sy; }
       if (G.onWrap) G.onWrap(sx, sy);
     }
     const fix = (o) => {
@@ -4012,8 +4013,18 @@ window.CFG = {
       o.x += dx; o.y += dy;
       if (o.x2 !== undefined) { o.x2 += dx; o.y2 += dy; }
       if (o.tx !== undefined) { o.tx += dx; o.ty += dy; }
+      if (o.gx !== undefined) { o.gx += dx; o.gy += dy; }
+      if (o.mx !== undefined) { o.mx += dx; o.my += dy; }
+      if (o.snapX !== undefined) { o.snapX += dx; o.snapY += dy; }
+      for (const k of ['tip', 'miss', 'burst', 'fk']) { const q = o[k]; if (q && q.x !== undefined) { q.x += dx; q.y += dy; if (q.sx !== undefined) { q.sx += dx; q.sy += dy; } } }
     };
-    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds]) if (L) for (const o of L) fix(o);
+    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds, G.k2coils, G.gusts, G.wrecks, G.cfalls, G.wbleed]) if (L) for (const o of L) fix(o);
+    if (G.worms) for (const w of G.worms) {
+      const dx = w.x - p.x > H ? -S : w.x - p.x < -H ? S : 0, dy = w.y - p.y > H ? -S : w.y - p.y < -H ? S : 0;
+      if (!dx && !dy) continue;
+      w.x += dx; w.y += dy; w.lastX += dx; w.lastY += dy; if (w.ax !== undefined) { w.ax += dx; w.ay += dy; }
+      for (const q of w.trail) { q.x += dx; q.y += dy; } for (const q of w.holes) { q.x += dx; q.y += dy; }
+    }
   }
 
   G.update = function (realDt) {
@@ -14510,7 +14521,11 @@ window.PXSTYLE = {
   let skinIx = 0, skinMsgAt = -1e9;
   const trail = [];   // 비행운용 지난 위치
   // 맵 끝을 넘어 반대편으로 옮겨질 때 화면에 남은 위치도 함께 옮김
-  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } for (const c of SCORCH) { c.x += sx; c.y += sy; } for (const c of SPLAT) { c.x += sx; c.y += sy; } };
+  G.onWrap = (sx, sy) => { for (const q of trail) { q[0] += sx; q[1] += sy; } for (const q of PT) { q.x += sx; q.y += sy; } for (const c of SCORCH) { c.x += sx; c.y += sy; } for (const c of SPLAT) { c.x += sx; c.y += sy; }
+    // 화면 쪽이 따로 들고 있는 자리도 전부 함께 옮김: 플레어 연기 꼬리, 파편·시체·방울 등. 안 옮기면 경계를 넘는 순간 옛 자리와 새 자리가 이어져 화면을 가로지르는 긴 줄이 됨
+    for (const tr of FTRAILS) for (const q of tr.pts) { q.x += sx; q.y += sy; }
+    for (const L of [BFX, WREST, RIG_DROP, RIG_SPL, RIG_FLY, KSEV, KFX, GIBS]) for (const q of L) { if (q && q.x !== undefined) { q.x += sx; q.y += sy; } }
+  };
   let boostWas = false, boostKick = 0, kickX = 0, kickY = 0, boostAmt = 0;
   const streaks = [];   // 부스터 점화 연출
   let thF = 0, thL = 0, bank = 0, bankIx = 0, headIx = 0, bankT = 0, rollDir = 1, wasRolling = false;   // 선회 기울기 · 회피 롤 방향

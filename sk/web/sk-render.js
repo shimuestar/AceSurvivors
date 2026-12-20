@@ -42,7 +42,7 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const id of ['orbH', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
@@ -377,7 +377,8 @@
     const top = AIR - 12, P = T.pts;
     for (let i = 1; i < P.length; i++) {
       const q = P[i], w = Math.max(2, q.w);
-      obj(D.orb, !T.hit && i % 4 === 2 ? 7 : 3, q.x / S, q.y / S, 0, Math.round(q.z * top - w * 0.3), fl, w / 5.5, 0);
+      // 땅에서 8px 넘게 뜬 마디는 그림자 없는 구슬: 마디 그림자가 점줄로 이어져 기체 그림자까지 닿으면 촉수가 더 길게 늘어난 것처럼 보임
+      { const alt = Math.round(q.z * top - w * 0.3); obj(alt > 8 ? D.orbH : D.orb, !T.hit && i % 4 === 2 ? 7 : 3, q.x / S, q.y / S, 0, alt, fl, w / 5.5, 0); }
     }
     const lift = T.lift || 0, sr = (2 + lift * 4) * (0.45 + 0.55 * (T.thin == null ? 1 : T.thin));
     if (T.cut) obj(D.orb, 8, T.tipX / S, T.tipY / S, 0, Math.round(lift * top), 0, 0.7 + lift * 0.5, 0);
