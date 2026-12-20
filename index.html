@@ -5438,8 +5438,8 @@ window.CFG = {
     flare: { name: '플레어', short: '플레어', color: '#ffcf6b', desc: '기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감. 2회 충전' }
   };
   G.SKILLS = SKILLS;
-  G.SLOT_KEYS = { kbm: ['Q / 좌클릭', 'E / 우클릭', 'F', 'C'], pad: ['LT', 'RT', 'LB', 'RB'] };
-  G.BIND_DEF = [['KeyQ', 'M0'], ['KeyE', 'M2'], ['KeyF', ''], ['KeyC', '']];
+  G.SLOT_KEYS = { kbm: ['좌클릭', 'Q', 'E', '우클릭'], pad: ['LT', 'RT', 'LB', 'RB'] };
+  G.BIND_DEF = [['', 'M0'], ['KeyQ', ''], ['KeyE', ''], ['', 'M2']];
   // 이동·회피·부스터·일시정지 등 게임이 쓰는 키는 지정할 수 없음
   G.BIND_RESERVED = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'Escape', 'KeyP', 'Enter', 'NumpadEnter',
     'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'KeyJ', 'KeyH', 'MetaLeft', 'MetaRight'];
@@ -5467,11 +5467,11 @@ window.CFG = {
     G.refreshSlotKeys();
     try { localStorage.setItem('ace.binds', JSON.stringify(G.binds)); } catch (e) { /* 저장 안 되는 환경 */ }
   };
-  G.mouseSens = 1;
+  G.mouseSens = 1.5;   // 기본 150%
   try { const v = parseFloat(localStorage.getItem('ace.mouseSens')); if (v >= 0.5 && v <= 3) G.mouseSens = v; } catch (e) { /* 저장 안 되는 환경 */ }
   G.spawnK = () => { const v = G.view; return v && v.zoom ? Math.max(1, Math.hypot(v.w, v.h) / 2 / v.zoom / 734) : 1; };   // 예전 화면(1280×720 월드)의 반 대각선 734 기준
-  G.camFar = null;   // null = 자동
-  try { const v = localStorage.getItem('ace.camFar'); if (v != null && v !== 'auto' && !isNaN(+v)) G.camFar = +v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.camFar = -1;   // null = 자동, -1 = 기본(×1.25에 가장 가까운 정수 단계), 0 이상 = 고른 단계
+  try { const v = localStorage.getItem('ace.camFar'); if (v === 'auto') G.camFar = null; else if (v != null && !isNaN(+v)) G.camFar = +v; } catch (e) { /* 저장 안 되는 환경 */ }
   G.setCamFar = function (v) { G.camFar = v; try { localStorage.setItem('ace.camFar', v == null ? 'auto' : String(v)); } catch (e) { /* 저장 안 되는 환경 */ } window.dispatchEvent(new Event('resize')); };
   G.setMouseSens = function (v) { G.mouseSens = Math.max(0.5, Math.min(3, Math.round(v * 10) / 10)); try { localStorage.setItem('ace.mouseSens', String(G.mouseSens)); } catch (e) { /* 저장 안 되는 환경 */ } };
   G.resetBinds = function () { G.binds = G.BIND_DEF.map((b) => b.slice()); G.setBind(0, 0, G.binds[0][0]); };
@@ -14321,7 +14321,8 @@ window.PXSTYLE = {
     // 카메라 거리: 점 크기를 한 단계씩 줄여 더 넓게 봄 (점 크기는 정수배라 고르게 유지). 보이는 세로 범위가 1700 을 넘는 단계는 뺌
     const opts = [base]; while (opts.length < 4 && opts[opts.length - 1] > 1 && (cssH * dpr / (opts[opts.length - 1] - 1)) * ST.S <= 1700) opts.push(opts[opts.length - 1] - 1);
     let auto = 0; for (let i = 1; i < opts.length; i++) if (base / opts[i] <= 1.6) auto = i;   // 기본: 1.6배 넘게 넓어지지 않는 가장 먼 단계
-    const ci = G.camFar == null ? auto : Math.max(0, Math.min(opts.length - 1, G.camFar));
+    let d125 = 0; for (let i = 1; i < opts.length; i++) if (Math.abs(base / opts[i] - 1.25) < Math.abs(base / opts[d125] - 1.25)) d125 = i;   // 기본 거리: ×1.25에 가장 가까운 정수 단계 (점이 고르게 보임)
+    const ci = G.camFar == null ? auto : G.camFar < 0 ? d125 : Math.max(0, Math.min(opts.length - 1, G.camFar));
     // 자동일 때는 그 단계보다 CAM_WIDE 배만큼만 더 넓게 봄 (정수 단계 사이의 중간 거리: 점 크기가 정수배가 아니라서 점이 아주 약간 고르지 않게 보일 수 있음. 단계를 직접 고르면 정수배 그대로)
     const kd = G.camFar == null ? opts[ci] / CAM_WIDE : opts[ci];              // 점 하나 = 화면 픽셀 kd 개
     G.cam3 = { opts: opts.map(k => base / k), i: ci, auto, autoX: base / (opts[auto] / CAM_WIDE) };
