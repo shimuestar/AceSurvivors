@@ -10402,6 +10402,7 @@ window.PXSTYLE = {
   let ctx, rt, st, sp, S, ox, oy, bw, bh, now = 0, shx = 0, shy = 0;
   const SK = window.SK;
   const X = (x) => Math.round(x / S) - ox, Y = (y) => (SK.on ? Math.floor((y / S) * SK.sq + 0.5) - SK.oy - SK.lift : Math.round(y / S) - oy);
+  const GL = (e) => (SK.on && e && e.ground ? SK.lift : 0);   // 땅의 적에 붙는 표시는 공중 높이만큼 올리지 않음
   const vis = (x, y, m) => { const ax = X(x), ay = Y(y), k = m / S; return ax > -k && ax < bw + k && ay > -k && ay < bh + k; };
   function rect(x, y, w, h, col) { if (SK.pr) return SK.rect(x, y, w, h, col, ctx.globalAlpha); if (SK.prim) return; ctx.fillStyle = col; ctx.fillRect(x, y, w, h); }
   function disc(cx, cy, r, col) {
@@ -14201,11 +14202,11 @@ window.PXSTYLE = {
   function markers0() {
     const p = G.player, ml = p.mslLock, at = p.assist;
     // 패드 '커서 이동' 조준 방식의 커서는 보이지 않게 둠 (기수가 따라가므로 따로 표시하지 않음)
-    if (ml && !ml.dead && !(p.cLock && p.cLock.e)) brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
+    if (ml && !ml.dead && !(p.cLock && p.cLock.e)) brackets(X(ml.x), Y(ml.y) + GL(ml), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
     // 저스트 회피 반격 조준: 큰 틀이 돌며 쏜 적에게 좁혀지고, 기체→적 점선이 그어짐 → 락온되면 하얗게 번쩍 후 금색으로 꽉 조임
     const cl = p.cLock;
     if (cl && cl.e && !cl.e.dead) {
-      const e = cl.e, tx = X(e.x), ty = Y(e.y), r0 = Math.round((e.r + 10) / S);
+      const e = cl.e, tx = X(e.x), ty = Y(e.y) + GL(e), r0 = Math.round((e.r + 10) / S);
       if (!cl.locked) {
         const k = Math.min(1, cl.age / cl.dur), ek = 1 - (1 - k) * (1 - k) * (1 - k);
         const r = r0 + Math.round((1 - ek) * 34);
@@ -15719,7 +15720,7 @@ window.PXSTYLE = {
     SK.on = !!(SK.ready && SK.use && c.canvas.id === 'game');
     if (SK.on) { SK.begin(bw, bh, shx, shy, now); oy = SK.oy; ctx.clearRect(0, 0, bw, bh); }
     else { terrain(); cactiDraw(); sinkWarp(); }
-    sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); if (!SK.on) fog(); sinkTop(); SK.lift = SK.AIR; gustLow(); wakeDraw(0); sandWind(); SK.prim = SK.on; leechTop(); SK.prim = false; SK.mute = SK.on; gems(); SK.mute = false; sights(); barnResonance(); barnRingsDraw(); whirlDraw(0); gasCloudDraw(0); air(); wormTop(); markers();   // 안개는 땅 위, 기체·탄 아래
+    sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); if (!SK.on) fog(); sinkTop(); SK.lift = SK.AIR; gustLow(); wakeDraw(0); sandWind(); SK.prim = SK.on; leechTop(); SK.prim = false; SK.mute = SK.on; gems(); SK.mute = false; SK.lift = 0; sights(); SK.lift = SK.on ? SK.AIR : 0; barnResonance(); barnRingsDraw(); whirlDraw(0); gasCloudDraw(0); air(); wormTop(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
     rigHigh(); tickHigh();
     shots(); gustTop(); wakeDraw(1); fx(); gasCloudDraw(1);

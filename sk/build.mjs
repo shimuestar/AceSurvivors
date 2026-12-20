@@ -59,7 +59,7 @@ rep(`  const CAM_WIDE = 1.12;`, `  const CAM_WIDE = 0.75;`, '화면 거리');
 
 // ---- 좌표: 엔진 화면에서는 세로가 SK.sq 만큼 눌리고, 층마다 높이(SK.lift: 공중 = AIR, 지상 = 0)만큼 올려 그림
 rep(`const X = (x) => Math.round(x / S) - ox, Y = (y) => Math.round(y / S) - oy;`,
-  `const SK = window.SK;\n  const X = (x) => Math.round(x / S) - ox, Y = (y) => (SK.on ? Math.floor((y / S) * SK.sq + 0.5) - SK.oy - SK.lift : Math.round(y / S) - oy);`, 'X, Y');
+  `const SK = window.SK;\n  const X = (x) => Math.round(x / S) - ox, Y = (y) => (SK.on ? Math.floor((y / S) * SK.sq + 0.5) - SK.oy - SK.lift : Math.round(y / S) - oy);\n  const GL = (e) => (SK.on && e && e.ground ? SK.lift : 0);   // 땅의 적에 붙는 표시는 공중 높이만큼 올리지 않음`, 'X, Y');
 rep(`const fX = (x) => x / S - ox, fY = (y) => y / S - oy;`, `const fX = (x) => x / S - ox, fY = (y) => (SK.on ? (y / S) * SK.sq - SK.oy - SK.lift : y / S - oy);`, 'fX, fY');
 
 // ---- 엔진이 몸을 그리는 것은 예전 그림(몸·그림자·테두리)을 건너뜀. 빛·체력바·이펙트는 그대로 겹쳐 그림
@@ -213,7 +213,7 @@ rep(`      const k = b.t / b.T, tx = X(b.tx), ty = Y(b.ty), col = st.friend || '
 rep(`      const x = X(b.x + (b.tx - b.x) * k), y = Y(b.y + (b.ty - b.y) * k), r = Math.round((6 - 3.5 * k) / S + 0.3);\n      disc(x, y, r, '#1d1d24'); rect(x - (r > 1 ? 1 : 0), y - (r > 1 ? 1 : 0), 1, 1, '#8a8fa3');\n      glow(x + 0.5, y + 0.5, 2 + 2 * k, '#ff7a3a', 0.35 + 0.3 * Math.sin(now * 30));`,
   `      const x = X(b.x + (b.tx - b.x) * k), y = Y(b.y + (b.ty - b.y) * k) + (SK.on ? Math.round(SK.AIR * k * k) : 0), r = Math.round((6 - 3.5 * k) / S + 0.3);\n      if (!SK.on) { disc(x, y, r, '#1d1d24'); rect(x - (r > 1 ? 1 : 0), y - (r > 1 ? 1 : 0), 1, 1, '#8a8fa3'); }\n      glow(x + 0.5, y + 0.5, 2 + 2 * k, '#ff7a3a', 0.35 + 0.3 * Math.sin(now * 30));`, '폭탄 몸');
 // 보석: 결정은 엔진이, 빨려 오는 빛줄과 빛무리는 그대로
-rep(`leechTop(); gems(); sights();`, `SK.prim = SK.on; leechTop(); SK.prim = false; SK.mute = SK.on; gems(); SK.mute = false; sights();`, '보석 · 거머리 촉수 윗부분');
+rep(`leechTop(); gems(); sights();`, `SK.prim = SK.on; leechTop(); SK.prim = false; SK.mute = SK.on; gems(); SK.mute = false; SK.lift = 0; sights(); SK.lift = SK.on ? SK.AIR : 0;`, '보석 · 거머리 촉수 윗부분 · 폭탄 조준은 땅 높이');
 
 // ---- 폭발·입자: 지상 표적의 것은 땅 높이에, 공중의 것은 기체 높이에 그림
 rep(`    if (GROUND_DEB[f.deb] || f.grnd) return groundParts(f);`, `    if (GROUND_DEB[f.deb] || f.grnd) { const n0 = PT.length; groundParts(f); for (let i = n0; i < PT.length; i++) PT[i].gr = 1; return; }`, '지상 입자 표시');
@@ -314,6 +314,10 @@ rep(`ctx.globalAlpha = 0.85 * Math.min(1, (f.T - f.t) / 0.4); ctx.drawImage(B.po
 // 그을음 자국
 rep(`      if (!c.cv) {   // 자국 그림과 불씨 자리를 한 번만 만듦`, `      if (SK.fx) SK.scorch(x, y, ri, A, age, c.seed); else {\n      if (!c.cv) {   // 자국 그림과 불씨 자리를 한 번만 만듦`, '그을음');
 rep(`rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      ctx.globalAlpha = 1;`, `rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      }\n      ctx.globalAlpha = 1;`, '그을음 끝');
+
+// 락온 틀: 땅의 적을 겨눌 때는 땅 높이에
+rep(`brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S)`, `brackets(X(ml.x), Y(ml.y) + GL(ml), Math.round((ml.r + 12) / S)`, '미사일 락온 높이');
+rep(`const e = cl.e, tx = X(e.x), ty = Y(e.y), r0 = Math.round((e.r + 10) / S);`, `const e = cl.e, tx = X(e.x), ty = Y(e.y) + GL(e), r0 = Math.round((e.r + 10) / S);`, '반격 락온 높이');
 
 // ---- 한 프레임: 엔진 화면이면 땅(지형·소품)은 엔진이 그리고, 예전 그리기는 층별 높이를 맞춰 덧그림
 rep(`    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); fog(); sinkTop(); gustLow();`,
