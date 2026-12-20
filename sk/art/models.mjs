@@ -910,4 +910,53 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   B.obj({ id: 'bomb', body: v, glow: [GLOW.jet], blink: [{ c: GLOW.jet, off: hex('#6a1a0c'), period: 0.12, on: 0.5 }], shadow: 2 });
 }
 
+// ================================================================ 모래 둔덕 (사막: 매복한 적·잠행충이 만드는 모래 더미)
+// 낮고 넓은 모래 더미를 층층이 쌓음. 왼쪽 위가 밝고 오른쪽 아래가 그늘 (돌리지 않고 놓으므로 빛 방향을 색으로 구워 둠), 윤곽은 반듯하지 않게.
+// 색은 사막 바닥의 주황빛 모래에서 따옴 (엔진 조명이 조금 어둡게 하므로 그만큼 밝게): 가운데 톤이 바닥색과 같아 바위가 아니라 솟은 모래로 읽힘
+const SANDM = pal('#7a4426', '#b0683a', '#dc9450', '#ffbe74', '#ffdc9c'), SANDPIT = pal('#3a1f10', '#52301a', '#6e4124');
+function sandMound(R, H, seed) {
+  const n = Math.ceil(R * 1.2) * 2 + 3, c = (n - 1) / 2, v = new Vox(n, n, Math.ceil(H) + 1);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const ang = Math.atan2(y - c, x - c), wob = 1 + 0.13 * Math.sin(ang * 3 + 1.3 + seed) + 0.07 * Math.sin(ang * 7 + 0.4 + seed * 2);
+    const dx = (x - c) / (R * wob), dy = (y - c) / (R * wob), q = dx * dx + dy * dy;
+    if (q >= 1) continue;
+    const h = Math.max(1, Math.round(H * Math.pow(1 - q, 0.8) + (hash3(x >> 1, y >> 1, seed + 5) - 0.5) * 0.9));
+    const lit = -(dx + dy) * 1.15 * (0.3 + 0.7 * Math.sqrt(q)) + 0.16 * Math.sin(x * 0.9 + y * 1.5 + seed) + (hash3(x, y, seed) - 0.5) * 0.34 + (1 - q) * 0.2;
+    const rim = q > 0.72 && dx + dy > 0.35;   // 그늘 쪽 가장자리의 짙은 테: 솟은 더미로 읽히게
+    const col = SANDM[rim ? 0 : lit > 0.6 ? 4 : lit > 0.18 ? 3 : lit > -0.25 ? 2 : lit > -0.68 ? 1 : 0];
+    for (let z = 0; z < h; z++) v.put(x, y, z, z < h - 1 && dy > 0.2 ? SANDM[Math.max(0, SANDM.indexOf(col) - 1)] : col);   // 앞쪽 비탈은 한 톤 어둡게
+  }
+  return v;
+}
+// 파헤쳐진 구덩이: 가운데는 어둡게 꺼지고 둘레에 밀려난 모래 둑 (둑 안쪽 비탈은 음영이 뒤집힘)
+function sandCrater(R, H, seed, old) {
+  const n = Math.ceil(R * 1.15) * 2 + 3, c = (n - 1) / 2, v = new Vox(n, n, H + 1);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const ang = Math.atan2(y - c, x - c), wob = 1 + 0.1 * Math.sin(ang * 4 + seed) + 0.07 * Math.sin(ang * 9 + 1.1);
+    const dx = (x - c) / (R * wob), dy = (y - c) / (R * wob), q = dx * dx + dy * dy;
+    if (q >= 1) continue;
+    if (q < 0.4) { const u = q / 0.4 + (hash3(x, y, seed) - 0.5) * 0.7 - (dx + dy) * 0.35; v.put(x, y, 0, old ? (u > 0.6 ? SANDM[1] : SANDM[0]) : SANDPIT[u > 0.85 ? 2 : u > 0.35 ? 1 : 0]); continue; }   // 바닥: 가운데와 빛을 등진 쪽이 더 어두움
+    const ridge = 1 - Math.abs(q - 0.7) / 0.3, h = Math.max(1, Math.round(H * ridge + (hash3(x >> 1, y >> 1, seed + 3) - 0.5) * 0.8));
+    const lit = -(dx + dy) * 0.8 * (q < 0.7 ? -1 : 1) + (hash3(x, y, seed + 1) - 0.5) * 0.5;
+    const col = SANDM[lit > 0.5 ? 4 : lit > 0.1 ? 3 : lit > -0.3 ? 2 : lit > -0.7 ? 1 : 0];
+    for (let z = 0; z < h; z++) v.put(x, y, z, col);
+  }
+  return v;
+}
+{
+  // 매복 둔덕: 평소 · 숨을 들이쉬어 부푼 것
+  B.obj({ id: 'mound0', body: sandMound(14, 5, 0) }); B.obj({ id: 'mound1', body: sandMound(15.3, 6, 0) });
+  // 잠행충이 파고 지나가는 둔덕: 평소 · 도약 예고 · 예고 끝 (점점 부풂)
+  B.obj({ id: 'moundW0', body: sandMound(15, 5, 3) }); B.obj({ id: 'moundW1', body: sandMound(18, 6, 3) }); B.obj({ id: 'moundW2', body: sandMound(20.5, 8, 3) });
+  // 뚫고 나온·들어간 구덩이: 갓 파인 것 · 메워져 가는 것
+  B.obj({ id: 'crater0', body: sandCrater(18, 3, 2, false), shadow: 1 }); B.obj({ id: 'crater1', body: sandCrater(16, 2, 2, true), shadow: 1 });
+  // 잠행충이 지나간 자리의 능선 덩이: 보통 · 큰 것(도약 직전) · 가라앉는 것, 모양 셋씩. 둘째 칠은 갓 솟은 밝은 모래
+  const fresh = (v) => v.recolor({ [SANDM[2].join(',')]: SANDM[3], [SANDM[3].join(',')]: SANDM[4], [SANDM[1].join(',')]: SANDM[2] });
+  for (let i = 0; i < 3; i++) {
+    B.obj({ id: 'lumpS' + i, body: sandMound(5.6, 2.4, 11 + i * 7), paints: [(v) => v, fresh] });
+    B.obj({ id: 'lumpB' + i, body: sandMound(7.6, 3.4, 12 + i * 7), paints: [(v) => v, fresh] });
+    B.obj({ id: 'lumpL' + i, body: sandMound(4.8, 1.2, 13 + i * 7) });
+  }
+}
+
 export default B;

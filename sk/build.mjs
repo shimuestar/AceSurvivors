@@ -201,6 +201,22 @@ function wrap(name, args, pre, post) {
 }
 wrap('sinkFx', '', 'SK.gm = true; ', 'SK.gm = false; ');
 for (const [n, a] of [['sinkTop', ''], ['gustLow', ''], ['gustTop', ''], ['sandWind', ''], ['wakeDraw', 'top'], ['whirlDraw', 'pass'], ['rigJetDraw', 'R, playing'], ['splats', '']]) wrap(n, a);
+// ---- 모래 둔덕: 위에서 내려다본 그림 대신 엔진의 스택 모형으로. 모래알·금·눈은 엔진 조각으로 (둔덕에 가리지 않게 깊이를 올림)
+wrap('ambushMounds', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
+wrap('wormGround', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
+wrap('wormTop', '');
+wrap('ambushBurst', 'e, x, y');
+rep(`      ctx.globalAlpha = 1; blit(moundCv(big), x + 1, y + 1);`, `      ctx.globalAlpha = 1; if (SK.fx) SK.mound('mound' + big, b.x / S, b.y / S); else blit(moundCv(big), x + 1, y + 1);`, '매복 둔덕');
+// 흘러내리는 모래알은 둔덕 비탈의 높이만큼, 눈은 둔덕 마루만큼 올려 그림
+rep(`rect(Math.round(x + Math.cos(a) * rr * 1.15), Math.round(y + Math.sin(a) * rr * 0.72), 1, 1, i & 1 ? '#f6dcae' : '#8a5533');`,
+  `rect(Math.round(x + Math.cos(a) * rr * 1.15), Math.round(y + Math.sin(a) * rr * 0.72 - (SK.fx ? 5 * Math.max(0, 1 - (rr * rr) / 210) : 0)), 1, 1, i & 1 ? '#f6dcae' : '#8a5533');`, '둔덕 모래알');
+rep(`      if (bl < 0.2 || nr > 0.3) { ctx.globalAlpha = 1; rect(x - 3, y - 2, 7, 2, '#1e0c06'); rect(x - 2 + (bl < 0.07 ? 0 : bl < 0.14 ? 3 : 1), y - 2, 2, 1,`,
+  `      if (bl < 0.2 || nr > 0.3) { const y0 = y; { const y = y0 - (SK.fx ? 3 : 0); ctx.globalAlpha = 1; rect(x - 3, y - 2, 7, 2, '#1e0c06'); rect(x - 2 + (bl < 0.07 ? 0 : bl < 0.14 ? 3 : 1), y - 2, 2, 1,`, '둔덕 눈');
+rep(`b.type === 'sam' ? '#ff5a3a' : '#ffd24a'); }\n      ctx.globalAlpha = 1;\n    }\n  }`, `b.type === 'sam' ? '#ff5a3a' : '#ffd24a'); } }\n      ctx.globalAlpha = 1;\n    }\n  }`, '둔덕 눈 끝');
+rep(`        const g = q.big ? 2 : 0, hw = 5.5 + g, hh = 3.6 + g * 0.6;   // 도약 직전에 지나간 자리는 더 크게 솟음`,
+  `        if (SK.fx) { SK.lump(q, k, al, q.x / S - Math.sin(q.a) * wob, q.y / S + Math.cos(q.a) * wob); continue; }\n        const g = q.big ? 2 : 0, hw = 5.5 + g, hh = 3.6 + g * 0.6;   // 도약 직전에 지나간 자리는 더 크게 솟음`, '능선 덩이');
+rep(`        ctx.globalAlpha = hf; blit(moundCv(2), x + 1, y + 1);`, `        ctx.globalAlpha = hf; if (SK.fx) SK.mound(hf > 0.6 ? 'crater0' : 'crater1', hl.x / S, hl.y / S, hf > 0.6 ? 1 : 0.6 + hf * 0.65); else blit(moundCv(2), x + 1, y + 1);`, '구덩이');
+rep(`      blit(moundCv(k > 0.55 ? 5 : k > 0 ? 4 : 3), x + 1, y + 1);`, `      if (SK.fx) SK.mound('moundW' + (k > 0.55 ? 2 : k > 0 ? 1 : 0), w.x / S, w.y / S); else blit(moundCv(k > 0.55 ? 5 : k > 0 ? 4 : 3), x + 1, y + 1);`, '잠행충 둔덕');
 // 들숨 때 끌려오는 모래 줄기: 점을 하나씩 찍는 대신 밝은 머리 + 옅은 꼬리의 선 두 토막으로
 rep(`          for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5;`,
   `          if (SK.fx) { const P = (j) => { const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5; return [cx0 + Math.cos(sw) * rr, cy0 + Math.sin(sw) * rr]; }, p0 = P(0), p1 = P(Math.min(3, len)), p2 = P(len);\n            SK.cline(p0[0], p0[1], p1[0], p1[1], lite ? '#fffbe8' : '#f6d7a4', al * 0.9, lite ? 2 : 1, 1); SK.cline(p1[0], p1[1], p2[0], p2[1], lite ? '#f1d3a0' : '#b97a4a', al * 0.5, 1, 1); }\n          else for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5;`, '싱크홀 줄기');

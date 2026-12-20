@@ -40,6 +40,8 @@
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
     for (const id of ['tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
+    for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     for (const s of ['S', 'L']) { for (const n of [0, 1]) RUIN_IDS.push('ruWall' + s + n); for (const n of [0, 1, 2]) RUIN_IDS.push('ruGable' + s + n); }
     for (const s of ['S', 'M', 'L']) for (const h of [3, 8, 14, 20]) RUIN_IDS.push('ruFlat' + s + h);
     for (const w of [5, 7, 9]) for (const n of [0, 1, 2, 3]) RUIN_IDS.push('ruRoad' + w + '_' + n);
@@ -523,7 +525,7 @@
   const GA = 0.5;   // 빛 세기 (예전 GLOW_A)
   // SK.gc: 땅(또는 한 높이의 평면)에 누운 이펙트의 중심 세로 자리. 정해져 있으면 그 중심에서 벗어난 세로 거리를 '평면 위의 거리'로 보고 카메라 기울기만큼 눕힘
   // (예전 그리기는 위에서 똑바로 본 원·띠를 그리므로, 그대로 두면 기울어진 엔진 땅과 어긋남). 없으면 예전 화면 자리에 그대로 그림
-  SK.gc = null; SK.gm = false;
+  SK.gc = null; SK.gm = false; SK.bias = 0;
   SK.pr = false;   // 켜져 있는 동안 예전 그리기의 rect·disc·line 을 엔진 조각으로 (사막 이펙트를 그리는 구간)
   function sprS(sheet, sx, sy, o) { spr(sheet, sx + camx - (bw >> 1) + shx, SK.gc == null ? (sy + SK.oy + SK.lift) / SQ : (SK.gc + SK.oy + SK.lift) / SQ + (sy - SK.gc), SK.lift, o); }
   SK.glow = function (x, y, r, col, a) {
@@ -568,12 +570,21 @@
   };
   // ---- 사막 이펙트 조각
   // 가로줄 (길이 w, 굵기 한 점)
-  function bar(x, y, w, c, a) { while (w > 0) { const n = Math.min(24, w); sprS(F.bar, x, y, { col: c, a, t: n - 0.5, layer: 1 }); x += n; w -= n; } }
+  function bar(x, y, w, c, a) { while (w > 0) { const n = Math.min(24, w); sprS(F.bar, x, y, { col: c, a, t: n - 0.5, layer: 1, bias: SK.bias }); x += n; w -= n; } }
   SK.rect = function (x, y, w, h, col, a) {
     if (!(a > 0.02) || !(w > 0) || !(h > 0)) return;
     const c = rgb(col); a = Math.min(1, a); w = Math.round(w); h = Math.round(h);
-    if (w === h && w <= 8) { sprS(F.dot, x, y, { col: c, a, scale: w, layer: 1 }); return; }
+    if (w === h && w <= 8) { sprS(F.dot, x, y, { col: c, a, scale: w, layer: 1, bias: SK.bias }); return; }
     for (let j = 0; j < h; j++) bar(x, y + j, w, c, a);
+  };
+  // ---- 모래 둔덕 (스택 모형). 자리는 월드 점(px) 단위. SK.bias: 둔덕 위에 얹히는 모래알·눈 조각이 둔덕에 가리지 않게 올려 주는 깊이
+  SK.mound = function (id, wx, wy, scale, paint) { if (!(scale < 0.2)) obj(D[id], paint || 0, wx, wy, 0, 0, 0, scale || 1, 0); };
+  // 잠행충이 지나간 자리의 능선 덩이: 갓 솟았을 땐 밝고, 시간이 지나면 낮게 가라앉으며 줄어듦 (k: 0 갓 지나감 .. 1 사라짐)
+  SK.lump = function (q, k, al, wx, wy) {
+    if (al < 0.1) return;
+    const i = q.sd % 3;
+    if (k < 0.55) obj(D[(q.big ? 'lumpB' : 'lumpS') + i], k < 0.2 ? 1 : 0, wx, wy, 0, 0, 0, 1, 0);
+    else obj(D['lumpL' + i], 0, wx, wy, 0, 0, 0, 0.55 + 0.6 * al, 0);
   };
   // 모래 먼지 덩이 (v 0~3 밝은 먼지, 4~7 그늘). 가로세로 비율에 따라 둥근 것·납작한 것을 고름
   const DUST_SH = [70, 42, 22];
