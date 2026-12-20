@@ -4,7 +4,7 @@
 // 게임이 넘겨 주는 값:
 //   g.ground  = (테마 0 초원·바다 / 1 사막, 높이 보정(사막 0.06), 싱크홀 수, 군락 수)
 //   g.ground2 = (안개 세기 0..1, 안개 색 rgb 0..255)
-//   g.pushers = 추가 칸 (ex(i)): 0..8 노이즈 3겹의 해시 상수(아래 16비트, 위 16비트, 반올림 단위), 9.. 싱크홀 4칸씩 (x, y, 반경, 흐름),
+//   g.pushers = 추가 칸 (ex(i)): 0..8 노이즈 3겹의 해시 상수(아래 16비트, 위 16비트, 반올림 단위), 9.. 싱크홀 8칸씩 (x, y, 반경, 흐름, 비틀림 각, 벌어짐, 잔물결 세기(0 이상) 또는 -1-날숨 진행, 잔물결 위상),
 //               이어서 군락 4칸씩 (x, y, 반경, 세기)
 
 const WORLD: f32 = 2560.0;          // 맵 한 바퀴 (px). 끝과 끝이 이어짐
@@ -70,7 +70,7 @@ fn band_col(b: i32) -> vec3<f32> {
 // 둥지 군락: 보라색으로 물든 땅 (가장 가까운 군락의 세기 0..1)
 fn creep(w: vec2<f32>) -> f32 {
   var k = 0.0;
-  let n = i32(g.ground.w); let base = 9 + i32(g.ground.z) * 4;
+  let n = i32(g.ground.w); let base = 9 + i32(g.ground.z) * 8;
   for (var i = 0; i < n; i++) {
     let c = vec4<f32>(ex(base + i * 4), ex(base + i * 4 + 1), ex(base + i * 4 + 2), ex(base + i * 4 + 3));
     let d = length(wd(w, c.xy)) / max(c.z, 1.0);
@@ -180,7 +180,7 @@ fn desert_world(w: vec2<f32>) -> vec3<f32> {
   // 싱크홀: 깔때기 모양으로 꺼진 모래. 안쪽 벽은 오른쪽 아래가 밝고 왼쪽 위가 그늘. 흐름 값만큼 나선 무늬가 돎.
   let n = i32(g.ground.z);
   for (var i = 0; i < n; i++) {
-    let s = vec4<f32>(ex(9 + i * 4), ex(10 + i * 4), ex(11 + i * 4), ex(12 + i * 4));
+    let s = vec4<f32>(ex(9 + i * 8), ex(10 + i * 8), ex(11 + i * 8), ex(12 + i * 8));
     let dv = wd(w, s.xy);
     let d = length(dv) / max(s.z, 1.0);
     if (d < 1.25) {
@@ -202,9 +202,39 @@ fn desert_world(w: vec2<f32>) -> vec3<f32> {
   return c;
 }
 
+// 싱크홀이 숨 쉴 때 땅 자체가 반응: 구멍 둘레(반경의 1.6배)의 땅을 안쪽일수록 크게 돌리고 늘려서 읽음.
+// 들숨 — 모래가 소용돌이로 감기고 구멍이 벌어지며 잔물결이 안으로 흘러듦 / 날숨 — 감긴 땅이 튕겨 풀리고 충격 물결이 밖으로 퍼짐
+fn sink_warp(w0: vec2<f32>) -> vec2<f32> {
+  var w = w0;
+  let n = i32(g.ground.z);
+  for (var i = 0; i < n; i++) {
+    let c = vec2<f32>(ex(9 + i * 8), ex(10 + i * 8));
+    let R = ex(11 + i * 8);
+    let tw = ex(13 + i * 8); let dl = ex(14 + i * 8); let m = ex(15 + i * 8); let ph = ex(16 + i * 8);
+    if (tw == 0.0 && dl == 0.0 && m == 0.0) { continue; }
+    let RR = R * 1.6 + 2.0;
+    let dv = wd(w, c);
+    let rho = length(dv);
+    if (rho >= RR || rho < 0.5) { continue; }
+    let q = rho / RR;
+    var ds = dl * (1.0 - q) * (1.0 - q);
+    if (m > 0.0) { ds = ds + 1.6 * m * sin(rho * 0.17 + ph) * (1.0 - q) / rho; }
+    if (m <= -1.0) {
+      let k = -1.0 - m;
+      let e = 1.0 - pow(1.0 - k, 3.0);
+      let dd = (rho - R * (0.35 + 2.05 * e)) / 13.0;
+      ds = ds + 5.0 * pow(1.0 - k, 1.3) * exp(-dd * dd) / rho;
+    }
+    let th = -tw * pow(1.0 - q, 1.7);
+    let cs = cos(th); let sn = sin(th);
+    w = c + vec2<f32>(dv.x * cs - dv.y * sn, dv.x * sn + dv.y * cs) / (1.0 + ds);
+  }
+  return w;
+}
+
 fn floor_colour(p: vec2<f32>) -> vec3<f32> {
   let w = world_at(p);
-  if (g.ground.x > 0.5) { return desert_world(w); }
+  if (g.ground.x > 0.5) { return desert_world(sink_warp(w)); }
   return grass_world(w);
 }
 // 낮게 흐르는 안개·모래 먼지: 땅(과 땅 그림자) 위에만 깔리고, 서 있는 것·날아다니는 것은 그 위로 솟음
