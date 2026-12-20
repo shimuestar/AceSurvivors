@@ -22,6 +22,9 @@
     stats: null,
   };
   let ace = null, skcv = null;
+  // 죽을 때 튀는 조각 모형: 이름과 조각 수 (sk/art/models.mjs 의 GIB 와 같아야 함)
+  const GIB_N = [['jelly', 6], ['wasp', 6], ['manta', 8], ['carrier', 12], ['kraken', 10], ['k2', 16], ['barnR', 6], ['barnB', 6], ['wormB', 3], ['wormC', 3], ['wormT', 2], ['wormH', 4]];
+  let CARR = [32, 12];
   const D = {}, F = {}, PITCH_OZ = {};
   const RUIN_IDS = ['ruFrameS6', 'ruFrameS12', 'ruFrameL6', 'ruFrameL12', 'ruFrameL18', 'ruRubS', 'ruRubL', 'ruTank0', 'ruTank1', 'ruCar', 'ruFieldS', 'ruFieldL'];
   let bw = 0, bh = 0, shx = 0, shy = 0, camx = 0, K = 0, now = 0;
@@ -43,6 +46,9 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
+    for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
+    for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
+    { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
     for (const id of ['emissile', 'viper']) for (const d of [20, 40, 60]) { const n = D[id + '_p' + d] = ace.object_id(id + '_p' + d); PITCH_OZ[n] = (ace.object_info(n)[2] - 1) / 2; }
     for (const s of ['S', 'L']) { for (const n of [0, 1]) RUIN_IDS.push('ruWall' + s + n); for (const n of [0, 1, 2]) RUIN_IDS.push('ruGable' + s + n); }
     for (const s of ['S', 'M', 'L']) for (const h of [3, 8, 14, 20]) RUIN_IDS.push('ruFlat' + s + h);
@@ -614,6 +620,75 @@
     const c = rgb(col); a = Math.min(1, a); w = Math.round(w); h = Math.round(h);
     if (w === h && w <= 8) { sprS(F.dot, x, y, { col: c, a, scale: w, layer: 1, bias: SK.bias }); return; }
     for (let j = 0; j < h; j++) bar(x, y + j, w, c, a);
+  };
+  // ---------------------------------------------------------------- 죽을 때 튀는 조각 · 땅에 남는 시체 · 잘린 다리
+  // 조각 하나가 쓸 모형을 고름 (gk: 예전 그리기가 붙인 표시). 같은 폭발의 조각들은 차례로 서로 다른 조각을 받음
+  const GIB_SET = {
+    jelly: [['jelly', 6], 1], wasp: [['wasp', 6], 1], manta: [['manta', 8], 1], carrier: [['carrier', 12], 1], carrierBit: [['carrier', 12], 0.5], krShard: [['kraken', 10], 1.05], k2: [['k2', 16], 1],
+    barnR: [['barnR', 6], 1], barnB: [['barnB', 6], 1], wormB: [['wormB', 3, 'wormC', 3], 1.4], wormT: [['wormT', 2], 1.4], wormH: [['wormH', 4], 1.4],
+  };
+  const GIB_BIT = ['gbFang', 'gbMeat', 'gbRib', 'gbGut', 'gbMeat'], AIRH = 26;
+  let gseq = 0;
+  function gibModel(g) {
+    if (g._m) return g._m;
+    const i = gseq++; let def, k = 1, pt = 0, dust = false;
+    const set = GIB_SET[g.gk];
+    if (g.skull) { def = D.gbSkull; k = 1.15; dust = true; }
+    else if (set) { const L = set[0]; let n = 0; for (let j = 1; j < L.length; j += 2) n += L[j]; let q = i % n, j = 0; while (q >= L[j + 1]) { q -= L[j + 1]; j += 2; } def = D['gb_' + L[j] + '_' + q]; k = set[1]; dust = g.gk[0] === 'w' || g.gk[0] === 'b'; }
+    else if (g.gk === 'eye') { def = D.gbEye; k = 1.1; }
+    else if (g.gk === 'beak') { def = D.gbBeak; k = 1.1; }
+    else if (g.gk === 'arm') def = D['gbArm' + (i % 3)];
+    else if (g.gk === 'waspOrb') { def = D.orb; k = 0.85 - (i % 7) * 0.07; }
+    else if (g.gk === 'bit') { def = D[GIB_BIT[i % 5]]; k = 1.25; dust = true; }
+    else { def = D.gbMeat; k = 1.2; }
+    return (g._m = { def, pt, k, dust });
+  }
+  // 날아가는 조각. 높이 z(게임 단위)는 공중 기체 높이(AIRH)까지는 그대로, 그 위로는 완만하게 (땅에서 치솟는 조각이 화면 밖으로 나가지 않게)
+  SK.gib = function (g, sc, end) {
+    const m = gibModel(g), zc = g.z <= AIRH ? Math.max(0, g.z) : AIRH + (g.z - AIRH) * 0.3, x = g.x / S, y = (g.y - zc) / S;
+    if (m.def < 0 || !seen(x, y, 70)) return;
+    obj(m.def, 0, x, y, g.ang, Math.round((AIR * zc) / AIRH), 0, Math.max(0.12, sc * m.k * (1 - 0.6 * end * end)), 0);
+  };
+  // 땅에 떨어져 남은 조각: 닿는 순간 살짝 눌리고, 식으며 모래 먼지가 앉고(색 1), 끝에는 모래에 묻히듯 작아짐
+  SK.rest = function (r, age, out, hit, sc) {
+    const m = gibModel(r.g || r);
+    if (m.def < 0) return;
+    obj(m.def, m.dust && !r.skull && age > 2.2 ? 1 : 0, r.x / S, r.y / S, r.ang, 0, 0, Math.max(0.1, sc * m.k * (1 - 0.1 * hit) * (out < 1 ? 0.35 + 0.65 * out : 1)), 0);
+  };
+  // 잘려 날아가는 문어 다리: 꿈틀대는 마디(예전 그리기가 계산, 월드 단위)를 공 사슬로. 떨어지며 낮아지고 끝에는 작아져 사라짐
+  SK.sev = function (q, pts, mx, my, u) {
+    const fall = Math.pow(Math.min(1, u * 1.3), 1.35), alt = (AIR - 7) * (1 - 0.82 * fall), e = u > 0.65 ? (u - 0.65) / 0.35 : 0, fk = 1 - 0.75 * e * e, bx = q.x / S, by = q.y / S, n = pts.length;
+    if (!seen(bx, by, 120)) return;
+    let lx = 1e9, ly = 1e9;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], r = p[2] * fk;
+      if (i && i < n - 1 && Math.hypot(p[0] - lx, p[1] - ly) < Math.max(2.2, r * 1.6)) continue;
+      lx = p[0]; ly = p[1];
+      obj(D.orb, 6, bx + (p[0] - mx) / S, by + (p[1] - my) / S, 0, Math.max(0, Math.round(alt - r)), 0, Math.max(0.25, r / 3.1), 0);
+    }
+    const p0 = pts[0], r0 = p0[2] * fk * 0.78, p1 = pts[1] || p0, dl = Math.hypot(p0[0] - p1[0], p0[1] - p1[1]) || 1;   // 잘린 단면: 다리 뿌리 바깥으로 살짝 내민 붉은 살
+    obj(D.orb, 1, bx + (p0[0] - mx + ((p0[0] - p1[0]) / dl) * r0 * 0.9) / S, by + (p0[1] - my + ((p0[1] - p1[1]) / dl) * r0 * 0.9) / S, 0, Math.max(0, Math.round(alt - r0)), 0, Math.max(0.25, r0 / 3.1), 0);
+  };
+  // 끊겨 떨어지는 거머리 촉수 토막: 살아 있는 촉수와 같은 공 사슬 + 끝의 빨판, 끊긴 쪽은 붉은 살
+  SK.leechCut = function (pts, fade, landed) {
+    const top = AIR - 12, n = pts.length - 1, fk = 0.35 + 0.65 * Math.max(0, Math.min(1, fade));
+    for (let i = 0; i <= n; i++) {
+      const q = pts[i], w = Math.max(2, q.w) * fk;
+      obj(D.orb, i % 4 === 2 ? 7 : 3, q.x / S, q.y / S, 0, Math.max(0, Math.round(q.z * top - w * 0.3)), 0, w / 5.5, 0);
+    }
+    const A = pts[0], Z = pts[n];
+    obj(D.orb, 8, A.x / S, A.y / S, 0, Math.max(0, Math.round(A.z * top)), 0, 0.75 * fk, 0);
+    obj(D.sucker, 0, Z.x / S, Z.y / S, now * 0.5, Math.max(0, Math.round(Z.z * top + 1)), 0, Math.max(0.6, (2 + 2 * Z.z) / 3.6) * fk, 0);
+  };
+  // 추락하는 모함: 가장 다친 색의 몸이 천천히 돌며 작아지고(멀어짐), 뜯겨 나간 자리마다 붉은 속살 덩이가 드러남
+  SK.cfall = function (c, k, sc) {
+    const x = c.x / S, y = c.y / S, base = AIR - 14, tw = 0.5 * k * k, ct = Math.cos(tw), st = Math.sin(tw), R = CARR[0], H = CARR[1];
+    obj(D.carrier0, 3, x, y, tw, base, 0, sc, 0);
+    const hs = c._h; if (!hs) return;
+    for (let i = Math.max(0, hs.length - 28); i < hs.length; i += 2) {
+      const hx = hs[i][0], hy = hs[i][1] / 0.8, hr = hs[i][2] * 1.25, rr = Math.min(0.98, Math.hypot(hx, hy) / R), zt = H * Math.sqrt(1 - rr * rr);
+      obj(D.orb, 8, x + (hx * ct - hy * st) * sc, y + (hx * st + hy * ct) * sc, 0, Math.round(base + zt * sc - hr * 1.15), 0, Math.max(0.3, (hr / 3.1) * sc), 0);
+    }
   };
   // ---- 모래 둔덕 (스택 모형). 자리는 월드 점(px) 단위. SK.bias: 둔덕 위에 얹히는 모래알·눈 조각이 둔덕에 가리지 않게 올려 주는 깊이
   SK.mound = function (id, wx, wy, scale, paint) { if (!(scale < 0.2)) obj(D[id], paint || 0, wx, wy, 0, 0, 0, scale || 1, 0); };
