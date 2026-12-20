@@ -1559,6 +1559,7 @@ window.CFG = {
     if (G.ebullets.length > 900) return;
     G.sfx('eshot', x, y);
     const b = { x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: r || 5, life: range ? range / speed : 7, dmg, dead: false, src: srcAt(x, y) };
+    if (b.src && b.src.ground && Math.hypot(U.wrapD(b.src.x - x, C.world.size), U.wrapD(b.src.y - y, C.world.size)) < b.src.r + 12) { b.gx = x; b.gy = y; }
     G.ebullets.push(b); return b;
   }
   function emissile(x, y, a, o) {

@@ -495,7 +495,18 @@
       const x = b.x / S, y = b.y / S;
       if (!seen(x, y, 20)) continue;
       const fade = b.life < 0.7 ? (Math.floor(b.life * 16) & 1 ? 0.15 : 1) : 1, r = Math.max(2, Math.round(b.r / S + 0.5)), big = b.r >= 6;
-      spr(big ? F.ebulletL : F.ebullet, x, y, AIR, { t: now + (b.x + b.y) * 0.01, a: fade, scale: big ? Math.max(0.8, r / 5) : Math.max(0.67, r / 3), layer: 4 });
+      // 땅에서 쏜 탄: 포구 높이에서 나와 기체 높이까지 솟아오름. 쏜 자리와 기체 사이를 얼마나 왔는지로 높이를 정하므로
+      // 화면에서는 포구에서 기체로 곧게 날아오고, 기체에 닿을 때는 반드시 기체 높이임 (판정은 평면 그대로라 보이는 것과 맞음)
+      let alt = AIR, sk = 1;
+      if (b.gx != null && !b.gtop) {
+        const e = b.src, h0 = e && e.type === 'turret' ? (e.sea ? 14 : 9) : 6, pl = G.player;
+        const dS = Math.hypot(U.wrapD(b.x - b.gx, 5120), U.wrapD(b.y - b.gy, 5120)), qx = U.wrapD(pl.x - b.x, 5120), qy = U.wrapD(pl.y - b.y, 5120);
+        let k = dS / (dS + Math.max(0, Math.hypot(qx, qy) - 26) + 0.001);
+        if (qx * b.vx + qy * b.vy < 0) k = (b.gk || 0) + (G.t - (b.gkt == null ? G.t : b.gkt)) * 1.6;   // 기체를 지나쳐 멀어지는 탄은 그대로 마저 올라옴
+        k = Math.min(1, Math.max(b.gk || 0, k)); b.gk = k; b.gkt = G.t; if (k >= 1) b.gtop = true;
+        alt = Math.round(h0 + (AIR - h0) * k); sk = 0.8 + 0.2 * k;
+      }
+      spr(big ? F.ebulletL : F.ebullet, x, y, alt, { t: now + (b.x + b.y) * 0.01, a: fade, scale: (big ? Math.max(0.8, r / 5) : Math.max(0.67, r / 3)) * sk, layer: 4 });
     }
     // 아군 미사일
     for (const m of G.missiles) {
