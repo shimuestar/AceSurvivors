@@ -12990,7 +12990,7 @@ window.PXSTYLE = {
   const FTR = new WeakMap(), FTRAILS = [];   // 플레어 연기 꼬리
   let hitId = 0, hitAt = -9, hitK = '', hitA = 0, smokeT = 0, smoke0 = 1, hitSh = '';
   // 실드가 받은 공격의 연출 기록 (hitAt/hitA: 막은 순간과 맞은 쪽, brkAt/brkA: 깨진 순간과 맞은 쪽)
-  const SHX = { hitAt: -9, hitA: 0, big: false, brkAt: -9, brkA: 0 };
+  const SHX = { hitAt: -9, hitA: 0, big: false, brkAt: -9, brkA: 0, n: 0 };
   // ---------------------------------------------------------------- 실드가 공격을 받았을 때 (선체 피격과 다른 느낌)
   //  막음: 맞은 자리가 하얗게 빛나며 그 둘레의 막이 두껍게 드러나고, 빛 두 줄기가 막 둘레를 양쪽으로 타고 돌아 반대편에서 사라짐
   //  깨짐: 막 전체가 하얗게 번쩍인 뒤 부풀어 터짐(고리 두 겹), 끊어진 막 토막이 깜박이며 밀려나고, 선체 위로 전기가 지직거림.
@@ -13001,6 +13001,26 @@ window.PXSTYLE = {
     const th = now - SHX.hitAt;
     if (th >= 0 && th < 0.42 && p.shield > 0.5) {
       const k = th / 0.42, ia = SHX.hitA, big = SHX.big, ix = cx + Math.cos(ia) * r, iy = cy + Math.sin(ia) * r;
+      // 막 전체가 반짝: 하얗게 꽉 찼다가(0.06초) 잠깐 꺼지고, 실드 색으로 한 번 더 반짝인 뒤 가라앉음. 작은 탄 한 발에도 실드가 받았다는 것이 보이게
+      const fl = th < 0.06 ? 1 : th < 0.1 ? 0.15 : th < 0.17 ? 0.9 : Math.max(0, 0.5 * (1 - (th - 0.17) / 0.2));
+      if (fl > 0.02) {
+        const wh = th < 0.06, R = Math.round(r);
+        ctx.globalAlpha = (wh ? 0.42 : 0.28) * fl; ctx.fillStyle = wh ? '#ffffff' : col;
+        for (let dy = -R; dy <= R; dy++) { const hw = Math.floor(Math.sqrt(R * R - dy * dy)); ctx.fillRect(x - hw, y + dy, 2 * hw + 1, 1); }   // 막 안쪽을 옅게 채움
+        ctx.globalAlpha = 1;
+        shRing(cx, cy, r, wh ? 2.4 : 1.6, wh ? '#ffffff' : col, Math.min(1, 0.95 * fl + 0.1));
+        shRing(cx, cy, r - 1.5, 0.8, '#ffffff', 0.6 * fl);
+        glow(cx, cy, r * 1.7, wh ? '#ffffff' : col, 0.55 * fl);
+      }
+      if (th < 0.22) {   // 막 위에서 반짝이는 빛 알갱이 (십자 모양)
+        ctx.globalAlpha = 1 - th / 0.22;
+        for (let i = 0; i < 5; i++) {
+          if (!(th < 0.06 || (th > 0.1 && th < 0.17)) && hash2(i, Math.floor(now * 30), 53) < 0.5) continue;
+          const a = hash2(i, SHX.n, 51) * TAU, d = r * (0.5 + 0.5 * hash2(i, SHX.n, 52)), gx = Math.round(x + Math.cos(a) * d), gy = Math.round(y + Math.sin(a) * d);
+          rect(gx - 1, gy, 3, 1, '#ffffff'); rect(gx, gy - 1, 1, 3, '#ffffff');
+        }
+        ctx.globalAlpha = 1;
+      }
       if (th < 0.2) { const f = 1 - th / 0.2; glow(ix, iy, (big ? 9 : 6) * (0.6 + 0.4 * f), '#ffffff', 0.95 * f); glow(ix, iy, big ? 14 : 9, col, 0.5 * f); }
       const sp = (big ? 1.25 : 0.8) * (0.5 + 0.5 * Math.min(1, th / 0.08)), fa = Math.pow(1 - k, 1.4), n = Math.max(6, Math.round(r * sp * 1.6));
       for (let i = -n; i <= n; i++) {
@@ -13070,7 +13090,7 @@ window.PXSTYLE = {
         } else for (let i = 0; i < 2; i++) PT.push({ k: 'fire', x: ix, y: iy, vx: rnd(-30, 30), vy: rnd(-30, 30), t: 0, T: rnd(0.08, 0.12), r: rnd(1.2, 1.8), drag: 4, dl: 0 });
       }
       if (sh === 'block') {   // 실드가 막음: 불·파편·연기 없이, 맞은 자리에서 푸른 불티가 막을 따라 양옆으로 미끄러져 흩어짐
-        SHX.hitAt = now; SHX.hitA = h.a + Math.PI; SHX.big = big;
+        SHX.hitAt = now; SHX.hitA = h.a + Math.PI; SHX.big = big; SHX.n++;
         const sx = p.x - Math.cos(h.a) * 31, sy = p.y - Math.sin(h.a) * 31;
         if (PT.length < 1400) for (let i = 0; i < (big ? 14 : 6); i++) { const a = h.a + Math.PI + (i & 1 ? 1 : -1) * rnd(1.1, 1.9), v = rnd(90, big ? 300 : 190); PT.push({ k: 'spark', x: sx, y: sy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.1, big ? 0.3 : 0.2), drag: 4, dl: 0, col: Math.random() < 0.4 ? '#ffffff' : '#8fe4ff' }); }
       } else if (sh === 'break') {   // 실드가 깨짐: 막이 유리처럼 조각나 사방으로 튐 (맞은 반대쪽으로 더 멀리)
