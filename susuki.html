@@ -6677,7 +6677,7 @@ fn shade(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   const GA = 0.5;   // 빛 세기 (예전 GLOW_A)
   // SK.gc: 땅(또는 한 높이의 평면)에 누운 이펙트의 중심 세로 자리. 정해져 있으면 그 중심에서 벗어난 세로 거리를 '평면 위의 거리'로 보고 카메라 기울기만큼 눕힘
   // (예전 그리기는 위에서 똑바로 본 원·띠를 그리므로, 그대로 두면 기울어진 엔진 땅과 어긋남). 없으면 예전 화면 자리에 그대로 그림
-  SK.gc = null; SK.gm = false; SK.bias = 0;
+  SK.gc = null; SK.gm = false; SK.bias = 0; SK.rnd = false;
   SK.pr = false;   // 켜져 있는 동안 예전 그리기의 rect·disc·line 을 엔진 조각으로 (사막 이펙트를 그리는 구간)
   function sprS(sheet, sx, sy, o) { spr(sheet, sx + camx - (bw >> 1) + shx, SK.gc == null ? (sy + SK.oy + SK.lift) / SQ : (SK.gc + SK.oy + SK.lift) / SQ + (sy - SK.gc), SK.lift, o); }
   SK.glow = function (x, y, r, col, a) {
@@ -6712,7 +6712,10 @@ fn shade(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
     if (!(a > 0.01) || !(r > 0)) return;
     const th = Math.max(1, w * 3), H = segH(th), sc = H === 1 ? 1 : th / H, c = rgb(col), full = a0 == null, span = full ? TAU : a1 - a0;
     const len = r < 4 ? 2 : r < 12 ? 4 : r < 36 ? 8 : 16, n = Math.max(full ? 6 : 1, Math.round((Math.abs(span) * r) / (len * sc))), sh = F['gseg' + H + '_' + len];
-    for (let i = 0; i < n; i++) { const an = (full ? 0 : a0) + ((i + 0.5) / n) * span; sprS(sh, x + Math.cos(an) * r, y + Math.sin(an) * r, { col: c, a, scale: sc, spin: an + Math.PI / 2, layer: 2 }); }
+    // 고리는 평면(땅·비행면)에 누운 원이므로 기울어진 화면에서는 세로가 눌린 타원: 조각의 자리와 기울기를 타원에 맞춤.
+    // SK.rnd 가 켜져 있으면 세워서 둥글게 (공 모양 쉴드, 광선 입구, 조준 표식). SK.gc 구간은 sprS 가 이미 눕힘.
+    const flat = !SK.rnd && SK.gc == null, ky = flat ? SQ : 1;
+    for (let i = 0; i < n; i++) { const an = (full ? 0 : a0) + ((i + 0.5) / n) * span, ca = Math.cos(an), sa = Math.sin(an); sprS(sh, x + ca * r, y + sa * r * ky, { col: c, a, scale: sc, spin: flat ? Math.atan2(ca * SQ, -sa) : an + Math.PI / 2, layer: 2 }); }
   };
   // 또렷한 원판 (불꽃 마디·섬광): 반지름 12점까지는 그 크기의 그림, 그보다 크면 늘림
   SK.disc = function (x, y, r, col, a, layer) {   // 누운 평면 위(SK.gc)에서는 눌린 타원
@@ -10217,6 +10220,7 @@ window.PXSTYLE = {
       lg.beginPath(); lg.arc(x * GS, y * GS, r * GS, a0, a1); lg.stroke();
     }
   }
+  function glowRingR(x, y, r, w, col, a) { const r0 = SK.rnd; SK.rnd = true; glowRing(x, y, r, w, col, a); SK.rnd = r0; }
   function glowRing(x, y, r, w, col, a) {
     if (SK.fx) return SK.gring(x, y, r, w, col, a);
     a *= GLOW_A;
@@ -12770,7 +12774,8 @@ window.PXSTYLE = {
   }
   // 모으기: 주변 에너지가 나선으로 배에 빨려 들고 → 배가 심장처럼 점점 빠르게 맥동 → 맥박이 꼬리 마디를 타고 꽃잎으로 흐름
   //  → 꽃잎에 빛 고리가 모이고 막바지엔 전기 불꽃이 튐. 고정 순간 흰 고리가 퍼지고 조준선이 깜빡임
-  function waspCharge(e) {
+  function waspCharge(e) { const r0 = SK.rnd; SK.rnd = true; const v = waspCharge0(e); SK.rnd = r0; return v; }
+  function waspCharge0(e) {
     if (e.lst !== 'aim' || !e._pp) return;
     const d = C.enemy.wasp, k = Math.max(0, Math.min(1, 1 - e.lt / d.aim)), lock = e.lt <= d.lock, blink = lock && Math.floor(now * 16) % 2 === 0, sd = e.sd || 0;
     const [tx, ty] = e._pp, [ax, ay] = e._ap, ca = Math.cos(e.la), sa = Math.sin(e.la);
@@ -12810,7 +12815,8 @@ window.PXSTYLE = {
     if (lock) { const q = 1 - e.lt / d.lock; glowRing(tx, ty, 4 + 14 * q, 0.9, '#ffffff', 0.6 * (1 - q)); }
   }
   // 광선 말벌 레이저: 꼬리에서 뻗는 녹색 광선, 일렁이며 끝 0.2초에 가늘어짐 (말벌이 화면 밖이어도 그림)
-  function waspBeams() {
+  function waspBeams() { const r0 = SK.rnd; SK.rnd = true; const v = waspBeams0(); SK.rnd = r0; return v; }
+  function waspBeams0() {
     const d = C.enemy.wasp;
     for (const e of G.enemies) {
       if (e.type !== 'wasp' || e.dead || e.lst !== 'fire' || !e.beam) continue;
@@ -13217,7 +13223,7 @@ window.PXSTYLE = {
         else rect(rx, ry, 1, 1, '#5a0c30');                                                     // 오므린 입
         if (mk > 0.25) glow(cx2, cy2, 3 + 5 * mk, KR_COL, 0.3 + 0.45 * mk);
         if (spit > 0) { glow(cx2, cy2, 4 + 16 * spit, '#ffffff', 0.95 * spit); glow(cx2 + c2 * 6 * (1 - spit), cy2 + s2 * 6 * (1 - spit), 8 * spit, KR_COL, 0.8 * spit);
-          glowRing(cx2, cy2, lr + 12 * (1 - spit), 1.5, KR_HI, 0.7 * spit); glowRing(cx2, cy2, lr + 5 * (1 - spit), 1, '#ffffff', 0.5 * spit); }
+          glowRingR(cx2, cy2, lr + 12 * (1 - spit), 1.5, KR_HI, 0.7 * spit); glowRingR(cx2, cy2, lr + 5 * (1 - spit), 1, '#ffffff', 0.5 * spit); }
         // 뱉은 직후: 입과 미사일 사이에 끈적한 점액 줄이 늘어지다 끊어짐
         const mm = e.tipMsl && e.tipMsl[i];
         if (mm && !mm.dead && f2 < 0.24) { const mx2 = fX(mm.x), my2 = skk ? y + (fY(mm.y) - y) / SK.sq : fY(mm.y), al = 1 - f2 / 0.24, nseg = 7;
@@ -13476,7 +13482,8 @@ window.PXSTYLE = {
     let px = x0, py = y0; const n = 4;
     for (let s = 1; s <= n; s++) { const u = s / n, nx = x0 + (x1 - x0) * u + (s < n ? rnd(-2.5, 2.5) : 0), ny = y0 + (y1 - y0) * u + (s < n ? rnd(-2.5, 2.5) : 0); line(Math.round(px), Math.round(py), Math.round(nx), Math.round(ny), s & 1 ? '#ffffff' : col, 1); glow((px + nx) / 2, (py + ny) / 2, 2.5, col, 0.4); px = nx; py = ny; }
   }
-  function krakenFx(e) {
+  function krakenFx(e) { const r0 = SK.rnd; SK.rnd = true; const v = krakenFx0(e); SK.rnd = r0; return v; }
+  function krakenFx0(e) {
     if (!e._kM) return;
     krStumpBleed(e);
     const K = e.type === 'kraken2' ? C.enemy.kraken2.laser : C.enemy.kraken, ks = e.ks, sd = e.sd || 0, [mx, my] = e._kM, [cx, cy] = e._kC, A = e.face, ca = Math.cos(A), sa = Math.sin(A), run = G.state === 'playing';
@@ -13538,7 +13545,8 @@ window.PXSTYLE = {
     }
   }
   // 입에서 뻗는 굵은 자홍 광선 (문어가 화면 밖이어도 그림)
-  function krakenBeams() {
+  function krakenBeams() { const r0 = SK.rnd; SK.rnd = true; const v = krakenBeams0(); SK.rnd = r0; return v; }
+  function krakenBeams0() {
     for (const e of G.enemies) {
       if ((e.type !== 'kraken' && e.type !== 'kraken2') || e.dead || e.ks !== 'fire' || !e.beam) continue;
       const K = e.type === 'kraken2' ? C.enemy.kraken2.laser : C.enemy.kraken;
@@ -13832,7 +13840,8 @@ window.PXSTYLE = {
     krSteam(); krSevDraw();
     for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0 && vis(e.x, e.y, 80)) glowRing(fX(e.x), fY(e.y), (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
   }
-  function markers() {
+  function markers() { const r0 = SK.rnd; SK.rnd = true; const v = markers0(); SK.rnd = r0; return v; }
+  function markers0() {
     const p = G.player, ml = p.mslLock, at = p.assist;
     // 패드 '커서 이동' 조준 방식의 커서는 보이지 않게 둠 (기수가 따라가므로 따로 표시하지 않음)
     if (ml && !ml.dead && !(p.cLock && p.cLock.e)) brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
@@ -14281,10 +14290,10 @@ window.PXSTYLE = {
     }
     if (p.shield > 0.5) {   // 쉴드: 옅게 숨 쉬는 빛 막
       const r = 31 / S, k2 = p.shield / p.maxShield;
-      if (p.shieldFlash > 0) { glowRing(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9); glow(x + 0.5, y + 0.5, r * 1.2, st.shieldCol, 0.35); }
-      else glowRing(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3)));
+      if (p.shieldFlash > 0) { glowRingR(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9); glow(x + 0.5, y + 0.5, r * 1.2, st.shieldCol, 0.35); }
+      else { glowRingR(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3))); if (SK.fx) glowRing(x + 0.5, y + 0.5, r, 0.3, st.shieldCol, (0.1 + 0.16 * k2) * (0.85 + 0.15 * Math.sin(now * 3))); }
       // 과충전: 덧쉴드가 찬 만큼 바깥에 금빛 겹
-      if (p.over > 0.5) glowRing(x + 0.5, y + 0.5, r + 3 / S + 1, 0.5, '#ffe070', (0.25 + 0.55 * Math.min(1, p.over / (p.maxShield * 0.45))) * (0.8 + 0.2 * Math.sin(now * 5)));
+      if (p.over > 0.5) glowRingR(x + 0.5, y + 0.5, r + 3 / S + 1, 0.5, '#ffe070', (0.25 + 0.55 * Math.min(1, p.over / (p.maxShield * 0.45))) * (0.8 + 0.2 * Math.sin(now * 5)));
       // 진행 방향 집중: 부스터 중 나아가는 쪽에 두꺼운 호. 막는 순간 하얗게 번쩍
       if (p.mods.focus && p.boosting && Math.hypot(p.vx, p.vy) > 60) {
         const va = Math.atan2(p.vy, p.vx), hit = G.t - (p.focusHit || -9) < 0.15, fr = r + 2;
@@ -14304,8 +14313,8 @@ window.PXSTYLE = {
         glow(tx + 0.5, ty + 0.5, 5, '#9fe8ff', 0.7);
       }
     }
-    if (p.shGain && G.t - p.shGain < 0.25) glowRing(x + 0.5, y + 0.5, (31 / S) * (1.35 - 1.4 * (G.t - p.shGain)), 0.6, '#b8f6ff', 0.7 * (1 - (G.t - p.shGain) / 0.25));   // 쉴드를 즉시 얻음(처치·회피 충전): 안으로 조여드는 고리
-    if (p.counterT > 0) glowRing(x + 0.5, y + 0.5, 38 / S, 0.7, st.hud.acc, 0.5 + 0.4 * Math.sin(G.t * 30));
+    if (p.shGain && G.t - p.shGain < 0.25) glowRingR(x + 0.5, y + 0.5, (31 / S) * (1.35 - 1.4 * (G.t - p.shGain)), 0.6, '#b8f6ff', 0.7 * (1 - (G.t - p.shGain) / 0.25));   // 쉴드를 즉시 얻음(처치·회피 충전): 안으로 조여드는 고리
+    if (p.counterT > 0) glowRingR(x + 0.5, y + 0.5, 38 / S, 0.7, st.hud.acc, 0.5 + 0.4 * Math.sin(G.t * 30));
     // [ ] 로 기체를 바꾼 직후 잠깐 이름 표시
     const since = performance.now() - skinMsgAt;
     if (since < 1600 && (since < 1200 || (Math.floor(now * 20) & 1))) text('[ ' + ship.name + ' ' + (skinIx + 1) + '/' + st.ships.length + ' ]', x, y - 34, { font: st.fontS, color: st.hud.acc, align: 'center', outline: st.hud.frame });
@@ -14501,8 +14510,8 @@ window.PXSTYLE = {
     for (const m of G.emissiles) if (m.homing) near = Math.min(near, Math.hypot(m.x - p.x, m.y - p.y));
     if (near < 700) {
       const x = fX(p.x), y = fY(p.y), urg = 1 - near / 700;
-      glowRing(x, y, 20 / S, 0.5, '#ff3d5a', 0.5 + 0.4 * urg);
-      glowRing(x, y, (20 + near * 0.2) / S, 0.4, '#7fe3ff', 0.35 + 0.4 * urg);
+      glowRingR(x, y, 20 / S, 0.5, '#ff3d5a', 0.5 + 0.4 * urg);
+      glowRingR(x, y, (20 + near * 0.2) / S, 0.4, '#7fe3ff', 0.35 + 0.4 * urg);
     }
   }
   function boomRamp(col) { return st.boomRamp || ['#ffffff', mix(col, '#ffffff', 0.55), col, mix(col, '#7a1a10', 0.55), '#4a4450']; }

@@ -525,7 +525,7 @@
   const GA = 0.5;   // 빛 세기 (예전 GLOW_A)
   // SK.gc: 땅(또는 한 높이의 평면)에 누운 이펙트의 중심 세로 자리. 정해져 있으면 그 중심에서 벗어난 세로 거리를 '평면 위의 거리'로 보고 카메라 기울기만큼 눕힘
   // (예전 그리기는 위에서 똑바로 본 원·띠를 그리므로, 그대로 두면 기울어진 엔진 땅과 어긋남). 없으면 예전 화면 자리에 그대로 그림
-  SK.gc = null; SK.gm = false; SK.bias = 0;
+  SK.gc = null; SK.gm = false; SK.bias = 0; SK.rnd = false;
   SK.pr = false;   // 켜져 있는 동안 예전 그리기의 rect·disc·line 을 엔진 조각으로 (사막 이펙트를 그리는 구간)
   function sprS(sheet, sx, sy, o) { spr(sheet, sx + camx - (bw >> 1) + shx, SK.gc == null ? (sy + SK.oy + SK.lift) / SQ : (SK.gc + SK.oy + SK.lift) / SQ + (sy - SK.gc), SK.lift, o); }
   SK.glow = function (x, y, r, col, a) {
@@ -560,7 +560,10 @@
     if (!(a > 0.01) || !(r > 0)) return;
     const th = Math.max(1, w * 3), H = segH(th), sc = H === 1 ? 1 : th / H, c = rgb(col), full = a0 == null, span = full ? TAU : a1 - a0;
     const len = r < 4 ? 2 : r < 12 ? 4 : r < 36 ? 8 : 16, n = Math.max(full ? 6 : 1, Math.round((Math.abs(span) * r) / (len * sc))), sh = F['gseg' + H + '_' + len];
-    for (let i = 0; i < n; i++) { const an = (full ? 0 : a0) + ((i + 0.5) / n) * span; sprS(sh, x + Math.cos(an) * r, y + Math.sin(an) * r, { col: c, a, scale: sc, spin: an + Math.PI / 2, layer: 2 }); }
+    // 고리는 평면(땅·비행면)에 누운 원이므로 기울어진 화면에서는 세로가 눌린 타원: 조각의 자리와 기울기를 타원에 맞춤.
+    // SK.rnd 가 켜져 있으면 세워서 둥글게 (공 모양 쉴드, 광선 입구, 조준 표식). SK.gc 구간은 sprS 가 이미 눕힘.
+    const flat = !SK.rnd && SK.gc == null, ky = flat ? SQ : 1;
+    for (let i = 0; i < n; i++) { const an = (full ? 0 : a0) + ((i + 0.5) / n) * span, ca = Math.cos(an), sa = Math.sin(an); sprS(sh, x + ca * r, y + sa * r * ky, { col: c, a, scale: sc, spin: flat ? Math.atan2(ca * SQ, -sa) : an + Math.PI / 2, layer: 2 }); }
   };
   // 또렷한 원판 (불꽃 마디·섬광): 반지름 12점까지는 그 크기의 그림, 그보다 크면 늘림
   SK.disc = function (x, y, r, col, a, layer) {   // 누운 평면 위(SK.gc)에서는 눌린 타원

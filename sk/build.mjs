@@ -217,6 +217,22 @@ rep(`        const g = q.big ? 2 : 0, hw = 5.5 + g, hh = 3.6 + g * 0.6;   // 도
   `        if (SK.fx) { SK.lump(q, k, al, q.x / S - Math.sin(q.a) * wob, q.y / S + Math.cos(q.a) * wob); continue; }\n        const g = q.big ? 2 : 0, hw = 5.5 + g, hh = 3.6 + g * 0.6;   // 도약 직전에 지나간 자리는 더 크게 솟음`, '능선 덩이');
 rep(`        ctx.globalAlpha = hf; blit(moundCv(2), x + 1, y + 1);`, `        ctx.globalAlpha = hf; if (SK.fx) SK.mound(hf > 0.6 ? 'crater0' : 'crater1', hl.x / S, hl.y / S, hf > 0.6 ? 1 : 0.6 + hf * 0.65); else blit(moundCv(2), x + 1, y + 1);`, '구덩이');
 rep(`      blit(moundCv(k > 0.55 ? 5 : k > 0 ? 4 : 3), x + 1, y + 1);`, `      if (SK.fx) SK.mound('moundW' + (k > 0.55 ? 2 : k > 0 ? 1 : 0), w.x / S, w.y / S); else blit(moundCv(k > 0.55 ? 5 : k > 0 ? 4 : 3), x + 1, y + 1);`, '잠행충 둔덕');
+// ---- 고리 빛: 엔진 화면에서는 평면에 누운 타원으로 (충격파·범위 표시·EMP·공명 고리 등 전부). 아래 것들만 세워서 둥글게 둠
+//   공 모양인 쉴드 막, 광선이 나오는 입구와 충전 고리(광선에 수직), 조준·경고 표식
+function wrapRound(name, args) {
+  rep(`  function ${name}(${args}) {`, `  function ${name}(${args}) { const r0 = SK.rnd; SK.rnd = true; const v = ${name}0(${args}); SK.rnd = r0; return v; }\n  function ${name}0(${args}) {`, name + ' 둥근 고리');
+}
+for (const [n, a] of [['waspCharge', 'e'], ['waspBeams', ''], ['krakenFx', 'e'], ['krakenBeams', ''], ['markers', '']]) wrapRound(n, a);
+rep(`  function glowRing(x, y, r, w, col, a) {`, `  function glowRingR(x, y, r, w, col, a) { const r0 = SK.rnd; SK.rnd = true; glowRing(x, y, r, w, col, a); SK.rnd = r0; }\n  function glowRing(x, y, r, w, col, a) {`, '둥근 고리 함수');
+rep(`      if (p.shieldFlash > 0) { glowRing(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9);`, `      if (p.shieldFlash > 0) { glowRingR(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9);`, '쉴드 번쩍');
+// 쉴드는 공 모양 막: 윤곽은 둥글게 두고, 엔진 화면에서는 허리에 누운 고리를 옅게 하나 더 둘러 입체로 보이게
+rep(`      else glowRing(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3)));`,
+  `      else { glowRingR(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3))); if (SK.fx) glowRing(x + 0.5, y + 0.5, r, 0.3, st.shieldCol, (0.1 + 0.16 * k2) * (0.85 + 0.15 * Math.sin(now * 3))); }`, '쉴드 막');
+rep(`      if (p.over > 0.5) glowRing(x + 0.5, y + 0.5, r + 3 / S + 1,`, `      if (p.over > 0.5) glowRingR(x + 0.5, y + 0.5, r + 3 / S + 1,`, '덧쉴드');
+rep(`    if (p.shGain && G.t - p.shGain < 0.25) glowRing(`, `    if (p.shGain && G.t - p.shGain < 0.25) glowRingR(`, '쉴드 충전 고리');
+rep(`    if (p.counterT > 0) glowRing(`, `    if (p.counterT > 0) glowRingR(`, '반격 고리');
+rep(`      glowRing(x, y, 20 / S, 0.5, '#ff3d5a', 0.5 + 0.4 * urg);\n      glowRing(x, y, (20 + near * 0.2) / S,`, `      glowRingR(x, y, 20 / S, 0.5, '#ff3d5a', 0.5 + 0.4 * urg);\n      glowRingR(x, y, (20 + near * 0.2) / S,`, '미사일 경고 고리');
+rep(`          glowRing(cx2, cy2, lr + 12 * (1 - spit), 1.5, KR_HI, 0.7 * spit); glowRing(cx2, cy2, lr + 5 * (1 - spit),`, `          glowRingR(cx2, cy2, lr + 12 * (1 - spit), 1.5, KR_HI, 0.7 * spit); glowRingR(cx2, cy2, lr + 5 * (1 - spit),`, '다리 끝 입 고리');
 // 들숨 때 끌려오는 모래 줄기: 점을 하나씩 찍는 대신 밝은 머리 + 옅은 꼬리의 선 두 토막으로
 rep(`          for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5;`,
   `          if (SK.fx) { const P = (j) => { const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5; return [cx0 + Math.cos(sw) * rr, cy0 + Math.sin(sw) * rr]; }, p0 = P(0), p1 = P(Math.min(3, len)), p2 = P(len);\n            SK.cline(p0[0], p0[1], p1[0], p1[1], lite ? '#fffbe8' : '#f6d7a4', al * 0.9, lite ? 2 : 1, 1); SK.cline(p1[0], p1[1], p2[0], p2[1], lite ? '#f1d3a0' : '#b97a4a', al * 0.5, 1, 1); }\n          else for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 1.3, sw = a + (1 - rr / (R * SINK_REACH)) * 1.5;`, '싱크홀 줄기');
