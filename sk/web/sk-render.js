@@ -825,8 +825,10 @@
   SK.end = function () {
     const G = window.G, W = window.W;
     SK.fx = false; SK.beam = false;
+    const pf0 = performance.now();
     hashParams(W.seed);
     scenery(); enemies(); ticks(); gems(); shots(); player();
+    const pf1 = performance.now();
     // 바닥 셰이더에 넘기는 것: 싱크홀(화면에 걸친 4개까지, 8칸씩), 둥지 군락(5개)
     let e = 9, nSink = 0, nCreep = 0;
     if (W.theme === 'desert' && G.sinks) for (const k of G.sinks) {
@@ -857,6 +859,7 @@
     buf.set(lits.subarray(0, nl * 7), at); at += nl * 7;
     buf.set(extra.subarray(0, e), at); at += e;
     try { ace.frame(buf.subarray(0, at)); } catch (err) { SK.fail(err); SK.apply(); }
+    if (SK.perf) { SK.perf.build = pf1 - pf0; SK.perf.submit = performance.now() - pf1; }   // 속도 측정판(sk-perf.js)용
     SK.stats = { objects: no, sprites: ns, lights: nl };
   };
 })();

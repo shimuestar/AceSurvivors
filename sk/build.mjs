@@ -19,12 +19,40 @@ function rep(a, b, why) {
 }
 
 // ---- 어댑터와 셰이더를 그리기 모듈 앞에 넣음
-const adapter = fs.readFileSync(path.join(here, 'web/sk-render.js'), 'utf8');
+const adapter = fs.readFileSync(path.join(here, 'web/sk-render.js'), 'utf8') + '\n' + fs.readFileSync(path.join(here, 'web/sk-perf.js'), 'utf8');
 const wgsl = fs.readFileSync(path.join(here, 'ground.wgsl'), 'utf8');
 rep(`\nwindow.PXSPRITES = {`, `\n</script>\n<script type="text/plain" id="sk-wgsl">\n${wgsl}</script>\n<script>\n${adapter}</script>\n<script>\nwindow.PXSPRITES = {`, '어댑터 삽입');
 
 // ---- 사막 폐허: 터 목록과 함께, 건물 자리의 모래가 터 바닥보다 얼마나 높은지(묻힌 깊이)와 소품을 세우면 안 되는 자리를 내보냄
 rep(`  W.ruinSites = ruinSites;\n`, `  W.ruinSites = ruinSites;\n  W.ruinBlocked = ruinBlocked;\n  W.ruinBury = function (S0, u, v) {\n    const gx = Math.round(S0.x + u * S0.ca - v * S0.sa), gy = Math.round(S0.y + u * S0.sa + v * S0.ca), nr = DES_NOROCK;\n    DES_NOROCK = true; const h = desertH(gx, gy, RU_EMPTY, RU_EMPTY, [{ cx0: S0.x, cy0: S0.y, S: S0 }]) - S0.base; DES_NOROCK = nr;\n    return h;\n  };\n`, '폐허 내보내기');
+
+// ---- 속도 측정판(sk/web/sk-perf.js): 게임 루프에서 규칙 계산과 그리기에 걸린 시간을 재서 넘김
+rep(`    G.updateCamera(dt);\n    G.update(dt);\n    R.draw(ctx);\n    syncOverlay();\n  }`,
+  `    const pf0 = performance.now();\n    G.updateCamera(dt);\n    G.update(dt);\n    const pf1 = performance.now();\n    R.draw(ctx);\n    window.SK.perf.frame(now, pf1 - pf0, performance.now() - pf1);\n    syncOverlay();\n  }`, '속도 측정');
+
+// ---- 빛 레이어(#glow): 화면 전체에 '스크린' 방식으로 섞이는 캔버스라 그래픽 카드가 프레임마다 한 번 더 합성함.
+// 엔진 화면에서는 빛을 엔진이 그리므로 거의 비어 있음 → 실제로 그려진 지 0.5초가 지나면 숨겨 합성을 덜어 줌 (HUD 가 빛을 쓰면 다시 보임)
+for (const [fn, guard] of [['glow(x, y, r, col, a)', `if (!lg || a <= 0.01 || r <= 0) return;\n    lg.globalAlpha = Math.min(1, a);\n    const R = r * GS;`],
+  ['glowLine', `if (!lg || a <= 0.01) return;\n    lg.strokeStyle = col; lg.lineCap = 'round';`],
+  ['glowArc', `if (!lg || a <= 0.01 || r <= 0) return;\n    lg.strokeStyle = col; lg.lineCap = 'butt';`],
+  ['glowRing', `if (!lg || a <= 0.01 || r <= 0) return;\n    lg.strokeStyle = col;\n`]]) rep(guard, guard.replace('return;', 'return;\n    SK.lgT = now;'), '빛 레이어 사용 표시: ' + fn);
+rep(`      if (lg && on) { lg.save(); lg.globalCompositeOperation = 'destination-out';`, `      if (lg && on && !SK.on) { lg.save(); lg.globalCompositeOperation = 'destination-out';`, '빛 레이어 지우기(엔진 화면에서는 필요 없음)');
+
+// ---- 잠행충 조각 그림 미리 만들기: 예전 그림용 회전 그림을 프레임마다 3장씩(장마다 화면 읽기 한 번) 만드는 일. 엔진 화면은 조각을 엔진 모형으로 그리므로 건너뜀
+rep(`  function wormWarm() {\n`, `  function wormWarm() {\n    if (SK.on) return;\n`, '잠행충 조각 미리 만들기 건너뜀');
+
+// ---- 엔진이 몸을 그리는 것(SK.mute)은 예전 그림용 "돌린 그림"·"입체 보기 그림"을 만들지 않음.
+// 예전 그리기는 방향마다 그림을 새로 만들어 두는데(만들 때마다 화면 읽기 getImageData 가 한두 번), 엔진 화면에서는 쓰이지 않는 그림이라 헛일이었음.
+// 크기를 보고 자리를 계산하는 코드가 있어, 크기만 같은 빈 그림을 돌려줌
+rep(`  function rot(cv, a, steps, raw) {\n    let m = rotCache.get(cv);`,
+  `  const rotBlankCache = new WeakMap();\n  function rotBlank(cv, raw) {\n    let m = rotBlankCache.get(cv); if (!m) rotBlankCache.set(cv, m = []);\n    const k = raw ? 1 : 0;\n    if (!m[k]) { const w = cv.width, h = cv.height; let D = Math.ceil(Math.hypot(w, h)) + 2; if ((D - w) % 2) D++; m[k] = mkCanvas(D + (raw ? 0 : 2), D + (raw ? 0 : 2)); }\n    return m[k];\n  }\n  function rot(cv, a, steps, raw) {\n    if (window.SK.mute) return rotBlank(cv, raw);   // (이 자리는 SK 선언보다 앞이라 window.SK 로 읽음)\n    let m = rotCache.get(cv);`, '돌린 그림 건너뜀');
+rep(`  function voxView(P3, a, phi) {\n`, `  const viewBlankCache = new WeakMap();\n  function viewBlank(M) { let c = viewBlankCache.get(M); if (!c) { const D = Math.ceil(Math.hypot(M.w, M.h)) + 6; viewBlankCache.set(M, c = mkCanvas(D, D)); } return c; }\n  function voxView(P3, a, phi) {\n`, '입체 보기 빈 그림');
+rep(`    let v = P3.views.get(key);\n    if (!v) { v = ship3d(P3.M, (hi / VOX_DIRS) * TAU, (ri / VOX_ROLL) * TAU); P3.views.set(key, v); }`,
+  `    let v = P3.views.get(key);\n    if (!v && window.SK.mute) return viewBlank(P3.M);\n    if (!v) { v = ship3d(P3.M, (hi / VOX_DIRS) * TAU, (ri / VOX_ROLL) * TAU); P3.views.set(key, v); }`, '입체 보기 건너뜀');
+rep(`    let v = S3.views.get(key);\n    if (!v) { v = ship3d(S3.M, (hi / SHIP_DIRS) * TAU, (ri / ROLL_STEPS) * TAU); S3.views.set(key, v); }`,
+  `    let v = S3.views.get(key);\n    if (!v && window.SK.mute) return viewBlank(S3.M);\n    if (!v) { v = ship3d(S3.M, (hi / SHIP_DIRS) * TAU, (ri / ROLL_STEPS) * TAU); S3.views.set(key, v); }`, '기체 보기 건너뜀');
+// 공중 적의 그림 고르기: 엔진이 그리는 종류는 위 규칙이 적용되게 함
+rep(`  function airCv(e) {\n`, `  function airCv(e) { const m0 = SK.mute; SK.mute = SK.on && !!SK.ported[e.type]; const v = airCv_(e); SK.mute = m0; return v; }\n  function airCv_(e) {\n`, '공중 적 그림 고르기');
 
 // ---- 화면 거리: 엔진 화면은 세로가 눌려 같은 점 크기에서도 더 멀리(작게) 보이므로, 자동 거리를 예전보다 약 50% 가깝게 잡음
 rep(`  const CAM_WIDE = 1.12;`, `  const CAM_WIDE = 0.75;`, '화면 거리');
@@ -135,7 +163,7 @@ rep(`    let y = (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;\n    x += hk
 rep(`    if (p.crash != null) { crashShip(p, S3, x, y); return; }`,
   `    if (SK.on) SK.pl = { phi, ship: ship.id, dx: x - skx0, dy: y - sky0, flash: hk.tint ? hk.ta : 0 };\n    if (p.crash != null) { if (!SK.on) crashShip(p, S3, x, y); return; }`, '플레이어 넘김');
 rep(`    const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };\n    shadow(cv, x, y, 1);`,
-  `    const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };\n    if (!SK.on) shadow(cv, x, y, 1);`, '플레이어 그림자');
+  `    const mu0 = SK.mute; SK.mute = SK.on;   // 몸은 엔진이 그리므로 방향별 기체 그림을 새로 만들지 않음\n    const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };\n    SK.mute = mu0;\n    if (!SK.on) shadow(cv, x, y, 1);`, '플레이어 그림자');
 rep(`    if (st.rim.a > 0) rim(cv, x, y, st.rim.ally, st.rim.a);\n    blit(cv, x, y);\n    if (hk.tint) {`, `    if (st.rim.a > 0 && !SK.on) rim(cv, x, y, st.rim.ally, st.rim.a);\n    if (!SK.on) blit(cv, x, y);\n    if (hk.tint && !SK.on) {`, '플레이어 몸');
 // 분사 불꽃·보조 분사의 방향도 화면에서 세로로 눌림
 rep(`    const at = (r, f) => [x + ca * f + rx * r * cphi, y + sa * f + ry * r * cphi];`, `    const skq = SK.on ? SK.sq : 1;\n    const at = (r, f) => [x + ca * f + rx * r * cphi, y + (sa * f + ry * r * cphi) * skq];`, '분사 자리');
@@ -291,7 +319,7 @@ rep(`rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      ctx.
 rep(`    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); fog(); sinkTop(); gustLow();`,
   `    ox = Math.round(G.cam.x / S) - (bw >> 1) + shx;\n    oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;\n    SK.on = !!(SK.ready && SK.use && c.canvas.id === 'game');\n    if (SK.on) { SK.begin(bw, bh, shx, shy, now); oy = SK.oy; ctx.clearRect(0, 0, bw, bh); }\n    else { terrain(); cactiDraw(); sinkWarp(); }\n    sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); if (!SK.on) fog(); sinkTop(); SK.lift = SK.AIR; gustLow();`, '층 순서');
 rep(`    if (G.state !== 'title' && G.state !== 'loadout' && G.state !== 'dead') missileAlerts();\n    if (G.state !== 'title' && G.state !== 'loadout') hud();\n  };`,
-  `    if (SK.on) { SK.end(); SK.lift = 0; }\n    if (G.state !== 'title' && G.state !== 'loadout' && G.state !== 'dead') missileAlerts();\n    if (G.state !== 'title' && G.state !== 'loadout') hud();\n  };`, '프레임 끝');
+  `    if (SK.on) { SK.end(); SK.lift = 0; }\n    if (G.state !== 'title' && G.state !== 'loadout' && G.state !== 'dead') missileAlerts();\n    if (G.state !== 'title' && G.state !== 'loadout') hud();\n    if (lightCv) { const want = !SK.on || now - (SK.lgT || -9) < 0.5 ? '' : 'none'; if (lightCv.style.display !== want) lightCv.style.display = want; }   // 빛 레이어: 엔진 화면에서 안 쓰이면 숨김\n  };`, '프레임 끝');
 // 화면 크기: 엔진 캔버스도 같은 크기로. 가로·세로는 짝수로 (가운데가 점 경계에 오도록)
 rep(`    const w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd);\n    cv.width = w; cv.height = h;`, `    let w = Math.ceil((cssW * dpr) / kd), h = Math.ceil((cssH * dpr) / kd); w += w & 1; h += h & 1;\n    cv.width = w; cv.height = h;`, '짝수 크기');
 rep(`    G.view = { w: (w * kd) / dpr, h: (h * kd) / dpr, dpr: 1, zoom: kd / dpr / ST.S };\n  };`, `    G.view = { w: (w * kd) / dpr, h: (h * kd) / dpr, dpr: 1, zoom: kd / dpr / ST.S };\n    if (cv.id === 'game') SK.resize(cv);\n  };`, '엔진 캔버스 크기');
@@ -396,6 +424,13 @@ rep(`      ctx.globalAlpha = 1; ctx.drawImage(cv, x0, y0, w, h);\n      ctx.glob
 
 // 기름 방울과 땅의 기름 얼룩 (석유 진드기·유정 거북): 엔진 점으로
 wrapPr('rigDropsStep', '');
+// ---- 미사일: 몸은 엔진이 그리므로 방향별 미사일 그림을 새로 만들지 않음 (보스가 사방으로 쏘면 방향마다 새 그림을 만드느라 끊겼음)
+rep(`      const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);\n      SK.mute = SK.on;`,
+  `      SK.mute = SK.on;\n      const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);`, '내 미사일 그림');
+rep(`      const cv = rot(base, (m.va ?? m.a) + Math.PI / 2, ROT);\n`, `      const mu1 = SK.mute; SK.mute = SK.on;\n      const cv = rot(base, (m.va ?? m.a) + Math.PI / 2, ROT);\n      SK.mute = mu1;\n`, '적 미사일 그림');
+
+rep(`if (k) shade(cv, q, k); blit(cv, q[0], q[1]); };`, `if (k && !SK.mute) shade(cv, q, k); blit(cv, q[0], q[1]); };`, '광선 갑충 파츠 그늘(엔진 화면에서는 안 씀)');
+
 // ---- 조준: 기울어진 화면에서 커서가 가리키는 곳 (공중 높이의 평면)
 rep(`    const mx = (G.mouse.sx - v.w / 2) / v.zoom, my = (G.mouse.sy - v.h / 2) / v.zoom;`, `    const mx = (G.mouse.sx - v.w / 2) / v.zoom, my = (G.mouse.sy - v.h / 2) / v.zoom / (window.SK && SK.on ? SK.sq : 1);`, '조준');
 rep(`Math.max(1, Math.hypot(v.w, v.h) / 2 / v.zoom / 734)`, `Math.max(1, Math.hypot(v.w, v.h / (window.SK && SK.on ? SK.sq : 1)) / 2 / v.zoom / 734)`, '등장 거리');
