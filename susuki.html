@@ -16363,18 +16363,7 @@ window.PXSTYLE = {
       '<button class="btn alt" data-act="hangar-dev">격납고 모드 (H)</button>' +
       '<button class="btn alt" data-act="test">테스트 모드 (T)</button><button class="btn ghost" data-act="keys">조작 설정</button></div>' +
       '<p class="hint">일반 플레이: 격납고에서 강화하고 출격 · 격납고 모드: 실제 스테이지를 플레이하면서 H 키로 언제든 격납고를 열어 강화를 바꿈 (자원이 넉넉한 개발용 프로필, 따로 저장)<br>테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p>' +
-      '<table class="keys">' +
-      '<tr><th>이동</th><td>W 위 · A 왼쪽 · S 아래 · D 오른쪽 (화면 기준, 기수 방향과 상관없음). 키를 떼면 기수 쪽으로 아주 느리게 떠감</td></tr>' +
-      '<tr><th>방향</th><td>마우스 — 기수가 커서 쪽으로 돎 (조준)</td></tr>' +
-      '<tr><th>기관포</th><td>자동 발사 — 공중 적 전용. G 키로 자동 조준(기수 좌우 10도 안의 적) 켜기/끄기</td></tr>' +
-      '<tr><th>수동 스킬 4칸</th><td>' + G.SLOT_KEYS.kbm.join(' / ') + ' (패드 LT / RT / LB / RB) — 출격 전에 5개 중 4개를 골라 끼움 · 키는 [조작 설정]에서 바꿈</td></tr>' +
-      '<tr><th>폭탄</th><td>기본 무기. 기수 앞 + 조준점이 지상 적 위에 오면 자동 투하 · B 키로 조준 보조(조준점 근처 적까지 잡음) 켜기/끄기</td></tr>' +
-      '<tr><th>롤</th><td>Space — 무적 회피. 탄이 스치는 순간 쓰면 슬로모션 + 그 탄을 쏜 적에게 미사일이 자동 반격 (처음 1발, 격납고의 반격 증폭으로 늘어남)</td></tr>' +
-      '<tr><th>부스터</th><td>Shift 유지 — 누른 방향으로 더 빠르게, 선회는 둔해짐. 연료(최대 2초)를 쓰고 놓으면 다시 참</td></tr>' +
-      '<tr><th>기체 모양</th><td>[ 또는 ] — 쐐기형 우주정 / 쌍발 전투기 (성능은 같음)</td></tr>' +
-      '<tr><th>일시정지 · 소리</th><td>P 일시정지 · M 소리 켜기/끄기 (임시 합성음)</td></tr>' +
-      '<tr><th>엑스박스 패드</th><td>왼쪽 스틱 이동 · 오른쪽 스틱 방향 · LT / RT / LB / RB 수동 스킬 4칸 · R3 롤 · L3 부스터(한 번 누르면 켜짐) · Y 조준 방식 · ≡ 일시정지 · ⧉ 테스트 모드<br>방향 패드 ← → 기체 모양 · ↑ 기관포 자동 조준 · ↓ 폭탄 자동 조준 · 메뉴는 방향 패드로 고르고 A 확인, B 뒤로' +
-      padNote() + '</td></tr></table></div>',
+      '</div>',
     loadout: () => {
       const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'], sel = G.loadoutSel;
       return '<div class="panel wide"><h2>스킬 장착</h2><p class="goal"><b>1.</b> 위에서 칸을 고르고 &nbsp;<b>2.</b> 아래에서 넣을 스킬을 고르세요.' +
