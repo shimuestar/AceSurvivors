@@ -45,6 +45,7 @@
     for (const w of [5, 7, 9]) for (const n of [0, 1, 2, 3]) RUIN_IDS.push('ruRoad' + w + '_' + n);
     for (const id of RUIN_IDS) D[id] = ace.object_id(id);
     for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
+    for (const ship of ['jet', 'craft']) for (const part of ['pod', 'gun', 'laser', 'turret']) { const l = D[ship + '_' + part] = []; for (let i = 0; i < 24; i++) l.push(ace.object_id(ship + '_' + part + '_r' + i)); }
     for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW', 'dust', 'dustw', 'bar', 'discG', 'blobW', 'whirlS', 'whirlL', 'fball', 'scorch']) F[id] = ace.sheet_id(id);
     for (const H of [1, 3, 7, 17]) for (const L of [2, 4, 8, 16]) F['gseg' + H + '_' + L] = ace.sheet_id('gseg' + H + '_' + L);
     SK.ready = true; SK.state = 'on';
@@ -446,7 +447,14 @@
       phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1 - 0.12 * k;
     }
     const ix = ((Math.round(phi / (TAU / 24)) % 24) + 24) % 24;
-    obj(list[ix], 0, p.x / S + pl.dx, p.y / S + pl.dy / SQ, turn, alt, fl, sc, 0);
+    const px = p.x / S + pl.dx, py = p.y / S + pl.dy / SQ;
+    obj(list[ix], 0, px, py, turn, alt, fl, sc, 0);
+    // 추가 파츠 (강화로 붙은 것): 선체와 같은 자리에 겹쳐 그리면 엔진의 높이 판정이 선체 위아래로 끼워 맞춤
+    const m = p.mods || {}, ship = D[pl.ship] ? pl.ship : 'jet';
+    if (m.pod > 0) obj(D[ship + '_pod'][ix], 0, px, py, turn, alt, fl, sc, 0);
+    if (m.barrels >= 2) obj(D[ship + '_gun'][ix], 0, px, py, turn, alt, fl, sc, 0);
+    if (m.laser > 0) obj(D[ship + '_laser'][ix], 0, px, py, turn, alt, fl, sc, 0);
+    if (m.turret > 0) obj(D[ship + '_turret'][ix], 0, px, py, turn, alt, fl, sc, 0);
   }
 
   // ---------------------------------------------------------------- 탄·미사일·폭탄·보석

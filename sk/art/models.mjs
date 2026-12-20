@@ -75,6 +75,49 @@ function craft(bank) {
 // 기수 축으로 15도씩 굴린 24장: 선회할 때 기울고, 회피 기동 때 한 바퀴 돎. 모든 장의 중심이 같은 높이(15)라 굴러도 제자리.
 for (const [id, fn] of [['jet', jet], ['craft', craft]]) { const base = fn(0); for (let i = 0; i < 24; i++) B.obj({ id: `${id}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), glow: [GLOW.jet, GLOW.jetHot] }); }
 
+// ---------------------------------------------------------------- 기체 추가 파츠 (강화하면 붙는 것)
+// 포드(날개 밑 미사일 포드) · 날개 기관포 · 레이저 발진기 · 포탑. 선체와 같은 틀(27 x 31) 안에 파츠만 빚어 선체와 똑같이 24장으로 굴림.
+// 게임이 선체와 같은 자리·방향·고도로 겹쳐 그리면 엔진의 높이 판정이 선체 위아래로 알아서 끼워 맞춤 (굴러도 붙어 있음).
+// 그림자는 선체 것 하나면 되므로 늘 비어 있는 바닥 단면(0)을 그림자로 지정.
+const MUZZLE = hex('#ffe27a');
+const STEEL = pal('#39414f', '#566074', '#7d889c', '#a9b3c4', '#d5dbe6');   // 어두운 우주정 선체 위에서도 보이는 밝은 강철
+function shipPart(ship, part) {
+  // 밝은 전투기에는 어두운 금속, 어두운 우주정에는 밝은 강철: 선체와 구분돼 보이도록
+  const J = ship === 'jet', v = new Vox(27, 31, 16), cx = 13, M = J ? P.metal : STEEL, A = J ? P.accRed : P.accOrange;
+  if (part === 'pod') for (const s of [-1, 1]) {
+    // 전투기: 날개 밑에 매단 포드 (앞머리가 날개 앞전 밖으로 나와 위에서도 보임). 우주정: 날개 끝에 단 포드
+    const x = cx + s * (J ? 8 : 11), y0 = J ? 8 : 2, y1 = J ? 16 : 10, z = J ? 2 : 3.4, r = J ? 1.5 : 1.6;
+    v.tube(x, y0, z, x, y1, z, (t) => (t > 0.8 ? r - (t - 0.8) * 3.4 : t < 0.12 ? r - 0.4 : r),
+      (px, py, pz, t) => (t > 0.86 ? A[pz > z ? 3 : 2] : py === y0 + 4 ? A[2] : pz > z + 0.6 ? M[4] : pz > z - 0.6 ? M[3] : M[1]));
+    if (J) { v.put(x, y0 + 2, 3, M[2]); v.put(x, y0 + 3, 3, M[2]); }   // 날개에 매다는 지주
+  }
+  if (part === 'gun') for (const s of [-1, 1]) {            // 날개 위 기관포: 포신이 앞전 밖으로 나오고 끝에 노란 포구 (탄이 나가는 자리)
+    const x = cx + s * (J ? 6 : 8), z = J ? 6 : 4, y0 = J ? 10 : 7;
+    v.box(x, y0, z, x, y0 + 3, z + 1, (px, py, pz) => (pz > z ? M[4] : M[2]));
+    v.box(x, y0 + 4, z, x, y0 + 7, z, M[3]); v.put(x, y0 + 8, z, MUZZLE);
+    v.put(x, y0 + 5, z + 1, J ? M[3] : M[4]);
+  }
+  if (part === 'laser') {                                    // 등 위의 레이저 발진기: 금속 받침 위에 빛나는 초록 수정
+    const y = J ? 11 : 9.5, z = 8;
+    v.cyl(cx, y, z - 1, z, 1.9, (px, py, pz) => (pz === z ? M[3] : M[1]));
+    v.ell(cx, y, z + 1.2, 1.3, 1.3, 1.3, GLOW.eye); v.put(cx, Math.round(y), z + 2, GLOW.eyeHot);
+  }
+  if (part === 'turret') {                                   // 등 위의 포탑: 둥근 금속 돔, 앞쪽에 붉은(주황) 감지 눈
+    const y = J ? 14.3 : 12.3, z = J ? 8 : 7.8, r = J ? 2.4 : 2.5;
+    v.cyl(cx, y, 6, 7, r + 0.5, M[1]);
+    for (let pz = Math.floor(z); pz <= Math.ceil(z + r); pz++) for (let py = Math.floor(y - r); py <= Math.ceil(y + r); py++) for (let px = Math.floor(cx - r); px <= Math.ceil(cx + r); px++) {
+      const d = Math.hypot(px - cx, py - y, (pz - z) * 1.15); if (d > r) continue;
+      v.put(px, py, pz, M[Math.max(1, Math.min(4, Math.round(1.6 + (pz - z) * 1.1 - (px - cx) * 0.25 + (hash3(px, py, pz) - 0.5) * 0.3)))]);
+    }
+    v.put(cx, Math.round(y + r - 0.4), Math.round(z) + 1, A[2]); v.put(cx, Math.round(y), Math.ceil(z + r / 1.15), M[4]);
+  }
+  return v;
+}
+for (const ship of ['jet', 'craft']) for (const part of ['pod', 'gun', 'laser', 'turret']) {
+  const base = shipPart(ship, part);
+  for (let i = 0; i < 24; i++) B.obj({ id: `${ship}_${part}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), glow: [GLOW.eye, GLOW.eyeHot], shadow: 0 });
+}
+
 // 다친 모습: 단계가 오를수록 겉에 찢긴 자국(어두운 살)과 체액(연두)이 늘어남. 색 변형 0..3 으로 둠
 const HURT = [0, 1, 2, 3].map((st) => (v) => (st ? v.skin((x, y, z, c) => { if (c === GLOW.eye || c === GLOW.eyeHot || c === GLOW.red || c === GLOW.pink) return null; const r = hash3(x >> 1, y >> 1, z + 31); return r < st * 0.07 ? hex('#12060c') : r < st * 0.11 ? hex('#5a9a1e') : r > 1 - st * 0.035 ? hex('#8fd43a') : null; }) : v));
 
