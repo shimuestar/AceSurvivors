@@ -6479,15 +6479,35 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
     }
     return ruins;
   }
+  // 지상의 적 둘레는 나무를 베어 둠: 나무는 위로 16px 쌓여서, 적의 남쪽(화면 아래쪽)에 선 나무가 적을 통째로 가림.
+  // 적마다 한 번, 적을 가릴 수 있는 자리(남쪽으로 길쭉한 타원)의 칸을 적어 두고 그 칸의 나무·덤불·야자·선인장·작은 바위는 그리지 않음.
+  // 적이 죽어도 빈터는 그대로 (나무가 갑자기 돌아오지 않게). 바위산(crag)은 지형이라 그대로 둠.
+  let clearKey = null; const cleared = new Set();
+  function clearAround(e) {
+    const er = (e.r || 16) / S, ex = e.x / S, ey = e.y / S + er * 0.3 + 12, rx = er + 11, ry = er + 21;
+    const i0 = Math.floor((ex - rx) / CELL) - 1, i1 = Math.floor((ex + rx) / CELL) + 1, j0 = Math.floor((ey - ry) / CELL) - 1, j1 = Math.floor((ey + ry) / CELL) + 1;
+    for (let cj = j0; cj <= j1; cj++) for (let ci = i0; ci <= i1; ci++) {
+      const wi = ((ci % NC) + NC) % NC, wj = ((cj % NC) + NC) % NC, v = propCell(wi, wj);
+      if (!v || !VEG.has(v[0])) continue;
+      const dx = (v[2] + (ci - wi) * CELL - ex) / rx, dy = (v[3] + (cj - wj) * CELL - ey) / ry;
+      if (dx * dx + dy * dy < 1) cleared.add(wj * NC + wi);
+    }
+  }
+  let VEG = null;
   function scenery() {
     const W = window.W, G = window.G;
     const key = W.seed + ':' + W.theme + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
     if (key !== propKey) { propKey = key; props.clear(); }
+    if (!VEG) VEG = new Set([D.tree, D.tree2, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock]);
+    const ck = W.seed + ':' + W.theme;
+    if (ck !== clearKey) { clearKey = ck; cleared.clear(); for (const e of G.enemies) e._skClr = false; if (G.buried) for (const e of G.buried) e._skClr = false; }
+    for (const e of G.enemies) if (e.ground && !e._skClr) { e._skClr = true; clearAround(e); }
+    if (G.buried) for (const e of G.buried) if (!e._skClr) { e._skClr = true; clearAround(e); }
     const cyw = K / SQ, x0 = Math.floor((camx - bw / 2 - 24) / CELL), x1 = Math.floor((camx + bw / 2 + 24) / CELL);
     const y0 = Math.floor((cyw - (bh / 2 + 10) / SQ) / CELL), y1 = Math.floor((cyw + (bh / 2 + 44) / SQ) / CELL);
     for (let cj = y0; cj <= y1; cj++) for (let ci = x0; ci <= x1; ci++) {
       const wi = ((ci % NC) + NC) % NC, wj = ((cj % NC) + NC) % NC, v = propCell(wi, wj);
-      if (v) obj(v[0], v[1], v[2] + (ci - wi) * CELL, v[3] + (cj - wj) * CELL, v[4], 0, 0, 1, v[2] * 0.37, null);
+      if (v && !(cleared.size && cleared.has(wj * NC + wi))) obj(v[0], v[1], v[2] + (ci - wi) * CELL, v[3] + (cj - wj) * CELL, v[4], 0, 0, 1, v[2] * 0.37, null);
     }
     for (const r of ruinList()) {
       const x = r[2] + Math.round((camx - r[2]) / WPX) * WPX, y = r[3] + Math.round((cyw - r[3]) / WPX) * WPX;
