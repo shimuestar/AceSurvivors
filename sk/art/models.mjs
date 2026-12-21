@@ -55,21 +55,37 @@ function jet(bank) {   // bank: -2..2 (선회 기울기). 기울면 한쪽 날�
   for (let y = 9; y <= 15; y++) v.top((c, x, yy) => (x === cx && yy === y ? P.accRed[2] : null));
   return v;
 }
-// 쐐기형 우주정: 어두운 삼각 선체, 주황 발광 줄, 가운데 등뼈
+// 쐐기형 우주정: 회색 동체에 큰 청록 조종석, 뒤로 젖힌 삼각 날개(주황 판을 회색 틀이 감쌈), 날개 뿌리의 엔진 두 개
 function craft(bank) {
-  const v = new Vox(27, 31, 10), cx = 13, H = P.hullCraft;
+  const v = new Vox(27, 31, 10), cx = 13, O = P.accOrange;
+  const H = pal('#2a2f38', '#3d4450', '#565f6e', '#77818f', '#9aa3b0', '#c4cbd4');   // 엔진 조명 아래에서도 회색으로 읽히도록 예전 선체보다 밝은 회색
   const lift = (x) => Math.round(((x - cx) / 12) * bank * 1.6);
+  // 삼각 날개: 앞전은 뒤로 젖혀지고, 뒷전은 끝으로 갈수록 살짝 앞으로 들어감
   for (let x = 0; x <= 26; x++) {
     const dx = Math.abs(x - cx); if (dx > 12) continue;
-    const yTip = 28 - dx * 2.05, yBack = 3 + (dx > 8 ? (dx - 8) * 0.8 : 0) - (dx < 3 ? 0 : 0), z = 3 + lift(x), th = dx < 4 ? 3 : dx < 8 ? 2 : 1;
-    for (let y = Math.round(yBack); y <= Math.round(yTip); y++) for (let k = 0; k < th; k++) v.put(x, y, z + k, H[2 + Math.min(k, 2)]);
-    if (dx >= 9) for (let y = Math.round(yBack); y <= Math.round(yTip); y++) v.put(x, y, z + th - 1, P.accOrange[2]);
+    const yF = Math.round(23 - dx * 1.3), yB = Math.round(4 + (dx > 6 ? (dx - 6) * 0.55 : 0)), z = 3 + lift(x), th = dx < 5 ? 2 : 1;
+    for (let y = yB; y <= yF; y++) {
+      for (let k = 0; k < th; k++) v.put(x, y, z + k, H[3]);
+      // 윗면: 주황 판. 앞전·뒷전·날개 끝·가운데 살(dx 7)·가로 살(y 12)은 회색 틀
+      const frame = y >= yF || y <= yB || dx >= 12 || dx === 7 || y === 12 || dx <= 3;
+      v.put(x, y, z + th, frame ? H[dx >= 12 || y >= yF ? 5 : 4] : y > 12 ? O[3] : O[2]);
+    }
   }
-  v.ell(cx, 14, 5.5, 2.6, 11, 2.6, ramp(H, 0.4, 1, 0.3));
-  v.ell(cx, 17, 7.6, 1.6, 3.6, 1.3, ramp(P.glass, 0.2, 0.9, 0.2));
-  for (const ex of [cx - 5, cx + 5]) { v.tube(ex, 3, 4, ex, 8, 4, 1.5, P.metal[2]); v.put(ex, 2, 4, GLOW.jet); v.put(ex, 1, 4, GLOW.jetHot); v.put(ex, 2, 5, GLOW.jet); }
-  for (let y = 6; y <= 20; y += 1) v.top((c, x, yy) => (yy === y && Math.abs(x - cx) === 6 ? P.accOrange[3] : null));
-  for (let z = 6; z <= 9; z++) for (let y = 3; y <= 8 - (z - 6); y++) v.put(cx, y + (z - 6), z, z === 9 ? P.accOrange[2] : H[4]);
+  // 동체: 날개보다 밝은 회색, 앞으로 뾰족하게
+  v.ell(cx, 14, 5.4, 3, 11.5, 2.7, ramp(H, 0.45, 1, 0.25));
+  v.ell(cx, 26, 5, 1.5, 4.2, 1.5, ramp(H, 0.75, 1, 0.15));   // 기수
+  v.put(cx, 30, 5, H[5]);
+  // 큰 조종석 유리
+  v.ell(cx, 19, 7.4, 2, 4.6, 1.7, ramp(P.glass, 0.25, 1, 0.2));
+  v.put(cx, 21, 9, P.glass[4]); v.put(cx, 20, 9, P.glass[4]);
+  // 엔진 두 개 (날개 뿌리): 회색 덮개와 주황 분사구
+  for (const ex of [cx - 5, cx + 5]) {
+    v.tube(ex, 3, 4.5, ex, 9, 4.5, 1.7, ramp(H, 0.45, 0.9, 0.2));
+    v.put(ex, 2, 4, GLOW.jet); v.put(ex, 1, 4, GLOW.jetHot); v.put(ex, 2, 5, GLOW.jet); v.put(ex, 1, 5, GLOW.jet);
+  }
+  // 등의 주황 줄 두 개와 낮은 꼬리 지느러미
+  for (let y = 8; y <= 13; y++) v.top((c, x, yy) => (yy === y && Math.abs(x - cx) === 2 ? O[2] : null));
+  for (let z = 7; z <= 9; z++) for (let y = 4; y <= 8 - (z - 7); y++) v.put(cx, y + (z - 7), z, z === 9 ? O[2] : H[5]);
   return v;
 }
 // 기수 축으로 15도씩 굴린 24장: 선회할 때 기울고, 회피 기동 때 한 바퀴 돎. 모든 장의 중심이 같은 높이(15)라 굴러도 제자리.
