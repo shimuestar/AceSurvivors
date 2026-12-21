@@ -1455,13 +1455,13 @@ window.CFG = {
 
     // 방향 (마우스): 기수가 커서 쪽으로 돎. 카메라가 기체에 고정돼 있어 '화면 가운데 → 커서' 방향이 곧 목표 방향
     let dir = 0, pow = 0, off = 0;
-    const aim = I.aim || (G.mouse.has ? G.mouse : null);
+    const aim = I.aim || (G.device !== 'pad' && G.mouse.has ? G.mouse : null);   // 패드를 쓰는 동안은 마우스 커서가 기수를 끌지 않음
     if (aim) {
       const dx = aim.x - p.x, dy = aim.y - p.y;
       if (dx * dx + dy * dy > P.aimDeadR * P.aimDeadR) {
         off = U.angDiff(p.a, Math.atan2(dy, dx));
         const deg = (Math.abs(off) * 180) / Math.PI;
-        if (deg > P.aimDeadDeg) { dir = off > 0 ? 1 : -1; pow = U.clamp(deg / P.aimFullDeg, P.aimMinPow, 1); }
+        if (deg > P.aimDeadDeg) { dir = off > 0 ? 1 : -1; pow = U.clamp(deg / P.aimFullDeg, P.aimMinPow, 1); if (I.aim && I.aimPow != null) pow *= I.aimPow; }   // 패드: 스틱을 민 세기만큼만
       }
     }
     p.turnDir = dir; p.turnPow = pow;
@@ -15435,11 +15435,13 @@ window.PXSTYLE = {
 
   G.device = 'kbm';
   // 오른쪽 스틱 조준 방식 (Y 버튼으로 바꿈, 저장됨)
-  //  cursor:   스틱이 보이지 않는 커서를 움직이고 기수가 그 커서를 따라감. 살짝 밀면 조금만 돎 (마우스와 같은 느낌)
+  //  cursor:   (이름만 예전 그대로) 민 만큼 회전: 스틱이 가리키는 쪽으로, 민 세기만큼의 속도로 돎. 놓으면 그 자리에서 바로 멈춤
   //  turn:     스틱을 좌우로 민 만큼의 속도로 기수가 돎. 놓으면 그 자리에서 멈춤
   //  absolute: 스틱이 가리키는 방향으로 기수가 끝까지 돎 (일반적인 트윈스틱)
   const AIM_MODES = ['cursor', 'turn', 'absolute'];
-  const AIM_NAMES = { cursor: '커서 이동', turn: '좌우 회전', absolute: '스틱 방향' };
+  const AIM_NAMES = { cursor: '민 만큼 회전', turn: '좌우 회전', absolute: '스틱 방향' };
+  const stickCurve = (l) => 0.3 * l + 0.7 * l * l;   // 살짝 밀면 아주 천천히, 끝까지 밀면 최고 선회
+  let stickSide = 0;   // 돌고 있는 쪽 (정반대를 가리킬 때 좌우가 번갈아 바뀌지 않게)
   G.padAimMode = 'cursor';
   try { const v = localStorage.getItem('ace.padAim'); if (AIM_MODES.includes(v)) G.padAimMode = v; } catch (e) { /* 저장 안 되는 환경 */ }
   G.padAimName = () => AIM_NAMES[G.padAimMode];
@@ -15548,22 +15550,26 @@ window.PXSTYLE = {
   // 오른쪽 스틱으로 기수 돌리기 (방식별)
   function aimWith(rs, p, dt) {
     const mode = G.padAimMode;
+    const kq = window.SK && SK.on ? SK.sq : 1;   // 엔진 화면은 세로가 눌려 보이므로, 화면에서 본 스틱 방향을 월드 방향으로 바꿈
+    I.aimPow = null;
     if (mode === 'cursor') {
-      if (!cur) cur = { x: Math.cos(p.a) * 250, y: Math.sin(p.a) * 250 };
-      if (rs) {
-        const v = CUR_SPEED * (0.3 * rs.l + 0.7 * rs.l * rs.l);   // 살짝 밀면 천천히, 끝까지 밀면 빠르게
-        cur.x += (rs.x / rs.l) * v * dt; cur.y += (rs.y / rs.l) * v * dt;
-        const d = Math.hypot(cur.x, cur.y);
-        if (d > CUR_MAX) { cur.x *= CUR_MAX / d; cur.y *= CUR_MAX / d; }
-        if (d < CUR_MIN && d > 0) { cur.x *= CUR_MIN / d; cur.y *= CUR_MIN / d; }   // 기체 위로 지나가며 휙 뒤집히지 않게
-      }
-      I.aim = { x: p.x + cur.x, y: p.y + cur.y };
+      // 민 만큼 회전: 스틱 방향 쪽으로 돌되 속도는 민 세기만큼. 스틱을 놓으면 목표가 사라져 그 자리에서 멈춤
+      if (!rs) { I.aim = null; stickSide = 0; return; }
+      let ta = Math.atan2(rs.y / kq, rs.x), off = ta - p.a;
+      off = Math.atan2(Math.sin(off), Math.cos(off));
+      if (Math.abs(off) > 2.6 && stickSide && Math.sign(off) !== stickSide) ta = p.a + stickSide * 2.6;   // 정반대 근처: 돌던 쪽 유지
+      else if (Math.abs(off) > 0.05) stickSide = Math.sign(off);
+      I.aim = { x: p.x + Math.cos(ta) * 300, y: p.y + Math.sin(ta) * 300 };
+      I.aimPow = stickCurve(rs.l);
     } else if (mode === 'turn') {
-      // 좌우로 민 만큼 기수 앞쪽 옆에 목표를 둠: 많이 밀수록 빨리 돎, 놓으면 정면이라 멈춤
-      const k = rs ? rs.x : 0, a = p.a + k * (C.player.aimFullDeg * Math.PI / 180);
-      I.aim = k ? { x: p.x + Math.cos(a) * 300, y: p.y + Math.sin(a) * 300 } : null;
+      // 좌우로 민 세기만큼의 속도로 돎 (최소 속도 없음). 놓으면 멈춤
+      const k = rs ? rs.x : 0;
+      if (!k) { I.aim = null; return; }
+      const a = p.a + Math.sign(k) * 0.6;
+      I.aim = { x: p.x + Math.cos(a) * 300, y: p.y + Math.sin(a) * 300 };
+      I.aimPow = stickCurve(Math.abs(k));
     } else {
-      if (rs) aimDir = { x: rs.x / rs.l, y: rs.y / rs.l };
+      if (rs) aimDir = { x: rs.x / rs.l, y: rs.y / kq / rs.l };
       if (aimDir) I.aim = { x: p.x + aimDir.x * 300, y: p.y + aimDir.y * 300 };
     }
   }
