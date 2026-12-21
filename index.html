@@ -3636,6 +3636,21 @@ window.CFG = {
     if (m === 'hangar' && !PROFS.hangar) PROFS.hangar = loadProf(PKEY.hangar) || devProf(PROFS.normal);
     G.mode = m; G.prof = PROFS[m]; G.choiceVer++;
   };
+  // 저장된 일반 진행이 있는지와 그 요약 (타이틀 메뉴의 이어하기)
+  G.saveInfo = function () {
+    let has = false; try { has = localStorage.getItem(PKEY.normal) != null; } catch (e) { /* 저장 안 되는 환경 */ }
+    const f = PROFS.normal, n = Object.keys(G.cleared || {}).length;
+    return { has: has || n > 0, level: f.level, gems: f.gems, pts: f.pts, cleared: n };
+  };
+  // 새로 시작: 일반 진행(레벨·보석·개방 포인트·강화·클리어 기록·이어하기 기록)을 처음 상태로 되돌리고 격납고로
+  G.newGame = function () {
+    G.setMode('normal'); PROFS.normal = G.prof = newProf(); saveProf();
+    G.cleared = {}; G.runs = {};
+    try { localStorage.setItem('ace.cleared', '{}'); localStorage.setItem('ace.runs', '{}'); } catch (e) { /* 저장 안 되는 환경 */ }
+    G.newAsk = false; G.setStage(0); G.openHangar('normal');
+  };
+  G.titleEnter = function () { const sv = G.saveInfo(); if (G.newAsk) G.newGame(); else if (sv.has) G.openHangar('normal'); else G.newGame(); };
+  G.titleNew = function () { if (G.saveInfo().has && !G.newAsk) { G.newAsk = true; G.choiceVer++; } else G.newGame(); };
   G.profReset = function () { PROFS[G.mode] = G.prof = G.mode === 'hangar' ? devProf(null) : newProf(); saveProf(); };
   const nodeOf = (id) => TR.nodes.find((n) => n.id === id), defOf = (id) => Cards.defs.find((d) => d.id === id);
   const coreCap = () => Math.min(TR.coreMax, G.prof.frame * TR.corePerFrame);
@@ -15022,19 +15037,20 @@ window.PXSTYLE = {
       case 'Digit5': case 'Numpad5': break;
       case 'Digit6': case 'Numpad6': break;
       case 'Digit7': case 'Numpad7': break;
-      case 'Enter': if (G.state === 'title') G.openHangar('normal'); break;
+      case 'Enter': case 'NumpadEnter': if (G.state === 'title') G.titleEnter(); break;
       case 'KeyH': if (G.state === 'title') G.openHangar('hangar'); else if (G.state === 'playing' || G.state === 'paused') G.hangarLive(); break;
       case 'KeyT':
         if (G.state === 'title') G.startTest();
         else if (!G.test && (G.state === 'paused' || G.state === 'dead' || G.state === 'clear')) G.testFromGame();
         break;
-      case 'KeyN': if (G.state === 'clear' && G.stageIx < C.stages.length - 1) { G.setStage(G.stageIx + 1); G.openHangar(); } break;
+      case 'KeyN': if (G.state === 'title') { G.titleNew(); break; } if (G.state === 'clear' && G.stageIx < C.stages.length - 1) { G.setStage(G.stageIx + 1); G.openHangar(); } break;
       case 'KeyR':
         if (G.state === 'dead' || G.state === 'clear') { if (G.test) G.startTest(); else G.openHangar(); }
         break;
       case 'KeyP': case 'Escape':
         if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
         else if (G.state === 'paused') G.state = 'playing';
+        else if (G.state === 'title' && G.newAsk && e.code === 'Escape') { G.newAsk = false; G.choiceVer++; }
         break;
     }
   });
@@ -15234,10 +15250,16 @@ window.PXSTYLE = {
       '<div class="btns"><button class="btn ghost" data-act="bind-reset">키 기본값으로</button><button class="btn" data-act="bind-back">돌아가기 (Esc)</button></div></div>',
     title: () =>
       '<div class="panel title"><h1>ACE SURVIVORS</h1><p class="sub">v2 · 프로토타입 · 픽셀 화면</p>' +
-      '<div class="btns"><button class="btn" data-act="hangar-normal">일반 플레이 (Enter · A)</button>' +
+      ((sv) => G.newAsk
+        ? '<p class="goal"><b class="bad">새로 시작하면 지금까지의 진행이 모두 지워집니다.</b><br>레벨 ' + sv.level + ' · 보석 ' + sv.gems + ' · 개방 포인트 ' + sv.pts + ' · 강화 내역 · 클리어 기록 ' + sv.cleared + '개</p>' +
+          '<div class="btns"><button class="btn" data-act="new-yes">지우고 새로 시작 (Enter)</button><button class="btn ghost" data-act="new-no">취소 (Esc)</button></div>'
+        : '<div class="btns">' + (sv.has ? '<button class="btn" data-act="continue">이어하기 (Enter · A)</button><button class="btn alt" data-act="new">새로 시작 (N)</button>'
+            : '<button class="btn" data-act="new">새로 시작 (Enter · A)</button><button class="btn ghost" disabled>이어하기</button>') + '</div>' +
+          (sv.has ? '<p class="hint">이어하기: 레벨 ' + sv.level + ' · 보석 ' + sv.gems + ' · 클리어한 스테이지 ' + sv.cleared + ' / ' + C.stages.length + '</p>' : '<p class="hint">저장된 진행이 없습니다.</p>'))(G.saveInfo()) +
+      (G.newAsk ? '' : '<div class="btns">' +
       '<button class="btn alt" data-act="hangar-dev">격납고 모드 (H)</button>' +
-      '<button class="btn alt" data-act="test">테스트 모드 (T)</button><button class="btn ghost" data-act="keys">조작 설정</button></div>' +
-      '<p class="hint">일반 플레이: 격납고에서 강화하고 스킬을 장착한 뒤 출격 · 격납고 모드: 실제 스테이지를 플레이하면서 H 키로 언제든 격납고를 열어 강화를 바꿈 (자원이 넉넉한 개발용 프로필, 따로 저장)<br>테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p>' +
+      '<button class="btn alt" data-act="test">테스트 모드 (T)</button><button class="btn ghost" data-act="keys">조작 설정</button></div>') +
+      '<p class="hint">새로 시작 · 이어하기: 격납고에서 강화하고 스킬을 장착한 뒤 출격 (진행은 자동 저장) · 격납고 모드: 실제 스테이지를 플레이하면서 H 키로 언제든 격납고를 열어 강화를 바꿈 (자원이 넉넉한 개발용 프로필, 따로 저장)<br>테스트 모드: 카드를 마음대로 붙이고 적을 불러내 기술을 바로 시험해 보는 연습장</p>' +
       '</div>',
     stage: () =>
       '<div class="panel title"><h2>출격 — 스테이지 선택</h2>' +
@@ -15374,7 +15396,10 @@ window.PXSTYLE = {
     if (t && t.dataset.refund) G.treeRefund(t.dataset.refund);
     else if (t && t.dataset.node) { hgShow(t.dataset.node); G.treeBuy(t.dataset.node); }
     else if (act === 'hangar') G.openHangar();
-    else if (act === 'hangar-normal') G.openHangar('normal');
+    else if (act === 'hangar-normal' || act === 'continue') G.openHangar('normal');
+    else if (act === 'new') G.titleNew();
+    else if (act === 'new-yes') G.newGame();
+    else if (act === 'new-no') { G.newAsk = false; G.choiceVer++; }
     else if (act === 'hangar-dev') G.openHangar('hangar');
     else if (act === 'hg-live') G.hangarLive();
     else if (act === 'hg-resume') G.hangarResume();
@@ -15755,11 +15780,12 @@ window.PXSTYLE = {
     else if (G.state === 'loadout' || G.state === 'stage') G.openHangar();
     else if (G.state === 'hangar') { if (G.hgLive) G.hangarResume(); else { G.state = 'title'; G.choiceVer++; } }
     else if (G.state === 'dead' || G.state === 'clear') G.exitTest();
+    else if (G.state === 'title' && G.newAsk) { G.newAsk = false; G.choiceVer++; }
   }
   function menu() {
     if (G.state === 'playing') { G.state = 'paused'; G.pauseWhy = 'key'; }
     else if (G.state === 'paused') G.state = 'playing';
-    else if (G.state === 'title') G.openHangar('normal');
+    else if (G.state === 'title') G.titleEnter();
     else if (G.state === 'hangar') { if (G.hgLive) G.hangarResume(); else G.openStage(); }
     else if (G.state === 'loadout') G.openHangar();
     else if (G.state === 'stage') G.start();
