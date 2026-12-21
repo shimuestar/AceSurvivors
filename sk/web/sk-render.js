@@ -499,10 +499,10 @@
     const G = window.G, p = G.player, pl = SK.pl;
     if (!p || !pl || G.state === 'dead') return;
     const list = D[pl.ship] || D.jet;
-    let phi = -pl.phi, alt = AIR - 15, turn = p.a - Math.PI / 2, sc = 1, fl = pl.flash || 0;
+    let phi = -pl.phi, alt = AIR - 15, turn = p.a - Math.PI / 2, sc = 1.1, fl = pl.flash || 0;   // 기체 크기: 원래 그림의 1.1배
     if (p.crash != null) {   // 추락: 빙글빙글 돌며 땅으로
       const k = Math.min(1, p.crash / window.CFG.world.crashTime);
-      phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1 - 0.12 * k;
+      phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1.1 * (1 - 0.12 * k);
     }
     const ix = ((Math.round(phi / (TAU / 24)) % 24) + 24) % 24;
     const px = p.x / S + pl.dx, py = p.y / S + pl.dy / SQ;

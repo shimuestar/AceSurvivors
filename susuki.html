@@ -6796,10 +6796,10 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
     const G = window.G, p = G.player, pl = SK.pl;
     if (!p || !pl || G.state === 'dead') return;
     const list = D[pl.ship] || D.jet;
-    let phi = -pl.phi, alt = AIR - 15, turn = p.a - Math.PI / 2, sc = 1, fl = pl.flash || 0;
+    let phi = -pl.phi, alt = AIR - 15, turn = p.a - Math.PI / 2, sc = 1.1, fl = pl.flash || 0;   // 기체 크기: 원래 그림의 1.1배
     if (p.crash != null) {   // 추락: 빙글빙글 돌며 땅으로
       const k = Math.min(1, p.crash / window.CFG.world.crashTime);
-      phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1 - 0.12 * k;
+      phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1.1 * (1 - 0.12 * k);
     }
     const ix = ((Math.round(phi / (TAU / 24)) % 24) + 24) % 24;
     const px = p.x / S + pl.dx, py = p.y / S + pl.dy / SQ;
@@ -7939,7 +7939,7 @@ window.PXSTYLE = {
   // 색 격자(g.p)와 함께 점마다 윗면 높이(g.zt) · 아랫면 높이(g.zb)를 칠합니다.
   // 그릴 때 이 모형을 롤 각도만큼 기수 축으로 돌리고, 방향만큼 돌린 뒤, 화면 기준 빛(왼쪽 위 위쪽)으로 점마다 명암을 다시 계산합니다.
   // parts: { turret, pod, laser } 장착한 자동 파츠를 기체에 붙여 그림
-  const SHIP_K = 1.22;   // 설계 좌표(가로 27칸) → 점 배율
+  const SHIP_K = 1.342;   // 설계 좌표(가로 27칸) → 점 배율 (1.22 에서 10% 키움)
   // 다각형 줄마다 왼쪽 끝 · 오른쪽 끝 (둥근 몸통 높이 계산용)
   function rowSpan(w, h, pts) {
     const m = grid(w, h);
