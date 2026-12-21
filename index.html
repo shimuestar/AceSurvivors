@@ -13290,6 +13290,22 @@ window.PXSTYLE = {
     const alive = p.crash == null && p.hp > 0 && p.maxShield > 0;
     const cnt = alive ? Math.max(0, Math.min(5, Math.floor((p.shield / p.maxShield) * 5 + 0.002))) : 0;
     const cx = x + 0.5, cy = y + 0.5, r = 31 / S, col = st.shieldCol, ra = now * 1.5;
+    // 윤기: 실드가 남아 있는 동안 2.2초마다 밝은 빛줄기가 막을 따라 한 바퀴 가까이 훑고 지나감 (유리 구슬에 빛이 스치는 느낌)
+    if (alive && p.shield > 0.5) {
+      const ph = (now % 2.2) / 0.7;
+      if (ph < 1) {
+        const e = ph * ph * (3 - 2 * ph), ga = -2.5 + e * 4.4, fade = Math.sin(ph * Math.PI), half = 0.2 + 0.5 * fade;
+        glowArc(cx, cy, r, ga - half * 1.5, ga + half * 0.6, 1.6, col, 0.6 * fade);
+        glowArc(cx, cy, r, ga - half * 0.6, ga + half * 0.35, 1.1, '#ffffff', 0.95 * fade);
+        ctx.globalAlpha = Math.min(1, fade * 1.4);
+        const n = Math.max(3, Math.round(half * r));
+        for (let j = 0; j <= n; j++) { const an = ga - half * 0.6 + (half * 0.95 * j) / n; rect(Math.round(cx - 0.5 + Math.cos(an) * r), Math.round(cy - 0.5 + Math.sin(an) * r), 1, 1, '#ffffff'); }
+        ctx.globalAlpha = 1;
+        glow(cx + Math.cos(ga) * r, cy + Math.sin(ga) * r, 2.5 + 2.5 * fade, '#ffffff', 0.9 * fade);   // 빛줄기 머리의 반짝임
+        const ga2 = ga + Math.PI;   // 맞은편에 작게 비치는 반사광
+        glowArc(cx, cy, r - 1.5, ga2 - 0.22, ga2 + 0.22, 0.8, '#ffffff', 0.5 * fade);
+      }
+    }
     for (let i = 0; i < 5; i++) {
       const on = i < cnt ? 1 : 0;
       if (on !== FS.lit[i]) { if (FS.seen) { if (on) FS.at[i] = now; else FS.off[i] = now; } FS.lit[i] = on; }
