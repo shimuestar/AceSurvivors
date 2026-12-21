@@ -67,8 +67,11 @@ function craft(bank) {
     for (let y = yB; y <= yF; y++) {
       for (let k = 0; k < th; k++) v.put(x, y, z + k, H[3]);
       // 윗면: 주황 판. 앞전·뒷전·날개 끝·가운데 살(dx 7)·가로 살(y 12)은 회색 틀
-      const frame = y >= yF - 1 || y <= yB || dx >= 11 || dx <= 3;   // 틀은 굵게 둘레만: 가는 살은 기체가 돌 때 점으로 부서져 자글거림
-      v.put(x, y, z + th, frame ? H[4] : O[2]);
+      // 격납고 그림처럼: 밝은 회색 앞전, 그 뒤로 주황 띠 · 회색 띠 · 주황 판이 앞전과 나란히 뒤로 젖혀짐. 뒷전은 어둡고 날개 끝은 짙은 주황.
+      // 띠는 2~3칸 굵기로 둠 (한 칸짜리 살은 기체가 돌 때 점으로 부서져 자글거림)
+      const d = yF - y;
+      const col = dx <= 3 ? H[3] : y <= yB ? H[1] : dx >= 11 ? O[1] : d <= 1 ? H[5] : d <= 4 ? O[2] : d <= 6 ? H[3] : O[2];
+      v.put(x, y, z + th, col);
     }
   }
   // 동체: 날개보다 밝은 회색, 앞으로 뾰족하게
@@ -83,7 +86,10 @@ function craft(bank) {
     v.tube(ex, 3, 4.5, ex, 9, 4.5, 1.7, ramp(H, 0.45, 0.9, 0));
     v.put(ex, 2, 4, GLOW.jet); v.put(ex, 1, 4, GLOW.jetHot); v.put(ex, 2, 5, GLOW.jet); v.put(ex, 1, 5, GLOW.jet);
   }
-  // 등의 주황 줄 두 개와 낮은 꼬리 지느러미
+  // 조종석 뒤의 어두운 기관부와 그 뒤로 이어지는 주황 등줄
+  v.top((c, x, y) => (Math.abs(x - cx) <= 1 && y >= 10 && y <= 14 ? H[1] : null));
+  v.top((c, x, y) => (x === cx && y >= 5 && y <= 9 ? O[2] : null));
+  // 낮은 꼬리 지느러미
   for (let z = 7; z <= 9; z++) for (let y = 4; y <= 8 - (z - 7); y++) v.put(cx, y + (z - 7), z, z === 9 ? O[2] : H[5]);
   return v;
 }

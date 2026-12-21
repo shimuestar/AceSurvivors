@@ -14559,7 +14559,6 @@ window.PXSTYLE = {
     const note = (str, col) => { const w = textW(str, Fs) + 12; plate(sx0, ny - 2, w, lh + 3); T(str, sx0 + 6, ny, { color: col }); ny -= lh + 7; };
     if (G.opt.bombAssist && G.equipped('bomb')) note('폭탄 자동 조준', '#ffb27a');
     if (G.opt.gunAssist) note('기관포 자동 조준', '#fff3b0');
-    if (G.device === 'pad' && G.padAimName) note('조준 Y: ' + G.padAimName(), H.dim);
 
     // 가운데 아래: 스킬 소켓 4칸 — 쿨타임은 시계 방향으로 걷히는 그늘, 준비되면 스킬 색 테두리와 은은한 빛, 충전 수는 아래 점
     const Z = 28, gap = 8, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 10, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : [0, 1, 2, 3].map((i) => G.slotKeyShort ? G.slotKeyShort(i) : 'QEFC'[i]);   // 키 설정에 따름
@@ -15476,7 +15475,7 @@ window.PXSTYLE = {
   let stickSide = 0, stickHold = 0;   // stickHold: 스틱을 밀고 있은 시간. 처음 0.3초는 선회가 서서히 붙어, 톡 치면 조금만 돎
   const stickRamp = (rs, dt) => { stickHold = rs ? stickHold + dt : 0; return Math.min(1, 0.3 + stickHold / 0.3 * 0.7); };   // 돌고 있는 쪽 (정반대를 가리킬 때 좌우가 번갈아 바뀌지 않게)
   G.padAimMode = 'cursor';
-  try { const v = localStorage.getItem('ace.padAim'); if (AIM_MODES.includes(v)) G.padAimMode = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  // 방식은 '민 만큼 회전'(cursor) 하나로 고정. 예전에 저장된 다른 방식은 무시함
   G.padAimName = () => AIM_NAMES[G.padAimMode];
   const CUR_SPEED = 1200, CUR_MAX = 420, CUR_MIN = 60;   // 커서 이동: 최고 속도(초당), 기체에서 최대·최소 거리
   let cur = null;   // 커서 방식에서 기체 기준 커서 위치
@@ -15632,12 +15631,6 @@ window.PXSTYLE = {
       // 이동: 기울인 만큼 (아날로그)
       I.move = ls ? { x: ls.x, y: ls.y } : null;
       if (p) aimWith(rs, p, dt);
-      if (hit(BTN.Y)) {
-        G.padAimMode = AIM_MODES[(AIM_MODES.indexOf(G.padAimMode) + 1) % AIM_MODES.length];
-        try { localStorage.setItem('ace.padAim', G.padAimMode); } catch (e) { /* 저장 안 되는 환경 */ }
-        cur = null; aimDir = { x: Math.cos(p.a), y: Math.sin(p.a) };
-        G.say('조준 방식: ' + G.padAimName(), 1.5); G.sfx('ui');
-      }
       if (hit(BTN.L3)) { if (p && p.boostOut) G.boostTry = true; l3Boost = !l3Boost; }
       if (!ls || (p && p.boostOut)) l3Boost = false;
       I.boost = l3Boost;
