@@ -54,8 +54,9 @@
     for (const s of ['S', 'M', 'L']) for (const h of [3, 8, 14, 20]) RUIN_IDS.push('ruFlat' + s + h);
     for (const w of [5, 7, 9]) for (const n of [0, 1, 2, 3]) RUIN_IDS.push('ruRoad' + w + '_' + n);
     for (const id of RUIN_IDS) D[id] = ace.object_id(id);
-    for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
+    for (const ship of ['jet', 'craft', 'wedge']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
     for (const ship of ['jet', 'craft']) for (const part of ['pod', 'gun', 'laser', 'turret']) { const l = D[ship + '_' + part] = []; for (let i = 0; i < 24; i++) l.push(ace.object_id(ship + '_' + part + '_r' + i)); }
+    for (const part of ['pod', 'gun', 'laser', 'turret']) D['wedge_' + part] = D['craft_' + part];   // 암흑 쐐기정은 우주정의 파츠 그림을 같이 씀
     for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW', 'dust', 'dustw', 'bar', 'discG', 'blobW', 'whirlS', 'whirlL', 'fball', 'scorch', 'taint', 'taintS']) F[id] = ace.sheet_id(id);
     for (const H of [1, 3, 7, 17]) for (const L of [2, 4, 8, 16]) F['gseg' + H + '_' + L] = ace.sheet_id('gseg' + H + '_' + L);
     SK.ready = true; SK.state = 'on';

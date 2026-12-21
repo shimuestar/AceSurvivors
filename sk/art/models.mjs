@@ -88,11 +88,28 @@ function craft(bank) {
   for (let z = 7; z <= 9; z++) for (let y = 4; y <= 8 - (z - 7); y++) v.put(cx, y + (z - 7), z, z === 9 ? O[2] : H[5]);
   return v;
 }
+// 암흑 쐐기정: 어두운 삼각 선체, 주황 발광 줄, 가운데 등뼈
+function wedge(bank) {
+  const v = new Vox(27, 31, 10), cx = 13, H = P.hullCraft;
+  const lift = (x) => Math.round(((x - cx) / 12) * bank * 1.6);
+  for (let x = 0; x <= 26; x++) {
+    const dx = Math.abs(x - cx); if (dx > 12) continue;
+    const yTip = 28 - dx * 2.05, yBack = 3 + (dx > 8 ? (dx - 8) * 0.8 : 0) - (dx < 3 ? 0 : 0), z = 3 + lift(x), th = dx < 4 ? 3 : dx < 8 ? 2 : 1;
+    for (let y = Math.round(yBack); y <= Math.round(yTip); y++) for (let k = 0; k < th; k++) v.put(x, y, z + k, H[2 + Math.min(k, 2)]);
+    if (dx >= 9) for (let y = Math.round(yBack); y <= Math.round(yTip); y++) v.put(x, y, z + th - 1, P.accOrange[2]);
+  }
+  v.ell(cx, 14, 5.5, 2.6, 11, 2.6, ramp(H, 0.4, 1, 0.3));
+  v.ell(cx, 17, 7.6, 1.6, 3.6, 1.3, ramp(P.glass, 0.2, 0.9, 0.2));
+  for (const ex of [cx - 5, cx + 5]) { v.tube(ex, 3, 4, ex, 8, 4, 1.5, P.metal[2]); v.put(ex, 2, 4, GLOW.jet); v.put(ex, 1, 4, GLOW.jetHot); v.put(ex, 2, 5, GLOW.jet); }
+  for (let y = 6; y <= 20; y += 1) v.top((c, x, yy) => (yy === y && Math.abs(x - cx) === 6 ? P.accOrange[3] : null));
+  for (let z = 6; z <= 9; z++) for (let y = 3; y <= 8 - (z - 6); y++) v.put(cx, y + (z - 6), z, z === 9 ? P.accOrange[2] : H[4]);
+  return v;
+}
 // 기수 축으로 15도씩 굴린 24장: 선회할 때 기울고, 회피 기동 때 한 바퀴 돎. 모든 장의 중심이 같은 높이(15)라 굴러도 제자리.
 // 기체 색 3벌: 0 평소 · 1 그을림(광선·불에 탄 뒤 시커멓게) · 2 달궈짐(지져지는 동안 벌겋게). 분사구 빛은 그대로 둠
 const SOOT = hex('#1a0e0a'), SEAR = hex('#ff7a1a'), SHIP_KEEP = (c) => c === GLOW.jet || c === GLOW.jetHot || c === GLOW.eye || c === GLOW.eyeHot;
 const SHIP_PAINTS = [(v) => v, (v) => v.paint((c) => (SHIP_KEEP(c) ? null : mix(c, SOOT, 0.5))), (v) => v.paint((c) => (SHIP_KEEP(c) ? null : mix(c, SEAR, 0.5)))];
-for (const [id, fn] of [['jet', jet], ['craft', craft]]) { const base = fn(0); for (let i = 0; i < 24; i++) B.obj({ id: `${id}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), paints: SHIP_PAINTS, glow: [GLOW.jet, GLOW.jetHot] }); }
+for (const [id, fn] of [['jet', jet], ['craft', craft], ['wedge', wedge]]) { const base = fn(0); for (let i = 0; i < 24; i++) B.obj({ id: `${id}_r${i}`, body: base.roll((i / 24) * Math.PI * 2, 31, 5), paints: SHIP_PAINTS, glow: [GLOW.jet, GLOW.jetHot] }); }
 
 // ---------------------------------------------------------------- 기체 추가 파츠 (강화하면 붙는 것)
 // 포드(날개 밑 미사일 포드) · 날개 기관포 · 레이저 발진기 · 포탑. 선체와 같은 틀(27 x 31) 안에 파츠만 빚어 선체와 똑같이 24장으로 굴림.
