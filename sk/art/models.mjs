@@ -17,9 +17,9 @@ const P = {
   wing: pal('#6c5aa8', '#9a88d6', '#c4b8f0'),
   sam: pal('#240a1a', '#45122c', '#6d1d3c', '#9a2f4c', '#c95b72'),
   flesh: pal('#3a0a1e', '#6a1430', '#a01f4f', '#d6336c', '#ff8fb0'),
-  leaf: pal('#1f5a1c', '#2e7424', '#3f8f2c', '#5aa83a', '#86d43e'),
+  leaf: pal('#1c4c1d', '#296223', '#38792b', '#4f9038', '#70b040'),   // 오염된 땅의 숲: 예전보다 탁한 초록
   trunk: pal('#3a2616', '#5a3a20', '#7a5230'),
-  rock: pal('#5e5a55', '#7d7871', '#a19c94', '#c4bfb6'),
+  rock: pal('#4a4648', '#66625f', '#85807a', '#a39e96'),   // 초원의 바위: 오염된 땅에 맞춰 예전보다 어둡게
   sand: pal('#b99a5c', '#d9bf82', '#ead49a'),
 };
 // 빛나는 색 (엔진이 이 색의 점에서 빛무리를 냄): 정확히 이 값으로만 칠함
@@ -276,10 +276,26 @@ function tree(seed) {
   for (let k = 0; k < 4; k++) v.ell(c + (hash3(seed, k, 1) - 0.5) * 5, c + (hash3(seed, k, 2) - 0.5) * 5, 9 + k * 1.4, 4.6 - k * 0.5, 4.6 - k * 0.5, 2.6, ramp(P.leaf, 0.1 + k * 0.12, 0.7 + k * 0.1, 0.9));
   return v;
 }
-B.obj({ id: 'tree', body: tree(1), paints: [(v) => v, (v) => v.paint((c) => (c[1] > c[0] + 20 ? mul(c, 0.86) : null)), (v) => v.paint((c) => (c[1] > c[0] + 20 ? mix(c, [150, 190, 60], 0.3) : null))], shadow: 9, sway: 0.25 });
-B.obj({ id: 'tree2', body: tree(5), shadow: 9, sway: 0.25 });
+// 잎 색 5가지: 보통 3 · 시든 잎(누런 갈색) · 죽어 가는 잎(잿빛 갈색). 오염이 짙은 땅일수록 뒤쪽 색을 씀
+const isLeaf = (c) => c[1] > c[0] + 20;
+const leafPaints = [(v) => v, (v) => v.paint((c) => (isLeaf(c) ? mul(c, 0.86) : null)), (v) => v.paint((c) => (isLeaf(c) ? mix(c, [150, 190, 60], 0.3) : null)),
+  (v) => v.paint((c) => (isLeaf(c) ? mix(mul(c, 0.9), [150, 126, 48], 0.62) : null)), (v) => v.paint((c) => (isLeaf(c) ? mix(mul(c, 0.7), [92, 74, 62], 0.72) : null))];
+B.obj({ id: 'tree', body: tree(1), paints: leafPaints, shadow: 9, sway: 0.25 });
+B.obj({ id: 'tree2', body: tree(5), paints: leafPaints, shadow: 9, sway: 0.25 });
+// 죽은 나무: 잎이 다 떨어지고 검게 마른 줄기와 가지만 남음 (오염이 가장 짙은 땅)
 {
-  const v = new Vox(11, 11, 5); v.ell(5, 5, 1.5, 4.5, 4.5, 3, ramp(P.leaf, 0.2, 1, 0.9)); B.obj({ id: 'bush', body: v, shadow: 1, sway: 0.3 });
+  const v = new Vox(15, 15, 15), c = 7, bark = [[44, 34, 36], [62, 48, 46], [84, 66, 58]];
+  v.cyl(c, c, 0, 9, 1.2, ramp(bark, 0.2, 1, 0.3));
+  for (let k = 0; k < 5; k++) {
+    const an = k * 1.26 + 0.4, z0 = 5 + (k % 3) * 2, L = 4 + (k % 2) * 2;
+    for (let i = 1; i <= L; i++) { v.put(Math.round(c + Math.cos(an) * i), Math.round(c + Math.sin(an) * i), z0 + Math.round(i * 0.8), bark[i >= L - 1 ? 2 : 1]); if (i === L - 2) v.put(Math.round(c + Math.cos(an + 0.9) * (i + 1)), Math.round(c + Math.sin(an + 0.9) * (i + 1)), z0 + Math.round(i * 0.8) + 1, bark[1]); }
+  }
+  v.put(c, c, 10, bark[1]); v.put(c, c, 11, bark[2]); v.put(c + 1, c, 12, bark[2]);
+  v.put(c - 1, c + 1, 3, [86, 35, 122]); v.put(c + 1, c - 1, 6, [86, 35, 122]);   // 줄기를 타고 오른 보라색 균사
+  B.obj({ id: 'treeD', body: v, shadow: 7, sway: 0.1 });
+}
+{
+  const v = new Vox(11, 11, 5); v.ell(5, 5, 1.5, 4.5, 4.5, 3, ramp(P.leaf, 0.2, 1, 0.9)); B.obj({ id: 'bush', body: v, paints: [leafPaints[0], leafPaints[3], leafPaints[4]], shadow: 1, sway: 0.3 });
   const r = new Vox(15, 13, 7); r.ell(7, 6, 1, 6.5, 5.5, 5.5, ramp(P.rock, 0.1, 1, 0.8)); r.ell(3, 8, 0, 3, 2.6, 3, ramp(P.rock, 0, 0.8, 0.8)); B.obj({ id: 'rock', body: r, shadow: 0 });
   // 야자: 휜 줄기 끝에서 잎이 사방으로 늘어짐 (잎은 넓적한 판, 끝이 처짐)
   const p = new Vox(23, 23, 19), pc = 11; for (let z = 0; z <= 13; z++) { const ox = Math.round(Math.sin(z * 0.22) * 2); p.put(pc + ox, pc, z, P.trunk[z % 2 ? 1 : 2]); p.put(pc + ox + 1, pc, z, P.trunk[0]); }
@@ -916,6 +932,48 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   // 그을음 자국: 땅에 누운 검게 탄 자리. 가장자리로 갈수록 성기게 흩어짐 (모양 2가지)
   const scor = [0, 1].map((v) => { const im = new Img(33, 25); for (let y = 0; y < 25; y++) for (let x = 0; x < 33; x++) { const dx = (x - 16) / 16, dy = (y - 12) / 12, dd = dx * dx + dy * dy, h = hash3(x + v * 40, y, 97); if (dd > 1 || h < (dd - 0.4) * 1.6) continue; if (dd < 0.35) im.dot(x, y, [18, 12, 10], 0.62); else im.dot(x, y, [42, 32, 24], 0.4); } return im; });
   B.flat({ id: 'scorch', cells: [scor], fw: 33, fh: 25, pivot: [16, 12], anims: loop(2) });
+  // 오염 자국: 지상의 적 둘레로 번진 검보라 진액. 가장자리는 성기게 흩어지고, 바깥으로 핏줄이 뻗고, 군데군데 초록 고름집 (모양 3가지)
+  // 기준점을 그림 맨 위에 둠 → 엔진이 전부 '땅에 누운 것'으로 봄 (서 있는 것들이 그 위에 그려짐)
+  const TW = 96, TH = 72;
+  const taint = (v) => {
+    const im = new Img(TW, TH), cx = TW / 2, cy = TH / 2;
+    const rad = (an) => 0.56 + 0.34 * vn(Math.cos(an) * 1.6 + 7, Math.sin(an) * 1.6 + 7, 1, 500 + v) + 0.14 * vn(Math.cos(an) * 5 + 3, Math.sin(an) * 5 + 3, 1, 520 + v);
+    for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+      const dx = (x - cx) / cx, dy = (y - cy) / cy, d = Math.hypot(dx, dy), k = 1 - d / rad(Math.atan2(dy, dx));
+      const n = vn(x, y, 7, 530 + v), fine = vn(x, y, 3, 540 + v), dens = Math.max(0, Math.min(1, k * 2.6 + (n - 0.5) * 0.9));
+      if (dens <= bay(x, y) * 0.96 + 0.02) continue;
+      let col = n > 0.52 ? [62, 30, 86] : [44, 20, 62];
+      if (k > 0.42 && fine > 0.5) col = [30, 14, 42];
+      else if (k < 0.2 && fine > 0.62) col = [70, 56, 44];                // 가장자리: 말라 죽은 흙
+      im.dot(x, y, col, 0.88);
+    }
+    for (let i = 0; i < 9; i++) {   // 핏줄
+      let an = (i / 9) * 6.283 + hash3(i, v, 3) * 0.6, px = cx, py = cy; const L = 30 + hash3(i, v, 4) * 20;
+      for (let st = 0; st < L; st++) { an += (hash3(i * 31 + st, v, 5) - 0.5) * 0.55; px += Math.cos(an); py += Math.sin(an) * 0.75; const u = st / L; if (u > 0.2) im.dot(px, py, u > 0.82 ? [74, 34, 104] : [106, 44, 144], u > 0.88 ? 0.55 : 0.92); }
+    }
+    for (let i = 0; i < 7; i++) {   // 고름집
+      const an = hash3(i, v, 6) * 6.283, rr = 0.18 + 0.42 * hash3(i, v, 7), x = Math.round(cx + Math.cos(an) * rr * cx), y = Math.round(cy + Math.sin(an) * rr * cy);
+      im.dot(x, y, [127, 217, 78]); im.dot(x + 1, y, [88, 160, 56]); im.dot(x, y + 1, [58, 104, 44]); im.dot(x + 1, y + 1, [44, 70, 40]);
+      if (i < 3) { im.dot(x - 1, y, [58, 104, 44]); im.dot(x, y - 1, [170, 240, 110]); }
+    }
+    return im;
+  };
+  B.flat({ id: 'taint', cells: [[0, 1, 2].map(taint)], fw: TW, fh: TH, pivot: [TW / 2, 0], anims: loop(3) });
+  // 바다 위의 오염: 뗏목 둘레로 퍼진 검은 기름막 (무지갯빛 얼룩, 모양 2가지)
+  const SWd = 88, SHt = 60;
+  const slick = (v) => {
+    const im = new Img(SWd, SHt), cx = SWd / 2, cy = SHt / 2;
+    for (let y = 0; y < SHt; y++) for (let x = 0; x < SWd; x++) {
+      const dx = (x - cx) / cx, dy = (y - cy) / cy, d = Math.hypot(dx, dy), an = Math.atan2(dy, dx);
+      const k = 1 - d / (0.6 + 0.36 * vn(Math.cos(an) * 1.5 + 9, Math.sin(an) * 1.5 + 9, 1, 560 + v));
+      const st = vn(x, y * 2.4, 6, 570 + v), dens = Math.max(0, Math.min(1, k * 2.2 + (st - 0.5) * 1.3));
+      if (dens <= bay(x, y) * 0.96 + 0.04) continue;
+      const f = hash3(x + v * 50, y, 99);
+      im.dot(x, y, f > 0.93 ? [120, 74, 160] : f < 0.06 ? [78, 150, 106] : st > 0.55 ? [58, 36, 86] : [36, 24, 56], 0.82);
+    }
+    return im;
+  };
+  B.flat({ id: 'taintS', cells: [[0, 1].map(slick)], fw: SWd, fh: SHt, pivot: [SWd / 2, 0], anims: loop(2) });
 }
 // 기름 웅덩이: 땅에 번진 검은 기름 (무지갯빛 윤기)
 {

@@ -42,7 +42,7 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['orbH', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const id of ['orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
@@ -56,7 +56,7 @@
     for (const id of RUIN_IDS) D[id] = ace.object_id(id);
     for (const ship of ['jet', 'craft']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
     for (const ship of ['jet', 'craft']) for (const part of ['pod', 'gun', 'laser', 'turret']) { const l = D[ship + '_' + part] = []; for (let i = 0; i < 24; i++) l.push(ace.object_id(ship + '_' + part + '_r' + i)); }
-    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW', 'dust', 'dustw', 'bar', 'discG', 'blobW', 'whirlS', 'whirlL', 'fball', 'scorch']) F[id] = ace.sheet_id(id);
+    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW', 'dust', 'dustw', 'bar', 'discG', 'blobW', 'whirlS', 'whirlL', 'fball', 'scorch', 'taint', 'taintS']) F[id] = ace.sheet_id(id);
     for (const H of [1, 3, 7, 17]) for (const L of [2, 4, 8, 16]) F['gseg' + H + '_' + L] = ace.sheet_id('gseg' + H + '_' + L);
     SK.ready = true; SK.state = 'on';
     SK.apply();
@@ -187,8 +187,10 @@
       else if (r < 0.55) v = [r < 0.25 ? D.rockL : D.rock, 0, px, py, tn];
     } else if (h >= 0.56) {
       const f = U.noiseP((px * 24) / WPX, (py * 24) / WPX, W.seed + 77, 24), dens = f > 0.57 ? 0.8 : f > 0.51 ? 0.28 : 0.025;
-      if (r < dens) v = [h3(ci, cj, 5) < 0.7 ? D.tree : D.tree2, Math.floor(h3(ci, cj, 6) * 3), px, py, tn];
-      else if (r < dens + 0.035) v = [D.bush, 0, px, py, tn];
+      // 오염도(W.blight, 바닥 그림과 같은 값): 짙은 곳은 숲이 성기고 죽은 나무만, 그 둘레는 누렇게 시든 나무
+      const bl = W.blight ? W.blight(px * S, py * S) + (h3(ci, cj, 8) - 0.5) * 0.03 : 0, sick = bl > 0.61 ? 2 : bl > 0.515 ? 1 : 0;
+      if (r < dens) { if (sick === 2) { if (h3(ci, cj, 9) < 0.5) v = h3(ci, cj, 10) < 0.7 ? [D.treeD, 0, px, py, tn] : [D.tree, 4, px, py, tn]; } else v = [h3(ci, cj, 5) < 0.7 ? D.tree : D.tree2, sick ? (h3(ci, cj, 10) < 0.72 ? 3 : 4) : Math.floor(h3(ci, cj, 6) * 3), px, py, tn]; }
+      else if (r < dens + 0.035) v = [D.bush, sick, px, py, tn];
       else if (r > 0.99) v = [D.rock, 0, px, py, tn];
     } else if (h > 0.539 && h < 0.553 && r < 0.045) v = [D.palm, 0, px, py, tn];
     // 따개비가 붙은 자리의 바위는 비움 (바위 속에 묻혀 안 보이지 않게)
@@ -254,7 +256,7 @@
     const W = window.W, G = window.G;
     const key = W.seed + ':' + W.theme + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
     if (key !== propKey) { propKey = key; props.clear(); }
-    if (!VEG) VEG = new Set([D.tree, D.tree2, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock]);
+    if (!VEG) VEG = new Set([D.tree, D.tree2, D.treeD, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock]);
     const ck = W.seed + ':' + W.theme;
     if (ck !== clearKey) { clearKey = ck; cleared.clear(); for (const e of G.enemies) e._skClr = false; if (G.buried) for (const e of G.buried) e._skClr = false; }
     for (const e of G.enemies) if (e.ground && !e._skClr) { e._skClr = true; clearAround(e); }
@@ -280,8 +282,31 @@
     if (b < 0.35) o = 0; else if (b < 0.62) o = (b - 0.35) / 0.27; else if (b < 0.95) o = 1; else o = Math.max(0, 1 - (b - 0.95) / 0.35);
     return Math.max(0, Math.min(3, Math.round(o * 3)));
   }
+  // ---- 오염 자국: 지상의 적이 자리 잡은 땅은 검보라 진액으로 물듦 (바다 위는 기름막). 적이 죽어도 자국은 남음
+  const taints = new Map(), TAINT = { turret: 1, sam: 1.08, leech: 1.3 };
+  let taintKey = '', taintT = 0;
+  function taintDraw() {
+    const W = window.W, G = window.G, key = W.seed + ':' + W.theme;
+    if (key !== taintKey || G.t < taintT - 0.5) { taintKey = key; taints.clear(); }
+    taintT = G.t;
+    for (const e of G.enemies) {
+      const k0 = TAINT[e.type];
+      if (!k0 || e.dead || e._skT) continue;
+      e._skT = true;
+      const wx = ((e.x % 5120) + 5120) % 5120, wy = ((e.y % 5120) + 5120) % 5120, id = Math.round(wx / 8) + ':' + Math.round(wy / 8);
+      if (!taints.has(id)) taints.set(id, { x: wx / S, y: wy / S, k: k0, sea: !!e.sea, v: Math.floor(h3(Math.round(wx), Math.round(wy), 7) * 6), t0: G.t > 1.5 ? G.t : -9 });
+    }
+    const cyw = K / SQ;
+    for (const q of taints.values()) {
+      const x = q.x + Math.round((camx - q.x) / WPX) * WPX, y = q.y + Math.round((cyw - q.y) / WPX) * WPX;
+      if (!seen(x, y, 90)) continue;
+      const a = Math.min(1, (G.t - q.t0) / 1.6), sc = q.k * (0.5 + 0.5 * a), fh = q.sea ? 60 : 72;
+      spr(q.sea ? F.taintS : F.taint, x, y + 4 - ((fh / 2) * sc) / SQ, 0, { scale: sc, t: (q.v % (q.sea ? 2 : 3)) + 0.5, a: q.sea ? a * 0.9 : a, layer: 1 });
+    }
+  }
   function enemies() {
     const G = window.G;
+    taintDraw();
     if (G.barnRest) for (const q of G.barnRest) { const x = q.x / S, y = q.y / S; if (seen(x, y, 40)) obj(q.kind === 'ring' ? D.barnRs : D.barnBs, 0, x, y, (q.na || 0) - Math.PI / 2, 0, 0, 1, 0); }   // 깨진 따개비의 밑동
     for (const e of G.enemies) {
       if (e.dead || !SK.ported[e.type]) continue;

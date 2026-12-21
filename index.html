@@ -700,6 +700,12 @@ window.CFG = {
       U.noiseP(x * 57 / S, y * 57 / S, W.seed + 23, 57) * 0.10 + (W.dry ? 0.06 : 0);
   };
 
+  W.blight = (x, y) => {
+    const S = window.CFG.world.size;
+    return U.noiseP((x / S + 0.37) * 20, (y / S + 0.19) * 20, W.seed + 11, 20) * 0.65 +
+      U.noiseP((x / S + 0.61) * 57, (y / S + 0.23) * 57, W.seed + 23, 57) * 0.35;
+  };
+
   W.LAND = 0.535;
   W.theme = 'grass'; W.dry = false;
   W.isLand = (x, y) => W.dry || W.height(x, y) > W.LAND;
@@ -8123,6 +8129,7 @@ window.PXSTYLE = {
   const TREE = ['#0c2c1c', '#17502c', '#277a36', '#47a842', '#a8e468'].map(C3), TRUNK = ['#4a2e1e', '#7a4f30'].map(C3), TREE_FLOOR = C3('#245a2c');
   const GRASS = ['#9ae04e', '#62c236', '#3f9c2c'].map(C3), GRASS_DK = C3('#2f8a34'), GRASS_LT = C3('#c2e85a');
   const FOREST = ['#163f1e', '#235f24', '#3b8a2e', '#7fcf48'].map(C3);
+  const POL_OIL = ['#241a36', '#5a3a7a', '#3f7a5a'].map(C3), POL_DEAD = ['#352e2a', '#5c5040', '#1e171f', '#4a2068', '#6fbe46'].map(C3);   // 오염: 기름띠(바탕·보랏빛·초록빛 얼룩) / 죽은 땅(어두운 흙·밝은 흙·금·균사·고름)
   const BAY16 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
   const GRADE = { sat: 0.66, val: 0.7, haze: C3('#22384e'), hz: 0.12 };
   function gradeC(c) {
@@ -9079,6 +9086,32 @@ window.PXSTYLE = {
       // 하늘에서 내려다본 거리감: 채도·밝기를 낮추고 옅은 푸른 대기를 섞음
       { const lu = r * 0.3 + g * 0.55 + b * 0.15; r = (lu + (r - lu) * GR.sat) * GR.val; g = (lu + (g - lu) * GR.sat) * GR.val; b = (lu + (b - lu) * GR.sat) * GR.val;
         r += (GR.haze[0] - r) * GR.hz; g += (GR.haze[1] - g) * GR.hz; b += (GR.haze[2] - b) * GR.hz; r |= 0; g |= 0; b |= 0; }
+      // 오염된 지구 (초원 테마): 온 땅이 탁하게 가라앉고, 오염도(W.blight)가 높은 곳은 풀과 나무가 누렇게 시들다 잿빛으로 죽음. 바다에는 검은 기름띠
+      if (!DS) {
+        const lu0 = r * 0.3 + g * 0.55 + b * 0.15, bq = W.blight(wx, wy), bay = BAY16[(gy & 3) * 4 + (gx & 3)];
+        if (h < W.LAND) {
+          r = (lu0 + (r - lu0) * 0.6) * 0.8; g = (lu0 + (g - lu0) * 0.6) * 0.87 + 4; b = (lu0 + (b - lu0) * 0.6) * 0.8;   // 탁한 청록빛 물
+          if ((bq + (tnoise(gx, gy, 26, 71) - 0.5) * 0.06 - 0.57) / 0.05 > bay) {
+            const f = hash2(gx, gy, 311), tc = f > 0.975 ? POL_OIL[1] : f < 0.02 ? POL_OIL[2] : POL_OIL[0], q = f > 0.975 || f < 0.02 ? 0.8 : 0.62;
+            r += (tc[0] - r) * q; g += (tc[1] - g) * q; b += (tc[2] - b) * q;
+          }
+        } else {
+          r = (lu0 + (r - lu0) * 0.8) * 0.88 + 3; g = (lu0 + (g - lu0) * 0.8) * 0.85 + 1; b = (lu0 + (b - lu0) * 0.8) * 0.88 + 5;
+          if (g > r + 5 || onTreeG === 1) {
+            const lu = r * 0.3 + g * 0.55 + b * 0.15;
+            if ((bq - 0.61) / 0.05 > bay) {
+              if (onTreeG === 1) { r = lu * 0.98 + 8; g = lu * 0.8 + 6; b = lu * 0.7 + 8; }   // 잎이 다 말라 잿빛 갈색
+              else {
+                const f = hash2(gx, gy, 313);
+                if (f < 0.024) { r = POL_DEAD[2][0]; g = POL_DEAD[2][1]; b = POL_DEAD[2][2]; }                                            // 갈라진 금
+                else if (Math.abs(tnoise(gx, gy, 9, 315) - 0.5) < 0.02) { r = POL_DEAD[3][0]; g = POL_DEAD[3][1]; b = POL_DEAD[3][2]; }   // 보라색 균사
+                else if (f > 0.9945) { r = POL_DEAD[4][0]; g = POL_DEAD[4][1]; b = POL_DEAD[4][2]; }                                      // 초록 고름
+                else { const kk = Math.max(0, Math.min(1, (lu - 30) / 70)); r = POL_DEAD[0][0] + (POL_DEAD[1][0] - POL_DEAD[0][0]) * kk; g = POL_DEAD[0][1] + (POL_DEAD[1][1] - POL_DEAD[0][1]) * kk; b = POL_DEAD[0][2] + (POL_DEAD[1][2] - POL_DEAD[0][2]) * kk; }
+              }
+            } else if ((bq - 0.515) / 0.07 > bay) { r = lu * 1.14 + 6; g = lu * 0.98 + 2; b = lu * 0.48; }   // 누렇게 시듦
+          }
+        }
+      }
       // 둥지 오염: 군락 둘레의 땅·나무·바다가 보랏빛으로 병듦. 경계는 점을 섞어 번지게
       if (BL.length) {
         let bl = 0, vein = 0;
@@ -9114,7 +9147,7 @@ window.PXSTYLE = {
   }
   function minimapCv(rt, mm) {
     if (rt.mm && rt.mm.width === mm) return rt.mm;
-    const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands).map(u32), size = C.world.size;
+    const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands.map((hx) => { const q = C3(hx), lu = q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15, f = (v) => Math.round((lu + (v - lu) * 0.6) * 0.72).toString(16).padStart(2, '0'); return '#' + f(q[0]) + f(q[1]) + f(q[2]); })).map(u32), size = C.world.size;   // 초원: 오염돼 탁해진 색
     const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6c6266');
     for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
     c.putImageData(img, 0, 0);
@@ -11297,8 +11330,68 @@ window.PXSTYLE = {
       const R0 = C.enemy.rig.R / S; glow(xf, yf, R0 * (0.8 + 0.6 * k), '#ff7a1a', 0.55 * (1 - k)); if (k < 0.25) glow(xf, yf, R0 * 1.4, '#ffffff', 0.5 * (1 - k / 0.25)); if (G.state === 'playing' && Math.random() < 0.6 * (1 - k)) rigDrops(f.x + rnd(-60, 60), f.y + rnd(-60, 60), 0, 2, 200, Math.PI, 6); return true; }
     return false;
   }
+  // ---------------------------------------------------------------- 오염 자국
+  // 지상의 적(포대·지대공·촉수)이 자리 잡은 땅은 검보라 진액으로 물듦: 가장자리는 성기게 흩어지고, 핏줄이 바깥으로 뻗고, 초록 고름집이 박힘.
+  // 바다 위의 적 둘레는 검은 기름막. 적이 죽어도 자국은 남음 (스테이지가 바뀌면 지움)
+  const TAINTS = new Map(), TAINT_K = { turret: 1, sam: 1.08, leech: 1.3 };
+  let TAINT_CV = null, TAINT_KEY = '', TAINT_T = 0;
+  function taintCv(v, sea) {
+    const w = sea ? 88 : 96, h = sea ? 76 : 88, cv = mkCanvas(w, h), g = cv.getContext('2d'), img = g.createImageData(w, h), d = img.data, cx = w / 2, cy = h / 2, sd = 500 + v * 37 + (sea ? 900 : 0);
+    const put = (x, y, c, a) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; const o = (y * w + x) * 4; d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = a; };
+    const vn = (x, y, cell, s) => { const fx = x / cell + 40, fy = y / cell + 40, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy, ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty), a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), e = hash2(ix + 1, iy + 1, s); return a + (b - a) * ux + (c - a) * uy + (a - b - c + e) * ux * uy; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const dx = (x - cx) / cx, dy = (y - cy) / cy, dd = Math.hypot(dx, dy), an = Math.atan2(dy, dx), bay = BAY16[(y & 3) * 4 + (x & 3)];
+      const k = 1 - dd / (0.56 + 0.34 * vn(Math.cos(an) * 1.6, Math.sin(an) * 1.6, 1, sd) + 0.14 * vn(Math.cos(an) * 5, Math.sin(an) * 5, 1, sd + 20));
+      if (sea) {
+        const st = vn(x, y * 2.4, 6, sd + 70), dens = Math.max(0, Math.min(1, k * 2.2 + (st - 0.5) * 1.3));
+        if (dens <= bay * 0.96 + 0.04) continue;
+        const f = hash2(x, y, sd + 99);
+        put(x, y, f > 0.93 ? [120, 74, 160] : f < 0.06 ? [78, 150, 106] : st > 0.55 ? [58, 36, 86] : [36, 24, 56], 210);
+      } else {
+        const n = vn(x, y, 7, sd + 30), fine = vn(x, y, 3, sd + 40), dens = Math.max(0, Math.min(1, k * 2.6 + (n - 0.5) * 0.9));
+        if (dens <= bay * 0.96 + 0.02) continue;
+        put(x, y, k > 0.42 && fine > 0.5 ? [30, 14, 42] : k < 0.2 && fine > 0.62 ? [70, 56, 44] : n > 0.52 ? [62, 30, 86] : [44, 20, 62], 226);
+      }
+    }
+    if (!sea) {
+      for (let i = 0; i < 9; i++) {   // 핏줄
+        let an = (i / 9) * Math.PI * 2 + hash2(i, v, 3) * 0.6, px = cx, py = cy; const L = 30 + hash2(i, v, 4) * 20;
+        for (let q = 0; q < L; q++) { an += (hash2(i * 31 + q, v, 5) - 0.5) * 0.55; px += Math.cos(an); py += Math.sin(an) * 0.9; const u = q / L; if (u > 0.2) put(px, py, u > 0.82 ? [74, 34, 104] : [106, 44, 144], u > 0.88 ? 150 : 236); }
+      }
+      for (let i = 0; i < 7; i++) {   // 고름집
+        const an = hash2(i, v, 6) * Math.PI * 2, rr = 0.18 + 0.42 * hash2(i, v, 7), x = Math.round(cx + Math.cos(an) * rr * cx), y = Math.round(cy + Math.sin(an) * rr * cy);
+        put(x, y, [127, 217, 78], 255); put(x + 1, y, [88, 160, 56], 255); put(x, y + 1, [58, 104, 44], 255); put(x + 1, y + 1, [44, 70, 40], 255);
+        if (i < 3) { put(x - 1, y, [58, 104, 44], 255); put(x, y - 1, [170, 240, 110], 255); }
+      }
+    }
+    g.putImageData(img, 0, 0);
+    return cv;
+  }
+  function taintsDraw() {
+    const key = W.seed + ':' + W.theme, size = C.world.size;
+    if (key !== TAINT_KEY || G.t < TAINT_T - 0.5) { TAINT_KEY = key; TAINTS.clear(); }
+    TAINT_T = G.t;
+    for (const e of G.enemies) {
+      const k0 = TAINT_K[e.type];
+      if (!k0 || e.dead || e._taint) continue;
+      e._taint = true;
+      const wx = ((e.x % size) + size) % size, wy = ((e.y % size) + size) % size, id = Math.round(wx / 8) + ':' + Math.round(wy / 8);
+      if (!TAINTS.has(id)) TAINTS.set(id, { x: wx, y: wy, k: k0, sea: !!e.sea, v: Math.floor(hash2(Math.round(wx), Math.round(wy), 7) * 6), t0: G.t > 1.5 ? G.t : -9 });
+    }
+    if (!TAINTS.size) return;
+    if (!TAINT_CV) TAINT_CV = { land: [0, 1, 2].map((v) => taintCv(v, false)), sea: [0, 1].map((v) => taintCv(v, true)) };
+    const cgx = (ox + bw / 2) * S, cgy = (oy + bh / 2) * S;
+    for (const q of TAINTS.values()) {
+      const gx = cgx + U.wrapD(q.x - cgx, size), gy = cgy + U.wrapD(q.y - cgy, size);
+      if (!vis(gx, gy, 220)) continue;
+      const a = Math.min(1, (G.t - q.t0) / 1.6), sc = q.k * (0.5 + 0.5 * a), cv = q.sea ? TAINT_CV.sea[q.v % 2] : TAINT_CV.land[q.v % 3], w = Math.round(cv.width * sc), h = Math.round(cv.height * sc);
+      ctx.globalAlpha = q.sea ? a * 0.9 : a;
+      ctx.drawImage(cv, X(gx) - (w >> 1), Y(gy) - (h >> 1) + 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+  }
   function ground() {
-    scorch(); wormRest(); barnRest();   // 시체 조각은 피 얼룩 위에
+    taintsDraw(); scorch(); wormRest(); barnRest();   // 시체 조각은 피 얼룩 위에
     for (const e of G.enemies) {
       if (!e.ground || e.dead || e.type === 'rig' || e.type === 'oiltick' || e.type === 'rigpipe' || !vis(e.x, e.y, 120)) continue;   // 유정 거북은 rigLow 가 따로 그림
       const x = X(e.x), y = Y(e.y);

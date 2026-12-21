@@ -61,10 +61,17 @@ fn band(h: f32) -> i32 {
 }
 fn band_col(b: i32) -> vec3<f32> {
   switch (b) {
-    case 0 { return hexc(0x1b4f98u); } case 1 { return hexc(0x2468b8u); } case 2 { return hexc(0x2f84d2u); } case 3 { return hexc(0x49a8e2u); }
-    case 4 { return hexc(0xe6cf94u); } case 5 { return hexc(0x7fcb3cu); } case 6 { return hexc(0x66b931u); } case 7 { return hexc(0x52a22au); }
-    default { return hexc(0x8f8a82u); }
+    // 오염된 지구: 바다는 탁한 청록, 모래는 잿빛, 풀은 칙칙한 올리브 (원래는 0x1b4f98 … 0x7fcb3c 의 맑은 색)
+    case 0 { return hexc(0x123650u); } case 1 { return hexc(0x194863u); } case 2 { return hexc(0x225b76u); } case 3 { return hexc(0x317488u); }
+    case 4 { return hexc(0xb3a37au); } case 5 { return hexc(0x5d8a3bu); } case 6 { return hexc(0x4d7833u); } case 7 { return hexc(0x40672cu); }
+    default { return hexc(0x6f6b69u); }
   }
+}
+
+// 오염도 0..1: 넓게 번진 얼룩. 높이 노이즈의 둘째·셋째 겹을 자리만 옮겨 다시 씀 (게임의 W.blight 와 같은 값 → 나무 색과 캔버스판 땅이 같은 자리에서 시듦)
+fn blight(w: vec2<f32>) -> f32 {
+  let q = (w + 0.5) / WORLD;
+  return noisep((q.x + 0.37) * 20.0, (q.y + 0.19) * 20.0, 1, 20) * 0.65 + noisep((q.x + 0.61) * 57.0, (q.y + 0.23) * 57.0, 2, 57) * 0.35;
 }
 
 // 둥지 군락: 보라색으로 물든 땅 (가장 가까운 군락의 세기 0..1)
@@ -91,11 +98,21 @@ fn grass_world(w: vec2<f32>) -> vec3<f32> {
     // 바다: 깊이 띠 + 잔물결 + 물가 거품
     let wave = pn(w + vec2<f32>(t * 6.0, t * 2.5), 32.0, 1) * 0.6 + pn(w * vec2<f32>(1.0, 2.0) - vec2<f32>(t * 4.0, 0.0), 16.0, 2) * 0.4;
     c = c * (0.93 + 0.14 * wave);
-    if (wave > 0.71 && hash2(pw + vec2<i32>(i32(t * 3.0), 0)) > 0.55) { c = c + vec3<f32>(26.0, 30.0, 24.0); }
+    if (wave > 0.71 && hash2(pw + vec2<i32>(i32(t * 3.0), 0)) > 0.55) { c = c + vec3<f32>(20.0, 26.0, 20.0); }
+    // 기름막: 오염이 짙은 바다에 검보라 얼룩이 떠 있고, 물결 따라 가장자리가 일렁이며 무지갯빛 점이 반짝임
+    let ob = blight(w) + (wave - 0.5) * 0.06;
+    if (ob > 0.57) {
+      let ok = clamp((ob - 0.57) / 0.07, 0.0, 1.0);
+      if (grit < ok * 0.92) {
+        c = mix(c, hexc(0x241a36u), 0.62);
+        let sheen = pn(w + vec2<f32>(t * 3.0, t * 1.5), 8.0, 47);
+        if (sheen > 0.8) { c = mix(hexc(0x5a3a7au), hexc(0x3f7a5au), step(0.5, hash2(pw / vec2<i32>(3, 2)))); }
+      }
+    }
     let shore = (LAND - h) / 0.015;
     if (shore < 1.0) {
       let lap = 0.5 + 0.5 * sin(t * 1.6 + pn(w, 32.0, 3) * 12.0);
-      if (shore < 0.25 + 0.4 * lap) { c = mix(hexc(0xd8f0ffu), vec3<f32>(255.0), step(0.5, grit)); }
+      if (shore < 0.25 + 0.4 * lap) { c = mix(hexc(0x9fae86u), hexc(0xc9d2a8u), step(0.5, grit)); }   // 누렇게 뜬 거품
     }
     return c;
   }
@@ -105,13 +122,26 @@ fn grass_world(w: vec2<f32>) -> vec3<f32> {
   let hr = height(w + vec2<f32>(2.0, 3.0));
   let bn = band(hn); let bl = band(hl); let br = band(hr);
   if (b == 4) {
-    if (h < LAND + 0.006) { c = hexc(0xc9b077u); }                         // 젖은 모래
+    if (h < LAND + 0.006) { c = hexc(0x94875eu); }                         // 젖은 모래
     else if (grit > 0.93) { c = c * 0.9; }
   } else if (b < 8) {
     let tuft = hash2(pw / vec2<i32>(2, 1));
-    if (tuft > 0.9) { c = c * 0.86; } else if (tuft < 0.07) { c = c * 1.1 + vec3<f32>(6.0, 8.0, 0.0); }
+    if (tuft > 0.9) { c = c * 0.86; } else if (tuft < 0.07) { c = c * 1.08 + vec3<f32>(4.0, 5.0, 0.0); }
     let patch_ = pn(w, 64.0, 5);
     c = c * (0.94 + 0.12 * patch_);
+    // 오염: 얼룩 가장자리부터 풀이 누렇게 시들고, 짙은 곳은 죽은 땅이 드러나 금이 가고 보라 균사가 뻗음
+    let bl = blight(w);
+    let lv = 1.0 - 0.09 * f32(b - 5);                                       // 단이 높을수록 조금 어둡게 (원래 풀색의 단 차이를 유지)
+    let wk = clamp((bl - 0.515) / 0.07, 0.0, 1.0);
+    if (grit < wk * 0.88) { c = mix(hexc(0x77733au), hexc(0x676030u), step(0.5, tuft)) * lv * (0.94 + 0.12 * patch_); }
+    let dk = clamp((bl - 0.61) / 0.05, 0.0, 1.0);
+    if (hash2(pw + vec2<i32>(11, 5)) < dk * 0.93) {
+      c = mix(hexc(0x4e4537u), hexc(0x40382fu), step(0.55, pn(w, 16.0, 44))) * lv;
+      let crack = pn(w, 8.0, 45);
+      if (abs(crack - 0.5) < 0.028) { c = hexc(0x261d29u); }
+      if (dk > 0.6 && abs(pn(w, 16.0, 46) - 0.5) < 0.022) { c = hexc(0x55237au); }
+      if (dk > 0.9 && hash2(pw) > 0.992) { c = hexc(0x7fd94eu) * (0.65 + 0.35 * sin(t * 2.6 + f32(pw.y))); }
+    }
   } else {
     let crack = pn(w, 8.0, 6);
     c = c * (0.86 + 0.26 * crack);
@@ -119,13 +149,13 @@ fn grass_world(w: vec2<f32>) -> vec3<f32> {
   }
   if (bn > b && b >= 4) {
     // 절벽 면: 위 단의 흙·바위가 세로로 보임
-    let face = select(hexc(0x7a5a34u), hexc(0x5e5a55u), bn >= 8);
+    let face = select(hexc(0x5d4630u), hexc(0x4a4745u), bn >= 8);
     let depth = f32(band(height(w + vec2<f32>(0.0, -2.0))) > b);
     c = face * (0.78 + 0.2 * depth) * (0.9 + 0.2 * grit);
   } else if (bl > b && b >= 4) {
     c = c * 0.74;                                                       // 높은 단이 드리운 그늘
   } else if (br < b && b >= 5) {
-    c = c * 1.1 + vec3<f32>(8.0, 10.0, 2.0);                            // 단의 오른쪽 아래 가장자리: 빛 받는 턱
+    c = c * 1.08 + vec3<f32>(5.0, 6.0, 1.0);                            // 단의 오른쪽 아래 가장자리: 빛 받는 턱
   }
   let k = creep(w);
   if (k > 0.0) {

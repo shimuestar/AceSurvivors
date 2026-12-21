@@ -40,6 +40,7 @@ rep(`      if (lg && on) { lg.save(); lg.globalCompositeOperation = 'destination
 
 // ---- 잠행충 조각 그림 미리 만들기: 예전 그림용 회전 그림을 프레임마다 3장씩(장마다 화면 읽기 한 번) 만드는 일. 엔진 화면은 조각을 엔진 모형으로 그리므로 건너뜀
 rep(`  function wormWarm() {\n`, `  function wormWarm() {\n    if (SK.on) return;\n`, '잠행충 조각 미리 만들기 건너뜀');
+rep(`  function taintsDraw() {\n`, `  function taintsDraw() {\n    if (SK.on) return;   // 엔진 화면에서는 어댑터(taintDraw)가 그림\n`, '오염 자국(옛 그림) 건너뜀');
 
 // ---- 엔진이 몸을 그리는 것(SK.mute)은 예전 그림용 "돌린 그림"·"입체 보기 그림"을 만들지 않음.
 // 예전 그리기는 방향마다 그림을 새로 만들어 두는데(만들 때마다 화면 읽기 getImageData 가 한두 번), 엔진 화면에서는 쓰이지 않는 그림이라 헛일이었음.
