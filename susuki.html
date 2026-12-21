@@ -296,6 +296,46 @@
     .hg-col.l, .hg-col.r, .hg-ship { grid-column: 1; grid-row: auto; } .hg-ship { order: -1; } .hg-ax { flex: none !important; }
     .hg-ax::after, .hg-ax::before, .hg-links { display: none; } .hg-ax.r header, .hg-ax.r .ttl { flex-direction: row; }
   }
+
+  #clearfx { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; font-family: Galmuri14, Galmuri11, sans-serif; }
+  #clearfx i { position: absolute; display: block; }
+  #clearfx .flash { inset: 0; background: #fff; animation: cfFlash 0.7s steps(7) both; }
+  @keyframes cfFlash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+  #clearfx .streaks { inset: -20% 0; background: repeating-linear-gradient(90deg, transparent 0 46px, rgba(255, 233, 160, 0.16) 46px 50px, transparent 50px 131px, rgba(180, 240, 255, 0.12) 131px 134px, transparent 134px 210px); animation: cfStreak 1.9s linear both; }
+  @keyframes cfStreak { 0% { transform: translateY(-30%); opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(30%); opacity: 0; } }
+  #clearfx .bar { left: 0; right: 0; height: 13vh; background: #05070e; box-shadow: 0 0 0 2px #000, 0 0 0 6px #ffd43b, 0 0 0 8px #000; animation: cfBarT 0.35s steps(7) 0.15s both; }
+  #clearfx .bar.t { top: 0; } #clearfx .bar.b { bottom: 0; animation-name: cfBarB; }
+  @keyframes cfBarT { 0% { transform: translateY(-110%); } 100% { transform: none; } }
+  @keyframes cfBarB { 0% { transform: translateY(110%); } 100% { transform: none; } }
+  #clearfx .ttl { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; padding: 18px 0 22px; background: linear-gradient(90deg, transparent, rgba(5, 7, 14, 0.82) 22%, rgba(5, 7, 14, 0.82) 78%, transparent); animation: cfTtl 0.3s steps(5) 0.35s both; overflow: hidden; }
+  @keyframes cfTtl { 0% { opacity: 0; transform: translateY(-50%) scaleY(0.1); } 100% { opacity: 1; transform: translateY(-50%); } }
+  #clearfx small { display: block; font: 15px/1.4 Galmuri14, Galmuri11, sans-serif; letter-spacing: 0.3em; color: #7fe3ff; text-shadow: 1px 1px 0 #000; animation: cfTtl2 0.3s steps(4) 1.1s both; }
+  @keyframes cfTtl2 { 0% { opacity: 0; } 100% { opacity: 1; } }
+  #clearfx h1 { margin: 4px 0 0; font: 400 64px/1.15 Galmuri14, Galmuri11, sans-serif; letter-spacing: 0.08em; color: #ffd43b; text-shadow: 3px 3px 0 #7a4a00, 6px 6px 0 #000; white-space: nowrap; }
+  #clearfx h1 span { display: inline-block; animation: cfChar 0.22s steps(4) both; animation-delay: calc(0.5s + var(--i) * 0.05s); }
+  @keyframes cfChar { 0% { opacity: 0; transform: translateY(-46px) scale(1.8); color: #fff; } 60% { opacity: 1; color: #fff; } 100% { opacity: 1; transform: none; } }
+  #clearfx u { display: block; height: 4px; width: min(620px, 70vw); margin: 10px auto 0; background: #ffd43b; box-shadow: 0 0 0 2px #000; text-decoration: none; transform-origin: 50% 50%; animation: cfLine 0.35s steps(7) 1.05s both; }
+  @keyframes cfLine { 0% { transform: scaleX(0); } 100% { transform: none; } }
+  #clearfx .shine { top: 0; bottom: 0; left: 0; width: 120px; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.75), transparent); mix-blend-mode: screen; animation: cfShine 0.6s linear 1.25s both; }
+  @keyframes cfShine { 0% { transform: translateX(-20vw); } 100% { transform: translateX(110vw); } }
+  @media (max-width: 760px) { #clearfx h1 { font-size: 34px; } }
+
+  .panel.result { width: min(560px, 94vw); text-align: left; }
+  .rs-head { text-align: center; margin-bottom: 14px; }
+  .rs-head small { display: block; font: 12px/1.4 Galmuri11, sans-serif; letter-spacing: 0.24em; color: #7fe3ff; }
+  .rs-head h2 { margin: 2px 0 4px; font: 400 34px/1.2 Galmuri14, Galmuri11, sans-serif; color: #ffd43b; text-shadow: 2px 2px 0 #7a4a00, 4px 4px 0 #000; animation: rsStamp 0.3s steps(5) both; }
+  .rs-head p { margin: 0; color: #c8dafc; font: 12px/1.4 Galmuri11, sans-serif; }
+  @keyframes rsStamp { 0% { transform: scale(2.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  .rs-rows { display: grid; gap: 4px; margin: 0 0 16px; }
+  .rs-row { display: flex; align-items: baseline; gap: 10px; padding: 4px 10px; background: rgba(5, 7, 14, 0.55); box-shadow: 0 0 0 1px #000, 0 0 0 2px #2a3762; font: 15px/1.5 Galmuri14, Galmuri11, sans-serif; color: #c8dafc; animation: rsRow 0.25s steps(5) both; animation-delay: var(--d); }
+  @keyframes rsRow { 0% { opacity: 0; transform: translateX(-36px); } 100% { opacity: 1; transform: none; } }
+  .rs-row i { flex: 1; height: 0; border-bottom: 2px dotted #2a3762; transform: translateY(-4px); }
+  .rs-row b { font-weight: 400; color: #fff; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; text-shadow: 1px 1px 0 #000; }
+  .rs-row.done b { animation: rsPop 0.25s steps(4); }
+  @keyframes rsPop { 0% { transform: scale(1.5); color: #ffd43b; } 100% { transform: none; } }
+  .rs-row em { font-style: normal; color: #8fa0c0; font: 12px/1.4 Galmuri11, sans-serif; } .rs-row em.pt { color: #ffd43b; }
+  .rs-row.gm b { color: #8af0a8; } .rs-row.total { box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a9a2a; margin-top: 4px; } .rs-row.total b { font-size: 18px; }
+  .rs-end { animation: rsRow 0.3s steps(5) both; animation-delay: var(--d); }
 body.padmode, body.padmode * { cursor: none !important; }
 
   /* ───── 레트로 게임 창 (점 테두리는 아래 스크립트가 그려 --fr-* 변수로 넣음) ───── */
@@ -884,7 +924,7 @@ window.CFG = {
     applyStage();
     const S = C.world.size, P = C.player;
     W.init(C.world.seed);
-    G.t = 0; G.jellyNext = null; G.carrierNext = null; G.krakenNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
+    G.t = 0; G.outro = false; G.outroCam = null; if (G.clearFx) G.clearFx(false); G.jellyNext = null; G.carrierNext = null; G.krakenNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
     G.gusts = []; G.gustT = null; G.wakes = [];
@@ -1146,12 +1186,58 @@ window.CFG = {
   }
   // 스테이지 클리어: 남은 공중 적과 탄을 지우고 기록한 뒤 클리어 화면으로. 보스를 잡았을 때, 또는 보스 없는 스테이지에서 둥지를 모두 부쉈을 때
   function stageClear(e) {
-    for (const o of G.enemies) if (!o.dead && !o.ground && o !== e) { o.dead = true; boom(o.x, o.y, o.r * 2, '#ffd27a'); }
     G.ebullets.length = 0; G.emissiles.length = 0;
     G.shake = Math.max(G.shake, e ? 18 : 8);
     G.clearTime = G.t;
     G.cleared[G.stageIx] = Math.min(G.cleared[G.stageIx] || 1e9, Math.round(G.t)); try { localStorage.setItem('ace.cleared', JSON.stringify(G.cleared)); } catch (e2) { /* 저장 안 되는 환경 */ }
-    G.after(1.6, () => { G.bank(); G.state = 'clear'; G.sfx('clear'); });   // 클리어한 순간 상태를 기록 (다음 스테이지 이어하기)
+    startOutro(e);
+  }
+  G.debugClear = () => { if (G.state === 'playing' && !G.outro) stageClear(null); };   // 시험용: 지금 바로 클리어 연출
+  function startOutro(boss) {
+    const p = G.player;
+    G.outro = true; p.outro = 0; p.outroPh = 0; p.outroSp = C.player.speed * 0.7;
+    p.boosting = false; p.rollT = 0; G.slowT = 0; p.cLock = null; if (G.viperLoop) G.viperLoop(null); if (G.krakenLoop) G.krakenLoop(null); p.beamFire = null; p.beamGeo = null; p.beamOn = false; p.grab = null; if (G.chargeLoop) G.chargeLoop(null);
+    // ① 충격파: 기체에서 퍼져 나가며 닿는 순서대로 적이 터짐 (격추 수·경험치·보석도 정상 지급)
+    G.fx.push({ k: 'emp', x: p.x, y: p.y, r: 1500, t: 0, T: 1.1 }); G.fx.push({ k: 'emp', x: p.x, y: p.y, r: 700, t: 0, T: 0.6 });
+    G.sfx('outroWave'); G.rumble(1, 0.8, 500);
+    for (const o of G.enemies) if (!o.dead && o !== boss && o.type !== 'hive') { const d = Math.hypot(o.x - p.x, o.y - p.y); G.after(0.12 + Math.min(1.0, d / 1400), () => { if (!o.dead) kill(o); }); }
+  }
+  // 클리어 연출 중의 기체: 조종을 받지 않고 무적. 시간표대로 움직임
+  function updateOutro(dt) {
+    const p = G.player, t = (p.outro += dt), UP = -Math.PI / 2;
+    p.inv = 1; p.moving = false; p.boosting = false; p.turnDir = 0; p.turnPow = 0; p.vx = 0; p.vy = 0;
+    if (p.rollT > 0) { p.rollT -= dt; p.rollAge = (p.rollAge || 0) + dt; }
+    if (p.rollCd > 0) p.rollCd = 0;
+    for (const g of G.gems) g.pull = true;   // 떨어진 보석은 전부 기체로 빨려 옴
+    if (t > 1.25) for (const o of G.enemies) if (!o.dead && o.type !== 'hive') kill(o);   // 뒤늦게 생긴 적도 남기지 않음
+    if (p.outroPh < 4) G.ebullets.length = 0;
+    const roll = () => { p.rollT = C.player.rollTime; p.rollAge = 0; p.rollPerfect = false; G.sfx('roll'); };
+    if (t < 2.05) {   // 활공하며 서서히 느려지고, 기수를 화면 위쪽으로 돌림
+      p.outroSp *= Math.exp(-1.6 * dt);
+      p.x += Math.cos(p.a) * p.outroSp * dt; p.y += Math.sin(p.a) * p.outroSp * dt; p.moving = true; p.moveX = Math.cos(p.a); p.moveY = Math.sin(p.a);
+      if (t > 0.45) { const a0 = p.a; p.a = U.turnToward(p.a, UP, 4.2 * dt); p.turnDir = Math.sign(U.angDiff(a0, p.a)) || 0; p.turnPow = p.turnDir ? 1 : 0; }
+    }
+    if (t >= 1.05 && p.outroPh < 1) { p.outroPh = 1; roll(); }
+    if (t >= 1.5 && p.outroPh < 2) { p.outroPh = 2; roll(); }
+    if (t >= 2.05 && p.outroPh < 3) { p.outroPh = 3; p.a = UP; G.sfx('outroCharge'); }
+    if (p.outroPh === 3) {   // 힘 모으기: 살짝 물러나며 불티가 엔진으로 모여듦
+      p.y += 46 * dt * (1 - (t - 2.05) / 0.45);
+      if (Math.random() < dt * 60) { const a = U.rand(TAU), d = U.rand(40, 90); spark(p.x + Math.cos(a) * d, p.y + 14 + Math.sin(a) * d, Math.random() < 0.5 ? '#ffffff' : '#ffd27a'); }
+      p.coughT = 0;
+    }
+    if (t >= 2.5 && p.outroPh < 4) {   // 발진
+      p.outroPh = 4; p.outroV = 420; G.outroCam = { x: G.cam.x, y: G.cam.y };
+      G.sfx('outroLaunch'); G.shake = Math.max(G.shake, 16); G.rumble(1, 1, 600);
+      G.fx.push({ k: 'emp', x: p.x, y: p.y, r: 260, t: 0, T: 0.4 }); boom(p.x, p.y + 18, 70, '#ffe9a0');
+      for (let i = 0; i < 26; i++) spark(p.x + U.rand(-16, 16), p.y + U.rand(6, 30), i % 2 ? '#ffffff' : '#ffb35c');
+      if (G.clearFx) G.clearFx(true);
+    }
+    if (p.outroPh >= 4) {
+      p.outroV += 6200 * dt;
+      if (p.y > G.outroCam.y - 900) { p.y -= p.outroV * dt; if (Math.random() < dt * 90) spark(p.x + U.rand(-6, 6), p.y + U.rand(10, 60), '#ffe9a0'); }
+      p.moving = true; p.moveX = 0; p.moveY = -1; p.boosting = true; p.boost = C.player.boostMax; p.boostOut = false;
+    }
+    if (t >= 4.5 && p.outroPh < 5) { p.outroPh = 5; G.bank(); G.state = 'clear'; G.sfx('clear'); if (G.clearFx) G.clearFx(false); if (G.resultShow) G.resultShow(); }
   }
 
   function spawnBoss() {
@@ -1166,7 +1252,7 @@ window.CFG = {
   // 플레이어 피해: 쉴드가 먼저 깎이고, 남은 피해가 HP로 들어갑니다.
   function hurt(d, kind, sx, sy, elem) {
     const p = G.player;
-    if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing' || p.crash != null) return false;   // 추락 중엔 더 맞지 않음
+    if (p.rollT > 0 || p.inv > 0 || G.state !== 'playing' || p.crash != null || p.outro != null) return false;   // 추락 중·클리어 연출 중엔 더 맞지 않음
     if (G.diff) d *= G.diff.dmg;   // 스테이지 난이도
     if (p.armor) d *= 1 - p.armor;   // 프레임 등급의 방어력
     d *= shFocus(sx, sy);   // 진행 방향 집중
@@ -1416,6 +1502,7 @@ window.CFG = {
     const p = G.player, P = C.player, I = G.input, S = C.world.size;
     G.outside = false;   // 맵 끝은 반대편과 이어짐
     if (p.crash != null) { updateCrash(dt); return; }
+    if (p.outro != null) { updateOutro(dt); return; }
 
     // 이동 (화면 기준 WASD): W 위, S 아래, A 왼쪽, D 오른쪽. 대각선은 같은 속도로 맞춤
     let ix = (I.right ? 1 : 0) - (I.left ? 1 : 0), iy = (I.down ? 1 : 0) - (I.up ? 1 : 0);
@@ -1599,6 +1686,7 @@ window.CFG = {
   function updateSpawner(dt) {
     if (G.test && !G.test.spawner) return;
     const S = C.spawn;
+    if (G.outro) return;   // 클리어 연출 중에는 새 적이 나오지 않음
     G.spawnT -= dt;
     { const K = C.enemy.carrier; if (G.carrierNext == null) G.carrierNext = K.first;
       if (!G.boss && !G.test && G.t >= G.carrierNext && G.stage().carrier !== false) {
@@ -4026,7 +4114,7 @@ window.CFG = {
     if (p.x < 0) sx = S; else if (p.x >= S) sx = -S;
     if (p.y < 0) sy = S; else if (p.y >= S) sy = -S;
     if (sx || sy) {
-      p.x += sx; p.y += sy; G.cam.x += sx; G.cam.y += sy;
+      p.x += sx; p.y += sy; G.cam.x += sx; G.cam.y += sy; if (G.outroCam) { G.outroCam.x += sx; G.outroCam.y += sy; }
       if (G.mouse && G.mouse.x !== undefined) { G.mouse.x += sx; G.mouse.y += sy; }
       if (p.thornFx) { p.thornFx.x += sx; p.thornFx.y += sy; }
       if (G.onWrap) G.onWrap(sx, sy);
@@ -4082,7 +4170,7 @@ window.CFG = {
       const left = C.world.timeLimit - G.t, p = G.player;
       if (left <= 60 && G.timeWarned < 1) { G.timeWarned = 1; G.say('남은 시간 1분!', 2.6); G.sfx('timeWarn'); }
       if (left <= 10 && left > 0) { const s = Math.ceil(left); if (s !== G.timeTick) { G.timeTick = s; G.sfx('timeTick'); } }
-      if (left <= 0 && p.crash == null) startCrash();
+      if (left <= 0 && p.crash == null && p.outro == null) startCrash();
     }
 
     const timers = G.timers; G.timers = [];
@@ -4229,6 +4317,8 @@ window.CFG = {
     const v = G.view, lead = G.mouse.has ? C.view.mouseLead : 0;
     const mx = (G.mouse.sx - v.w / 2) / v.zoom, my = (G.mouse.sy - v.h / 2) / v.zoom / (window.SK && SK.on ? SK.sq : 1);
     G.cam.x = p.x + mx * lead; G.cam.y = p.y + my * lead;
+    if (G.outroCam) { G.cam.x = G.outroCam.x; G.cam.y = G.outroCam.y; }   // 발진: 카메라는 제자리에 남고 기체만 화면 위로 빠져나감
+    else if (p.outro != null) { G.cam.x = p.x; G.cam.y = p.y; }
     G.mouse.x = G.cam.x + mx; G.mouse.y = G.cam.y + my;
   };
 })();
@@ -5218,6 +5308,11 @@ window.CFG = {
     // 진행·메뉴
     levelup: { gap: 0.3, play() { [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.16, 0.16, i * 0.07)); } },
     clear: { gap: 1, play() { [392, 523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, 0.3, 0.18, i * 0.11)); } },
+    outroWave: { gap: 1, play() { noise('lowpass', 2400, 120, 1.1, 0.5, 0, 0.8); tone('sine', 110, 38, 1.0, 0.5, 0); tone('sawtooth', 220, 880, 0.5, 0.08, 0); } },
+    outroCharge: { gap: 1, play() { tone('sawtooth', 120, 900, 0.45, 0.12, 0); tone('triangle', 240, 1800, 0.45, 0.1, 0); noise('bandpass', 400, 4200, 0.45, 0.14, 0, 2); } },
+    outroLaunch: { gap: 1, play() { noise('lowpass', 5200, 160, 1.5, 0.6, 0, 0.7); tone('sine', 160, 30, 1.2, 0.55, 0); tone('sawtooth', 300, 2400, 0.7, 0.1, 0.02); noise('highpass', 3000, 9000, 0.9, 0.12, 0.05, 1); } },
+    count: { gap: 0.03, play() { tone('square', 1320, 1320, 0.025, 0.035); } },
+    countEnd: { gap: 0.05, play() { tone('triangle', 1047, 1568, 0.12, 0.12); } },
     ui: { gap: 0.05, play() { tone('triangle', 900, 1100, 0.05, 0.08); } }
   };
 
@@ -16727,8 +16822,18 @@ window.PXSTYLE = {
         '<button class="btn" data-act="test">테스트 다시 시작 (R)</button></div>'
       : '<div class="panel"><h2 class="bad">' + (G.deathWhy === 'time' ? '시간 초과' : '격추됨') + '</h2>' +
         (G.deathWhy === 'time' ? '<p class="goal">' + Math.round(C.world.timeLimit / 60) + '분 안에 ' + (G.stage().noBoss ? '둥지를 모두 파괴하지' : G.bossName() + '를 쓰러뜨리지') + ' 못해 연료가 바닥났습니다.</p>' : '') + stats() + resultButtons('격납고로'),
-    clear: () => '<div class="panel"><h2 class="good">스테이지 ' + (G.stageIx + 1) + ' 클리어</h2><p class="goal">' + G.stage().name + ' · ' + ((t) => t.name + ' ' + t.no + ' / ' + t.of + (t.no === t.of ? ' — 테마 클리어!' : ''))(G.themeOf(G.stageIx)) + '</p>' + stats() +
-      (G.stageIx < C.stages.length - 1 ? '<div class="btns"><button class="btn" data-act="next">다음 스테이지 — 격납고로 (N)</button></div>' : '<p class="goal">마지막 스테이지까지 모두 클리어했습니다!</p>') + resultButtons('같은 스테이지 다시 — 격납고로')
+    clear: () => {
+      const p = G.player, th = G.themeOf(G.stageIx), earned = p.gemsRun != null ? p.gemsRun : Math.floor(p.gems || 0), have = G.prof ? G.prof.gems : earned;
+      let i = 0;
+      const row = (label, val, fmt, cls, extra) => '<div class="rs-row ' + (cls || '') + '" style="--d:' + (0.5 + i++ * 0.32).toFixed(2) + 's"><span>' + label + '</span><i></i><b data-count="' + val + '" data-fmt="' + (fmt || 'int') + '">' + rsFmt(val, fmt) + '</b>' + (extra || '') + '</div>';
+      const rows = row('클리어 시간', Math.floor(G.t), 'time') + row('격추', p.kills) + row('저스트 회피', p.perfects) + row('파괴한 둥지', G.hivesTotal - G.hivesLeft, 'int', '', '<em>/ ' + G.hivesTotal + '</em>') +
+        row('도달 레벨', p.level, 'int', 'lv', p.ptsRun ? '<em class="pt">★ 개방 포인트 +' + p.ptsRun + '</em>' : '') +
+        row('획득 보석', earned, 'plus', 'gm') + row('보유 보석', have, 'int', 'gm total');
+      const dEnd = (0.5 + i * 0.32 + 0.2).toFixed(2);
+      return '<div class="panel result"><div class="rs-head"><small>STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</small><h2>MISSION CLEAR</h2><p>' + th.name + ' ' + th.no + ' / ' + th.of + (th.no === th.of ? ' — 테마 클리어!' : '') + '</p></div>' +
+        '<div class="rs-rows">' + rows + '</div><div class="rs-end" style="--d:' + dEnd + 's">' +
+        (G.stageIx < C.stages.length - 1 ? '<div class="btns"><button class="btn" data-act="next">다음 스테이지 — 격납고로 (N)</button></div>' : '<p class="goal">마지막 스테이지까지 모두 클리어했습니다!</p>') + resultButtons('같은 스테이지 다시 — 격납고로').replace(/<\/div>$/, '') + '</div></div>';
+    }
   };
 
   // 이어하기 상자: 이 스테이지에 쓸 기록이 있을 때만 (켜기/끄기 · 기록 지우기)
@@ -16739,6 +16844,33 @@ window.PXSTYLE = {
       '<button class="kbind sm" data-act="carry-del" title="이 기록을 지웁니다">기록 지우기</button></div>';
   }
   // 결과 화면 버튼: 다시 하기 + 이 카드로 테스트 + 시작 화면
+  // 정산 숫자: 줄이 나타나는 순서대로 0 에서 제 값까지 올라감 (화면이 다시 그려지면 최종 값이 그대로 보임)
+  const rsFmt = (v, fmt) => (fmt === 'time' ? mmss(v) : fmt === 'plus' ? '+' + Math.round(v) : String(Math.round(v)));
+  G.resultShow = function () {
+    const t0 = performance.now(); let last = -1;
+    const step = () => {
+      if (G.state !== 'clear') return;
+      const els = ov.querySelectorAll('.rs-row b[data-count]'), t = (performance.now() - t0) / 1000; let busy = false;
+      els.forEach((el, i) => { const d = 0.5 + i * 0.32, k = Math.max(0, Math.min(1, (t - d) / 0.42)), v = Number(el.dataset.count);
+        el.textContent = rsFmt(v * (1 - Math.pow(1 - k, 3)), el.dataset.fmt);
+        if (k > 0 && k < 1 && v > 0) { busy = true; if (Math.floor(t * 28) !== last) { last = Math.floor(t * 28); G.sfx('count'); } }
+        if (k >= 1 && !el.dataset.done) { el.dataset.done = '1'; el.parentNode.classList.add('done'); if (t - d < 1.2) G.sfx('countEnd'); }
+        if (k < 1) busy = true; });
+      if (busy || !els.length) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  // 화면 전체 클리어 연출: 발진하는 순간 흰 섬광 → 위아래에서 띠가 닫히고 → 가운데에 글자가 한 자씩 찍힘 → 빛줄기가 훑고 지나감
+  G.clearFx = function (on) {
+    let el = document.getElementById('clearfx');
+    if (!on) { if (el) el.remove(); return; }
+    if (el) el.remove();
+    el = document.createElement('div'); el.id = 'clearfx';
+    const word = 'STAGE CLEAR';
+    el.innerHTML = '<i class="flash"></i><i class="streaks"></i><i class="bar t"></i><i class="bar b"></i><div class="ttl"><small>STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</small><h1>' +
+      word.split('').map((c, i) => '<span style="--i:' + i + '">' + (c === ' ' ? '&nbsp;' : c) + '</span>').join('') + '</h1><u></u><i class="shine"></i></div>';
+    document.body.appendChild(el);
+  };
   function resultButtons(again) {
     const cards = G.cardSummary();
     return (cards ? '<p class="cardsum">강화: ' + cards + '</p>' : '') +
