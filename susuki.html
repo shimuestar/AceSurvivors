@@ -14999,17 +14999,19 @@ window.PXSTYLE = {
     // ---- 부스터 점화·해제 연출
     const tailW = (S3.h / 2) * S;
     if (G.state === 'playing') {
-      const nx0 = p.x - ca * tailW, ny0 = p.y - sa * tailW;
+      // 분사는 가려는 방향의 반대쪽으로 나감 (뒤로 가며 부스터를 켜면 기수 쪽에서 앞으로 뿜음). 멈춰 있으면 꼬리 쪽
+      const ea = p.moving ? Math.atan2(-p.moveY, -p.moveX) : p.a + Math.PI, eca = Math.cos(ea), esa = Math.sin(ea);
+      const nx0 = p.x + eca * tailW, ny0 = p.y + esa * tailW;
       if (p.boosting && !boostWas) {   // 점화: 충격 고리, 뒤로 퍼지는 연기 고리, 불똥
         boostKick = 1; kickX = nx0; kickY = ny0;
-        for (let i = 0; i < 4; i++) { const a = p.a + Math.PI + rnd(-1.4, 1.4), v = rnd(40, 100); PT.push({ k: 'smoke', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.3, 0.55), r: rnd(2, 3.5), drag: 4, dl: 0.05 }); }
-        for (let i = 0; i < 8; i++) { const a = p.a + Math.PI + rnd(-0.5, 0.5), v = rnd(60, 160); PT.push({ k: 'fire', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.25), r: rnd(1.5, 2.8), drag: 5, dl: 0 }); }
-        for (let i = 0; i < 12; i++) { const a = p.a + Math.PI + rnd(-0.7, 0.7), v = rnd(180, 380); PT.push({ k: 'spark', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.35), drag: 3, dl: 0 }); }
+        for (let i = 0; i < 4; i++) { const a = ea + rnd(-1.4, 1.4), v = rnd(40, 100); PT.push({ k: 'smoke', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.3, 0.55), r: rnd(2, 3.5), drag: 4, dl: 0.05 }); }
+        for (let i = 0; i < 8; i++) { const a = ea + rnd(-0.5, 0.5), v = rnd(60, 160); PT.push({ k: 'fire', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.12, 0.25), r: rnd(1.5, 2.8), drag: 5, dl: 0 }); }
+        for (let i = 0; i < 12; i++) { const a = ea + rnd(-0.7, 0.7), v = rnd(180, 380); PT.push({ k: 'spark', x: nx0, y: ny0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.15, 0.35), drag: 3, dl: 0 }); }
       } else if (!p.boosting && boostWas) {   // 해제: 노즐에서 김이 빠지듯 연기
-        for (let i = 0; i < 5; i++) PT.push({ k: 'smoke', x: nx0 + rnd(-3, 3), y: ny0 + rnd(-3, 3), vx: -ca * rnd(20, 50) + rnd(-10, 10), vy: -sa * rnd(20, 50) + rnd(-10, 10), t: 0, T: rnd(0.5, 0.9), r: rnd(2, 4), drag: 2.5, dl: 0 });
+        for (let i = 0; i < 5; i++) PT.push({ k: 'smoke', x: nx0 + rnd(-3, 3), y: ny0 + rnd(-3, 3), vx: eca * rnd(20, 50) + rnd(-10, 10), vy: esa * rnd(20, 50) + rnd(-10, 10), t: 0, T: rnd(0.5, 0.9), r: rnd(2, 4), drag: 2.5, dl: 0 });
       }
       if (p.boosting && PT.length < 1300 && Math.random() < 0.6) {   // 분사 뒤로 흩날리는 불티
-        const a = p.a + Math.PI + rnd(-0.25, 0.25), v = rnd(160, 300);
+        const a = ea + rnd(-0.25, 0.25), v = rnd(160, 300);
         PT.push({ k: 'spark', x: nx0, y: ny0, vx: Math.cos(a) * v + p.vx * 0.4, vy: Math.sin(a) * v + p.vy * 0.4, t: 0, T: rnd(0.08, 0.2), drag: 2, dl: 0 });
       }
       boostWas = p.boosting;
@@ -15078,7 +15080,9 @@ window.PXSTYLE = {
     const geo = ship.id === 'jet' ? { tipR: 11.5, tipF: -7, noseR: 2.2, noseF: 9.5 } : { tipR: 10.5, tipF: -8, noseR: 3.4, noseF: 8 };
     const tail = base.height / 2 - 2, cols = p.boosting ? ship.boost : ship.flame, RCS = ['#ffffff', '#c9f4ff', '#7fd8f0'];
     // 1) 주 엔진: 앞으로 밀수록 길게. 옆으로 밀면 노즐이 꺾여 불꽃이 반대쪽으로 비스듬히 나감 (추력 방향 = 가려는 방향)
-    const fw = Math.max(0, thF), pow = p.boosting ? 0.8 + 0.6 * fw : fw * 0.9 + (thF > -0.25 ? 0.12 : 0);
+    const fw = Math.max(0, thF), still = !p.moving && Math.abs(thF) < 0.1 && Math.abs(thL) < 0.1;
+    // 부스터도 '가려는 방향'으로만 밂: 주 엔진은 앞으로 가는 성분만큼만 타고, 뒤·옆 성분은 역추진·측면 분사구가 부스터 불꽃으로 뿜음. 멈춘 채 켜면 주 엔진
+    const pow = p.boosting ? (still ? 1.1 : fw * 1.4 + (thF > -0.25 ? 0.12 : 0)) : fw * 0.9 + (thF > -0.25 ? 0.12 : 0), mainB = p.boosting && pow > 0.3;
     if (pow > 0.06) {
       const gim = Math.max(-0.55, Math.min(0.55, thL * 0.55));            // 노즐 꺾임 (라디안)
       const ex = -ca * Math.cos(gim) - rx * Math.sin(gim), ey = -sa * Math.cos(gim) - ry * Math.sin(gim);
@@ -15086,7 +15090,7 @@ window.PXSTYLE = {
       for (const off of ship.nozzles) {
         const q = at(off * K, -tail);
         jet(q, ex, ey, jl, jw, cols);
-        if (p.boosting) {   // 부스터: 흰 심지 + 충격 다이아몬드(불꽃 속 밝은 마디)가 일렁임
+        if (mainB) {   // 부스터: 흰 심지 + 충격 다이아몬드(불꽃 속 밝은 마디)가 일렁임
           const ph = (now * 10) % 1;
           for (let dIx = 0; dIx < 3; dIx++) {
             const dd = (0.5 + dIx * 0.19 + ph * 0.05) * jl, rr = 1.2 - dIx * 0.25;
@@ -15099,17 +15103,17 @@ window.PXSTYLE = {
     } else for (const off of ship.nozzles) { const q = at(off * K, -tail); disc(Math.round(q[0]), Math.round(q[1]), 1, cols[2]); }   // 노즐만 은은히 달아오름
     // 2) 역추진: 뒤로 갈 때 기수 양옆에서 앞으로 분사
     if (thF < -0.12) {
-      const L = -thF * (p.boosting ? 17 : 13);
+      const L = -thF * (p.boosting ? 24 : 13);
       for (const sd of [-1, 1]) {
         const q = at(sd * geo.noseR * K, geo.noseF * K), sp = 0.28 * sd;   // 살짝 바깥쪽으로 벌어짐
-        jet(q, ca * Math.cos(sp) + rx * Math.sin(sp), sa * Math.cos(sp) + ry * Math.sin(sp), L, 2, RCS, true);
+        jet(q, ca * Math.cos(sp) + rx * Math.sin(sp), sa * Math.cos(sp) + ry * Math.sin(sp), L, p.boosting ? 2.3 : 2, p.boosting ? ship.boost : RCS, true);
       }
     }
     // 3) 측면 분사: 옆으로 갈 때 반대편 날개 끝과 기수 옆에서 바깥쪽으로 (오른쪽으로 가면 왼쪽에서 왼쪽으로 뿜음)
     if (Math.abs(thL) > 0.12) {
-      const sd = thL > 0 ? -1 : 1, L = Math.abs(thL) * (p.boosting ? 15 : 11), ox2 = rx * sd, oy2 = ry * sd;
-      jet(at(sd * geo.tipR * K, geo.tipF * K), ox2, oy2, L, 1.9, RCS, true);
-      jet(at(sd * (geo.noseR + 1.5) * K, geo.noseF * 0.6 * K), ox2, oy2, L * 0.8, 1.6, RCS, true);
+      const sd = thL > 0 ? -1 : 1, L = Math.abs(thL) * (p.boosting ? 22 : 11), ox2 = rx * sd, oy2 = ry * sd, sc2 = p.boosting ? ship.boost : RCS;
+      jet(at(sd * geo.tipR * K, geo.tipF * K), ox2, oy2, L, p.boosting ? 2.2 : 1.9, sc2, true);
+      jet(at(sd * (geo.noseR + 1.5) * K, geo.noseF * 0.6 * K), ox2, oy2, L * 0.8, p.boosting ? 1.9 : 1.6, sc2, true);
     }
     if (st.rim.a > 0 && !SK.on) rim(cv, x, y, st.rim.ally, st.rim.a);
     if (!SK.on) blit(cv, x, y);
