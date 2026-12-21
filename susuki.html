@@ -6806,7 +6806,10 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
       phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1.1 * (1 - 0.12 * k);
     }
     const ix = ((Math.round(phi / (TAU / 24)) % 24) + 24) % 24;
-    const px = p.x / S + pl.dx, py = p.y / S + pl.dy / SQ;
+    // 기체는 카메라 기준 상대 위치를 한 번에 반올림해 정수 점에 놓음 (쉴드·분사 불꽃 같은 덧그림과 같은 식).
+    // 기체와 카메라를 따로 반올림하면 날아가는 동안 몸체가 덧그림·배경에 대해 한 점씩 앞뒤로 떨림
+    const rx = Math.round((p.x - G.cam.x) / S), ry = Math.round(((p.y - G.cam.y) / S) * SQ);
+    const px = camx + rx + pl.dx, py = (K + AIR + ry + pl.dy) / SQ;
     // 광선·불에 지져지는 동안은 벌겋게 달궈진 색과 그을린 색이 번갈아 이글거리고, 벗어난 뒤에는 열·그을음이 식을 때까지 그을린 색
     const searing = G.t - (p.burnT == null ? -9 : p.burnT) < 0.26 || G.t - (p.sootT == null ? -9 : p.sootT) < 0.5;
     const pt = searing ? (Math.sin(now * 37) * Math.sin(now * 23 + 1) > -0.15 ? 2 : 1) : (p.heat || 0) > 0.22 || (p.soot || 0) > 0.22 ? 1 : 0;
@@ -14937,7 +14940,7 @@ window.PXSTYLE = {
     // 기체 화면 위치는 카메라 기준 상대 위치를 한 번에 반올림 (X() 처럼 기체·카메라를 따로 반올림하면 날 때 한 점씩 앞뒤로 흔들림)
     const p = G.player, P = C.player, hk = hitKick(p);
     let x = (bw >> 1) + Math.round((p.x - G.cam.x) / S) - shx;
-    let y = SK.on ? Y(p.y) : (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;
+    let y = (bh >> 1) + Math.round(((p.y - G.cam.y) / S) * (SK.on ? SK.sq : 1)) - shy;   // 엔진 화면도 기체·카메라를 한 번에 반올림 (따로 하면 한 점씩 떨림)
     const skx0 = x, sky0 = y;
     x += hk.ox; y += hk.oy;
     const ca = Math.cos(p.a), sa = Math.sin(p.a);

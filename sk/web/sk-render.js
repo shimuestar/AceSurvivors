@@ -509,7 +509,10 @@
       phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1.1 * (1 - 0.12 * k);
     }
     const ix = ((Math.round(phi / (TAU / 24)) % 24) + 24) % 24;
-    const px = p.x / S + pl.dx, py = p.y / S + pl.dy / SQ;
+    // 기체는 카메라 기준 상대 위치를 한 번에 반올림해 정수 점에 놓음 (쉴드·분사 불꽃 같은 덧그림과 같은 식).
+    // 기체와 카메라를 따로 반올림하면 날아가는 동안 몸체가 덧그림·배경에 대해 한 점씩 앞뒤로 떨림
+    const rx = Math.round((p.x - G.cam.x) / S), ry = Math.round(((p.y - G.cam.y) / S) * SQ);
+    const px = camx + rx + pl.dx, py = (K + AIR + ry + pl.dy) / SQ;
     // 광선·불에 지져지는 동안은 벌겋게 달궈진 색과 그을린 색이 번갈아 이글거리고, 벗어난 뒤에는 열·그을음이 식을 때까지 그을린 색
     const searing = G.t - (p.burnT == null ? -9 : p.burnT) < 0.26 || G.t - (p.sootT == null ? -9 : p.sootT) < 0.5;
     const pt = searing ? (Math.sin(now * 37) * Math.sin(now * 23 + 1) > -0.15 ? 2 : 1) : (p.heat || 0) > 0.22 || (p.soot || 0) > 0.22 ? 1 : 0;

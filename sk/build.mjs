@@ -160,7 +160,7 @@ rep(`  function tickHigh() {\n`, `  function tickHigh() {\n    SK.mute = SK.prim
 
 // ---- 플레이어: 몸은 엔진이, 분사·쉴드·비행운 같은 빛과 선은 예전 그리기가 겹쳐 그림
 rep(`    let y = (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;\n    x += hk.ox; y += hk.oy;`,
-  `    let y = SK.on ? Y(p.y) : (bh >> 1) + Math.round((p.y - G.cam.y) / S) - shy;\n    const skx0 = x, sky0 = y;\n    x += hk.ox; y += hk.oy;`, '플레이어 위치');
+  `    let y = (bh >> 1) + Math.round(((p.y - G.cam.y) / S) * (SK.on ? SK.sq : 1)) - shy;   // 엔진 화면도 기체·카메라를 한 번에 반올림 (따로 하면 한 점씩 떨림)\n    const skx0 = x, sky0 = y;\n    x += hk.ox; y += hk.oy;`, '플레이어 위치');
 rep(`    if (p.crash != null) { crashShip(p, S3, x, y); return; }`,
   `    if (SK.on) SK.pl = { phi, ship: ship.id, dx: x - skx0, dy: y - sky0, flash: hk.tint ? hk.ta : 0 };\n    if (p.crash != null) { if (!SK.on) crashShip(p, S3, x, y); return; }`, '플레이어 넘김');
 rep(`    const cv = shipView(S3, headIx * (TAU / SHIP_DIRS), phi), base = { height: S3.h };\n    shadow(cv, x, y, 1);`,
