@@ -499,7 +499,11 @@
     const G = window.G, p = G.player, pl = SK.pl;
     if (!p || !pl || G.state === 'dead') return;
     const list = D[pl.ship] || D.jet;
-    let phi = -pl.phi, alt = AIR - 15, turn = p.a - Math.PI / 2, sc = 1.1, fl = pl.flash || 0;   // 기체 크기: 원래 그림의 1.1배
+    // 기수 방향은 64단계로 끊어서 그림: 방향이 미세하게 바뀔 때마다 그림의 점이 다시 찍혀 자글거리며 뿌옇게 보이던 것을 막음.
+    // 단계 경계에서 오락가락하지 않게 0.7단계 넘게 벗어날 때만 바꿈 (캔버스판과 같은 방식)
+    const HD = 64, aq = (p.a / TAU) * HD; let ad = aq - (player.h || 0); ad -= Math.round(ad / HD) * HD;
+    if (player.h == null || Math.abs(ad) > 0.7) player.h = Math.round(aq);
+    let phi = -pl.phi, alt = AIR - 15, turn = (player.h / HD) * TAU - Math.PI / 2, sc = 1.1, fl = pl.flash || 0;   // 기체 크기: 원래 그림의 1.1배
     if (p.crash != null) {   // 추락: 빙글빙글 돌며 땅으로
       const k = Math.min(1, p.crash / window.CFG.world.crashTime);
       phi = p.crashRoll || 0; alt = Math.round((AIR - 15) * (1 - k * k)); sc = 1.1 * (1 - 0.12 * k);

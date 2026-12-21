@@ -67,24 +67,23 @@ function craft(bank) {
     for (let y = yB; y <= yF; y++) {
       for (let k = 0; k < th; k++) v.put(x, y, z + k, H[3]);
       // 윗면: 주황 판. 앞전·뒷전·날개 끝·가운데 살(dx 7)·가로 살(y 12)은 회색 틀
-      const frame = y >= yF || y <= yB || dx >= 12 || dx === 7 || y === 12 || dx <= 3;
-      v.put(x, y, z + th, frame ? H[dx >= 12 || y >= yF ? 5 : 4] : y > 12 ? O[3] : O[2]);
+      const frame = y >= yF - 1 || y <= yB || dx >= 11 || dx <= 3;   // 틀은 굵게 둘레만: 가는 살은 기체가 돌 때 점으로 부서져 자글거림
+      v.put(x, y, z + th, frame ? H[4] : O[2]);
     }
   }
   // 동체: 날개보다 밝은 회색, 앞으로 뾰족하게
-  v.ell(cx, 14, 5.4, 3, 11.5, 2.7, ramp(H, 0.45, 1, 0.25));
-  v.ell(cx, 26, 5, 1.5, 4.2, 1.5, ramp(H, 0.75, 1, 0.15));   // 기수
+  v.ell(cx, 14, 5.4, 3, 11.5, 2.7, ramp(H, 0.45, 1, 0));
+  v.ell(cx, 26, 5, 1.5, 4.2, 1.5, ramp(H, 0.75, 1, 0));   // 기수
   v.put(cx, 30, 5, H[5]);
   // 큰 조종석 유리
   v.ell(cx, 19, 7.4, 2, 4.6, 1.7, ramp(P.glass, 0.25, 1, 0.2));
   v.put(cx, 21, 9, P.glass[4]); v.put(cx, 20, 9, P.glass[4]);
   // 엔진 두 개 (날개 뿌리): 회색 덮개와 주황 분사구
   for (const ex of [cx - 5, cx + 5]) {
-    v.tube(ex, 3, 4.5, ex, 9, 4.5, 1.7, ramp(H, 0.45, 0.9, 0.2));
+    v.tube(ex, 3, 4.5, ex, 9, 4.5, 1.7, ramp(H, 0.45, 0.9, 0));
     v.put(ex, 2, 4, GLOW.jet); v.put(ex, 1, 4, GLOW.jetHot); v.put(ex, 2, 5, GLOW.jet); v.put(ex, 1, 5, GLOW.jet);
   }
   // 등의 주황 줄 두 개와 낮은 꼬리 지느러미
-  for (let y = 8; y <= 13; y++) v.top((c, x, yy) => (yy === y && Math.abs(x - cx) === 2 ? O[2] : null));
   for (let z = 7; z <= 9; z++) for (let y = 4; y <= 8 - (z - 7); y++) v.put(cx, y + (z - 7), z, z === 9 ? O[2] : H[5]);
   return v;
 }
