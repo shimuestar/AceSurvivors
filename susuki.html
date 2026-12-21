@@ -14757,6 +14757,52 @@ window.PXSTYLE = {
   }
   // 체력 15% 이하: 기체 여기저기서 전기 불꽃이 튀고 꽁무니에서 연기가 남. 체력이 낮을수록 잦고 짙어짐
   const LOWHP = { now: 0, next: 0, at: -9, ox: 0, oy: 0 };
+  // ---------------------------------------------------------------- 기체 둘레의 비행 계기 (화면 구석의 막대 대신 게임 속 모습으로)
+  // 부스터 연료 = 꼬리 쪽에 부채꼴로 펼쳐진 '열 고리' 10칸: 쓰면 양 끝 칸부터 꺼져 엔진 쪽으로 줄어듦. 가득 차고 한가하면 옅어짐.
+  //   30% 아래는 붉은 주황, 다 비워 과열되면 붉게 깜빡이며 다시 쓸 수 있을 때(boostRestart)까지 어두운 붉은색으로 참.
+  // 속도 = 기체 옆을 스쳐 지나가는 바람 줄기: 빠를수록 많고 길고 밝음. 부스터 속도에서는 앞머리에 V 자 충격파.
+  const FG = { vis: 0.3, now: 0, flash: -9, was: false };
+  function flightGauges(p, x, y) { const r0 = SK.rnd; SK.rnd = true; const v = flightGauges0(p, x, y); SK.rnd = r0; return v; }
+  function flightGauges0(p, x, y) {
+    if (p.crash != null || !(p.hp > 0)) return;
+    const P = C.player, kq = window.SK && SK.on ? SK.sq : 1, cx = x + 0.5, cy = y + 0.5;
+    const dt = Math.min(0.05, Math.max(0, now - FG.now)); FG.now = now;
+    const k = Math.max(0, Math.min(1, p.boost / P.boostMax)), busy = p.boosting || p.boostOut || k < 0.999;
+    if (FG.was && !p.boostOut) FG.flash = now;   // 과열이 풀린 순간: 고리가 한 번 밝게 켜짐
+    FG.was = p.boostOut;
+    FG.vis += ((busy ? 1 : 0.32) - FG.vis) * Math.min(1, dt * (busy ? 12 : 1.4));
+    const ta = Math.atan2(-Math.sin(p.a) * kq, -Math.cos(p.a)), r = 31 / S + 4.5, N = 5, cell = 0.24, gap = 0.07, a00 = 0.46;   // 엔진 불꽃에 가리지 않게 꼬리 정중앙은 비우고 양옆으로 펼침
+    const blink = Math.sin(G.t * 14) > 0, low = k < 0.3, ready = Math.max(0, 1 - (now - FG.flash) / 0.35);
+    const dots = (lo, hi, rr, col, al) => { if (al <= 0.02) return; ctx.globalAlpha = Math.min(1, al); const n = Math.max(2, Math.round((hi - lo) * rr)); for (let j = 0; j <= n; j++) { const an = lo + ((hi - lo) * j) / n; rect(Math.round(cx - 0.5 + Math.cos(an) * rr), Math.round(cy - 0.5 + Math.sin(an) * rr), 1, 1, col); } ctx.globalAlpha = 1; };
+    for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
+      const f = Math.max(0, Math.min(1, k * N - i));   // 이 칸이 찬 정도 (엔진에 가까운 칸부터 참)
+      const a0 = ta + sd * (a00 + i * (cell + gap)), a1 = a0 + sd * cell, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+      if (f <= 0) { dots(lo, hi, r, p.boostOut ? (blink ? '#c02a2a' : '#5a1414') : '#6a4a2a', (p.boostOut ? 0.75 : 0.5) * FG.vis); continue; }   // 빈 칸: 어두운 자리 표시
+      const col = p.boostOut ? (blink ? '#ff4a3a' : '#b02020') : ready > 0 ? '#ffffff' : low ? '#ff6a3a' : p.boosting ? '#fff2b0' : '#ffc24a';
+      const fe = sd > 0 ? [a0, a0 + cell * f] : [a0 - cell * f, a0], al = Math.min(1, (0.45 + 0.55 * f) * FG.vis + ready * 0.5);   // 칸은 엔진 쪽부터 찬 만큼만 그림
+      glowArc(cx, cy, r + 0.5, fe[0], fe[1], p.boosting ? 0.9 : 0.6, p.boostOut ? '#ff4a3a' : low ? '#ff6a3a' : '#ff9a3a', al * (p.boosting ? 0.95 : 0.6));
+      dots(fe[0], fe[1], r, col, al); dots(fe[0], fe[1], r + 1, p.boostOut ? '#7a1616' : low ? '#c8401e' : '#e8862a', al * 0.9);
+      if (p.boosting && f > 0 && f < 1) glow(cx + Math.cos(a0 + sd * cell * f) * r, cy + Math.sin(a0 + sd * cell * f) * r, 2.8, '#ffffff', 0.8);   // 지금 타 들어가는 칸 끝의 불씨
+    }
+    // 바람 줄기
+    const sp0 = Math.hypot(p.vx || 0, p.vy || 0), sk = Math.max(0, Math.min(1, sp0 / (P.speed * P.boostMul)));
+    if (sk > 0.32) {
+      const va = Math.atan2(p.vy * kq, p.vx), dx = Math.cos(va), dy = Math.sin(va), nx = -dy, ny = dx;
+      const q = (sk - 0.32) / 0.68, n = 2 + Math.round(q * q * 8), len = 2.5 + 12 * q * q, col = p.boosting ? '#ffffff' : '#c8ecff';
+      for (let i = 0; i < n; i++) {
+        const tt = now * (1.3 + 3 * q) * (0.8 + 0.4 * hash2(i, 3, 931)) + hash2(i, 7, 933) * 5, cyc = Math.floor(tt), ph = tt - cyc;
+        const h = hash2(i, cyc & 1023, 935), lat = (h < 0.5 ? -1 : 1) * (6.5 + 11 * hash2(i, cyc & 1023, 937)), al = 15 - ph * 40;
+        const x0 = cx + dx * al + nx * lat, y0 = cy + dy * al + ny * lat, a = Math.sin(Math.PI * ph) * (0.1 + 0.5 * q * q);
+        glowLine(x0, y0, x0 - dx * len, y0 - dy * len, 0.32, col, a);
+        if (q > 0.45) { ctx.globalAlpha = Math.min(1, a * 1.1); rect(Math.round(x0 - 0.5), Math.round(y0 - 0.5), 1, 1, '#ffffff'); ctx.globalAlpha = 1; }   // 줄기 머리의 밝은 점
+      }
+      if (p.boosting && sk > 0.72) {   // 충격파: 앞머리에서 뒤로 벌어지는 V
+        const sa = Math.min(1, (sk - 0.72) / 0.2) * (0.42 + 0.14 * Math.sin(now * 31)), tx = cx + dx * 12, ty = cy + dy * 12, L = 11 + 2 * Math.sin(now * 23);
+        for (const sd of [-1, 1]) { const b = va + Math.PI + sd * 0.62; glowLine(tx, ty, tx + Math.cos(b) * L, ty + Math.sin(b) * L, 0.5, '#e8fbff', sa); }
+        glow(tx, ty, 3.2, '#ffffff', sa * 0.9);
+      }
+    }
+  }
   function lowHpShip(p, x, y) {
     const dt = G.state === 'playing' ? Math.min(0.05, Math.max(0, now - LOWHP.now)) : 0; LOWHP.now = now;
     const lim = (p.maxHp || 100) * 0.15;
@@ -15011,7 +15057,7 @@ window.PXSTYLE = {
     if (!SK.on) blit(cv, x, y);
     if (hk.tint && !SK.on) { ctx.globalAlpha = hk.ta; blit(tint(cv, hk.tint), x, y); ctx.globalAlpha = 1; }
     larvaHull(p, x, y);   // 맞은 순간: 붉은·흰 번쩍임을 반투명으로 덮음
-    burnShip(p, cv, x, y); sootShip(p, cv, x, y); lowHpShip(p, x, y);
+    burnShip(p, cv, x, y); sootShip(p, cv, x, y); lowHpShip(p, x, y); flightGauges(p, x, y);
     if (hk.glow > 0) glow(x + 0.5 - Math.cos(hk.a) * 4, y + 0.5 - Math.sin(hk.a) * 4, 10 + 8 * hk.glow, '#ff8a3c', 0.6 * hk.glow);
     if (G.player.boostOut) {   // 부스터 과열: 노즐이 벌겋게 달아오르고 연기·김이 샘
       const pl = G.player, ca2 = Math.cos(pl.a), sa2 = Math.sin(pl.a), rx = pl.x - ca2 * 14, ry = pl.y - sa2 * 14, fl2 = 0.7 + 0.3 * Math.random();
@@ -15960,15 +16006,12 @@ window.PXSTYLE = {
       T(tm, x + w - 6, y0 + 3, { align: 'right', color: clockCol(H.ink) });
     }
 
-    // 왼쪽 아래: 비행 계기 (롤 · 속도 · 부스터), 그 위에 켜 둔 보조 기능
-    const P = C.player, sw = 116, shh = lh * 3 + 5, sx0 = 5, sy0 = bh - shh - 6, mxb = sx0 + 40, mw = sw - 46;
+    // 왼쪽 아래: 비행 계기 (롤). 속도와 부스터는 기체 둘레의 바람 줄기·열 고리로 보여 줌 (flightGauges). 그 위에 켜 둔 보조 기능
+    const P = C.player, sw = 116, shh = lh + 5, sx0 = 5, sy0 = bh - shh - 6, mxb = sx0 + 40, mw = sw - 46;
     plate(sx0, sy0, sw, shh, { rivets: true });
     const row = (i, label, k, c1, c2, lc) => { T(label, sx0 + 6, sy0 + 2 + lh * i, { color: lc || H.dim }); segBar(mxb, sy0 + 6 + lh * i, mw, 3, k, c1, c2, 10); };
     const rk = 1 - Math.max(0, p.rollCd) / (P.rollCd * p.mods.rollCd);
     row(0, 'ROLL', rk, rk >= 1 ? '#b8f6ff' : '#5fb8e8', '#2a6fb8', rk >= 1 ? H.acc : H.dim);
-    row(1, 'SPD', p.spd / (P.speed * P.boostMul), p.boosting ? '#ffffff' : '#b8f6ff', '#2a8fd8');
-    const hot = p.boostOut && Math.sin(G.t * 14) > 0;
-    row(2, p.boostOut ? '과열' : 'BOOST', p.boost / P.boostMax, p.boostOut ? (hot ? '#ff4a3a' : '#a01a1a') : '#ffe27a', p.boostOut ? '#5a0d0d' : '#ff7a2a', p.boostOut ? st.pal.X : H.dim);
     let ny = sy0 - lh - 6;
     const note = (str, col) => { const w = textW(str, Fs) + 12; plate(sx0, ny - 2, w, lh + 3); T(str, sx0 + 6, ny, { color: col }); ny -= lh + 7; };
     if (G.opt.bombAssist && G.equipped('bomb')) note('폭탄 자동 조준', '#ffb27a');
