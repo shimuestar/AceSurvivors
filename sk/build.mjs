@@ -287,7 +287,7 @@ rep(`  function shRing(x, y, r, w, col, a) { glowRing(x, y, r, w, col, a); }`, `
 rep(`      if (p.shieldFlash > 0) { glowRing(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9);`, `      if (p.shieldFlash > 0) { glowRingR(x + 0.5, y + 0.5, r, 1.2, '#ffffff', 0.9);`, '쉴드 번쩍');
 // 쉴드는 공 모양 막: 윤곽은 둥글게 두고, 엔진 화면에서는 허리에 누운 고리를 옅게 하나 더 둘러 입체로 보이게
 rep(`      else glowRing(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3)));`,
-  `      else { glowRingR(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3))); if (SK.fx) glowRing(x + 0.5, y + 0.5, r, 0.3, st.shieldCol, (0.1 + 0.16 * k2) * (0.85 + 0.15 * Math.sin(now * 3))); }`, '쉴드 막');
+  `      else { glowRingR(x + 0.5, y + 0.5, r, 0.45, st.shieldCol, (0.18 + 0.3 * k2) * (0.85 + 0.15 * Math.sin(now * 3))); }`, '쉴드 막');
 rep(`      if (p.over > 0.5) glowRing(x + 0.5, y + 0.5, r + 3 / S + 1,`, `      if (p.over > 0.5) glowRingR(x + 0.5, y + 0.5, r + 3 / S + 1,`, '덧쉴드');
 rep(`    if (p.shGain && G.t - p.shGain < 0.25) glowRing(`, `    if (p.shGain && G.t - p.shGain < 0.25) glowRingR(`, '쉴드 충전 고리');
 rep(`    if (p.counterT > 0) glowRing(`, `    if (p.counterT > 0) glowRingR(`, '반격 고리');
