@@ -16048,35 +16048,31 @@ window.PXSTYLE = {
     if (G.slowT > 0) edgeTint(st.shieldCol, 0.22, 4);
     if (p.flash > 0) edgeTint(st.pal.X, 0.35 * Math.min(1, p.flash * 4), 6);
 
-    // 왼쪽 위: 레벨 배지 + 기체 상태 (선체 · 쉴드 · 경험치)
-    const y0 = 5, bx0 = 5, bwd = 26, ph = lh * 3 + 3;
+    // 왼쪽 위: 레벨 배지 + 경험치. (선체·쉴드는 가운데 아래 스킬 소켓 밑으로, 격추 수·보석은 시간 옆으로 옮김)
+    const y0 = 5, bx0 = 5, bwd = 26, ph = lh * 2 + 3;
     plate(bx0, y0, bwd, ph, { rivets: true });
-    T('LV', bx0 + (bwd >> 1), y0 + 4, { align: 'center', color: H.dim });
-    text(String(p.level), bx0 + (bwd >> 1), y0 + 4 + lh, { font: F, align: 'center', color: H.acc, outline: H.frame });
-    const px0 = bx0 + bwd + 3, pw = 124;
-    plate(px0, y0, pw, ph);
-    const lx = px0 + 5, gx = px0 + 33, gw = pw - 39;
-    const low = p.hp < p.maxHp * 0.3, blink = low && Math.sin(now * 10) > 0;
-    T('HULL', lx, y0 + 2, { color: low ? (blink ? '#ffffff' : st.pal.X) : H.dim });
-    segBar(gx, y0 + 5, gw, 5, p.hp / p.maxHp, blink ? '#ffffff' : '#ff8a4a', blink ? '#ffd0d0' : '#c8243a', 12);
-    T('SHLD', lx, y0 + 2 + lh, { color: H.dim });
-    segBar(gx, y0 + 6 + lh, gw, 3, p.shield / p.maxShield, '#b8f6ff', '#2a8fd8', 1);
-    if (p.over > 0.5) { const ow = Math.max(1, Math.round(gw * Math.min(1, p.over / p.maxShield))); rect(gx, y0 + 6 + lh, ow, 3, '#ffe070'); ctx.globalAlpha = 0.5; rect(gx, y0 + 6 + lh, ow, 1, '#ffffff'); ctx.globalAlpha = 1; }   // 과충전: 덧쉴드만큼 금빛
-    T('EXP', lx, y0 + 2 + lh * 2, { color: H.dim });
-    segBar(gx, y0 + 6 + lh * 2, gw, 3, p.xp / p.xpNeed, '#f0ff8a', '#5fc83a', 1);
-    // 격추 수: 배지 아래 작은 판
-    { const ks = String(p.kills).padStart(2, '0'), kw = textW(ks, Fs) + 18, ky = y0 + ph + 4;
-      plate(bx0, ky, kw, lh + 3);
-      const ix = bx0 + 6, iy = ky + 1 + (lh >> 1);   // 조준선 그림
-      rect(ix - 3, iy, 2, 1, '#ff8a92'); rect(ix + 2, iy, 2, 1, '#ff8a92'); rect(ix, iy - 3, 1, 2, '#ff8a92'); rect(ix, iy + 2, 1, 2, '#ff8a92'); rect(ix, iy, 1, 1, '#ffffff');
-      T(ks, bx0 + kw - 4, ky + 2, { align: 'right' });
-      // 보석(돈): 격추 수 옆 작은 판. 주울 때 숫자가 잠깐 밝아짐
-      const gn = Math.floor(p.gems || 0) + (G.test || !G.prof ? 0 : G.prof.gems); if (RT.gemN !== gn) { if (gn > (RT.gemN || 0)) RT.gemT = now; RT.gemN = gn; }
-      const gs = String(gn), gw2 = textW(gs, Fs) + 18, gx2 = bx0 + kw + 3, hot = now - (RT.gemT || -9) < 0.25;
-      plate(gx2, ky, gw2, lh + 3);
-      const jx = gx2 + 6, jy = ky + 1 + (lh >> 1);   // 보석 그림
+    T('LV', bx0 + (bwd >> 1), y0 + 2, { align: 'center', color: H.dim });
+    text(String(p.level), bx0 + (bwd >> 1), y0 + 2 + lh - 1, { font: F, align: 'center', color: H.acc, outline: H.frame });
+    const px0 = bx0 + bwd + 3, pw = 100;
+    { const eh = lh + 5, ey = y0 + ((ph - eh) >> 1);
+      plate(px0, ey, pw, eh);
+      T('EXP', px0 + 5, ey + 2, { color: H.dim });
+      segBar(px0 + 30, ey + 6, pw - 36, 3, p.xp / p.xpNeed, '#f0ff8a', '#5fc83a', 1); }
+    // 시간 옆 계수판: 이번 출격에서 주운 보석 · 격추 수. 주울 때·격추할 때 숫자가 잠깐 밝아짐
+    const counters = (x, y) => {
+      const gn = Math.floor(p.gems || 0); if (RT.gemN !== gn) { if (gn > (RT.gemN || 0)) RT.gemT = now; RT.gemN = gn; }
+      const gs = String(gn), gw2 = textW(gs, Fs) + 18, hot = now - (RT.gemT || -9) < 0.25;
+      plate(x, y, gw2, lh + 3);
+      const jx = x + 6, jy = y + 1 + (lh >> 1);   // 보석 그림
       rect(jx, jy - 3, 1, 1, '#f0ff8a'); rect(jx - 1, jy - 2, 3, 1, '#c8f06a'); rect(jx - 2, jy - 1, 5, 2, '#5fc83a'); rect(jx - 2, jy - 1, 2, 1, '#f0ff8a'); rect(jx - 1, jy + 1, 3, 1, '#3a9a2a'); rect(jx, jy + 2, 1, 1, '#2a6a22');
-      T(gs, gx2 + gw2 - 4, ky + 2, { align: 'right', color: hot ? '#ffffff' : undefined }); }
+      T(gs, x + gw2 - 4, y + 2, { align: 'right', color: hot ? '#ffffff' : undefined });
+      if (RT.killN !== p.kills) { if (p.kills > (RT.killN || 0)) RT.killT = now; RT.killN = p.kills; }
+      const ks = String(p.kills).padStart(2, '0'), kw = textW(ks, Fs) + 18, kx = x + gw2 + 3, hotK = now - (RT.killT || -9) < 0.25;
+      plate(kx, y, kw, lh + 3);
+      const ix = kx + 6, iy = y + 1 + (lh >> 1);   // 조준선 그림
+      rect(ix - 3, iy, 2, 1, '#ff8a92'); rect(ix + 2, iy, 2, 1, '#ff8a92'); rect(ix, iy - 3, 1, 2, '#ff8a92'); rect(ix, iy + 2, 1, 2, '#ff8a92'); rect(ix, iy, 1, 1, '#ffffff');
+      T(ks, kx + kw - 4, y + 2, { align: 'right', color: hotK ? '#ffffff' : undefined });
+    };
 
     // 가운데 위: 목표(둥지 그림 · 시간) / 보스 체력
     if (G.boss) {
@@ -16091,7 +16087,8 @@ window.PXSTYLE = {
       for (const t of [0.7, 0.35]) { const tx = b0 + Math.round(bwid * t); rect(tx, by - 2, 1, 8, k > t ? '#ffd27a' : '#5a606c'); }   // 단계가 바뀌는 곳
       T(pct, x + w - 6, y0 + 4, { align: 'right', color: H.ink });
       if (timeLeft() != null) { const tm = clockStr(), tw = textW(tm, Fs), ww = tw + 14, tx = cx - (ww >> 1), ty = y0 + lh + 12;   // 보스전에도 남은 시간
-        plate(tx, ty, ww, lh + 5); T(tm, tx + ww - 7, ty + 2, { align: 'right', color: clockCol(H.ink) }); }
+        plate(tx, ty, ww, lh + 5); T(tm, tx + ww - 7, ty + 2, { align: 'right', color: clockCol(H.ink) }); counters(tx + ww + 4, ty + 1); }
+      else counters(x + w + 4, y0 + 2);
     } else {
       const tm = clockStr(), n = G.hivesTotal || 0, left = G.hivesLeft || 0;
       const label = G.test ? '테스트 모드' : n > 0 && left > 0 ? '둥지' : (G.stage && G.stage().noBoss ? '구역 확보' : G.stage && G.stage().bossType === 'kraken2' ? '대왕 문어 접근 중' : '모체 접근 중');
@@ -16103,6 +16100,7 @@ window.PXSTYLE = {
       if (icons) for (let i = 0; i < n; i++) hiveGlyph(x + 12 + textW(label, Fs) + i * 9, y0 + 3 + (lh >> 1), i >= n - left);
       well(x + w - tw - 10, y0 + 2, tw + 8, lh + 2);
       T(tm, x + w - 6, y0 + 3, { align: 'right', color: clockCol(H.ink) });
+      counters(x + w + 4, y0 + 1);
     }
 
     // 왼쪽 아래: 비행 계기 (롤). 속도와 부스터는 기체 둘레의 바람 줄기·열 고리로 보여 줌 (flightGauges). 그 위에 켜 둔 보조 기능
@@ -16117,7 +16115,7 @@ window.PXSTYLE = {
     if (G.opt.gunAssist) note('기관포 자동 조준', '#fff3b0');
 
     // 가운데 아래: 스킬 소켓 4칸 — 쿨타임은 시계 방향으로 걷히는 그늘, 준비되면 스킬 색 테두리와 은은한 빛, 충전 수는 아래 점
-    const Z = 28, gap = 8, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 10, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : [0, 1, 2, 3].map((i) => G.slotKeyShort ? G.slotKeyShort(i) : 'QEFC'[i]);   // 키 설정에 따름
+    const Z = 28, gap = 8, n = 4, x0 = cx - ((n * Z + (n - 1) * gap) >> 1), sy = bh - Z - 10 - 19, keys = G.device === 'pad' ? ['LT', 'RT', 'LB', 'RB'] : [0, 1, 2, 3].map((i) => G.slotKeyShort ? G.slotKeyShort(i) : 'QEFC'[i]);   // 키 설정에 따름
     const ms = G.loadout.indexOf('missile');
     for (let i = 0; i < n; i++) {
       const id = G.loadout[i], cd = G.skillCd(id), col = G.SKILLS[id].color, x = x0 + i * (Z + gap), ccx = x + Z / 2, ccy = sy + Z / 2;
@@ -16153,6 +16151,15 @@ window.PXSTYLE = {
       plate(x - 3, sy - 4, kw, lh, { top: '#4a5872', bot: '#2a3446' });
       T(keys[i], x - 1, sy - 4, { color: cd.ready ? '#ffffff' : H.dim });
     }
+
+    // 소켓 아래: 선체 · 쉴드 막대 (소켓 4칸과 같은 너비)
+    { const vw = n * Z + (n - 1) * gap + 8, vx = x0 - 4, vy = bh - 20, vh = 15, gx = vx + 26, gw = vw - 31;
+      const low = p.hp < p.maxHp * 0.3, blink = low && Math.sin(now * 10) > 0;
+      plate(vx, vy, vw, vh, { edge: blink ? '#5a0d14' : undefined });
+      T('HP', vx + 5, vy + ((vh - lh) >> 1), { color: low ? (blink ? '#ffffff' : st.pal.X) : H.dim });
+      segBar(gx, vy + 3, gw, 5, p.hp / p.maxHp, blink ? '#ffffff' : '#ff8a4a', blink ? '#ffd0d0' : '#c8243a', 12);
+      segBar(gx, vy + 10, gw, 3, p.shield / p.maxShield, '#b8f6ff', '#2a8fd8', 1);
+      if (p.over > 0.5) { const ow = Math.max(1, Math.round(gw * Math.min(1, p.over / p.maxShield))); rect(gx, vy + 10, ow, 3, '#ffe070'); ctx.globalAlpha = 0.5; rect(gx, vy + 10, ow, 1, '#ffffff'); ctx.globalAlpha = 1; } }   // 과충전: 덧쉴드만큼 금빛
 
     // 소켓 오른쪽: 기관포 · 자동 파츠의 강화 단계 — 얻은 것만 칸으로, 칸 아래 눈금이 단계(가득 차면 금색으로 깜빡)
     { const items = [];
