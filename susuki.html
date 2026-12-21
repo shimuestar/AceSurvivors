@@ -1426,7 +1426,7 @@ window.CFG = {
     p.moving = il > 0; p.moveX = ix; p.moveY = iy;
     // 부스터: 연료를 쓰는 동안 줄고, 놓고 잠시 뒤 다시 참. 다 비우면 일정량 찰 때까지 못 씀
     if (p.boostOut && p.boost >= P.boostMax * P.boostRestart) { p.boostOut = false; G.sfx('engineReady'); }
-    if (p.boostOut && ((I.boost && !p.boostKeyWas) || G.boostTry)) { G.sfx('forceIgnite'); p.coughT = 1.4; text(p.x, p.y - 34, '점화 실패', '#ff8a99'); }   // 못 쓸 때 누름: 강제 점화 시도
+    if (p.boostOut && ((I.boost && !p.boostKeyWas) || G.boostTry)) { G.sfx('forceIgnite'); p.coughT = 1.4; p.boostFailT = G.t; text(p.x, p.y - 34, '점화 실패', '#ff8a99'); }   // 못 쓸 때 누름: 강제 점화 시도
     p.boostKeyWas = I.boost; G.boostTry = false;
     p.boosting = p.moving && I.boost && !p.boostOut && p.boost > 0;
     if (p.boosting && !p.boostWas) { G.sfx('boostOn'); G.shake = Math.max(G.shake, 4); } else if (!p.boosting && p.boostWas) G.sfx('boostOff');
@@ -7180,7 +7180,7 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
       if (!seen(x, y, 20)) continue;
       const ph = (g.x * 0.013 + g.y * 0.017) % TAU;
       const bob = Math.sin(now * 2.2 + ph) * 0.8 + Math.sin(now * 3.7 + ph * 2.3) * 0.2, lift = g.pull ? 0 : bob * 4.5;
-      spr(F.gem, x, y, AIR + 3 - Math.round(lift), { t: now + ph, scale: g.pull ? 0.9 : 1 - lift / 40, layer: 4 });
+      spr(F.gem, x, y, AIR + 3 - Math.round(lift), { t: now + ph, scale: (g.pull ? 0.9 : 1 - lift / 40) * 0.7, layer: 4 });   // 보석 그림은 원래의 70% 크기 (줍는 범위는 그대로)
     }
   }
 
@@ -14810,14 +14810,26 @@ window.PXSTYLE = {
     const dt = Math.min(0.05, Math.max(0, now - FG.now)); FG.now = now;
     const k = Math.max(0, Math.min(1, p.boost / P.boostMax)), busy = p.boosting || p.boostOut || k < 0.999;
     if (FG.was && !p.boostOut) FG.flash = now;   // 과열이 풀린 순간: 고리가 한 번 밝게 켜짐
+    const isFull = k >= 0.999;
+    if (isFull && FG.full === false) { FG.flash = now; FG.fullT = now; }   // 100% 가 된 순간: 고리 전체가 한 번 밝게 번쩍임
+    FG.full = isFull;
+    const fullK = Math.max(0, 1 - (now - (FG.fullT == null ? -9 : FG.fullT)) / 0.45);
+    const failK = p.boostOut ? Math.max(0, 1 - (G.t - (p.boostFailT == null ? -9 : p.boostFailT)) / 0.6) : 0, failOn = Math.sin(now * 44) > 0;   // 바닥난 채 부스터를 누름: 고리 전체가 빠르게 깜박임
     FG.was = p.boostOut;
     FG.vis += ((busy ? 1 : 0.32) - FG.vis) * Math.min(1, dt * (busy ? 12 : 1.4));
+    if (fullK > 0 || failK > 0) FG.vis = 1;
     const ta = Math.atan2(-Math.sin(p.a) * kq, -Math.cos(p.a)), r = 31 / S + 4.5, N = 5, cell = 0.24, gap = 0.07, a00 = 0.46;   // 엔진 불꽃에 가리지 않게 꼬리 정중앙은 비우고 양옆으로 펼침
     const blink = Math.sin(G.t * 14) > 0, low = k < 0.3, ready = Math.max(0, 1 - (now - FG.flash) / 0.35);
     const dots = (lo, hi, rr, col, al) => { if (al <= 0.02) return; ctx.globalAlpha = Math.min(1, al); const n = Math.max(2, Math.round((hi - lo) * rr)); for (let j = 0; j <= n; j++) { const an = lo + ((hi - lo) * j) / n; rect(Math.round(cx - 0.5 + Math.cos(an) * rr), Math.round(cy - 0.5 + Math.sin(an) * rr), 1, 1, col); } ctx.globalAlpha = 1; };
     for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
       const f = Math.max(0, Math.min(1, k * N - i));   // 이 칸이 찬 정도 (엔진에 가까운 칸부터 참)
       const a0 = ta + sd * (a00 + i * (cell + gap)), a1 = a0 + sd * cell, lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+      if (failK > 0) {   // 점화 실패: 빈 칸까지 전부 흰색·붉은색으로 번갈아 번쩍
+        glowArc(cx, cy, r + 0.5, lo, hi, 1.4, failOn ? '#ffffff' : '#ff3a2a', failOn ? failK : 0.5 * failK);
+        dots(lo, hi, r, failOn ? '#ffffff' : '#ff3a2a', failOn ? 1 : 0.6); dots(lo, hi, r + 1, failOn ? '#ffb0a0' : '#8a1a1a', failOn ? 1 : 0.6);
+        continue;
+      }
+      if (fullK > 0) glowArc(cx, cy, r + 0.5, lo, hi, 1.2 + 1.6 * fullK, '#ffffff', fullK);
       if (f <= 0) { dots(lo, hi, r, p.boostOut ? (blink ? '#c02a2a' : '#5a1414') : '#6a4a2a', (p.boostOut ? 0.75 : 0.5) * FG.vis); continue; }   // 빈 칸: 어두운 자리 표시
       const col = p.boostOut ? (blink ? '#ff4a3a' : '#b02020') : ready > 0 ? '#ffffff' : low ? '#ff6a3a' : p.boosting ? '#fff2b0' : '#ffc24a';
       const fe = sd > 0 ? [a0, a0 + cell * f] : [a0 - cell * f, a0], al = Math.min(1, (0.45 + 0.55 * f) * FG.vis + ready * 0.5);   // 칸은 엔진 쪽부터 찬 만큼만 그림

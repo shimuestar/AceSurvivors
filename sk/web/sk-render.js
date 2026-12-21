@@ -883,7 +883,7 @@
       if (!seen(x, y, 20)) continue;
       const ph = (g.x * 0.013 + g.y * 0.017) % TAU;
       const bob = Math.sin(now * 2.2 + ph) * 0.8 + Math.sin(now * 3.7 + ph * 2.3) * 0.2, lift = g.pull ? 0 : bob * 4.5;
-      spr(F.gem, x, y, AIR + 3 - Math.round(lift), { t: now + ph, scale: g.pull ? 0.9 : 1 - lift / 40, layer: 4 });
+      spr(F.gem, x, y, AIR + 3 - Math.round(lift), { t: now + ph, scale: (g.pull ? 0.9 : 1 - lift / 40) * 0.7, layer: 4 });   // 보석 그림은 원래의 70% 크기 (줍는 범위는 그대로)
     }
   }
 
