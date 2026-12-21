@@ -13321,13 +13321,13 @@ window.PXSTYLE = {
     const isFull = k >= 0.999;
     if (isFull && FG.full === false) { FG.flash = now; FG.fullT = now; }   // 100% 가 된 순간: 고리 전체가 한 번 밝게 번쩍임
     FG.full = isFull;
-    const fullK = Math.max(0, 1 - (now - (FG.fullT == null ? -9 : FG.fullT)) / 0.45);
+    const fullK = Math.max(0, 1 - (now - (FG.fullT == null ? -9 : FG.fullT)) / 0.75);
     const failK = p.boostOut ? Math.max(0, 1 - (G.t - (p.boostFailT == null ? -9 : p.boostFailT)) / 0.6) : 0, failOn = Math.sin(now * 44) > 0;   // 바닥난 채 부스터를 누름: 고리 전체가 빠르게 깜박임
     FG.was = p.boostOut;
     FG.vis += ((busy ? 1 : 0.32) - FG.vis) * Math.min(1, dt * (busy ? 12 : 1.4));
     if (fullK > 0 || failK > 0) FG.vis = 1;
     const ta = Math.atan2(-Math.sin(p.a) * kq, -Math.cos(p.a)), r = 31 / S + 4.5, N = 5, cell = 0.24, gap = 0.07, a00 = 0.46;   // 엔진 불꽃에 가리지 않게 꼬리 정중앙은 비우고 양옆으로 펼침
-    const blink = Math.sin(G.t * 14) > 0, low = k < 0.3, ready = Math.max(0, 1 - (now - FG.flash) / 0.35);
+    const blink = Math.sin(G.t * 14) > 0, low = k < 0.3, ready = Math.max(0, 1 - (now - FG.flash) / 0.35, fullK > 0.35 ? 1 : 0);
     const dots = (lo, hi, rr, col, al) => { if (al <= 0.02) return; ctx.globalAlpha = Math.min(1, al); const n = Math.max(2, Math.round((hi - lo) * rr)); for (let j = 0; j <= n; j++) { const an = lo + ((hi - lo) * j) / n; rect(Math.round(cx - 0.5 + Math.cos(an) * rr), Math.round(cy - 0.5 + Math.sin(an) * rr), 1, 1, col); } ctx.globalAlpha = 1; };
     for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
       const f = Math.max(0, Math.min(1, k * N - i));   // 이 칸이 찬 정도 (엔진에 가까운 칸부터 참)
@@ -13337,7 +13337,15 @@ window.PXSTYLE = {
         dots(lo, hi, r, failOn ? '#ffffff' : '#ff3a2a', failOn ? 1 : 0.6); dots(lo, hi, r + 1, failOn ? '#ffb0a0' : '#8a1a1a', failOn ? 1 : 0.6);
         continue;
       }
-      if (fullK > 0) glowArc(cx, cy, r + 0.5, lo, hi, 1.2 + 1.6 * fullK, '#ffffff', fullK);
+      if (fullK > 0) {   // 100% 가 된 순간: 칸이 두껍게 하얗게 부풀고, 같은 모양의 빛 띠가 바깥으로 퍼져 나감
+        const fk = fullK * fullK, wv = 1 - fullK, fa = Math.min(1, fullK * 1.6);
+        glowArc(cx, cy, r + 0.5, lo, hi, 2.2 + 3.2 * fullK, '#fff0c0', Math.min(1, fullK * 1.3));
+        glowArc(cx, cy, r + 0.5, lo, hi, 1.4 + 1.4 * fullK, '#ffffff', fa);
+        if (fullK > 0.45) { dots(lo, hi, r - 1, '#ffffff', fa); dots(lo, hi, r + 2, '#ffe9a0', fa); }
+        const wr = r + 2 + wv * 11;
+        glowArc(cx, cy, wr, lo, hi, 1.1, '#ffd070', fk * 0.9); dots(lo, hi, wr, '#fff6d8', fk);
+        if (i === N - 1) glow(cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, 3 + 5 * fullK, '#ffffff', fa);   // 양 끝에 별빛
+      }
       if (f <= 0) { dots(lo, hi, r, p.boostOut ? (blink ? '#c02a2a' : '#5a1414') : '#6a4a2a', (p.boostOut ? 0.75 : 0.5) * FG.vis); continue; }   // 빈 칸: 어두운 자리 표시
       const col = p.boostOut ? (blink ? '#ff4a3a' : '#b02020') : ready > 0 ? '#ffffff' : low ? '#ff6a3a' : p.boosting ? '#fff2b0' : '#ffc24a';
       const fe = sd > 0 ? [a0, a0 + cell * f] : [a0 - cell * f, a0], al = Math.min(1, (0.45 + 0.55 * f) * FG.vis + ready * 0.5);   // 칸은 엔진 쪽부터 찬 만큼만 그림
