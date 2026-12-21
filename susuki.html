@@ -572,7 +572,7 @@ window.CFG = {
   enemy: {
     // 1스테이지 일반 공중 적은 기관포(피해 6) 한 발에 죽습니다: hp 를 6 이하로 유지
     // turn = 선회력(라디안/초). 작을수록 크게 원을 그리며 돌고(선회 반경 = speed / turn), 클수록 제자리에서 급하게 꺾습니다.
-    swarm:   { hp: 5, r: 13, speed: 135, turn: 1.1, touch: 8, xp: 1 },
+    swarm:   { hp: 5, r: 16, speed: 135, turn: 1.1, touch: 8, xp: 1 },
     shooter: { hp: 6, r: 16, speed: 110, turn: 0.9, orbit: 330, cd: 2.4, bulletSpeed: 145, dmg: 9, xp: 3 },
     turret:  { ground: true, hp: 60, r: 17, range: 560, cd: 2.8, burst: 3, bulletSpeed: 145, bulletRange: 600, dmg: 9, xp: 4 },   // bulletRange: 지상 포대의 탄이 이 거리를 날면 사라짐
     sam:     { ground: true, hp: 50, r: 16, range: 720, cd: 6.5, xp: 5 },
@@ -6551,8 +6551,8 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
       const fl = e.flash > 0 ? (e.type === 'boss' ? 0.25 : 0.7) : 0;
       switch (e.type) {
         case 'shooter': case 'swarm': {
-          let sc = 1, alt = AIR - 4;
-          if (e.emerge && G.t - e.born < e.emerge) { const ek = (G.t - e.born) / e.emerge; sc = 0.35 + 0.65 * (1 - (1 - ek) * (1 - ek)); alt = 6 + (AIR - 10) * ek; }
+          let sc = e.type === 'swarm' ? 1.2 : 1, alt = AIR - 4;   // 돌진형은 20% 크게
+          if (e.emerge && G.t - e.born < e.emerge) { const ek = (G.t - e.born) / e.emerge; sc *= 0.35 + 0.65 * (1 - (1 - ek) * (1 - ek)); alt = 6 + (AIR - 10) * ek; }
           obj(D[e.type], dmg(e), x, y, e.a - Math.PI / 2, alt, fl, sc, e.x * 0.013 + e.y * 0.007);
           break;
         }
@@ -8040,6 +8040,13 @@ window.PXSTYLE = {
   }
 
   // ---------------------------------------------------------------- 파츠 조립: 외계 공중 적
+  // 격자를 k배로 (가장 가까운 점 뽑기). 돌진형을 20% 키우는 데 씀
+  function scaleG(g, k) {
+    const w = Math.round(g.w * k), h = Math.round(g.h * k), o = { w, h, p: new Array(w * h).fill(0) };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o.p[y * w + x] = g.p[Math.min(g.h - 1, Math.floor((y + 0.5) / k)) * g.w + Math.min(g.w - 1, Math.floor((x + 0.5) / k))];
+    return o;
+  }
+  const SWARM_K = 1.2;   // 돌진형 크기 (원래 17×18 그림의 1.2배). 판정 반지름(CFG.enemy.swarm.r)도 같이 키움
   function swarmGrid() {
     const g = grid(17, 18), AL = ST.alien, WG = ST.wing, BN = ST.bone, GW = ST.glow, cx = 8.5;
     polyM(g, [[7, 5], [1, 8.4], [0.4, 11.6], [2.4, 12.4], [7.2, 8.6]], (x, y) => ((x + y) & 1 ? WG[1] : WG[0]));  // 날개
@@ -9131,8 +9138,8 @@ window.PXSTYLE = {
     sp.shipCache = {};   // 기체 + 붙인 파츠 조합별 그림 (회전 전 원본)
     sp.miniTurret = toCanvas(miniTurretGrid());
     buildRig(sp);
-    sp.swarm = toCanvas(swarmGrid()); sp.shooter = toCanvas(shooterGrid()); sp.jelly = toCanvas(jellyGrid()); sp.jellyGibs = jellyWedges(sp.jelly); buildBeetle(sp); buildManta(sp); buildBarnacle(sp);
-    sp.swarmD = [sp.swarm, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(swarmGrid(), s, 11)) : s);
+    sp.swarm = toCanvas(scaleG(swarmGrid(), SWARM_K)); sp.shooter = toCanvas(shooterGrid()); sp.jelly = toCanvas(jellyGrid()); sp.jellyGibs = jellyWedges(sp.jelly); buildBeetle(sp); buildManta(sp); buildBarnacle(sp);
+    sp.swarmD = [sp.swarm, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(scaleG(swarmGrid(), SWARM_K), s, 11)) : s);
     sp.shooterD = [sp.shooter, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(shooterGrid(), s, 23)) : s);
     sp.jellyD = [sp.jelly, 1, 2, 3].map((s, i) => i ? toCanvas(woundG(jellyGrid(), s, 37)) : s);
     sp.carrier = [0, 1, 2, 3].map((s) => CAR_OPEN.map((op) => ({ M: shipModel(s ? woundG(carrierGrid(op), s, 53) : carrierGrid(op), '#2a0e26'), views: new Map() })));   // [피해 단계][문 열림 단계]

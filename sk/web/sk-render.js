@@ -290,8 +290,8 @@
       const fl = e.flash > 0 ? (e.type === 'boss' ? 0.25 : 0.7) : 0;
       switch (e.type) {
         case 'shooter': case 'swarm': {
-          let sc = 1, alt = AIR - 4;
-          if (e.emerge && G.t - e.born < e.emerge) { const ek = (G.t - e.born) / e.emerge; sc = 0.35 + 0.65 * (1 - (1 - ek) * (1 - ek)); alt = 6 + (AIR - 10) * ek; }
+          let sc = e.type === 'swarm' ? 1.2 : 1, alt = AIR - 4;   // 돌진형은 20% 크게
+          if (e.emerge && G.t - e.born < e.emerge) { const ek = (G.t - e.born) / e.emerge; sc *= 0.35 + 0.65 * (1 - (1 - ek) * (1 - ek)); alt = 6 + (AIR - 10) * ek; }
           obj(D[e.type], dmg(e), x, y, e.a - Math.PI / 2, alt, fl, sc, e.x * 0.013 + e.y * 0.007);
           break;
         }
