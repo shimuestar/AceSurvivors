@@ -1433,11 +1433,11 @@ window.CFG = {
   // 속사탄: 기수 양옆 작은 포구에서 번갈아(총열 1) 또는 나란히(2~4) 곧게 쏨
   function fireLight() {
     const p = G.player, L = C.light, n = p.mods.lightBarrels, ca = Math.cos(p.a), sa = Math.sin(p.a);
-    p.lightSide = -(p.lightSide || 1);
-    const lats = n <= 1 ? [p.lightSide * 0.6] : n === 2 ? [-1, 1] : n === 3 ? [-1.2, 0, 1.2] : [-1.5, -0.5, 0.5, 1.5];
+    const lats = n <= 1 ? [0] : n === 2 ? [-1, 1] : n === 3 ? [-1.2, 0, 1.2] : [-1.5, -0.5, 0.5, 1.5];
     G.sfx('lgun');
     for (const k of lats) {
-      G.pbullets.push({ x: p.x + ca * L.fwd - sa * L.lat * k, y: p.y + sa * L.fwd + ca * L.lat * k, vx: ca * L.speed, vy: sa * L.speed,
+      const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : L.fwd;
+      G.pbullets.push({ x: p.x + ca * fw - sa * L.lat * k, y: p.y + sa * fw + ca * L.lat * k, vx: ca * L.speed, vy: sa * L.speed,
         life: L.life, dmg: L.dmg * p.mods.lightDmg, target: null, tier: L.tier, light: true, dead: false });
     }
   }
