@@ -487,6 +487,14 @@ body.padmode, body.padmode * { cursor: none !important; }
   .sw-grid .c-air { --k: #5ef2ff; } .sw-grid .c-ground { --k: #ffb04a; } .sw-grid .c-desert { --k: #e8c27a; } .sw-grid .c-boss { --k: #ff5a6a; }
   .sw-grid em { position: absolute; right: 4px; bottom: 2px; font: 10px/1 Galmuri9, Galmuri11, sans-serif; font-style: normal; color: #ffe27a; }
   .sw-foot { display: flex; padding: 0 8px 8px; } .sw-foot button { flex: 1; }
+  .ammo-h { margin: 4px 0 8px; font: 15px/1.3 Galmuri14, Galmuri11, sans-serif; color: #ffd43b; text-align: left; }
+  .ammo-h span { font: 11px/1.4 Galmuri11, sans-serif; color: #8a9cc0; margin-left: 8px; }
+  .ammos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+  .ammos .skill { min-height: 0; }
+  .ammos .skill { opacity: 0.62; }
+  .ammos .skill.cur { opacity: 1; outline: 2px solid var(--c); outline-offset: -5px; }
+  .ammos .skill.cur .where { color: var(--c); }
+  .ammos .skill.lock { opacity: 0.5; cursor: default; }
 </style>
 </head>
 <body>
@@ -564,7 +572,7 @@ window.CFG = {
   gun: { auto: true, rate: 9, dmg: 6, speed: 1300, life: 0.65, spread: 0.03, assistDeg: 10, assistTurn: 4, assistOn: false },
 
   // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
-  light: { rate: 17, dmg: 1.7, speed: 1500, life: 0.5, lat: 8, fwd: 12, tier: { color: '#bff4ff', width: 2, glow: '#5ecbff' } },   // 속사탄
+  light: { rate: 20, dmg: 2.6, speed: 1500, life: 0.5, lat: 8, fwd: 12, tier: { color: '#bff4ff', width: 2, glow: '#5ecbff' } },   // 속사탄
   gunTiers: [
     { from: 0, color: '#fff3b0', width: 3,   glow: null },        // 0단계: 연노랑
     { from: 1, color: '#ffb347', width: 3.5, glow: null },        // 1~2단계: 주황
@@ -791,12 +799,12 @@ window.CFG = {
 
   const defs = [
     // 수동 무기
-    { id: 'gunRate', tag: '수동', name: '기관포 연사', max: 5, desc: '기관포 연사 속도 +20%', apply: (m) => { m.gunRate *= 1.2; } },
-    { id: 'gunDmg', tag: '수동', name: '철갑탄', max: 5, desc: '기관포 피해 +25% (1·3·5단계에서 탄 색이 바뀜)', apply: (m) => { m.gunDmg *= 1.25; } },
-    { id: 'barrels', tag: '수동', name: '다연장 총열', max: 3, desc: '기관포 총열 +1', apply: (m) => { m.barrels += 1; } },
-    { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '작고 가벼운 탄을 기관포와 함께 빠르게 연사 (단계마다 피해 +15%)', apply: (m) => { m.light += 1; if (m.light > 1) m.lightDmg *= 1.15; } },
-    { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', apply: (m) => { m.lightRate *= 1.2; } },
-    { id: 'lightBarrels', tag: '수동', name: '속사탄 총열', max: 3, desc: '속사탄 총열 +1', apply: (m) => { m.lightBarrels += 1; } },
+    { id: 'gunRate', tag: '수동', name: '기관포 연사', max: 5, desc: '철갑탄 연사 속도 +20%', ammo: 'ap', apply: (m) => { m.gunRate *= 1.2; } },
+    { id: 'gunDmg', tag: '수동', name: '철갑탄', max: 5, desc: '철갑탄 피해 +25% (1·3·5단계에서 탄 색이 바뀜)', ammo: 'ap', apply: (m) => { m.gunDmg *= 1.25; } },
+    { id: 'barrels', tag: '수동', name: '다연장 총열', max: 3, desc: '철갑탄 총열 +1', ammo: 'ap', apply: (m) => { m.barrels += 1; } },
+    { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
+    { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
+    { id: 'lightBarrels', tag: '수동', name: '속사탄 총열', max: 3, desc: '속사탄 총열 +1', ammo: 'light', apply: (m) => { m.lightBarrels += 1; } },
     { id: 'bombRadius', tag: '수동', skill: 'bomb', name: '대형 탄두', max: 4, desc: '폭탄 폭발 반경 +25%', apply: (m) => { m.bombRadius *= 1.25; } },
     { id: 'bombCd', tag: '수동', skill: 'bomb', name: '신속 투하', max: 4, desc: '폭탄 재장전 시간 -20%', apply: (m) => { m.bombCd *= 0.8; } },
     { id: 'cluster', tag: '수동', skill: 'bomb', name: '집속탄', max: 3, desc: '폭탄마다 자탄 +2', apply: (m) => { m.cluster += 1; } },
@@ -886,6 +894,16 @@ window.CFG = {
     const v = JSON.parse(localStorage.getItem('ace.loadout') || 'null');
     if (Array.isArray(v) && v.length === 4 && v.every((s) => G.SKILL_IDS.includes(s)) && new Set(v).size === 4) G.loadout = v;
   } catch (e) { /* 저장 안 되는 환경 */ }
+  // 탄종: 'ap' 철갑탄(기본) · 'light' 속사탄(격납고 동력로에서 「속사탄」을 열어야 고를 수 있음. 테스트 모드는 제한 없음)
+  G.ammo = 'ap';
+  try { if (localStorage.getItem('ace.ammo') === 'light') G.ammo = 'light'; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.ammoCan = (a) => a !== 'light' || !!G.test || !!(G.prof && G.prof.open.lightGun);
+  G.ammoNow = () => (G.ammo === 'light' && G.ammoCan('light') ? 'light' : 'ap');
+  G.setAmmo = function (a) {
+    if (a !== 'ap' && a !== 'light') return; if (!G.ammoCan(a)) return;
+    G.ammo = a; try { localStorage.setItem('ace.ammo', a); } catch (e) { /* 저장 안 되는 환경 */ }
+    G.choiceVer++;
+  };
   G.equipped = (id) => id === 'bomb' || G.loadout.includes(id);   // 폭탄은 늘 장착된 기본 무기
   // 칸의 스킬을 바꿈. 이미 다른 칸에 있는 스킬을 고르면 두 칸이 서로 바뀜
   G.setSlot = function (slot, id) {
@@ -1601,9 +1619,10 @@ window.CFG = {
     p.assist = assistTarget();
     p.mslLock = ((p.msl > 0 && G.equipped('missile')) || p.counterT > 0) ? pickTargets(1, { range: C.missile.lockRange, cone: C.missile.lockCone })[0] || null : null;
     p.gunT -= dt;
-    if ((C.gun.auto || I.gun) && p.gunT <= 0 && !p.beamFire) { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
-    p.lightT = (p.lightT || 0) - dt;
-    if (p.mods.light > 0 && (C.gun.auto || I.gun) && p.lightT <= 0 && !p.beamFire) { fireLight(); p.lightT = 1 / (C.light.rate * p.mods.lightRate); }
+    if ((C.gun.auto || I.gun) && p.gunT <= 0 && !p.beamFire) {
+      if (G.ammoNow() === 'light') { fireLight(); p.gunT = 1 / (C.light.rate * p.mods.lightRate); }
+      else { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
+    }
     p.bombT -= dt;
     // bombTap: 아주 짧게 눌렀다 떼도(한 프레임 안) 한 번은 투하되도록 기억
     if (p.bombT <= 0) {
@@ -3713,7 +3732,7 @@ window.CFG = {
     const f = G.prof, E = TR.energy, K = TR.compute;
     let eUse = TR.baseUse, cUse = 0;
     for (const a of TR.axes) if (f.core[a.id]) { eUse += a.e * f.core[a.id]; cUse += a.c * f.core[a.id]; }
-    for (const n of TR.nodes) { const lv = f.lv[n.id] || 0, d = defOf(n.id); if (!lv || (d.skill && !G.equipped(d.skill))) continue; eUse += n.e * lv; cUse += n.c * lv; }
+    for (const n of TR.nodes) { const lv = f.lv[n.id] || 0, d = defOf(n.id); if (!lv || (d.skill && !G.equipped(d.skill)) || (d.ammo && d.ammo !== G.ammoNow())) continue; eUse += n.e * lv; cUse += n.c * lv; }
     const eSup = E.base + E.per * f.core.power, cCap = K.base + K.per * f.core.cpu, er = eSup / eUse, cr = cUse > 0 ? cCap / cUse : 9;
     return { eSup, eUse, cCap, cUse, er, cr, fire: er >= E.boostAt ? E.boost : 1, slow: er < 1 ? Math.max(E.floor, er) : 1, auto: cr < 1 ? Math.max(K.floor, cr) : 1 };
   };
@@ -15310,6 +15329,14 @@ window.PXSTYLE = {
             G.iconImg(id, S.color) + '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
             '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
         }).join('') + '</div>' +
+        '<h3 class="ammo-h">기관포 탄종 <span>둘 중 하나만 씁니다 · 고르지 않은 탄종의 강화 항목은 효과가 없고 에너지·연산도 쓰지 않습니다</span></h3>' +
+        '<div class="ammos">' + [['ap', '철갑탄', '#ffb347', '무겁고 강한 탄. 초당 ' + C.gun.rate + '발 · 한 발 피해 ' + C.gun.dmg + '. 강화: 철갑탄 · 기관포 연사 · 다연장 총열'],
+          ['light', '속사탄', '#8fe6ff', '작고 가벼운 탄을 빠르게 연사. 초당 ' + C.light.rate + '발 · 한 발 피해 ' + C.light.dmg + '. 강화: 속사탄 · 속사탄 연사 · 속사탄 총열']].map((a) => {
+          const can = G.ammoCan(a[0]), on = G.ammoNow() === a[0];
+          return '<button class="skill ammo' + (on ? ' cur' : '') + (can ? '' : ' lock') + '" data-ammo="' + a[0] + '" style="--c:' + a[2] + '"' + (can ? '' : ' disabled') + '>' +
+            G.iconImg('gun', can ? a[2] : '#5a6478') + '<strong>' + a[1] + '</strong><em>' + a[3] + '</em>' +
+            '<span class="where">' + (on ? '● 사용 중' : can ? '누르면 이 탄종으로 바꿈' : '잠김 — 격납고 동력로에서 「속사탄」을 열어야 합니다') + '</span></button>';
+        }).join('') + '</div>' +
         '<div class="btns"><button class="btn" data-act="hangar">장착 완료 · 격납고로 (Enter · Esc)</button></div>' +
         '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
     },
@@ -15408,7 +15435,7 @@ window.PXSTYLE = {
     { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); if (n && e.target.closest('.plus, .minus')) G.sfx('ui'); }
     if (G.bindCap || performance.now() < (G.bindIgnore || 0)) return;   // 키 설정 입력 대기 중이거나 방금 지정한 클릭
     if (e.target.closest('button')) G.sfx('ui');
-    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-stage],[data-bind],[data-node],[data-refund]');
+    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-ammo],[data-stage],[data-bind],[data-node],[data-refund]');
     const act = t && t.dataset.act;
     if (t && t.dataset.bind) { const [s, k] = t.dataset.bind.split(':').map(Number); G.bindCap = { s, k }; G.bindMsg = ''; G.bindIgnore = performance.now() + 250; G.choiceVer++; return; }
     if (act === 'keys') { G.openKeys(); return; }
@@ -15436,6 +15463,7 @@ window.PXSTYLE = {
     else if (act === 'carry-toggle') G.setCarry(!G.carryOn);
     else if (act === 'carry-del') { delete G.runs[G.stageIx - 1]; try { localStorage.setItem('ace.runs', JSON.stringify(G.runs)); } catch (e2) { /* 저장 안 되는 환경 */ } G.choiceVer++; }
     else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
+    else if (t && t.dataset.ammo) G.setAmmo(t.dataset.ammo);
     else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
     else if (act === 'test') G.startTest();
     else if (act === 'test-carry') G.testFromGame();
@@ -15602,7 +15630,7 @@ window.PXSTYLE = {
       '<div class="tp-row"><button data-tp="meter">측정 다시 시작</button></div></section>';
 
     h += '<section><h4>카드 <small>누르면 바로 적용</small></h4>' +
-      '<div class="tp-row"><button data-tp="maxall">전부 최대</button><button data-tp="resetall">전부 0</button></div>';
+      '<div class="tp-row"><button data-tp="maxall">전부 최대</button><button data-tp="resetall">전부 0</button><button data-tp="ammo" title="철갑탄 ↔ 속사탄">탄종 바꾸기</button></div>';
     for (const tag of TAGS) {
       h += '<div class="tp-tag tag-' + tag + '">' + tag + '</div>';
       for (const d of Cards.defs.filter((x) => x.tag === tag)) {
@@ -15633,6 +15661,7 @@ window.PXSTYLE = {
     else if (ds.tp === 'clear') G.testClear();
     else if (ds.tp === 'levelup') G.testLevelUp();
     else if (ds.tp === 'meter') G.testResetMeter();
+    else if (ds.tp === 'ammo') { G.setAmmo(G.ammoNow() === 'light' ? 'ap' : 'light'); G.say('탄종: ' + (G.ammoNow() === 'light' ? '속사탄' : '철갑탄'), 1.5); }
     else if (ds.tp === 'maxall') G.testAllCards(true);
     else if (ds.tp === 'resetall') G.testAllCards(false);
     else if (ds.tp === 'exit') { G.exitTest(); sync(); return; }
