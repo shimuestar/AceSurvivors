@@ -572,7 +572,7 @@ window.CFG = {
   gun: { auto: true, rate: 6, dmg: 6, speed: 800, life: 1.056, spread: 0.03, assistDeg: 10, assistTurn: 4, assistOn: false },
 
   // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
-  light: { rate: 10, dmg: 2.6, speed: 1000, life: 0.75, lat: 8, fwd: 12, tier: { color: '#bff4ff', width: 2, glow: '#5ecbff' } },   // 속사탄
+  light: { rate: 10, dmg: 2.6, speed: 1000, life: 0.75, range0: 0.7, rangeStep: 0.1, lat: 8, fwd: 12, tier: { color: '#bff4ff', width: 2, glow: '#5ecbff' } },   // 속사탄
   gunTiers: [
     { from: 0, color: '#fff3b0', width: 3,   glow: null },        // 0단계: 연노랑
     { from: 1, color: '#ffb347', width: 3.5, glow: null },        // 1~2단계: 주황
@@ -804,6 +804,7 @@ window.CFG = {
     { id: 'barrels', tag: '수동', name: '다연장 총열', max: 3, desc: '철갑탄 총열 +1', ammo: 'ap', apply: (m) => { m.barrels += 1; } },
     { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
     { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
+    { id: 'lightRange', tag: '수동', name: '속사탄 사거리', max: 3, desc: '속사탄 사거리 +10%p (기본 70% → 3단계 100%)', ammo: 'light', apply: (m) => { m.lightRange += 1; } },
     { id: 'lightBarrels', tag: '수동', name: '속사탄 총열', max: 3, desc: '속사탄 총열 +1', ammo: 'light', apply: (m) => { m.lightBarrels += 1; } },
     { id: 'bombRadius', tag: '수동', skill: 'bomb', name: '대형 탄두', max: 4, desc: '폭탄 폭발 반경 +25%', apply: (m) => { m.bombRadius *= 1.25; } },
     { id: 'bombCd', tag: '수동', skill: 'bomb', name: '신속 투하', max: 4, desc: '폭탄 재장전 시간 -20%', apply: (m) => { m.bombCd *= 0.8; } },
@@ -879,7 +880,7 @@ window.CFG = {
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
   const baseMods = () => ({
-    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1,
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0,
     mslMax: 0, mslDmg: 1, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
     empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
@@ -1438,7 +1439,7 @@ window.CFG = {
     for (const k of lats) {
       const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : L.fwd;
       G.pbullets.push({ x: p.x + ca * fw - sa * L.lat * k, y: p.y + sa * fw + ca * L.lat * k, vx: ca * L.speed, vy: sa * L.speed,
-        life: L.life, dmg: L.dmg * p.mods.lightDmg, target: null, tier: L.tier, light: true, dead: false });
+        life: L.life * Math.min(1, L.range0 + L.rangeStep * p.mods.lightRange), dmg: L.dmg * p.mods.lightDmg, target: null, tier: L.tier, light: true, dead: false });
     }
   }
 
@@ -3647,9 +3648,9 @@ window.CFG = {
       { id: 'boostRegen', ax: 'engine', tier: 2, row: 0, req: 'rollCd', e: 1, c: 0 }, { id: 'flareMax', ax: 'engine', tier: 2, row: 1, req: 'rollCd', e: 0, c: 1 }, { id: 'flareCd', ax: 'engine', tier: 2, row: 2, req: 'rollCd', e: 1, c: 0 },
       { id: 'counter', ax: 'engine', tier: 3, row: 0, req: 'boostRegen', e: 0, c: 2 }, { id: 'flareCount', ax: 'engine', tier: 3, row: 1, req: 'flareMax', e: 0, c: 1 },
       // 동력 축 (5줄): 철갑탄 가지(기관포 연사 → 다연장 총열 / 폭탄 / 레이저) · 속사탄 가지(속사탄 연사 → 속사탄 총열)
-      { id: 'gunDmg', ax: 'power', tier: 1, row: 1.5, e: 1, c: 0 }, { id: 'lightGun', ax: 'power', tier: 1, row: 4, e: 1, c: 0 },
-      { id: 'gunRate', ax: 'power', tier: 2, row: 0, req: 'gunDmg', e: 1, c: 0 }, { id: 'bombRadius', ax: 'power', tier: 2, row: 1, req: 'gunDmg', e: 1, c: 0 }, { id: 'beamDmg', ax: 'power', tier: 2, row: 2.5, req: 'gunDmg', e: 2, c: 0 },
-      { id: 'lightRate', ax: 'power', tier: 2, row: 4, req: 'lightGun', e: 1, c: 0 },
+      { id: 'gunDmg', ax: 'power', tier: 1, row: 1, e: 1, c: 0 }, { id: 'lightGun', ax: 'power', tier: 1, row: 3.5, e: 1, c: 0 },
+      { id: 'gunRate', ax: 'power', tier: 2, row: 0, req: 'gunDmg', e: 1, c: 0 }, { id: 'bombRadius', ax: 'power', tier: 2, row: 1, req: 'gunDmg', e: 1, c: 0 }, { id: 'beamDmg', ax: 'power', tier: 2, row: 2, req: 'gunDmg', e: 2, c: 0 },
+      { id: 'lightRange', ax: 'power', tier: 2, row: 3, req: 'lightGun', e: 1, c: 0 }, { id: 'lightRate', ax: 'power', tier: 2, row: 4, req: 'lightGun', e: 1, c: 0 },
       { id: 'barrels', ax: 'power', tier: 3, row: 0, req: 'gunRate', e: 1, c: 1 }, { id: 'cluster', ax: 'power', tier: 3, row: 1, req: 'bombRadius', e: 0, c: 1 },
       { id: 'beamCharge', ax: 'power', tier: 3, row: 2, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', ax: 'power', tier: 3, row: 3, req: 'beamDmg', e: 2, c: 0 },
       { id: 'lightBarrels', ax: 'power', tier: 3, row: 4, req: 'lightRate', e: 1, c: 1 },
@@ -16486,7 +16487,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -16854,7 +16855,7 @@ window.PXSTYLE = {
         }).join('') + '</div>' +
         '<h3 class="ammo-h">기관포 탄종 <span>둘 중 하나만 씁니다 · 고르지 않은 탄종의 강화 항목은 효과가 없고 에너지·연산도 쓰지 않습니다</span></h3>' +
         '<div class="ammos">' + [['ap', '철갑탄', '#ffb347', '무겁고 강한 탄. 초당 ' + C.gun.rate + '발 · 한 발 피해 ' + C.gun.dmg + '. 강화: 철갑탄 · 기관포 연사 · 다연장 총열'],
-          ['light', '속사탄', '#8fe6ff', '작고 가벼운 탄을 빠르게 연사. 초당 ' + C.light.rate + '발 · 한 발 피해 ' + C.light.dmg + '. 강화: 속사탄 · 속사탄 연사 · 속사탄 총열']].map((a) => {
+          ['light', '속사탄', '#8fe6ff', '작고 가벼운 탄을 빠르게 연사. 초당 ' + C.light.rate + '발 · 한 발 피해 ' + C.light.dmg + '. 강화: 속사탄 · 속사탄 사거리 · 속사탄 연사 · 속사탄 총열']].map((a) => {
           const can = G.ammoCan(a[0]), on = G.ammoNow() === a[0];
           return '<button class="skill ammo' + (on ? ' cur' : '') + (can ? '' : ' lock') + '" data-ammo="' + a[0] + '" style="--c:' + a[2] + '"' + (can ? '' : ' disabled') + '>' +
             G.iconImg('gun', can ? a[2] : '#5a6478') + '<strong>' + a[1] + '</strong><em>' + a[3] + '</em>' +
@@ -16868,7 +16869,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
