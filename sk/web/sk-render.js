@@ -541,7 +541,7 @@
       const x = b.x / S, y = b.y / S;
       if (!seen(x, y, 30)) continue;
       const t = b.tier, c = rgb(b.auto ? '#8ef6ff' : t ? t.color : '#fff3b0'), w = b.auto ? 1 : Math.max(2, Math.round((t ? t.width : 3) / S + 0.4));
-      spr(F.pbullet, x, y, AIR, { spin: Math.atan2(b.vx, -b.vy * SQ), col: lighter(c, 0.25), scale: b.auto ? 0.8 : w > 2 ? 1 + (w - 2) * 0.35 : 1, layer: 3 });
+      spr(F.pbullet, x, y, AIR, { spin: Math.atan2(b.vx, -b.vy * SQ), col: lighter(c, 0.25), scale: b.light ? 0.6 : b.auto ? 0.8 : w > 2 ? 1 + (w - 2) * 0.35 : 1, layer: 3 });
     }
     // 적 탄: 분홍(작음)·주황(큼) 구슬. 사라지기 직전에는 깜빡임. 전기 불꽃 탄은 예전 그리기가 그림
     for (const b of G.ebullets) {
