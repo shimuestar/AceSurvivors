@@ -539,7 +539,7 @@
     // 아군 탄: 빛줄기를 화면에서 나아가는 방향으로 돌림 (세로는 눌려 보이므로 화면 위 방향으로 계산)
     for (const b of G.pbullets) {
       const x = b.x / S, y = b.y / S;
-      if (!seen(x, y, 30)) continue;
+      if (b.hid || !seen(x, y, 30)) continue;
       const t = b.tier, c = rgb(b.auto ? '#8ef6ff' : t ? t.color : '#fff3b0'), w = b.auto ? 1 : Math.max(2, Math.round((t ? t.width : 3) / S + 0.4));
       spr(F.pbullet, x, y, AIR, { spin: Math.atan2(b.vx, -b.vy * SQ), col: lighter(c, 0.25), scale: b.light ? 0.6 : b.auto ? 0.8 : w > 2 ? 1 + (w - 2) * 0.35 : 1, layer: 3 });
     }

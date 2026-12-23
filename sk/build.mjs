@@ -171,7 +171,7 @@ rep(`    const at = (r, f) => [x + ca * f + rx * r * cphi, y + sa * f + ry * r *
 rep(`    const jet = (q, dx, dy, len, w, cols, gas) => {\n`, `    const jet = (q, dx, dy, len, w, cols, gas) => {\n      dy *= skq;\n`, '분사 방향');
 
 // ---- 탄·미사일·폭탄·보석: 몸은 엔진이, 빛·꼬리·조준선은 예전 그리기가 겹쳐 그림
-rep(`    for (const b of G.pbullets) {\n      if (!vis(b.x, b.y, 40)) continue;`, `    for (const b of G.pbullets) {\n      if (SK.on || !vis(b.x, b.y, 40)) continue;`, '아군 탄');
+rep(`    for (const b of G.pbullets) {\n      if (b.hid || !vis(b.x, b.y, 40)) continue;`, `    for (const b of G.pbullets) {\n      if (SK.on || b.hid || !vis(b.x, b.y, 40)) continue;`, '아군 탄');
 rep(`        glow(bx, by, 3.5, '#ff5ad8', 0.75 * fade); continue;\n      }`, `        glow(bx, by, 3.5, '#ff5ad8', 0.75 * fade); continue;\n      }\n      if (SK.on) continue;`, '적 탄');
 rep(`      const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);\n      shadow(cv, x, y, 0.7);\n      if (m.speed > C.missile.launchSpeed + 60) {\n        const ca = Math.cos(m.a), sa = Math.sin(m.a);`,
   `      const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);\n      SK.mute = SK.on;\n      shadow(cv, x, y, 0.7);\n      if (m.speed > C.missile.launchSpeed + 60) {\n        const ca = Math.cos(m.a), sa = Math.sin(m.a) * (SK.on ? SK.sq : 1);`, '아군 미사일');

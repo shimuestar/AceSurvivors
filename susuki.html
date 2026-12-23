@@ -495,15 +495,18 @@ body.padmode, body.padmode * { cursor: none !important; }
   .ammos .skill.cur { opacity: 1; outline: 2px solid var(--c); outline-offset: -5px; }
   .ammos .skill.cur .where { color: var(--c); }
   .ammos .skill.lock { opacity: 0.5; cursor: default; }
-  .hg-parts { position: absolute; right: 4px; top: 112px; width: 152px; display: flex; flex-direction: column; gap: 6px; padding: 6px 5px 7px; background: #0d1626; border: 1px solid #3a4a66; }
+  .hg-ax > header { order: 0; } .hg-ax > .hg-parts { order: 1; } .hg-ax > .hg-tw { order: 2; }
+  .hg-parts { flex: none; display: grid; grid-template-columns: 62px repeat(3, minmax(0, 1fr)); gap: 5px; align-items: stretch; margin: 6px 0 2px; padding: 5px; background: #0d1626; border: 1px solid #3a4a66; }
+  .hg-parts h5 { align-self: center; }
   .hg-parts h5 { margin: 0 0 1px; font: 13px/1.2 Galmuri14, Galmuri11, sans-serif; font-weight: 400; color: #ffd43b; }
   .hg-parts h5 small { display: block; margin-top: 2px; font: 10px/1.2 Galmuri11, sans-serif; color: #8a9cc0; }
-  .hg-part { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 6px; align-items: center; text-align: left; padding: 6px 6px 5px; font: inherit; color: #c9d4ea; background: #141f33; border: 2px solid #33415a; cursor: pointer; opacity: 0.7; }
+  .hg-part { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 1px 6px; align-items: center; text-align: left; padding: 3px 5px 3px; font: inherit; color: #c9d4ea; background: #141f33; border: 2px solid #33415a; cursor: pointer; opacity: 0.7; }
   .hg-part:hover { opacity: 1; border-color: var(--c); }
   .hg-part .ico { grid-row: 1 / 3; } .hg-part .ico img { width: 30px; height: 30px; image-rendering: pixelated; display: block; }
   .hg-part b { font: 12px/1.2 Galmuri11, sans-serif; font-weight: 400; color: var(--c); } .hg-part b small { color: #8a9cc0; font-size: 10px; }
   .hg-part em { font: 10px/1.35 Galmuri11, sans-serif; font-style: normal; color: #9fb0cf; }
-  .hg-part .st { grid-column: 1 / 3; margin-top: 2px; font: 10px/1.3 Galmuri11, sans-serif; color: #8a9cc0; }
+  .hg-part .ico { grid-row: 1 / 4 !important; } .hg-part em { white-space: nowrap; overflow: hidden; }
+  .hg-part .st { grid-column: 2; margin-top: 0; font: 10px/1.3 Galmuri11, sans-serif; color: #8a9cc0; }
   .hg-part.on { opacity: 1; border-color: var(--c); background: #1d2a44; cursor: default; } .hg-part.on .st { color: #ffd43b; }
   .hg-part.lock { opacity: 0.45; cursor: default; } .hg-part.lock:hover { border-color: #33415a; opacity: 0.45; }
   .hg-ammo { position: absolute; left: 4px; top: -17px; height: 16px; padding: 0 7px; font: 10px/14px Galmuri11, sans-serif; color: #c9d4ea; background: #1a2436; border: 1px solid #55647f; border-bottom: 0; cursor: pointer; white-space: nowrap; }
@@ -590,6 +593,7 @@ window.CFG = {
 
   // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
   light: { rate: 10, dmg: 2.6, speed: 1000, life: 0.75, range0: 0.7, rangeStep: 0.1, lat: 8, fwd: 12, tier: { color: '#bff4ff', width: 2, glow: '#5ecbff' } },   // 속사탄
+  lcan: { rate: 2.2, dmg: 17, range: 760, show: 0.18, lat: 9, tier: { color: '#ff7ad9', width: 3, glow: '#ff3ab8' } },   // 레이저포
   gunTiers: [
     { from: 0, color: '#fff3b0', width: 3,   glow: null },        // 0단계: 연노랑
     { from: 1, color: '#ffb347', width: 3.5, glow: null },        // 1~2단계: 주황
@@ -819,6 +823,8 @@ window.CFG = {
     { id: 'gunRate', tag: '수동', name: '기관포 연사', max: 5, desc: '철갑탄 연사 속도 +20%', ammo: 'ap', apply: (m) => { m.gunRate *= 1.2; } },
     { id: 'gunDmg', tag: '수동', name: '철갑탄', max: 5, desc: '철갑탄 피해 +25% (1·3·5단계에서 탄 색이 바뀜)', ammo: 'ap', apply: (m) => { m.gunDmg *= 1.25; } },
     { id: 'barrels', tag: '수동', name: '다연장 총열', max: 3, desc: '철갑탄 총열 +1', ammo: 'ap', apply: (m) => { m.barrels += 1; } },
+    { id: 'lcGun', tag: '수동', name: '레이저포', max: 5, desc: '레이저포 피해 +25% (레이저포: 느리게 쏘지만 쏘는 즉시 명중)', ammo: 'laser', apply: (m) => { m.lcDmg *= 1.25; } },
+    { id: 'lcTwin', tag: '수동', name: '쌍열 레이저포', max: 1, desc: '레이저 +1발 (최대 2발)', ammo: 'laser', apply: (m) => { m.lcBarrels += 1; } },
     { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
     { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
     { id: 'lightRange', tag: '수동', name: '속사탄 사거리', max: 3, desc: '속사탄 사거리 +10%p (기본 70% → 3단계 100%)', ammo: 'light', apply: (m) => { m.lightRange += 1; } },
@@ -897,7 +903,7 @@ window.CFG = {
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
   const baseMods = () => ({
-    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0,
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1,
     mslMax: 0, mslDmg: 1, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
     empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
@@ -914,11 +920,12 @@ window.CFG = {
   } catch (e) { /* 저장 안 되는 환경 */ }
   // 탄종: 'ap' 철갑탄(기본) · 'light' 속사탄(격납고 동력로에서 「속사탄」을 열어야 고를 수 있음. 테스트 모드는 제한 없음)
   G.ammo = 'ap';
-  try { if (localStorage.getItem('ace.ammo') === 'light') G.ammo = 'light'; } catch (e) { /* 저장 안 되는 환경 */ }
-  G.ammoCan = (a) => a !== 'light' || !!G.test || !!(G.prof && G.prof.open.lightGun);
-  G.ammoNow = () => (G.ammo === 'light' && G.ammoCan('light') ? 'light' : 'ap');
+  G.AMMO = { ap: { name: '철갑탄', node: 'gunDmg' }, light: { name: '속사탄', node: 'lightGun' }, laser: { name: '레이저포', node: 'lcGun' } };
+  try { const v = localStorage.getItem('ace.ammo'); if (G.AMMO[v]) G.ammo = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.ammoCan = (a) => a === 'ap' || (!!G.AMMO[a] && (!!G.test || !!(G.prof && G.prof.open[G.AMMO[a].node])));
+  G.ammoNow = () => (G.ammo !== 'ap' && G.ammoCan(G.ammo) ? G.ammo : 'ap');
   G.setAmmo = function (a) {
-    if (a !== 'ap' && a !== 'light') return; if (!G.ammoCan(a)) return;
+    if (!G.AMMO[a]) return; if (!G.ammoCan(a)) return;
     G.ammo = a; try { localStorage.setItem('ace.ammo', a); } catch (e) { /* 저장 안 되는 환경 */ }
     G.choiceVer++;
   };
@@ -1448,6 +1455,35 @@ window.CFG = {
   }
   G.gunTier = gunTier;
 
+  // 레이저포: 쏘는 순간 직선을 따라가며 첫 적을 찾음. 맞은 자리에 보이지 않는 탄을 하나 놓아 기존 탄 판정(피해·특수 처리)을 그대로 태움
+  function fireLaser() {
+    const p = G.player, L = C.lcan, ca = Math.cos(p.a), sa = Math.sin(p.a), lats = p.mods.lcBarrels <= 1 ? [0] : [-1, 1];
+    G.sfx('lcan');
+    G.lshots = (G.lshots || []).filter((q) => G.t - q.t < 0.5);
+    for (const k of lats) {
+      const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : 10, x0 = p.x + ca * fw - sa * L.lat * k, y0 = p.y + sa * fw + ca * L.lat * k;
+      let hit = -1;
+      for (let d = 0; d <= L.range && hit < 0; d += 6) {
+        const x = x0 + ca * d, y = y0 + sa * d;
+        for (const e of G.enemies) {
+          if (e.dead || e.ground || e.type === 'worm') continue;
+          const rr = e.type === 'gnat' || e.type === 'larva' ? 14 : e.r + 3, dx = e.x - x, dy = e.y - y;
+          if (dx * dx + dy * dy < rr * rr) { hit = d; break; }
+        }
+        if (hit < 0 && G.worms) for (const w of G.worms) {
+          const e = w.e; if (!e || e.dead || w.st !== 'air') continue;
+          for (const q of G.wormSegs(w)) { if (q.h < C.enemy.worm.hitH) continue; const dx = q.x - x, dy = q.y - y, rr = 30 * (0.46 + 0.54 * q.h) * (1 - q.k * 0.04) + 3; if (dx * dx + dy * dy < rr * rr) { hit = d; break; } }
+          if (hit >= 0) break;
+        }
+        if (hit < 0 && mouthHit(x, y, 3)) hit = d;
+        if (hit < 0) for (const m of G.emissiles) { if (m.dead) continue; const dx = m.x - x, dy = m.y - y; if (dx * dx + dy * dy < 144) { hit = d; break; } }
+      }
+      const len = hit >= 0 ? hit : L.range, x1 = x0 + ca * len, y1 = y0 + sa * len;
+      G.lshots.push({ x0, y0, x1, y1, t: G.t, hit: hit >= 0 });
+      if (hit >= 0) G.pbullets.push({ x: x1, y: y1, vx: ca * 40, vy: sa * 40, life: 0.1, dmg: L.dmg * p.mods.lcDmg, target: null, tier: L.tier, hid: true, dead: false });
+    }
+  }
+
   // 속사탄: 기수 양옆 작은 포구에서 번갈아(총열 1) 또는 나란히(2~4) 곧게 쏨
   function fireLight() {
     const p = G.player, L = C.light, n = p.mods.lightBarrels, ca = Math.cos(p.a), sa = Math.sin(p.a);
@@ -1638,7 +1674,8 @@ window.CFG = {
     p.mslLock = ((p.msl > 0 && G.equipped('missile')) || p.counterT > 0) ? pickTargets(1, { range: C.missile.lockRange, cone: C.missile.lockCone })[0] || null : null;
     p.gunT -= dt;
     if ((C.gun.auto || I.gun) && p.gunT <= 0 && !p.beamFire) {
-      if (G.ammoNow() === 'light') { fireLight(); p.gunT = 1 / (C.light.rate * p.mods.lightRate); }
+      if (G.ammoNow() === 'laser') { fireLaser(); p.gunT = 1 / (C.lcan.rate * p.mods.lcRate); }
+      else if (G.ammoNow() === 'light') { fireLight(); p.gunT = 1 / (C.light.rate * p.mods.lightRate); }
       else { fireGun(); p.gunT = 1 / (C.gun.rate * p.mods.gunRate); }
     }
     p.bombT -= dt;
@@ -3671,6 +3708,7 @@ window.CFG = {
       { id: 'barrels', ax: 'power', tier: 3, row: 0, req: 'gunRate', e: 1, c: 1 }, { id: 'cluster', ax: 'power', tier: 3, row: 1, req: 'bombRadius', e: 0, c: 1 },
       { id: 'beamCharge', ax: 'power', tier: 3, row: 2, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', ax: 'power', tier: 3, row: 3, req: 'beamDmg', e: 2, c: 0 },
       { id: 'lightBarrels', ax: 'power', tier: 3, row: 4, req: 'lightRate', e: 1, c: 1 },
+      { id: 'lcGun', ax: 'power', tier: 1, row: 5, e: 2, c: 0 }, { id: 'lcTwin', ax: 'power', tier: 2, row: 5, req: 'lcGun', e: 1, c: 1 },
       { id: 'turret', ax: 'cpu', tier: 1, row: 0.5, e: 1, c: 2 }, { id: 'magnet', ax: 'cpu', tier: 1, row: 2, e: 0, c: 1 },
       { id: 'pod', ax: 'cpu', tier: 2, row: 0, req: 'turret', e: 1, c: 2 }, { id: 'laser', ax: 'cpu', tier: 2, row: 1, req: 'turret', e: 2, c: 2 }, { id: 'mslMax', ax: 'cpu', tier: 2, row: 2, req: 'magnet', e: 0, c: 1 },
       { id: 'drone', ax: 'cpu', tier: 3, row: 0, req: 'pod', e: 1, c: 2 }, { id: 'bombCd', ax: 'cpu', tier: 3, row: 2, req: 'mslMax', e: 1, c: 0 }
@@ -3765,7 +3803,7 @@ window.CFG = {
     m.speed = (1 + TR.speedPer * f.core.engine) * (1 - TR.frame.slow * g); m.turn *= 1 + TR.turnPer * f.core.engine;
     p.maxHp += TR.frame.hp * g; p.armor = TR.frame.armor * g;
     m.gunDmg *= B.fire; m.beamDmg *= B.fire; m.mslDmg *= B.fire;
-    m.gunRate *= B.slow; m.shieldRegen *= B.slow; m.autoRate = B.auto; m.lightDmg *= B.fire; m.lightRate *= B.slow;
+    m.gunRate *= B.slow; m.shieldRegen *= B.slow; m.autoRate = B.auto; m.lightDmg *= B.fire; m.lightRate *= B.slow; m.lcDmg *= B.fire; m.lcRate *= B.slow;
     if (live) {
       p.hp = U.clamp(k.hp + Math.max(0, p.maxHp - k.maxHp), 1, p.maxHp); p.shield = U.clamp(k.sh + Math.max(0, p.maxShield - k.maxSh), 0, p.maxShield); p.over = k.over;
       p.msl = U.clamp(k.msl + Math.max(0, C.missile.max + m.mslMax - k.mslMax), 0, C.missile.max + m.mslMax); p.flares = U.clamp(k.fl + Math.max(0, C.flare.max + m.flareMax - k.flMax), 0, C.flare.max + m.flareMax);
@@ -4561,6 +4599,7 @@ window.CFG = {
       os({ type: 'sine', f0: vary(190, 0.08), f1: 55, dur: 0.07, vol: 0.3, att: 0.001, dist: true });
       nz({ type: 'bandpass', f0: vary(2200, 0.12), f1: 700, dur: 0.075, vol: 0.24, att: 0.001, q: 0.9, rv: 0.22 });
     } },
+    lcan: { gap: 0.08, play() { tone('sawtooth', 2100, 360, 0.15, 0.1); tone('sine', 1500, 230, 0.18, 0.17); noise('highpass', 5200, 3000, 0.05, 0.08, 0, 1); } },   // 레이저포: 높은 데서 떨어지는 '피융'
     lgun: { gap: 0.045, play() { nz({ type: 'highpass', f0: 7000, f1: 4500, dur: 0.008, vol: 0.1, att: 0.0008 }); os({ type: 'triangle', f0: vary(520, 0.1), f1: 210, dur: 0.03, vol: 0.09, att: 0.001 }); } },   // 속사탄: 가볍고 높은 '틱'
     turret: { gap: 0.08, play() { nz({ type: 'highpass', f0: 6000, f1: 3500, dur: 0.01, vol: 0.18, att: 0.0008 }); os({ type: 'sine', f0: vary(260, 0.08), f1: 90, dur: 0.05, vol: 0.2, att: 0.001 }); nz({ type: 'bandpass', f0: vary(3000, 0.12), f1: 1200, dur: 0.05, vol: 0.18, q: 1, rv: 0.15 }); } },
     missile: { gap: 0.04, play() { noise('bandpass', 500, 2600, 0.38, 0.3, 0, 1.2); tone('sawtooth', 200, 520, 0.28, 0.05); } },
@@ -7007,7 +7046,7 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
     // 아군 탄: 빛줄기를 화면에서 나아가는 방향으로 돌림 (세로는 눌려 보이므로 화면 위 방향으로 계산)
     for (const b of G.pbullets) {
       const x = b.x / S, y = b.y / S;
-      if (!seen(x, y, 30)) continue;
+      if (b.hid || !seen(x, y, 30)) continue;
       const t = b.tier, c = rgb(b.auto ? '#8ef6ff' : t ? t.color : '#fff3b0'), w = b.auto ? 1 : Math.max(2, Math.round((t ? t.width : 3) / S + 0.4));
       spr(F.pbullet, x, y, AIR, { spin: Math.atan2(b.vx, -b.vy * SQ), col: lighter(c, 0.25), scale: b.light ? 0.6 : b.auto ? 0.8 : w > 2 ? 1 + (w - 2) * 0.35 : 1, layer: 3 });
     }
@@ -15399,8 +15438,18 @@ window.PXSTYLE = {
       if (!SK.on) { disc(x, y, r, '#1d1d24'); rect(x - (r > 1 ? 1 : 0), y - (r > 1 ? 1 : 0), 1, 1, '#8a8fa3'); }
       glow(x + 0.5, y + 0.5, 2 + 2 * k, '#ff7a3a', 0.35 + 0.3 * Math.sin(now * 30));
     }
+    // 레이저포: 쏜 순간의 빛줄기를 잠깐 보여 줌 (탄은 따로 날아가지 않음)
+    if (G.lshots) for (const q of G.lshots) {
+      const k = 1 - (G.t - q.t) / 0.18; if (k <= 0) continue;
+      const ka = Math.min(1, k * 1.8);
+      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 3 + 4 * k, '#ff3ab8', 0.9 * ka);
+      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 1.6 + 1.6 * k, '#ff9ae6', ka);
+      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 1.1, '#ffffff', ka);
+      glow(fX(q.x0), fY(q.y0), 4 + 5 * k, '#ff9ae6', 0.9 * ka);
+      if (q.hit) { glow(fX(q.x1), fY(q.y1), 6 + 8 * k, '#ff7ad9', 0.9 * ka); glow(fX(q.x1), fY(q.y1), 3 + 3 * k, '#ffffff', ka); }
+    }
     for (const b of G.pbullets) {
-      if (SK.on || !vis(b.x, b.y, 40)) continue;
+      if (SK.on || b.hid || !vis(b.x, b.y, 40)) continue;
       const tl = b.light ? 0.008 : 0.016, x1 = X(b.x), y1 = Y(b.y), x0 = X(b.x - b.vx * tl), y0 = Y(b.y - b.vy * tl), t = b.tier;
       const col = st.friend || (b.auto ? '#8ef6ff' : t ? t.color : '#fff3b0'), w = b.auto || b.light ? 1 : Math.max(S === 2 ? 2 : 1, Math.round((t ? t.width : 3) / S + 0.4));
       ctx.globalAlpha = 0.55; line(x0, y0 + 1, x1, y1 + 1, '#060a14', w + 1); ctx.globalAlpha = 1;   // 어두운 밑받침 (밝은 안개 위에서도 보이게)
@@ -16504,7 +16553,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -16715,7 +16764,7 @@ window.PXSTYLE = {
     // 항목 하나. 설명은 HG_TIP 에 넣어 둠. place = 트리 안에서의 자리(style)
     const node = (n, col, place) => {
       const d = Cards.defs.find((q) => q.id === n.id), s = G.treeState(n.id), lv = f.lv[n.id] || 0, cost = G.treeCost(n.id), ammoOff = !!d.ammo && d.ammo !== G.ammoNow(), off = (d.skill && !G.equipped(d.skill)) || ammoOff, desc = HG_DESC[n.id] || d.desc;
-      const root = n.id === 'gunDmg' ? 'ap' : n.id === 'lightGun' ? 'light' : '', rootOn = root && G.ammoNow() === root, rootCan = root && G.ammoCan(root);
+      const root = n.id === 'gunDmg' ? 'ap' : n.id === 'lightGun' ? 'light' : n.id === 'lcGun' ? 'laser' : '', rootOn = root && G.ammoNow() === root, rootCan = root && G.ammoCan(root);
       const pick = !root ? '' : '<button class="hg-ammo' + (rootOn ? ' on' : rootCan ? '' : ' lock') + '"' + (rootOn || !rootCan ? ' disabled' : ' data-ammo="' + root + '"') + ' title="기관포는 철갑탄과 속사탄 중 하나만 씁니다">' +
         (rootOn ? '● 사용 중' : rootCan ? '○ 이 탄 쓰기' : '개방하면 선택 가능') + '</button>';
       const can = s === 'open' ? cost != null && f.gems >= cost : s === 'can';
@@ -16724,8 +16773,8 @@ window.PXSTYLE = {
         s === 'can' ? '<p class="st can">+ 를 누르면 개방 포인트 1개로 엽니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
         s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>';
       HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>레벨마다: ' + desc + '</p>' + useLine(n.e, n.c) +
-        (ammoOff ? '<p class="warn">지금 탄종은 ' + (G.ammoNow() === 'light' ? '속사탄' : '철갑탄') + ' — 이 항목은 효과도 소모도 없습니다.</p>' : off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') +
-        (root ? '<p class="hint">기관포 파츠는 철갑탄과 속사탄 중 하나만 장착합니다. 오른쪽 「기관포 파츠」 칸에서 고릅니다.</p>' : '') + long + (s === 'open' ? HOW : '');
+        (ammoOff ? '<p class="warn">지금 장착한 기관포 파츠는 ' + G.AMMO[G.ammoNow()].name + ' — 이 항목은 효과도 소모도 없습니다.</p>' : off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') +
+        (root ? '<p class="hint">기관포 파츠는 철갑탄·속사탄·레이저포 중 하나만 장착합니다. 위의 「기관포 파츠」 칸에서 고릅니다.</p>' : '') + long + (s === 'open' ? HOW : '');
       const dim = s !== 'open' && s !== 'can';
       return '<div class="hg-n ' + s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (ammoOff ? ' ammo-off' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '" style="--c:' + col + (place ? ';' + place : '') + '">' +
         '<button class="body" data-body="' + n.id + '"><span class="ico">' + G.nodeIcon(n.id, dim ? HG_GRAY : s === 'can' ? '#ffd43b' : col) + '</span><b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '</span>' +
@@ -16761,13 +16810,13 @@ window.PXSTYLE = {
       for (let t = 1; t <= 3; t++) if (f.frame < t) h += '<span class="hg-lock" style="grid-column:' + colOf(t * 2) + ';grid-row:' + rows * 2 + '">▲ ' + t + '단 · 프레임 ' + t + '등급 필요</span>';
       let parts = '';
       if (a.id === 'power') {
-        const PT = [['ap', '철갑탄', '#ffb347', C.gun, 'gunDmg'], ['light', '속사탄', '#8fe6ff', C.light, 'lightGun']];
-        parts = '<aside class="hg-parts"><h5>기관포 파츠 <small>슬롯 1 · 하나만 장착</small></h5>' + PT.map((q) => {
+        const PT = [['ap', '철갑탄', '#ffb347', C.gun, 'gunDmg', 'gun'], ['light', '속사탄', '#8fe6ff', C.light, 'lightGun', 'gun'], ['laser', '레이저포', '#ff8ad8', C.lcan, 'lcGun', 'beam']];
+        parts = '<aside class="hg-parts"><h5>기관포<br>파츠 <small>하나만 장착</small></h5>' + PT.map((q) => {
           const on = G.ammoNow() === q[0], can = G.ammoCan(q[0]), lv = f.lv[q[4]] || 0;
           return '<button class="hg-part' + (on ? ' on' : can ? '' : ' lock') + '" style="--c:' + q[2] + '"' + (on || !can ? ' disabled' : ' data-ammo="' + q[0] + '"') + '>' +
-            '<span class="ico">' + G.iconImg('gun', can ? q[2] : HG_GRAY) + '</span><b>' + q[1] + (lv ? ' <small>Lv ' + lv + '</small>' : '') + '</b>' +
-            '<em>초당 ' + q[3].rate + '발 · 피해 ' + q[3].dmg + '<br>탄속 ' + q[3].speed + '</em>' +
-            '<span class="st">' + (on ? '● 장착 중' : can ? '○ 이 파츠로 교체' : '트리에서 「속사탄」 개방 필요') + '</span></button>';
+            '<span class="ico">' + G.iconImg(q[5], can ? q[2] : HG_GRAY) + '</span><b>' + q[1] + (lv ? ' <small>Lv ' + lv + '</small>' : '') + '</b>' +
+            '<em>초당 ' + q[3].rate + '발 · 피해 ' + q[3].dmg + ' · ' + (q[3].speed ? '탄속 ' + q[3].speed : '즉시 명중') + '</em>' +
+            '<span class="st">' + (on ? '● 장착 중' : can ? '○ 이 파츠로 교체' : '「' + q[1] + '」 개방 필요') + '</span></button>';
         }).join('') + '</aside>';
       }
       return h + '</div></div>' + parts + '</section>';
@@ -16893,7 +16942,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
@@ -17181,7 +17230,7 @@ window.PXSTYLE = {
       '<div class="tp-row"><button data-tp="meter">측정 다시 시작</button></div></section>';
 
     h += '<section><h4>카드 <small>누르면 바로 적용</small></h4>' +
-      '<div class="tp-row"><button data-tp="maxall">전부 최대</button><button data-tp="resetall">전부 0</button><button data-tp="ammo" title="철갑탄 ↔ 속사탄">탄종 바꾸기</button></div>';
+      '<div class="tp-row"><button data-tp="maxall">전부 최대</button><button data-tp="resetall">전부 0</button><button data-tp="ammo" title="철갑탄 → 속사탄 → 레이저포">기관포 파츠 바꾸기</button></div>';
     for (const tag of TAGS) {
       h += '<div class="tp-tag tag-' + tag + '">' + tag + '</div>';
       for (const d of Cards.defs.filter((x) => x.tag === tag)) {
@@ -17212,7 +17261,7 @@ window.PXSTYLE = {
     else if (ds.tp === 'clear') G.testClear();
     else if (ds.tp === 'levelup') G.testLevelUp();
     else if (ds.tp === 'meter') G.testResetMeter();
-    else if (ds.tp === 'ammo') { G.setAmmo(G.ammoNow() === 'light' ? 'ap' : 'light'); G.say('탄종: ' + (G.ammoNow() === 'light' ? '속사탄' : '철갑탄'), 1.5); }
+    else if (ds.tp === 'ammo') { const ks = Object.keys(G.AMMO); G.setAmmo(ks[(ks.indexOf(G.ammoNow()) + 1) % ks.length]); G.say('기관포 파츠: ' + G.AMMO[G.ammoNow()].name, 1.5); }
     else if (ds.tp === 'maxall') G.testAllCards(true);
     else if (ds.tp === 'resetall') G.testAllCards(false);
     else if (ds.tp === 'exit') { G.exitTest(); sync(); return; }
