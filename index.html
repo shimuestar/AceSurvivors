@@ -826,6 +826,7 @@ window.CFG = {
     { id: 'lcGun', tag: '수동', name: '레이저포', max: 5, desc: '레이저포 피해 +25% (레이저포: 느리게 쏘지만 쏘는 즉시 명중)', ammo: 'laser', apply: (m) => { m.lcDmg *= 1.25; } },
     { id: 'lcTwin', tag: '수동', name: '쌍열 레이저포', max: 1, desc: '레이저 +1발 (최대 2발)', ammo: 'laser', apply: (m) => { m.lcBarrels += 1; } },
     { id: 'lcPierce', tag: '수동', name: '레이저 관통', max: 2, desc: '적을 격추하면 레이저가 뚫고 지나가 남은 피해를 뒤의 적에게 줌 (관통 +1, 최대 2)', ammo: 'laser', apply: (m) => { m.lcPierce += 1; } },
+    { id: 'lcRate', tag: '수동', name: '레이저 연사', max: 2, desc: '레이저포 연사 속도 +25%', ammo: 'laser', apply: (m) => { m.lcRate *= 1.25; } },
     { id: 'lcAim', tag: '수동', name: '자동조준', max: 3, desc: '조준선에서 좌우 8도 안의 적을 레이저가 스스로 겨눠 맞힘. 강화하면 10도, 12도로 넓어짐 (여는 즉시 작동)', ammo: 'laser', apply: (m) => { m.lcAim += 1; } },
     { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
     { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
@@ -975,7 +976,7 @@ window.CFG = {
     W.init(C.world.seed);
     G.t = 0; G.outro = false; G.outroCam = null; if (G.clearFx) G.clearFx(false); G.jellyNext = null; G.carrierNext = null; G.krakenNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
-    G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = [];
+    G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = []; G.lshots = [];
     G.gusts = []; G.gustT = null; G.wakes = [];
     G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = []; G.cfalls = [];
     G.choices = [];
@@ -3758,8 +3759,8 @@ window.CFG = {
       { id: 'barrels', ax: 'power', tier: 3, row: 0, req: 'gunRate', e: 1, c: 1 }, { id: 'cluster', ax: 'power', tier: 3, row: 1, req: 'bombRadius', e: 0, c: 1 },
       { id: 'beamCharge', ax: 'power', tier: 3, row: 2, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', ax: 'power', tier: 3, row: 3, req: 'beamDmg', e: 2, c: 0 },
       { id: 'lightBarrels', ax: 'power', tier: 3, row: 4, req: 'lightRate', e: 1, c: 1 },
-      { id: 'lcGun', ax: 'power', tier: 1, row: 5.5, e: 2, c: 0 }, { id: 'lcTwin', ax: 'power', tier: 2, row: 5, req: 'lcGun', e: 1, c: 1 }, { id: 'lcPierce', ax: 'power', tier: 2, row: 6, req: 'lcGun', e: 1, c: 1 },
-      { id: 'lcAim', ax: 'power', tier: 3, row: 5.5, req: 'lcTwin', req2: 'lcPierce', e: 1, c: 2 },   // req2: 둘째 앞 항목 (둘 다 열어야 함)
+      { id: 'lcGun', ax: 'power', tier: 1, row: 6, e: 2, c: 0 }, { id: 'lcRate', ax: 'power', tier: 2, row: 5, req: 'lcGun', e: 1, c: 0 }, { id: 'lcTwin', ax: 'power', tier: 2, row: 6, req: 'lcGun', e: 1, c: 1 }, { id: 'lcPierce', ax: 'power', tier: 2, row: 7, req: 'lcGun', e: 1, c: 1 },
+      { id: 'lcAim', ax: 'power', tier: 3, row: 6.5, req: 'lcTwin', req2: 'lcPierce', e: 1, c: 2 },   // req2: 둘째 앞 항목 (둘 다 열어야 함)
       { id: 'turret', ax: 'cpu', tier: 1, row: 0.5, e: 1, c: 2 }, { id: 'magnet', ax: 'cpu', tier: 1, row: 2, e: 0, c: 1 },
       { id: 'pod', ax: 'cpu', tier: 2, row: 0, req: 'turret', e: 1, c: 2 }, { id: 'laser', ax: 'cpu', tier: 2, row: 1, req: 'turret', e: 2, c: 2 }, { id: 'mslMax', ax: 'cpu', tier: 2, row: 2, req: 'magnet', e: 0, c: 1 },
       { id: 'drone', ax: 'cpu', tier: 3, row: 0, req: 'pod', e: 1, c: 2 }, { id: 'bombCd', ax: 'cpu', tier: 3, row: 2, req: 'mslMax', e: 1, c: 0 }
@@ -4436,7 +4437,7 @@ window.CFG = {
 
   G.testClear = function () {
     G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = []; G.k2coils = []; G.worms = []; G.wakes = [];
-    G.missiles = []; G.bombs = []; G.pbullets = []; G.gems = []; G.timers = [];
+    G.missiles = []; G.bombs = []; G.pbullets = []; G.lshots = []; G.gems = []; G.timers = [];
     G.barns = []; G.barnRings = []; G.barnRest = []; if (G.player) { G.player.barns = []; G.player.boreT = null; }
     G.rigs = []; G.oilTicks = []; G.rigShells = []; G.rigFires = []; G.gasClouds = [];
   };
@@ -15085,7 +15086,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', lcRate: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -15475,7 +15476,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', lcRate: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
