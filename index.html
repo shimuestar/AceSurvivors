@@ -495,6 +495,12 @@ body.padmode, body.padmode * { cursor: none !important; }
   .ammos .skill.cur { opacity: 1; outline: 2px solid var(--c); outline-offset: -5px; }
   .ammos .skill.cur .where { color: var(--c); }
   .ammos .skill.lock { opacity: 0.5; cursor: default; }
+  .hg-ammo { position: absolute; left: 4px; top: -17px; height: 16px; padding: 0 7px; font: 10px/14px Galmuri11, sans-serif; color: #c9d4ea; background: #1a2436; border: 1px solid #55647f; border-bottom: 0; cursor: pointer; white-space: nowrap; }
+  .hg-ammo:hover { color: #fff; border-color: #ffd43b; background: #2a3550; }
+  .hg-ammo.on { color: #1c1400; background: #ffd43b; border-color: #ffd43b; cursor: default; opacity: 1; }
+  .hg-n.ammo-off:not(:has(.hg-ammo)) { opacity: 0.42; }
+  .hg-n.ammo-off > .body, .hg-n.ammo-off > .plus, .hg-n.ammo-off > .minus { opacity: 0.42; }
+  .hg-ammo.lock { color: #6b7890; border-color: #333e54; cursor: default; }
 </style>
 </head>
 <body>
@@ -15174,19 +15180,23 @@ window.PXSTYLE = {
     for (const k in HG_TIP) delete HG_TIP[k];
     // 항목 하나. 설명은 HG_TIP 에 넣어 둠. place = 트리 안에서의 자리(style)
     const node = (n, col, place) => {
-      const d = Cards.defs.find((q) => q.id === n.id), s = G.treeState(n.id), lv = f.lv[n.id] || 0, cost = G.treeCost(n.id), off = d.skill && !G.equipped(d.skill), desc = HG_DESC[n.id] || d.desc;
+      const d = Cards.defs.find((q) => q.id === n.id), s = G.treeState(n.id), lv = f.lv[n.id] || 0, cost = G.treeCost(n.id), ammoOff = !!d.ammo && d.ammo !== G.ammoNow(), off = (d.skill && !G.equipped(d.skill)) || ammoOff, desc = HG_DESC[n.id] || d.desc;
+      const root = n.id === 'gunDmg' ? 'ap' : n.id === 'lightGun' ? 'light' : '', rootOn = root && G.ammoNow() === root, rootCan = root && G.ammoCan(root);
+      const pick = !root ? '' : '<button class="hg-ammo' + (rootOn ? ' on' : rootCan ? '' : ' lock') + '"' + (rootOn || !rootCan ? ' disabled' : ' data-ammo="' + root + '"') + ' title="기관포는 철갑탄과 속사탄 중 하나만 씁니다">' +
+        (rootOn ? '● 사용 중' : rootCan ? '○ 이 탄 쓰기' : '개방하면 선택 가능') + '</button>';
       const can = s === 'open' ? cost != null && f.gems >= cost : s === 'can';
       const short = s === 'open' ? (cost == null ? '최대' : gem(cost)) : s === 'can' ? '개방 가능' : s === 'pts' ? '포인트 필요' : '잠김';
       const long = s === 'open' ? (cost == null ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') :
         s === 'can' ? '<p class="st can">+ 를 누르면 개방 포인트 1개로 엽니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
         s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>';
       HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>레벨마다: ' + desc + '</p>' + useLine(n.e, n.c) +
-        (off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') + long + (s === 'open' ? HOW : '');
+        (ammoOff ? '<p class="warn">지금 탄종은 ' + (G.ammoNow() === 'light' ? '속사탄' : '철갑탄') + ' — 이 항목은 효과도 소모도 없습니다.</p>' : off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') +
+        (root ? '<p class="hint">기관포는 철갑탄과 속사탄 중 하나만 씁니다. 항목 위의 단추로 고릅니다.</p>' : '') + long + (s === 'open' ? HOW : '');
       const dim = s !== 'open' && s !== 'can';
-      return '<div class="hg-n ' + s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '" style="--c:' + col + (place ? ';' + place : '') + '">' +
+      return '<div class="hg-n ' + s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (ammoOff ? ' ammo-off' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '" style="--c:' + col + (place ? ';' + place : '') + '">' +
         '<button class="body" data-body="' + n.id + '"><span class="ico">' + G.nodeIcon(n.id, dim ? HG_GRAY : s === 'can' ? '#ffd43b' : col) + '</span><b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '</span>' +
         '<span class="row"><small class="cost' + (s !== 'open' ? ' no' : cost == null ? ' max' : '') + '">' + short + '</small>' + use(n.e, n.c) + '</span></button>' +
-        plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, lv) + '</div>';
+        plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, lv) + pick + '</div>';
     };
     // 가지: 앞 칸의 높이 y0 에서 뒤 칸의 높이 y1 로 꺾여 들어가는 선
     const line = (d, cls) => '<path d="' + d + '"/><path class="ln ' + cls + '" d="' + d + '"/>' + (cls === 'on' ? '<path class="fl" d="' + d + '"/>' : '');
@@ -15329,14 +15339,6 @@ window.PXSTYLE = {
           return '<button class="skill' + (at === sel ? ' cur' : '') + '" data-skill="' + id + '" style="--c:' + S.color + '">' +
             G.iconImg(id, S.color) + '<strong>' + S.name + '</strong><em>' + S.desc + '</em>' +
             '<span class="where">' + (at >= 0 ? keys[at] + ' 칸에 장착됨' : '장착 안 함') + '</span></button>';
-        }).join('') + '</div>' +
-        '<h3 class="ammo-h">기관포 탄종 <span>둘 중 하나만 씁니다 · 고르지 않은 탄종의 강화 항목은 효과가 없고 에너지·연산도 쓰지 않습니다</span></h3>' +
-        '<div class="ammos">' + [['ap', '철갑탄', '#ffb347', '무겁고 강한 탄. 초당 ' + C.gun.rate + '발 · 한 발 피해 ' + C.gun.dmg + '. 강화: 철갑탄 · 기관포 연사 · 다연장 총열'],
-          ['light', '속사탄', '#8fe6ff', '작고 가벼운 탄을 빠르게 연사. 초당 ' + C.light.rate + '발 · 한 발 피해 ' + C.light.dmg + '. 강화: 속사탄 · 속사탄 사거리 · 속사탄 연사 · 속사탄 총열']].map((a) => {
-          const can = G.ammoCan(a[0]), on = G.ammoNow() === a[0];
-          return '<button class="skill ammo' + (on ? ' cur' : '') + (can ? '' : ' lock') + '" data-ammo="' + a[0] + '" style="--c:' + a[2] + '"' + (can ? '' : ' disabled') + '>' +
-            G.iconImg('gun', can ? a[2] : '#5a6478') + '<strong>' + a[1] + '</strong><em>' + a[3] + '</em>' +
-            '<span class="where">' + (on ? '● 사용 중' : can ? '누르면 이 탄종으로 바꿈' : '잠김 — 격납고 동력로에서 「속사탄」을 열어야 합니다') + '</span></button>';
         }).join('') + '</div>' +
         '<div class="btns"><button class="btn" data-act="hangar">장착 완료 · 격납고로 (Enter · Esc)</button></div>' +
         '<p class="hint">키보드: 1 · 2 · 3 · 4 로 칸 고르기 · 패드: 방향 패드로 옮기고 A</p></div>';
