@@ -3744,6 +3744,7 @@ window.CFG = {
   const PKEY = { normal: 'ace.profile', hangar: 'ace.profile.dev' };
   function loadProf(key) {
     try { const v = JSON.parse(localStorage.getItem(key) || 'null');
+      if (v && v.v === 1 && v.core && v.open && v.lv) for (const n of TR.nodes) if (n.learn && v.open[n.id]) v.lv[n.id] = 1;
       if (v && v.v === 1 && v.core && v.open && v.lv) return Object.assign(newProf(), v, { core: Object.assign(newProf().core, v.core) }); } catch (e) { /* 저장 안 되는 환경 */ }
     return null;
   }
@@ -3795,7 +3796,7 @@ window.CFG = {
   // 누르면: 잠긴 항목은 개방(포인트), 열린 항목·장치는 강화(보석). 성공하면 true
   G.treeBuy = function (id) {
     const f = G.prof, n = nodeOf(id);
-    if (n && !f.open[id]) { if (G.treeState(id) !== 'can') return false; f.pts--; f.open[id] = true; saveProf(); G.sfx('levelup'); return true; }
+    if (n && !f.open[id]) { if (G.treeState(id) !== 'can') return false; f.pts--; f.open[id] = true; if (n.learn) f.lv[id] = 1; saveProf(); G.sfx('levelup'); return true; }
     const cost = G.treeCost(id); if (cost == null || f.gems < cost) return false;
     f.gems -= cost;
     if (id === 'frame') f.frame++; else if (CORES.includes(id)) f.core[id]++; else f.lv[id] = (f.lv[id] || 0) + 1;
@@ -3805,7 +3806,7 @@ window.CFG = {
   G.treeRefund = function (id) {
     const f = G.prof;
     if (CORES.includes(id)) { if (f.core[id] <= 0) return false; f.core[id]--; f.gems += G.treeCost(id); saveProf(); return true; }
-    const n = nodeOf(id); if (!n || !(f.lv[id] > 0)) return false;
+    const n = nodeOf(id); if (!n || n.learn || !(f.lv[id] > 0)) return false;   // learn 항목은 보석을 쓰지 않았으므로 되돌리기 없음
     f.lv[id]--; f.gems += G.treeCost(id); saveProf(); return true;
   };
   // 에너지·연산 수지. 장착하지 않은 스킬의 항목은 세지 않음 (효과도 없음)
@@ -16794,8 +16795,9 @@ window.PXSTYLE = {
       const pick = !root ? '' : '<button class="hg-ammo' + (rootOn ? ' on' : rootCan ? '' : ' lock') + '"' + (rootOn || !rootCan ? ' disabled' : ' data-ammo="' + root + '"') + ' title="기관포는 철갑탄과 속사탄 중 하나만 씁니다">' +
         (rootOn ? '● 사용 중' : rootCan ? '○ 이 탄 쓰기' : '개방하면 선택 가능') + '</button>';
       const can = s === 'open' ? cost != null && f.gems >= cost : s === 'can';
-      const short = s === 'open' ? (cost == null ? '최대' : gem(cost)) : s === 'can' ? '개방 가능' : s === 'pts' ? '포인트 필요' : '잠김';
-      const long = s === 'open' ? (cost == null ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') :
+      const lOff = n.learn && s === 'open' && !((f.lv[n.req] || 0) > 0 && (f.lv[n.req2] || 0) > 0);   // 앞의 두 항목 중 하나를 되돌려 멈춘 상태
+      const short = s === 'open' ? (n.learn ? (lOff ? '멈춤' : '작동 중') : cost == null ? '최대' : gem(cost)) : s === 'can' ? '개방 가능' : s === 'pts' ? '포인트 필요' : '잠김';
+      const long = s === 'open' && n.learn ? (lOff ? '<p class="st no">「' + nameOf(n.req) + '」와(과) 「' + nameOf(n.req2) + '」을(를) 모두 1단계 이상 배워야 다시 작동합니다.</p>' : '<p class="st max">작동 중입니다. (강화 단계 없음)</p>') : s === 'open' ? (cost == null ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') :
         s === 'can' ? '<p class="st can">+ 를 누르면 개방 포인트 1개로 엽니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
         s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : (n.learn ? '<p class="st no">「' + nameOf(n.req) + '」와(과) 「' + nameOf(n.req2) + '」을(를) 모두 1단계 이상 배워야 열 수 있습니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>');
       HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>레벨마다: ' + desc + '</p>' + useLine(n.e, n.c) +
@@ -16805,7 +16807,7 @@ window.PXSTYLE = {
       return '<div class="hg-n ' + s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (ammoOff ? ' ammo-off' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '" style="--c:' + col + (place ? ';' + place : '') + '">' +
         '<button class="body" data-body="' + n.id + '"><span class="ico">' + G.nodeIcon(n.id, dim ? HG_GRAY : s === 'can' ? '#ffd43b' : col) + '</span><b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '</span>' +
         '<span class="row"><small class="cost' + (s !== 'open' ? ' no' : cost == null ? ' max' : '') + '">' + short + '</small>' + use(n.e, n.c) + '</span></button>' +
-        plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, lv) + '</div>';
+        plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, n.learn ? 0 : lv) + '</div>';
     };
     // 가지: 앞 칸의 높이 y0 에서 뒤 칸의 높이 y1 로 꺾여 들어가는 선
     const line = (d, cls) => '<path d="' + d + '"/><path class="ln ' + cls + '" d="' + d + '"/>' + (cls === 'on' ? '<path class="fl" d="' + d + '"/>' : '');
