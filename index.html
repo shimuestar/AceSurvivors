@@ -593,7 +593,7 @@ window.CFG = {
 
   // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
   light: { rate: 10, dmg: 2.6, speed: 1000, life: 0.75, range0: 0.7, rangeStep: 0.1, lat: 8, fwd: 12, tier: { color: '#bff4ff', width: 2, glow: '#5ecbff' } },   // 속사탄
-  lcan: { rate: 2.2, dmg: 17, range: 760, show: 0.18, lat: 9, tier: { color: '#ff7ad9', width: 3, glow: '#ff3ab8' } },   // 레이저포
+  lcan: { aimDeg: 4, rate: 2.2, dmg: 17, range: 760, show: 0.18, lat: 9, tier: { color: '#ff7ad9', width: 3, glow: '#ff3ab8' } },   // 레이저포
   gunTiers: [
     { from: 0, color: '#fff3b0', width: 3,   glow: null },        // 0단계: 연노랑
     { from: 1, color: '#ffb347', width: 3.5, glow: null },        // 1~2단계: 주황
@@ -826,6 +826,7 @@ window.CFG = {
     { id: 'lcGun', tag: '수동', name: '레이저포', max: 5, desc: '레이저포 피해 +25% (레이저포: 느리게 쏘지만 쏘는 즉시 명중)', ammo: 'laser', apply: (m) => { m.lcDmg *= 1.25; } },
     { id: 'lcTwin', tag: '수동', name: '쌍열 레이저포', max: 1, desc: '레이저 +1발 (최대 2발)', ammo: 'laser', apply: (m) => { m.lcBarrels += 1; } },
     { id: 'lcPierce', tag: '수동', name: '레이저 관통', max: 2, desc: '적을 격추하면 레이저가 뚫고 지나가 남은 피해를 뒤의 적에게 줌 (관통 +1, 최대 2)', ammo: 'laser', apply: (m) => { m.lcPierce += 1; } },
+    { id: 'lcAim', tag: '수동', name: '자동조준', max: 1, desc: '조준선에서 약 4도 안에 있는 적을 레이저가 스스로 겨눠 맞힘 (쌍열 레이저포와 레이저 관통을 모두 배워야 작동)', ammo: 'laser', apply: (m) => { m.lcAim += 1; } },
     { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
     { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
     { id: 'lightRange', tag: '수동', name: '속사탄 사거리', max: 3, desc: '속사탄 사거리 +10%p (기본 70% → 3단계 100%)', ammo: 'light', apply: (m) => { m.lightRange += 1; } },
@@ -904,7 +905,7 @@ window.CFG = {
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
   const baseMods = () => ({
-    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0,
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0, lcAim: 0,
     mslMax: 0, mslDmg: 1, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
     empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
@@ -1458,11 +1459,22 @@ window.CFG = {
 
   // 레이저포: 쏘는 순간 직선을 따라가며 첫 적을 찾음. 맞은 자리에 보이지 않는 탄을 하나 놓아 기존 탄 판정(피해·특수 처리)을 그대로 태움
   function fireLaser() {
-    const p = G.player, L = C.lcan, ca = Math.cos(p.a), sa = Math.sin(p.a), lats = p.mods.lcBarrels <= 1 ? [0] : [-1, 1];
+    const p = G.player, L = C.lcan, ca0 = Math.cos(p.a), sa0 = Math.sin(p.a), lats = p.mods.lcBarrels <= 1 ? [0] : [-1, 1];
     G.sfx('lcan');
     G.lshots = (G.lshots || []).filter((q) => G.t - q.t < 0.5);
+    // 자동조준: 쌍열·관통을 모두 배운 상태에서만. 조준선에서 aimDeg 도 안, 사거리 안의 공중 적 가운데 가장 정면에 가까운 적
+    let aim = null;
+    if (p.mods.lcAim > 0 && p.mods.lcBarrels > 1 && p.mods.lcPierce > 0) {
+      let best = L.aimDeg * Math.PI / 180;
+      for (const e of G.enemies) {
+        if (e.dead || e.ground || e.low || e.type === 'worm') continue;
+        const dx = e.x - p.x, dy = e.y - p.y, dd = Math.hypot(dx, dy); if (dd > L.range + 20 || dd < 30) continue;
+        const da = Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))); if (da < best) { best = da; aim = e; }
+      }
+    }
     for (const k of lats) {
-      const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : 10, x0 = p.x + ca * fw - sa * L.lat * k, y0 = p.y + sa * fw + ca * L.lat * k;
+      const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : 10, x0 = p.x + ca0 * fw - sa0 * L.lat * k, y0 = p.y + sa0 * fw + ca0 * L.lat * k;
+      const fa = aim ? Math.atan2(aim.y - y0, aim.x - x0) : p.a, ca = Math.cos(fa), sa = Math.sin(fa);
       let stop = -1, rem = L.dmg * p.mods.lcDmg, left = p.mods.lcPierce;   // rem: 아직 남은 피해 · left: 남은 관통 횟수
       const done = [], thru = [];
       for (let d = 0; d <= L.range && stop < 0; d += 6) {
@@ -3718,7 +3730,8 @@ window.CFG = {
       { id: 'barrels', ax: 'power', tier: 3, row: 0, req: 'gunRate', e: 1, c: 1 }, { id: 'cluster', ax: 'power', tier: 3, row: 1, req: 'bombRadius', e: 0, c: 1 },
       { id: 'beamCharge', ax: 'power', tier: 3, row: 2, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', ax: 'power', tier: 3, row: 3, req: 'beamDmg', e: 2, c: 0 },
       { id: 'lightBarrels', ax: 'power', tier: 3, row: 4, req: 'lightRate', e: 1, c: 1 },
-      { id: 'lcGun', ax: 'power', tier: 1, row: 5, e: 2, c: 0 }, { id: 'lcTwin', ax: 'power', tier: 2, row: 5, req: 'lcGun', e: 1, c: 1 }, { id: 'lcPierce', ax: 'power', tier: 3, row: 5, req: 'lcTwin', e: 1, c: 1 },
+      { id: 'lcGun', ax: 'power', tier: 1, row: 5.5, e: 2, c: 0 }, { id: 'lcTwin', ax: 'power', tier: 2, row: 5, req: 'lcGun', e: 1, c: 1 }, { id: 'lcPierce', ax: 'power', tier: 2, row: 6, req: 'lcGun', e: 1, c: 1 },
+      { id: 'lcAim', ax: 'power', tier: 3, row: 5.5, req: 'lcTwin', req2: 'lcPierce', learn: true, e: 1, c: 2 },   // req2: 둘째 앞 항목 · learn: 앞 항목들을 '열기'가 아니라 1단계 이상 '배워야' 함
       { id: 'turret', ax: 'cpu', tier: 1, row: 0.5, e: 1, c: 2 }, { id: 'magnet', ax: 'cpu', tier: 1, row: 2, e: 0, c: 1 },
       { id: 'pod', ax: 'cpu', tier: 2, row: 0, req: 'turret', e: 1, c: 2 }, { id: 'laser', ax: 'cpu', tier: 2, row: 1, req: 'turret', e: 2, c: 2 }, { id: 'mslMax', ax: 'cpu', tier: 2, row: 2, req: 'magnet', e: 0, c: 1 },
       { id: 'drone', ax: 'cpu', tier: 3, row: 0, req: 'pod', e: 1, c: 2 }, { id: 'bombCd', ax: 'cpu', tier: 3, row: 2, req: 'mslMax', e: 1, c: 0 }
@@ -3775,6 +3788,8 @@ window.CFG = {
     if (f.open[id]) return 'open';
     if (f.frame < n.tier) return 'frame';
     if (n.req && !f.open[n.req]) return 'prev';
+    if (n.req2 && !f.open[n.req2]) return 'prev';
+    if (n.learn && !((f.lv[n.req] || 0) > 0 && (f.lv[n.req2] || 0) > 0)) return 'prev';
     return f.pts > 0 ? 'can' : 'pts';
   };
   // 누르면: 잠긴 항목은 개방(포인트), 열린 항목·장치는 강화(보석). 성공하면 true
@@ -15041,7 +15056,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -15259,7 +15274,7 @@ window.PXSTYLE = {
       const short = s === 'open' ? (cost == null ? '최대' : gem(cost)) : s === 'can' ? '개방 가능' : s === 'pts' ? '포인트 필요' : '잠김';
       const long = s === 'open' ? (cost == null ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') :
         s === 'can' ? '<p class="st can">+ 를 누르면 개방 포인트 1개로 엽니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
-        s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>';
+        s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : (n.learn ? '<p class="st no">「' + nameOf(n.req) + '」와(과) 「' + nameOf(n.req2) + '」을(를) 모두 1단계 이상 배워야 열 수 있습니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>');
       HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>레벨마다: ' + desc + '</p>' + useLine(n.e, n.c) +
         (ammoOff ? '<p class="warn">지금 장착한 기관포 파츠는 ' + G.AMMO[G.ammoNow()].name + ' — 이 항목은 효과도 소모도 없습니다.</p>' : off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') +
         (root ? '<p class="hint">기관포 파츠는 철갑탄·속사탄·레이저포 중 하나만 장착합니다. 위의 「기관포 파츠」 칸에서 고릅니다.</p>' : '') + long + (s === 'open' ? HOW : '');
@@ -15291,7 +15306,8 @@ window.PXSTYLE = {
       h += '</svg>';
       for (let t = 2; t <= 3; t++) {
         h += '<svg class="hg-e" style="grid-column:' + colOf(t * 2 - 1) + '" width="' + HG_GAP + '" height="' + HG_H + '" viewBox="0 0 ' + HG_GAP + ' ' + HG_H + '">';
-        for (const n of ns) if (n.tier === t) { const q = ns.find((x) => x.id === n.req); if (q) h += edge(yOf(q), yOf(n), HG_GAP, eCls(n.id)); }
+        for (const n of ns) if (n.tier === t) { const q = ns.find((x) => x.id === n.req); if (q) h += edge(yOf(q), yOf(n), HG_GAP, eCls(n.id));
+          const q2 = n.req2 && ns.find((x) => x.id === n.req2); if (q2) h += edge(yOf(q2), yOf(n), HG_GAP, eCls(n.id)); }
         h += '</svg>';
       }
       for (const n of ns) h += node(n, a.col, 'grid-column:' + colOf(n.tier * 2) + ';grid-row:' + (n.row * 2 + 1) + ' / span 2');
@@ -15430,7 +15446,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
