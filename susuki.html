@@ -15442,9 +15442,9 @@ window.PXSTYLE = {
     if (G.lshots) for (const q of G.lshots) {
       const k = 1 - (G.t - q.t) / 0.18; if (k <= 0) continue;
       const ka = Math.min(1, k * 1.8);
-      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 3 + 4 * k, '#ff3ab8', 0.9 * ka);
-      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 1.6 + 1.6 * k, '#ff9ae6', ka);
-      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 1.1, '#ffffff', ka);
+      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 1.5 + 2 * k, '#ff3ab8', 0.9 * ka);
+      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 0.8 + 0.8 * k, '#ff9ae6', ka);
+      glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 0.55, '#ffffff', ka);
       glow(fX(q.x0), fY(q.y0), 4 + 5 * k, '#ff9ae6', 0.9 * ka);
       if (q.hit) { glow(fX(q.x1), fY(q.y1), 6 + 8 * k, '#ff7ad9', 0.9 * ka); glow(fX(q.x1), fY(q.y1), 3 + 3 * k, '#ffffff', ka); }
     }
