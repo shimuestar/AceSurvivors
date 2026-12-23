@@ -827,7 +827,7 @@ window.CFG = {
     { id: 'lcTwin', tag: '수동', name: '쌍열 레이저포', max: 1, desc: '레이저 +1발 (최대 2발)', ammo: 'laser', apply: (m) => { m.lcBarrels += 1; } },
     { id: 'lcPierce', tag: '수동', name: '레이저 관통', max: 2, desc: '적을 격추하면 레이저가 뚫고 지나가 남은 피해를 뒤의 적에게 줌 (관통 +1, 최대 2)', ammo: 'laser', apply: (m) => { m.lcPierce += 1; } },
     { id: 'lcRate', tag: '수동', name: '레이저 연사', max: 2, desc: '레이저포 연사 속도 +25%', ammo: 'laser', apply: (m) => { m.lcRate *= 1.25; } },
-    { id: 'lcAim', tag: '수동', name: '자동조준', max: 3, desc: '조준선에서 좌우 8도 안의 적을 레이저가 스스로 겨눠 맞힘. 강화하면 10도, 12도로 넓어짐 (여는 즉시 작동)', ammo: 'laser', apply: (m) => { m.lcAim += 1; } },
+    { id: 'lcAim', tag: '수동', name: '자동조준', max: 3, desc: '조준선에서 좌우 8도 안의 적과 미사일을 레이저가 스스로 겨눠 맞힘. 강화하면 10도, 12도로 넓어짐 (여는 즉시 작동)', ammo: 'laser', apply: (m) => { m.lcAim += 1; } },
     { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
     { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
     { id: 'lightRange', tag: '수동', name: '속사탄 사거리', max: 3, desc: '속사탄 사거리 +10%p (기본 70% → 3단계 100%)', ammo: 'light', apply: (m) => { m.lightRange += 1; } },
@@ -1480,6 +1480,11 @@ window.CFG = {
         const dx = e.x - p.x, dy = e.y - p.y, dd = Math.hypot(dx, dy); if (dd > far || dd < 30) continue;
         const da = U.angDiff(p.a, Math.atan2(dy, dx)); if (Math.abs(da) < cone) cand.push({ e, da });
       }
+      for (const m of G.emissiles) {
+        if (m.dead || !m.homing || (m.rise && G.t - m.born < m.rise)) continue;
+        const dx = m.x - p.x, dy = m.y - p.y, dd = Math.hypot(dx, dy); if (dd > far || dd < 30) continue;
+        const da = U.angDiff(p.a, Math.atan2(dy, dx)); if (Math.abs(da) < cone) cand.push({ e: m, da });
+      }
       cand.sort((a, b) => Math.abs(a.da) - Math.abs(b.da));
       if (cand.length) for (const k of lats) aims[k] = cand[0].e;
       if (lats.length > 1 && cand.length > 1) {
@@ -1490,6 +1495,11 @@ window.CFG = {
             if (o === e || o.dead || o.ground || o.type === 'worm') continue;
             const ox = o.x - mx, oy = o.y - my, al = ox * ux + oy * uy; if (al < 0 || al > d) continue;
             if (Math.abs(ox * uy - oy * ux) < hitR(o)) return false;
+          }
+          for (const o of G.emissiles) {
+            if (o === e || o.dead) continue;
+            const ox = o.x - mx, oy = o.y - my, al = ox * ux + oy * uy; if (al < 0 || al > d) continue;
+            if (Math.abs(ox * uy - oy * ux) < C.emissile.shootR) return false;
           }
           return true;
         };
@@ -1520,14 +1530,20 @@ window.CFG = {
           break;
         }
         if (stop >= 0) break;
-        let sp = false;   // 특수 판정(잠행충 마디·촉수 입·적 미사일)은 보이지 않는 탄에 맡기고 거기서 멈춤
+        let sp = false;   // 특수 판정(잠행충 마디·촉수 입)은 보이지 않는 탄에 맡기고 거기서 멈춤
         if (G.worms) for (const w of G.worms) {
           const e = w.e; if (!e || e.dead || w.st !== 'air') continue;
           for (const q of G.wormSegs(w)) { if (q.h < C.enemy.worm.hitH) continue; const dx = q.x - x, dy = q.y - y, rr = 30 * (0.46 + 0.54 * q.h) * (1 - q.k * 0.04) + 3; if (dx * dx + dy * dy < rr * rr) { sp = true; break; } }
           if (sp) break;
         }
         if (!sp && mouthHit(x, y, 3)) sp = true;
-        if (!sp) for (const m of G.emissiles) { if (m.dead) continue; const dx = m.x - x, dy = m.y - y; if (dx * dx + dy * dy < 144) { sp = true; break; } }
+        if (!sp) for (const m of G.emissiles) {
+          if (m.dead) continue;
+          const dx = m.x - x, dy = m.y - y, mr = C.emissile.shootR; if (dx * dx + dy * dy >= mr * mr) continue;
+          m.dead = true; boom(m.x, m.y, 30, '#ffb36b'); spark(m.x, m.y, '#fff'); G.sfx('shootDown', m.x, m.y);
+          if (left > 0) { left--; thru.push([x, y]); } else stop = d;
+          break;
+        }
         if (sp) { stop = d; G.pbullets.push({ x, y, vx: ca * 40, vy: sa * 40, life: 0.1, dmg: rem, target: null, tier: L.tier, hid: true, dead: false }); }
       }
       const len = stop >= 0 ? stop : RANGE + 300;
