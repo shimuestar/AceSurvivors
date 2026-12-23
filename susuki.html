@@ -593,7 +593,7 @@ window.CFG = {
 
   // 철갑탄 카드 레벨에 따른 기관포 탄 모양. from: 이 레벨부터 적용, color: 탄 색, width: 탄 굵기, glow: 테두리 빛(없으면 null)
   light: { rate: 10, dmg: 2.6, speed: 1000, life: 0.75, range0: 0.7, rangeStep: 0.1, lat: 8, fwd: 12, tier: { color: '#bff4ff', width: 2, glow: '#5ecbff' } },   // 속사탄
-  lcan: { aimDeg: 4, rate: 2.2, dmg: 17, range: 760, show: 0.18, lat: 9, tier: { color: '#ff7ad9', width: 3, glow: '#ff3ab8' } },   // 레이저포
+  lcan: { aimDeg: 8, rate: 2.2, dmg: 17, range: 760, show: 0.18, lat: 9, tier: { color: '#ff7ad9', width: 3, glow: '#ff3ab8' } },   // 레이저포
   gunTiers: [
     { from: 0, color: '#fff3b0', width: 3,   glow: null },        // 0단계: 연노랑
     { from: 1, color: '#ffb347', width: 3.5, glow: null },        // 1~2단계: 주황
@@ -826,7 +826,7 @@ window.CFG = {
     { id: 'lcGun', tag: '수동', name: '레이저포', max: 5, desc: '레이저포 피해 +25% (레이저포: 느리게 쏘지만 쏘는 즉시 명중)', ammo: 'laser', apply: (m) => { m.lcDmg *= 1.25; } },
     { id: 'lcTwin', tag: '수동', name: '쌍열 레이저포', max: 1, desc: '레이저 +1발 (최대 2발)', ammo: 'laser', apply: (m) => { m.lcBarrels += 1; } },
     { id: 'lcPierce', tag: '수동', name: '레이저 관통', max: 2, desc: '적을 격추하면 레이저가 뚫고 지나가 남은 피해를 뒤의 적에게 줌 (관통 +1, 최대 2)', ammo: 'laser', apply: (m) => { m.lcPierce += 1; } },
-    { id: 'lcAim', tag: '수동', name: '자동조준', max: 1, desc: '조준선에서 약 4도 안에 있는 적을 레이저가 스스로 겨눠 맞힘 (쌍열 레이저포와 레이저 관통을 모두 배워야 작동)', ammo: 'laser', apply: (m) => { m.lcAim += 1; } },
+    { id: 'lcAim', tag: '수동', name: '자동조준', max: 1, desc: '조준선에서 좌우 8도 안에 있는 적을 레이저가 스스로 겨눠 맞힘 (쌍열 레이저포와 레이저 관통을 모두 배워야 작동)', ammo: 'laser', apply: (m) => { m.lcAim += 1; } },
     { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
     { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
     { id: 'lightRange', tag: '수동', name: '속사탄 사거리', max: 3, desc: '속사탄 사거리 +10%p (기본 70% → 3단계 100%)', ammo: 'light', apply: (m) => { m.lightRange += 1; } },
