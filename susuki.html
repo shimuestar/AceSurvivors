@@ -1462,22 +1462,50 @@ window.CFG = {
     const p = G.player, L = C.lcan, ca0 = Math.cos(p.a), sa0 = Math.sin(p.a), lats = p.mods.lcBarrels <= 1 ? [0] : [-1, 1];
     G.sfx('lcan');
     G.lshots = (G.lshots || []).filter((q) => G.t - q.t < 0.5);
-    // 자동조준: 조준선에서 좌우 aimDeg(+ 강화마다 aimStep) 도 안, 사거리 안의 공중 적 가운데 가장 정면에 가까운 적
-    let aim = null;
+    const muz = (k) => { const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : 10; return [p.x + ca0 * fw - sa0 * L.lat * k, p.y + sa0 * fw + ca0 * L.lat * k]; };
+    // 그 방향으로 화면 끝까지의 거리. 세로는 기울어진 화면(엔진판)에서 더 멀리 보이므로 넉넉히 잡음
+    const reach = (x, y, ca, sa) => {
+      const v = G.view, hw = v.w / 2 / v.zoom + 30, hh = v.h / 2 / v.zoom / 0.75 + 90;
+      const tx = Math.abs(ca) < 1e-4 ? 1e9 : (ca > 0 ? G.cam.x + hw - x : x - G.cam.x + hw) / Math.abs(ca), ty = Math.abs(sa) < 1e-4 ? 1e9 : (sa > 0 ? G.cam.y + hh - y : y - G.cam.y + hh) / Math.abs(sa);
+      return U.clamp(Math.min(tx, ty), L.range, 3000);
+    };
+    const hitR = (e) => (e.type === 'gnat' || e.type === 'larva' ? 14 : e.r + 3);
+    // 자동조준: 조준선에서 좌우 aimDeg(+ 강화마다 aimStep) 도 안의 공중 적. 정면에 가까운 순서
+    const aims = {};   // 포구(k) → 겨눌 적
     if (p.mods.lcAim > 0) {
-      let best = (L.aimDeg + L.aimStep * (p.mods.lcAim - 1)) * Math.PI / 180;
+      const cone = (L.aimDeg + L.aimStep * (p.mods.lcAim - 1)) * Math.PI / 180, far = reach(p.x, p.y, ca0, sa0), cand = [];
       for (const e of G.enemies) {
         if (e.dead || e.ground || e.low || e.type === 'worm') continue;
-        const dx = e.x - p.x, dy = e.y - p.y, dd = Math.hypot(dx, dy); if (dd > L.range + 20 || dd < 30) continue;
-        const da = Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))); if (da < best) { best = da; aim = e; }
+        const dx = e.x - p.x, dy = e.y - p.y, dd = Math.hypot(dx, dy); if (dd > far || dd < 30) continue;
+        const da = U.angDiff(p.a, Math.atan2(dy, dx)); if (Math.abs(da) < cone) cand.push({ e, da });
+      }
+      cand.sort((a, b) => Math.abs(a.da) - Math.abs(b.da));
+      if (cand.length) for (const k of lats) aims[k] = cand[0].e;
+      if (lats.length > 1 && cand.length > 1) {
+        // 포구 k 에서 e 까지 다른 적이 가로막지 않는지
+        const clear = (k, e) => {
+          const [mx, my] = muz(k), dx = e.x - mx, dy = e.y - my, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+          for (const o of G.enemies) {
+            if (o === e || o.dead || o.ground || o.type === 'worm') continue;
+            const ox = o.x - mx, oy = o.y - my, al = ox * ux + oy * uy; if (al < 0 || al > d) continue;
+            if (Math.abs(ox * uy - oy * ux) < hitR(o)) return false;
+          }
+          return true;
+        };
+        const A = cand[0];
+        for (let i = 1; i < cand.length; i++) {
+          const B = cand[i], [l, r] = A.da <= B.da ? [A.e, B.e] : [B.e, A.e];   // 왼쪽 적은 왼쪽 포구, 오른쪽 적은 오른쪽 포구 (안 되면 엇갈려)
+          if (clear(-1, l) && clear(1, r)) { aims[-1] = l; aims[1] = r; break; }
+          if (clear(-1, r) && clear(1, l)) { aims[-1] = r; aims[1] = l; break; }
+        }
       }
     }
     for (const k of lats) {
-      const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : 10, x0 = p.x + ca0 * fw - sa0 * L.lat * k, y0 = p.y + sa0 * fw + ca0 * L.lat * k;
-      const fa = aim ? Math.atan2(aim.y - y0, aim.x - x0) : p.a, ca = Math.cos(fa), sa = Math.sin(fa);
+      const [x0, y0] = muz(k), aim = aims[k];
+      const fa = aim ? Math.atan2(aim.y - y0, aim.x - x0) : p.a, ca = Math.cos(fa), sa = Math.sin(fa), RANGE = reach(x0, y0, ca, sa);
       let stop = -1, rem = L.dmg * p.mods.lcDmg, left = p.mods.lcPierce;   // rem: 아직 남은 피해 · left: 남은 관통 횟수
       const done = [], thru = [];
-      for (let d = 0; d <= L.range && stop < 0; d += 6) {
+      for (let d = 0; d <= RANGE && stop < 0; d += 6) {
         const x = x0 + ca * d, y = y0 + sa * d;
         for (const e of G.enemies) {
           if (e.dead || e.ground || e.type === 'worm' || done.includes(e)) continue;
@@ -1501,7 +1529,7 @@ window.CFG = {
         if (!sp) for (const m of G.emissiles) { if (m.dead) continue; const dx = m.x - x, dy = m.y - y; if (dx * dx + dy * dy < 144) { sp = true; break; } }
         if (sp) { stop = d; G.pbullets.push({ x, y, vx: ca * 40, vy: sa * 40, life: 0.1, dmg: rem, target: null, tier: L.tier, hid: true, dead: false }); }
       }
-      const len = stop >= 0 ? stop : L.range;
+      const len = stop >= 0 ? stop : RANGE + 300;
       G.lshots.push({ x0, y0, x1: x0 + ca * len, y1: y0 + sa * len, t: G.t, hit: stop >= 0, thru });
     }
   }
