@@ -495,6 +495,17 @@ body.padmode, body.padmode * { cursor: none !important; }
   .ammos .skill.cur { opacity: 1; outline: 2px solid var(--c); outline-offset: -5px; }
   .ammos .skill.cur .where { color: var(--c); }
   .ammos .skill.lock { opacity: 0.5; cursor: default; }
+  .hg-parts { position: absolute; right: 4px; top: 112px; width: 152px; display: flex; flex-direction: column; gap: 6px; padding: 6px 5px 7px; background: #0d1626; border: 1px solid #3a4a66; }
+  .hg-parts h5 { margin: 0 0 1px; font: 13px/1.2 Galmuri14, Galmuri11, sans-serif; font-weight: 400; color: #ffd43b; }
+  .hg-parts h5 small { display: block; margin-top: 2px; font: 10px/1.2 Galmuri11, sans-serif; color: #8a9cc0; }
+  .hg-part { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 6px; align-items: center; text-align: left; padding: 6px 6px 5px; font: inherit; color: #c9d4ea; background: #141f33; border: 2px solid #33415a; cursor: pointer; opacity: 0.7; }
+  .hg-part:hover { opacity: 1; border-color: var(--c); }
+  .hg-part .ico { grid-row: 1 / 3; } .hg-part .ico img { width: 30px; height: 30px; image-rendering: pixelated; display: block; }
+  .hg-part b { font: 12px/1.2 Galmuri11, sans-serif; font-weight: 400; color: var(--c); } .hg-part b small { color: #8a9cc0; font-size: 10px; }
+  .hg-part em { font: 10px/1.35 Galmuri11, sans-serif; font-style: normal; color: #9fb0cf; }
+  .hg-part .st { grid-column: 1 / 3; margin-top: 2px; font: 10px/1.3 Galmuri11, sans-serif; color: #8a9cc0; }
+  .hg-part.on { opacity: 1; border-color: var(--c); background: #1d2a44; cursor: default; } .hg-part.on .st { color: #ffd43b; }
+  .hg-part.lock { opacity: 0.45; cursor: default; } .hg-part.lock:hover { border-color: #33415a; opacity: 0.45; }
   .hg-ammo { position: absolute; left: 4px; top: -17px; height: 16px; padding: 0 7px; font: 10px/14px Galmuri11, sans-serif; color: #c9d4ea; background: #1a2436; border: 1px solid #55647f; border-bottom: 0; cursor: pointer; white-space: nowrap; }
   .hg-ammo:hover { color: #fff; border-color: #ffd43b; background: #2a3550; }
   .hg-ammo.on { color: #1c1400; background: #ffd43b; border-color: #ffd43b; cursor: default; opacity: 1; }
@@ -15191,12 +15202,12 @@ window.PXSTYLE = {
         s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>';
       HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>레벨마다: ' + desc + '</p>' + useLine(n.e, n.c) +
         (ammoOff ? '<p class="warn">지금 탄종은 ' + (G.ammoNow() === 'light' ? '속사탄' : '철갑탄') + ' — 이 항목은 효과도 소모도 없습니다.</p>' : off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') +
-        (root ? '<p class="hint">기관포는 철갑탄과 속사탄 중 하나만 씁니다. 항목 위의 단추로 고릅니다.</p>' : '') + long + (s === 'open' ? HOW : '');
+        (root ? '<p class="hint">기관포 파츠는 철갑탄과 속사탄 중 하나만 장착합니다. 오른쪽 「기관포 파츠」 칸에서 고릅니다.</p>' : '') + long + (s === 'open' ? HOW : '');
       const dim = s !== 'open' && s !== 'can';
       return '<div class="hg-n ' + s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (ammoOff ? ' ammo-off' : '') + (G.hgSel === n.id ? ' sel' : '') + '" data-info="' + n.id + '" style="--c:' + col + (place ? ';' + place : '') + '">' +
         '<button class="body" data-body="' + n.id + '"><span class="ico">' + G.nodeIcon(n.id, dim ? HG_GRAY : s === 'can' ? '#ffd43b' : col) + '</span><b>' + d.name + '</b><span class="row">' + pips(lv, d.max) + '</span>' +
         '<span class="row"><small class="cost' + (s !== 'open' ? ' no' : cost == null ? ' max' : '') + '">' + short + '</small>' + use(n.e, n.c) + '</span></button>' +
-        plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, lv) + pick + '</div>';
+        plus(n.id, can ? (s === 'can' ? 'pt' : 'gem') : '', s === 'open' ? '강화' : '개방') + minus(n.id, lv) + '</div>';
     };
     // 가지: 앞 칸의 높이 y0 에서 뒤 칸의 높이 y1 로 꺾여 들어가는 선
     const line = (d, cls) => '<path d="' + d + '"/><path class="ln ' + cls + '" d="' + d + '"/>' + (cls === 'on' ? '<path class="fl" d="' + d + '"/>' : '');
@@ -15225,7 +15236,18 @@ window.PXSTYLE = {
       }
       for (const n of ns) h += node(n, a.col, 'grid-column:' + colOf(n.tier * 2) + ';grid-row:' + (n.row * 2 + 1) + ' / span 2');
       for (let t = 1; t <= 3; t++) if (f.frame < t) h += '<span class="hg-lock" style="grid-column:' + colOf(t * 2) + ';grid-row:' + rows * 2 + '">▲ ' + t + '단 · 프레임 ' + t + '등급 필요</span>';
-      return h + '</div></div></section>';
+      let parts = '';
+      if (a.id === 'power') {
+        const PT = [['ap', '철갑탄', '#ffb347', C.gun, 'gunDmg'], ['light', '속사탄', '#8fe6ff', C.light, 'lightGun']];
+        parts = '<aside class="hg-parts"><h5>기관포 파츠 <small>슬롯 1 · 하나만 장착</small></h5>' + PT.map((q) => {
+          const on = G.ammoNow() === q[0], can = G.ammoCan(q[0]), lv = f.lv[q[4]] || 0;
+          return '<button class="hg-part' + (on ? ' on' : can ? '' : ' lock') + '" style="--c:' + q[2] + '"' + (on || !can ? ' disabled' : ' data-ammo="' + q[0] + '"') + '>' +
+            '<span class="ico">' + G.iconImg('gun', can ? q[2] : HG_GRAY) + '</span><b>' + q[1] + (lv ? ' <small>Lv ' + lv + '</small>' : '') + '</b>' +
+            '<em>초당 ' + q[3].rate + '발 · 피해 ' + q[3].dmg + '<br>탄속 ' + q[3].speed + '</em>' +
+            '<span class="st">' + (on ? '● 장착 중' : can ? '○ 이 파츠로 교체' : '트리에서 「속사탄」 개방 필요') + '</span></button>';
+        }).join('') + '</aside>';
+      }
+      return h + '</div></div>' + parts + '</section>';
     };
     // 가운데: 기체
     const fc = G.treeCost('frame'), H = TR.hull, hn = TR.nodes.find((n) => n.id === 'hull');
