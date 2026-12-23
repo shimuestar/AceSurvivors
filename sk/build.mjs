@@ -279,7 +279,8 @@ rep(`      blit(moundCv(k > 0.55 ? 5 : k > 0 ? 4 : 3), x + 1, y + 1);`, `      i
 function wrapRound(name, args) {
   rep(`  function ${name}(${args}) {`, `  function ${name}(${args}) { const r0 = SK.rnd; SK.rnd = true; const v = ${name}0(${args}); SK.rnd = r0; return v; }\n  function ${name}0(${args}) {`, name + ' 둥근 고리');
 }
-for (const [n, a] of [['waspCharge', 'e'], ['waspBeams', ''], ['krakenFx', 'e'], ['krakenBeams', ''], ['markers', ''], ['flightGauges', 'p, x, y'], ['shieldFullFx', 'p, x, y']]) wrapRound(n, a);
+for (const [n, a] of [['waspCharge', 'e'], ['waspBeams', ''], ['krakenFx', 'e'], ['krakenBeams', ''], ['markers', ''], ['flightGauges', 'p, x, y'], ['shieldFullFx', 'p, x, y'], ['laserShipFx', 'p, x, y']]) wrapRound(n, a);
+rep(`const v = laserShipFx0(p, x, y); SK.rnd = r0;`, `const b0 = SK.bias; SK.bias = 14; const v = laserShipFx0(p, x, y); SK.bias = b0; SK.rnd = r0;`, '레이저포 발사 빛이 기체 위에 보이게');
 rep(`const v = shieldFullFx0(p, x, y); SK.rnd = r0;`, `const b0 = SK.bias; SK.bias = 14; const v = shieldFullFx0(p, x, y); SK.bias = b0; SK.rnd = r0;`, '완충 실드 고리가 기체 위에 보이게');
 rep(`const v = flightGauges0(p, x, y); SK.rnd = r0;`, `const b0 = SK.bias; SK.bias = 14; const v = flightGauges0(p, x, y); SK.bias = b0; SK.rnd = r0;`, '기체 계기: 날개 끝 표시등이 기체 위에 보이게');
 rep(`  function glowRing(x, y, r, w, col, a) {`, `  function glowRingR(x, y, r, w, col, a) { const r0 = SK.rnd; SK.rnd = true; glowRing(x, y, r, w, col, a); SK.rnd = r0; }\n  function glowRing(x, y, r, w, col, a) {`, '둥근 고리 함수');
