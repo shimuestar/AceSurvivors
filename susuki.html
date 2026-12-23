@@ -825,6 +825,7 @@ window.CFG = {
     { id: 'barrels', tag: '수동', name: '다연장 총열', max: 3, desc: '철갑탄 총열 +1', ammo: 'ap', apply: (m) => { m.barrels += 1; } },
     { id: 'lcGun', tag: '수동', name: '레이저포', max: 5, desc: '레이저포 피해 +25% (레이저포: 느리게 쏘지만 쏘는 즉시 명중)', ammo: 'laser', apply: (m) => { m.lcDmg *= 1.25; } },
     { id: 'lcTwin', tag: '수동', name: '쌍열 레이저포', max: 1, desc: '레이저 +1발 (최대 2발)', ammo: 'laser', apply: (m) => { m.lcBarrels += 1; } },
+    { id: 'lcPierce', tag: '수동', name: '레이저 관통', max: 2, desc: '적을 격추하면 레이저가 뚫고 지나가 남은 피해를 뒤의 적에게 줌 (관통 +1, 최대 2)', ammo: 'laser', apply: (m) => { m.lcPierce += 1; } },
     { id: 'lightGun', tag: '수동', name: '속사탄', max: 5, desc: '속사탄 피해 +20% (속사탄: 작고 가벼운 탄을 두 배 넘게 빨리 연사)', ammo: 'light', apply: (m) => { m.light += 1; m.lightDmg *= 1.2; } },
     { id: 'lightRate', tag: '수동', name: '속사탄 연사', max: 5, desc: '속사탄 연사 속도 +20%', ammo: 'light', apply: (m) => { m.lightRate *= 1.2; } },
     { id: 'lightRange', tag: '수동', name: '속사탄 사거리', max: 3, desc: '속사탄 사거리 +10%p (기본 70% → 3단계 100%)', ammo: 'light', apply: (m) => { m.lightRange += 1; } },
@@ -903,7 +904,7 @@ window.CFG = {
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
   const baseMods = () => ({
-    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1,
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0,
     mslMax: 0, mslDmg: 1, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
     empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
@@ -1462,25 +1463,34 @@ window.CFG = {
     G.lshots = (G.lshots || []).filter((q) => G.t - q.t < 0.5);
     for (const k of lats) {
       const fw = k === 0 ? (G.gunOff || { cfwd: 20 }).cfwd : 10, x0 = p.x + ca * fw - sa * L.lat * k, y0 = p.y + sa * fw + ca * L.lat * k;
-      let hit = -1;
-      for (let d = 0; d <= L.range && hit < 0; d += 6) {
+      let stop = -1, rem = L.dmg * p.mods.lcDmg, left = p.mods.lcPierce;   // rem: 아직 남은 피해 · left: 남은 관통 횟수
+      const done = [], thru = [];
+      for (let d = 0; d <= L.range && stop < 0; d += 6) {
         const x = x0 + ca * d, y = y0 + sa * d;
         for (const e of G.enemies) {
-          if (e.dead || e.ground || e.type === 'worm') continue;
-          const rr = e.type === 'gnat' || e.type === 'larva' ? 14 : e.r + 3, dx = e.x - x, dy = e.y - y;
-          if (dx * dx + dy * dy < rr * rr) { hit = d; break; }
+          if (e.dead || e.ground || e.type === 'worm' || done.includes(e)) continue;
+          const small = e.type === 'gnat' || e.type === 'larva', rr = small ? 14 : e.r + 3, dx = e.x - x, dy = e.y - y;
+          if (dx * dx + dy * dy >= rr * rr) continue;
+          const hp0 = e.hp;
+          damage(e, rem, small, '레이저포'); spark(x, y, small ? '#d4b0f5' : L.tier.color); done.push(e);
+          // 격추했고, 관통 횟수와 남은 피해가 있으면 뚫고 계속 나아감
+          if (e.dead && left > 0 && rem - hp0 > 0.01) { rem -= hp0; left--; thru.push([x, y]); }
+          else stop = d;
+          break;
         }
-        if (hit < 0 && G.worms) for (const w of G.worms) {
+        if (stop >= 0) break;
+        let sp = false;   // 특수 판정(잠행충 마디·촉수 입·적 미사일)은 보이지 않는 탄에 맡기고 거기서 멈춤
+        if (G.worms) for (const w of G.worms) {
           const e = w.e; if (!e || e.dead || w.st !== 'air') continue;
-          for (const q of G.wormSegs(w)) { if (q.h < C.enemy.worm.hitH) continue; const dx = q.x - x, dy = q.y - y, rr = 30 * (0.46 + 0.54 * q.h) * (1 - q.k * 0.04) + 3; if (dx * dx + dy * dy < rr * rr) { hit = d; break; } }
-          if (hit >= 0) break;
+          for (const q of G.wormSegs(w)) { if (q.h < C.enemy.worm.hitH) continue; const dx = q.x - x, dy = q.y - y, rr = 30 * (0.46 + 0.54 * q.h) * (1 - q.k * 0.04) + 3; if (dx * dx + dy * dy < rr * rr) { sp = true; break; } }
+          if (sp) break;
         }
-        if (hit < 0 && mouthHit(x, y, 3)) hit = d;
-        if (hit < 0) for (const m of G.emissiles) { if (m.dead) continue; const dx = m.x - x, dy = m.y - y; if (dx * dx + dy * dy < 144) { hit = d; break; } }
+        if (!sp && mouthHit(x, y, 3)) sp = true;
+        if (!sp) for (const m of G.emissiles) { if (m.dead) continue; const dx = m.x - x, dy = m.y - y; if (dx * dx + dy * dy < 144) { sp = true; break; } }
+        if (sp) { stop = d; G.pbullets.push({ x, y, vx: ca * 40, vy: sa * 40, life: 0.1, dmg: rem, target: null, tier: L.tier, hid: true, dead: false }); }
       }
-      const len = hit >= 0 ? hit : L.range, x1 = x0 + ca * len, y1 = y0 + sa * len;
-      G.lshots.push({ x0, y0, x1, y1, t: G.t, hit: hit >= 0 });
-      if (hit >= 0) G.pbullets.push({ x: x1, y: y1, vx: ca * 40, vy: sa * 40, life: 0.1, dmg: L.dmg * p.mods.lcDmg, target: null, tier: L.tier, hid: true, dead: false });
+      const len = stop >= 0 ? stop : L.range;
+      G.lshots.push({ x0, y0, x1: x0 + ca * len, y1: y0 + sa * len, t: G.t, hit: stop >= 0, thru });
     }
   }
 
@@ -3708,7 +3718,7 @@ window.CFG = {
       { id: 'barrels', ax: 'power', tier: 3, row: 0, req: 'gunRate', e: 1, c: 1 }, { id: 'cluster', ax: 'power', tier: 3, row: 1, req: 'bombRadius', e: 0, c: 1 },
       { id: 'beamCharge', ax: 'power', tier: 3, row: 2, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', ax: 'power', tier: 3, row: 3, req: 'beamDmg', e: 2, c: 0 },
       { id: 'lightBarrels', ax: 'power', tier: 3, row: 4, req: 'lightRate', e: 1, c: 1 },
-      { id: 'lcGun', ax: 'power', tier: 1, row: 5, e: 2, c: 0 }, { id: 'lcTwin', ax: 'power', tier: 2, row: 5, req: 'lcGun', e: 1, c: 1 },
+      { id: 'lcGun', ax: 'power', tier: 1, row: 5, e: 2, c: 0 }, { id: 'lcTwin', ax: 'power', tier: 2, row: 5, req: 'lcGun', e: 1, c: 1 }, { id: 'lcPierce', ax: 'power', tier: 3, row: 5, req: 'lcTwin', e: 1, c: 1 },
       { id: 'turret', ax: 'cpu', tier: 1, row: 0.5, e: 1, c: 2 }, { id: 'magnet', ax: 'cpu', tier: 1, row: 2, e: 0, c: 1 },
       { id: 'pod', ax: 'cpu', tier: 2, row: 0, req: 'turret', e: 1, c: 2 }, { id: 'laser', ax: 'cpu', tier: 2, row: 1, req: 'turret', e: 2, c: 2 }, { id: 'mslMax', ax: 'cpu', tier: 2, row: 2, req: 'magnet', e: 0, c: 1 },
       { id: 'drone', ax: 'cpu', tier: 3, row: 0, req: 'pod', e: 1, c: 2 }, { id: 'bombCd', ax: 'cpu', tier: 3, row: 2, req: 'mslMax', e: 1, c: 0 }
@@ -15447,6 +15457,7 @@ window.PXSTYLE = {
       glowLine(fX(q.x0), fY(q.y0), fX(q.x1), fY(q.y1), 0.55, '#ffffff', ka);
       glow(fX(q.x0), fY(q.y0), 4 + 5 * k, '#ff9ae6', 0.9 * ka);
       if (q.hit) { glow(fX(q.x1), fY(q.y1), 6 + 8 * k, '#ff7ad9', 0.9 * ka); glow(fX(q.x1), fY(q.y1), 3 + 3 * k, '#ffffff', ka); }
+      if (q.thru) for (const h of q.thru) { glow(fX(h[0]), fY(h[1]), 5 + 7 * k, '#ff7ad9', 0.85 * ka); glow(fX(h[0]), fY(h[1]), 2 + 3 * k, '#ffffff', ka); }   // 관통한 자리
     }
     for (const b of G.pbullets) {
       if (SK.on || b.hid || !vis(b.x, b.y, 40)) continue;
@@ -16553,7 +16564,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -16942,7 +16953,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
