@@ -585,6 +585,9 @@ window.CFG = {
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
   // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐
   // assistOn: 처음 켤 때 폭탄 자동 조준을 켤지. 게임 중 B 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
+  // 지상 미사일. range 락온 거리(화면에 보이는 땅 거리) · cone 정면 좌우 각도(rad) · delay 락온 뒤 발사까지 · lockGap 락온 사이 · gap 연속 발사 간격 · cd 마지막 발사 뒤 다시 락온까지
+  //   turn 추적 강화 0~3단계의 회전각(rad/s) · life 비행 시간(강화마다 +lifePer) · drop 떨어진 뒤 점화까지 · dive 이 거리 안에서 땅으로 내려꽂힘
+  gmsl: { range: 340, cone: 0.5, delay: 0.5, lockGap: 0.1, gap: 0.2, cd: 1.3, dmg: 32, v0: 230, speed: 560, accel: 1500, turn: [2.7, 3.7, 4.9, 6.6], life: 1.25, lifePer: 0.3, drop: 0.12, dive: 170 },
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false, autoR: 26 },   // autoR: 조준점이 지상 적 몸 반경 + 이 거리 안이면 자동 투하
 
   // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
@@ -816,6 +819,10 @@ window.CFG = {
     { id: 'bombRadius', tag: '수동', skill: 'bomb', name: '대형 탄두', max: 4, desc: '폭탄 폭발 반경 +25%', apply: (m) => { m.bombRadius *= 1.25; } },
     { id: 'bombCd', tag: '수동', skill: 'bomb', name: '신속 투하', max: 4, desc: '폭탄 재장전 시간 -20%', apply: (m) => { m.bombCd *= 0.8; } },
     { id: 'cluster', tag: '수동', skill: 'bomb', name: '집속탄', max: 3, desc: '폭탄마다 자탄 +2', apply: (m) => { m.cluster += 1; } },
+    { id: 'gmDmg', tag: '수동', skill: 'gmsl', name: '지상 미사일', max: 5, desc: '지상 미사일 피해 +20%', apply: (m) => { m.gmDmg *= 1.2; } },
+    { id: 'gmTrack', tag: '수동', skill: 'gmsl', name: '추적 강화', max: 3, desc: '미사일이 꺾는 각도와 비행 시간 증가 — 락온하고 선회하거나 빠져나와도 더 잘 맞음', apply: (m) => { m.gmTrack += 1; } },
+    { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12%', apply: (m) => { m.gmRange *= 1.12; } },
+    { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '동시에 락온하는 수 +1 (최대 3개, 한 발씩 연속 발사)', apply: (m) => { m.gmLock += 1; } },
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
     { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
     { id: 'empRadius', tag: '수동', skill: 'emp', name: 'EMP 증폭', max: 3, desc: 'EMP 범위 +25%', apply: (m) => { m.empRadius *= 1.25; } },
@@ -887,7 +894,7 @@ window.CFG = {
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
   const baseMods = () => ({
-    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0, lcAim: 0,
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, gmDmg: 1, gmRange: 1, gmTrack: 0, gmLock: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0, lcAim: 0,
     mslMax: 0, mslDmg: 1, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
     empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
@@ -913,7 +920,13 @@ window.CFG = {
     G.ammo = a; try { localStorage.setItem('ace.ammo', a); } catch (e) { /* 저장 안 되는 환경 */ }
     G.choiceVer++;
   };
-  G.equipped = (id) => id === 'bomb' || G.loadout.includes(id);   // 폭탄은 늘 장착된 기본 무기
+  // 지상 무기: 탄두(bomb) / 지상 미사일(gmsl) 중 하나. 미사일은 격납고에서 열어야 고를 수 있음
+  G.gwpn = 'bomb'; G.GWPN = { bomb: { name: '탄두 공격' }, gmsl: { name: '지상 미사일', node: 'gmDmg' } };
+  try { const v = localStorage.getItem('ace.ground'); if (G.GWPN[v]) G.gwpn = v; } catch (e) { /* 저장 안 되는 환경 */ }
+  G.groundCan = (a) => a === 'bomb' || (a === 'gmsl' && (!!G.test || !!(G.prof && G.prof.open.gmDmg)));
+  G.groundNow = () => (G.groundCan(G.gwpn) ? G.gwpn : 'bomb');
+  G.setGround = function (a) { if (!G.GWPN[a] || !G.groundCan(a)) return; G.gwpn = a; try { localStorage.setItem('ace.ground', a); } catch (e) { /* 저장 안 되는 환경 */ } G.choiceVer++; };
+  G.equipped = (id) => (G.GWPN[id] ? G.groundNow() === id : G.loadout.includes(id));   // 지상 무기는 스킬 칸을 쓰지 않는 기본 공격
   // 칸의 스킬을 바꿈. 이미 다른 칸에 있는 스킬을 고르면 두 칸이 서로 바뀜
   G.setSlot = function (slot, id) {
     const other = G.loadout.indexOf(id);
@@ -957,7 +970,7 @@ window.CFG = {
     W.init(C.world.seed);
     G.t = 0; G.outro = false; G.outroCam = null; if (G.clearFx) G.clearFx(false); G.jellyNext = null; G.carrierNext = null; G.krakenNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
-    G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = []; G.lshots = [];
+    G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = []; G.gmsls = []; G.lshots = [];
     G.gusts = []; G.gustT = null; G.wakes = [];
     G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.wrecks = []; G.cfalls = [];
     G.choices = [];
@@ -966,7 +979,7 @@ window.CFG = {
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
       vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, boost: P.boostMax, boostT: 0, boostOut: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
-      gunT: 0, bombT: 0, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
+      gunT: 0, bombT: 0, gmT: 0, gmL: [], gmShot: false, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       emp: 0, beamOn: false, beamC: 0, beamCd: 0, flares: C.flare.max, flareT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0, gems: 0,
@@ -1600,6 +1613,76 @@ window.CFG = {
   }
 
   // 폭발은 지상 객체에만 피해를 줍니다.
+  // ---------------------------------------------------------------- 지상 미사일 (지상 기본 공격 · 탄두와 둘 중 하나만 장착)
+  // 부채꼴 안의 지상 적을 바로 락온 → delay 초 뒤 발사 → 추적. 락온한 뒤에는 기수를 돌리거나 벗어나도 발사됨.
+  // 미사일은 turn(rad/s)만큼만 꺾을 수 있어서, 발사 때 기수가 많이 돌아가 있으면 못 꺾고 빗나감 → 추적 강화로 줄어듦
+  // 자리(m.x, m.y)는 "화면에서 미사일이 겹쳐 보이는 땅"의 좌표, m.h 는 높이(1 = 기체 높이, 0 = 땅). 그래서 보이는 거리와 판정이 맞음
+  const gmTurn = () => C.gmsl.turn[Math.min(C.gmsl.turn.length - 1, G.player.mods.gmTrack)];
+  const gmDmg = () => C.gmsl.dmg * G.player.mods.gmDmg;
+  G.gmRange = () => C.gmsl.range * G.player.mods.gmRange;
+  function gmPick() {
+    const p = G.player, K = C.gmsl, up = G.aimUp || 0, R = G.gmRange(), v = G.view, sq = up ? 0.75 : 1;
+    const hw = v && v.zoom ? v.w / 2 / v.zoom : 1e9, hh = v && v.zoom ? v.h / 2 / v.zoom / sq : 1e9;
+    let best = null, bs = Infinity;
+    for (const e of G.enemies) {
+      if (e.dead || !e.ground || e.low || e.armored) continue;
+      const dx = e.x - p.x, dy = e.y - (p.y - up), d = Math.hypot(dx, dy);
+      if (d > R + e.r || Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))) > K.cone + Math.min(0.6, e.r / Math.max(d, 1))) continue;
+      if (Math.abs(e.x - G.cam.x) > hw || Math.abs(e.y - (G.cam.y - up)) > hh) continue;   // 화면 밖의 적은 락온하지 않음
+      let on = 0; for (const q of p.gmL) if (q.e === e) on++; for (const m of G.gmsls) if (!m.dead && !m.lost && m.e === e) on++;
+      if (on * gmDmg() >= e.hp) continue;   // 이미 노린 미사일로 충분히 격추될 적은 건너뜀
+      const s = d + on * 5000;              // 아직 안 노린 적부터, 그중 가까운 적부터
+      if (s < bs) { bs = s; best = e; }
+    }
+    return best;
+  }
+  function gmFire(q) {
+    const p = G.player, K = C.gmsl; p.gmSide = -(p.gmSide || 1);
+    const sx = -Math.sin(p.a) * 11 * p.gmSide, sy = Math.cos(p.a) * 11 * p.gmSide;
+    G.gmsls.push({ x: p.x + sx, y: p.y - (G.aimUp || 0) + sy, a: p.a, ta: p.a, h: 1, dh: 0, e: q.e, t: 0, v: K.v0, life: K.life + K.lifePer * p.mods.gmTrack, turn: gmTurn(), dmg: gmDmg(), smokeT: 0, lost: false, dead: false });
+    G.sfx('gmFire');
+  }
+  function gmUpdate(dt) {   // 락온과 발사
+    const p = G.player, K = C.gmsl;
+    p.gmT -= dt; p.gmL = p.gmL.filter((q) => !q.e.dead && !q.e.low);
+    if (G.groundNow() !== 'gmsl') { p.gmL.length = 0; p.gmShot = false; return; }
+    if (p.gmT <= 0 && !p.gmShot && p.gmL.length < 1 + p.mods.gmLock && G.t - (p.gmLockT ?? -9) >= K.lockGap) {
+      const e = gmPick(); if (e) { p.gmL.push({ e, t: 0 }); p.gmLockT = G.t; G.sfx('gmLock'); }
+    }
+    for (const q of p.gmL) q.t += dt;
+    if (p.gmL.length && p.gmL[0].t >= K.delay && G.t - (p.gmFireT ?? -9) >= K.gap) { gmFire(p.gmL.shift()); p.gmFireT = G.t; p.gmShot = true; }   // 여러 발은 한 발씩 이어서
+    if (p.gmShot && !p.gmL.length) { p.gmShot = false; p.gmT = K.cd; }
+  }
+  function gmFly(dt) {
+    const K = C.gmsl, up = G.aimUp || 0;
+    for (const m of G.gmsls) {
+      if (m.dead) continue;
+      m.t += dt; m.life -= dt;
+      const lit = m.t > K.drop; m.v = lit ? Math.min(K.speed, m.v + K.accel * dt) : m.v;
+      if (!m.lost && m.e.dead) m.lost = true;
+      let h1 = m.h;
+      if (!m.lost) {
+        const dx = m.e.x - m.x, dy = m.e.y - m.y, d = Math.hypot(dx, dy), w = Math.atan2(dy, dx), off = Math.abs(U.angDiff(m.a, w));
+        if (lit) m.a = U.turnToward(m.a, w, m.turn * dt);
+        if (off < 1.2) h1 = Math.min(m.h, Math.max(0.06, (d - m.e.r) / K.dive));   // 다 와 갈수록 땅으로 내려꽂힘
+        if (d < m.e.r + 10 && m.h < 0.55) {
+          m.dead = true; const s = G.fx.length; boom(m.x, m.y, 34, '#ffb060'); G.fx[s].grnd = 1; G.sfx('gmHit', m.x, m.y); G.shake = Math.min(8, G.shake + 1.2);
+          damage(m.e, m.dmg, false, '지상 미사일'); continue;
+        }
+        if (m.h < 0.5 && off > 1.5) m.lost = true;   // 못 꺾고 지나침
+      }
+      if (m.lost || m.life < 0) { m.lost = true; h1 = Math.max(0, m.h - dt / 0.3); }
+      if (!lit) h1 = Math.min(h1, 1 - 0.12 * Math.min(1, m.t / K.drop));
+      m.dh = dt > 0 ? (h1 - m.h) / dt : 0; m.h = h1;
+      m.x += Math.cos(m.a) * m.v * dt; m.y += Math.sin(m.a) * m.v * dt;
+      m.ta = Math.atan2(Math.sin(m.a) * m.v + up * m.dh, Math.cos(m.a) * m.v);   // 실제로 땅 위를 나아가는 방향 (모형을 돌릴 때 씀)
+      if (m.h <= 0) { m.dead = true; const s = G.fx.length; boom(m.x, m.y, 20, '#c9a27a'); G.fx[s].grnd = 1; G.sfx('pop', m.x, m.y); continue; }   // 빗나감: 땅에 부딪힘 (피해 없음)
+      m.smokeT -= dt;
+      if (m.t > K.drop + 0.06 && m.smokeT <= 0 && G.fx.length < 600) { m.smokeT = 0.016; G.fx.push({ k: 'smoke', x: m.x - Math.cos(m.a) * 34, y: m.y + up - Math.sin(m.a) * 34, r: 4, t: 0, T: 0.6 }); }
+    }
+    G.gmsls = G.gmsls.filter((m) => !m.dead);
+  }
+
   function explode(x, y, r, dmg) {
     if (G.buried) for (const b of G.buried) if (!b.dead && U.dist(x, y, b.x, b.y) < r + 24) emergeAmbush(b, true);
     boom(x, y, r, '#ff9f5a');
@@ -1728,7 +1811,8 @@ window.CFG = {
     }
     p.bombT -= dt;
     // bombTap: 아주 짧게 눌렀다 떼도(한 프레임 안) 한 번은 투하되도록 기억
-    if (p.bombT <= 0) {
+    gmUpdate(dt);
+    if (p.bombT <= 0 && G.groundNow() === 'bomb') {
       // 자동 투하: 십자 조준점(또는 조준 보조가 잡은 적)이 지상 적 위에 있을 때
       const bt = bombTarget(); let onT = !!bt.lock;
       if (!onT) for (const e of G.enemies) { if (e.dead || e.armored || !(e.ground || e.bombable)) continue; if (U.dist(bt.x, bt.y, e.x, e.y) < e.r + C.bomb.autoR) { onT = true; break; } }
@@ -2759,6 +2843,7 @@ window.CFG = {
       }
     }
 
+    gmFly(dt);
     for (const b of G.bombs) {
       b.t += dt;
       if (b.t >= b.T) { explode(b.tx, b.ty, b.r, b.dmg); b.dead = true; }
@@ -3742,9 +3827,9 @@ window.CFG = {
         { id: 'ap', root: 'gunDmg', ammo: 'ap', name: '철갑탄', icon: 'gun', col: '#ffb347' },
         { id: 'light', root: 'lightGun', ammo: 'light', name: '속사탄', icon: 'gun', col: '#8fe6ff' },
         { id: 'laser', root: 'lcGun', ammo: 'laser', name: '레이저포', icon: 'beam', col: '#ff8ad8' }] },
-      { id: 'ground', name: '지상 공격', note: '기본 공격 · 지상 전용', icon: 'bomb', col: '#ff9a5a', lanes: [
-        { id: 'bomb', skill: 'bomb', name: '탄두 공격', sub: '조준점에 투하 · 지상 전용', icon: 'bomb', col: '#ff9a5a' },
-        { id: 'gmsl', soon: true, name: '지상 미사일', sub: '지상 전용 미사일', icon: 'missile', col: '#ffd27a', desc: '아직 구현하지 않은 무기 — 만들어지면 이 자리에 가지가 생깁니다' }] },
+      { id: 'ground', name: '지상 공격', note: '기본 공격 · 둘 중 하나만 장착', icon: 'bomb', col: '#ff9a5a', lanes: [
+        { id: 'bomb', skill: 'bomb', gw: 'bomb', name: '탄두 공격', sub: '가까운 조준점에 투하 · 넓고 강함', icon: 'bomb', col: '#ff9a5a' },
+        { id: 'gmsl', root: 'gmDmg', gw: 'gmsl', skill: 'gmsl', name: '지상 미사일', icon: 'gmsl', col: '#ff7a4a' }] },
       { id: 'skill', name: '스킬', note: '스킬 칸에 장착해서 사용', icon: 'beam', col: '#d09aff', lanes: [
         { id: 'beam', skill: 'beam', name: '차지 레이저', sub: '관통 광선', icon: 'beam', col: '#ff8ad8' },
         { id: 'missile', skill: 'missile', name: '유도 미사일', sub: '공중 · 지상 추적', icon: 'missile', col: '#ffe066' },
@@ -3766,6 +3851,8 @@ window.CFG = {
       { id: 'lcPierce', lane: 'laser', tier: 2, row: 2, req: 'lcGun', e: 1, c: 1 }, { id: 'lcAim', lane: 'laser', tier: 3, row: 1.5, req: 'lcTwin', req2: 'lcPierce', e: 1, c: 2 },
       // 지상 공격
       { id: 'bombRadius', lane: 'bomb', tier: 1, row: 0.5, e: 1, c: 0 }, { id: 'cluster', lane: 'bomb', tier: 2, row: 0, req: 'bombRadius', e: 0, c: 1 }, { id: 'bombCd', lane: 'bomb', tier: 2, row: 1, req: 'bombRadius', e: 1, c: 0 },
+      { id: 'gmDmg', lane: 'gmsl', tier: 1, row: 0.5, e: 1, c: 0 }, { id: 'gmTrack', lane: 'gmsl', tier: 2, row: 0, req: 'gmDmg', e: 0, c: 1 }, { id: 'gmRange', lane: 'gmsl', tier: 2, row: 1, req: 'gmDmg', e: 1, c: 0 },
+      { id: 'gmLock', lane: 'gmsl', tier: 3, row: 0, req: 'gmTrack', e: 1, c: 1 },
       // 스킬
       { id: 'beamDmg', lane: 'beam', tier: 1, row: 0.5, e: 2, c: 0 }, { id: 'beamCharge', lane: 'beam', tier: 2, row: 0, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', lane: 'beam', tier: 2, row: 1, req: 'beamDmg', e: 2, c: 0 },
       { id: 'mslMax', lane: 'missile', tier: 1, row: 0, e: 0, c: 1 },
@@ -4314,7 +4401,7 @@ window.CFG = {
       if (o.snapX !== undefined) { o.snapX += dx; o.snapY += dy; }
       for (const k of ['tip', 'miss', 'burst', 'fk']) { const q = o[k]; if (q && q.x !== undefined) { q.x += dx; q.y += dy; if (q.sx !== undefined) { q.sx += dx; q.sy += dy; } } }
     };
-    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds, G.k2coils, G.gusts, G.wrecks, G.cfalls, G.wbleed]) if (L) for (const o of L) fix(o);
+    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.gmsls, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds, G.k2coils, G.gusts, G.wrecks, G.cfalls, G.wbleed]) if (L) for (const o of L) fix(o);
     if (G.worms) for (const w of G.worms) {
       const dx = w.x - p.x > H ? -S : w.x - p.x < -H ? S : 0, dy = w.y - p.y > H ? -S : w.y - p.y < -H ? S : 0;
       if (!dx && !dy) continue;
@@ -4454,7 +4541,7 @@ window.CFG = {
 
   G.testClear = function () {
     G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = []; G.k2coils = []; G.worms = []; G.wakes = [];
-    G.missiles = []; G.bombs = []; G.pbullets = []; G.lshots = []; G.gems = []; G.timers = [];
+    G.missiles = []; G.bombs = []; G.gmsls = []; if (G.player) G.player.gmL = []; G.pbullets = []; G.lshots = []; G.gems = []; G.timers = [];
     G.barns = []; G.barnRings = []; G.barnRest = []; if (G.player) { G.player.barns = []; G.player.boreT = null; }
     G.rigs = []; G.oilTicks = []; G.rigShells = []; G.rigFires = []; G.gasClouds = [];
   };
@@ -5049,6 +5136,10 @@ window.CFG = {
       nz({ type: 'lowpass', f0: 1600, f1: 250, dur: 0.22, vol: 0.12, att: 0.005, delay: 0.05, dist: true }); // 땅을 태우는 울림
     } },
     // 맞힘·격파
+    // 지상 미사일: 락온 '삐빅' · 발사 '철컥-슈욱' · 명중 '쿵'
+    gmLock: { gap: 0.05, play() { os({ type: 'square', f0: 1480, f1: 1480, dur: 0.035, vol: 0.09, att: 0.001 }); os({ type: 'square', f0: 1980, f1: 1980, dur: 0.05, vol: 0.1, att: 0.001, delay: 0.055 }); } },
+    gmFire: { gap: 0.05, play() { nz({ type: 'highpass', f0: 3200, f1: 1800, dur: 0.03, vol: 0.4, att: 0.0005 }); nz({ type: 'bandpass', f0: 420, f1: 2100, dur: 0.42, vol: 0.42, att: 0.03, q: 1.1, delay: 0.1 }); os({ type: 'sawtooth', f0: 130, f1: 330, dur: 0.3, vol: 0.16, att: 0.02, delay: 0.1, dist: true }); } },
+    gmHit: { gap: 0.04, play() { blast(0.75); os({ type: 'sine', f0: 120, f1: 42, dur: 0.2, vol: 0.45, att: 0.001 }); } },
     mslHit: { gap: 0.04, play() { blast(0.85); } },
     podHit: { gap: 0.04, play() { blast(0.3); nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.05, vol: 0.25, att: 0.0008, q: 1.2 }); } },
     boomAir: { gap: 0.03, play() { blast(0.65); const r = 0.85 + Math.random() * 0.3; nz({ type: 'lowpass', f0: 1800 * r, f1: 220, dur: 0.14, vol: 0.32, att: 0.002, buf: 'brown', dist: true }); nz({ type: 'bandpass', f0: 1200 * r, f1: 380, dur: 0.08, vol: 0.14, att: 0.002, q: 3, buf: 'brown', delay: 0.02 }); } },
@@ -5790,6 +5881,7 @@ window.CFG = {
   const SKILLS = {
     missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 탄창 4발, 4초마다 1발 충전' },
     bomb: { name: '폭탄', short: '폭탄', color: '#ffb27a', desc: '기수 앞 조준점에 떨어지는 지상 전용 폭탄. 누르고 있으면 연속 투하' },
+    gmsl: { name: '지상 미사일', short: '지상탄', color: '#ff7a4a', desc: '멀리 있는 지상 적을 바로 락온하고 0.5초 뒤 발사하는 추적 미사일. 락온한 뒤에는 바로 빠져나와도 됩니다. 탄두보다 화력은 낮습니다' },
     emp: { name: 'EMP 충격파', short: 'EMP', color: '#7dfcff', desc: '주변 적 탄과 미사일을 지우고 적을 잠깐 멈춤. 적 탄이 기체를 스쳐 갈수록 게이지가 빨리 참' },
     beam: { name: '차지 레이저', short: '레이저', color: '#ff8ad8', desc: '누르면 바로 기수 방향으로 1초 동안 관통 광선. 누르고 있다 떼면 더 오래, 최대 충전이면 3초. 보스 공략용' },
     flare: { name: '플레어', short: '플레어', color: '#ffcf6b', desc: '기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감. 2회 충전' }
@@ -6299,6 +6391,18 @@ window.PXSPRITES = {
   },
   // 스킬·카드 아이콘 (14×14, 1 = 본색, 2 = 어두운 색, w = 밝은 점)
   icons: {
+    gmsl: [
+      '.22...........', '.222..........', '..2211........', '..111111......', '...11w111.....', '...111w111....', '....111w111...', '.....111w111..', '......1111111.', '.......11111w.', '........111ww.', '.........111..', '..............', '2222222222.222'
+    ],
+    gmTrack: [
+      '..............', '..222.........', '.2...2........', '.2....2.......', '.2.....2......', '.2......2.....', '.1.....11111..', '111.....111...', '111......1....', '111...........', '1w1.....w.w...', '111......w....', '1.1.....w.w...', '..............'
+    ],
+    gmRange: [
+      '..............', '......11......', '.....1ww1.....', '......11......', '......22......', '..............', '......22......', '..............', '..1...22...1..', '.11........11.', '111111111111 1'.replace(' ', '1'), '.11........11.', '..1........1..', '..............'
+    ],
+    gmLock: [
+      '.11..11.......', '.1....1.......', '....w.........', '.1....1.......', '.11..11.......', '.......11..11.', '.......1....1.', '..........w...', '.......1....1.', '.......11..11.', '22..22........', '2....2........', '...w..........', '22..22........'
+    ],
     missile: [
       '......11......',
       '.....1ww1.....',
@@ -11719,6 +11823,24 @@ window.PXSTYLE = {
   }
   function sights() {
     const p = G.player;
+    if (G.equipped('gmsl') && p.crash == null) {
+      // 지상 미사일: 락온할 수 있는 거리를 땅 위의 점선 호로, 락온한 적은 발밑에 좁혀 드는 괄호로 (0.5초 뒤 발사). 날아가는 동안은 작은 마름모
+      const K = C.gmsl, up = G.aimUp || 0, R = G.gmRange(), ready = p.gmT <= 0, cx = p.x, cy = p.y - up, n = 13;
+      for (let i = 0; i <= n; i++) { const a = p.a + K.cone * (i / n * 2 - 1), x = X(cx + Math.cos(a) * R), y = Y(cy + Math.sin(a) * R), end = i === 0 || i === n;
+        ctx.globalAlpha = ready ? 0.6 : 0.25; rect(x - 1, y - 1, 3, 3, '#000000'); ctx.globalAlpha = ready ? 1 : 0.4; rect(x, y, 1, 1, end ? '#ffffff' : '#ff9a5a');
+        if (end) for (const k of [0.94, 0.88]) { const x2 = X(cx + Math.cos(a) * R * k), y2 = Y(cy + Math.sin(a) * R * k); ctx.globalAlpha = ready ? 0.8 : 0.3; rect(x2, y2, 1, 1, '#ff9a5a'); } }
+      ctx.globalAlpha = 1;
+      const cnt = new Map();
+      for (const q of p.gmL) {
+        const k = Math.min(1, q.t / K.delay), i = cnt.get(q.e) || 0, r = Math.round((q.e.r + 8) / S + (1 - k) * (1 - k) * 12) + i * 3, x = X(q.e.x), y = Y(q.e.y), col = k > 0.75 && (now * 20 & 1) ? '#ffffff' : '#ff5a3a'; cnt.set(q.e, i + 1);
+        brackets(x + 1, y + 1, r, '#000000'); brackets(x, y, r, col);
+      }
+    }
+    for (const m of G.gmsls) if (!m.lost && !m.e.dead) {
+      const x = X(m.e.x), y = Y(m.e.y), r = Math.round((m.e.r + 6) / S); ctx.globalAlpha = 0.9;
+      for (const [sx, sy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { rect(x + sx * r - 1, y + sy * r - 1, 3, 3, '#000000'); rect(x + sx * r, y + sy * r, 1, 1, '#ffb060'); }
+      ctx.globalAlpha = 1;
+    }
     if (G.equipped('bomb')) {
       // 폭탄 조준: 1점 두께의 밝은 십자에 얇은 검은 테 (어느 바탕에서도 보이게). 재충전 중엔 흐리게
       const bt = G.bombTarget(), x = X(bt.x), y = Y(bt.y), ready = p.bombT <= 0, col = '#ffc24a', l = 4, g = 2;
@@ -14079,6 +14201,17 @@ window.PXSTYLE = {
       const gc = (t && t.glow) || (b.auto ? '#5ee8ff' : '#ffc23a');
       glowLine(fX(b.x - b.vx * (b.light ? 0.016 : 0.035)), fY(b.y - b.vy * (b.light ? 0.016 : 0.035)), fX(b.x), fY(b.y), w * 0.9, gc, b.light ? 0.7 : 0.9);
     }
+    // 지상 미사일: 떨어진 뒤 점화한 불꽃 (몸은 엔진이 그림. m.y + aimUp = 화면에서 같은 자리가 되는 공중 좌표)
+    for (const m of G.gmsls) {
+      const yy = m.y + (G.aimUp || 0); if (!vis(m.x, yy, 40)) continue;
+      const x = fX(m.x), y = fY(yy), sq = G.aimUp ? 0.75 : 1, ca = Math.cos(m.a), sa = Math.sin(m.a) * sq;
+      if (!G.aimUp) { const cv = rot(sp.missile, m.a + Math.PI / 2, ROT); blit(cv, X(m.x), Y(yy)); }
+      if (m.t <= C.gmsl.drop) continue;
+      const d = 7, fl = 0.8 + 0.4 * Math.random(), k = 0.75 + 0.25 * m.h;
+      glowLine(x - ca * d, y - sa * d, x - ca * (d + 7 * fl), y - sa * (d + 7 * fl), 2.2 * k, '#ff5a20', 1); glowLine(x - ca * d, y - sa * d, x - ca * (d + 4 * fl), y - sa * (d + 4 * fl), 1.1 * k, '#ffe08a', 1);
+      glow(x - ca * d, y - sa * d, 6 * fl * k, '#ff8a3a', 1); glow(x - ca * d, y - sa * d, 2 * k, '#fff2c8', 1);
+      if (m.t < C.gmsl.drop + 0.09) glow(x - ca * d, y - sa * d, 11, '#ffb060', 0.8);
+    }
     for (const m of G.missiles) {
       if (!vis(m.x, m.y, 40)) continue;
       const x = X(m.x), y = Y(m.y), cv = rot(m.mini ? sp.mini : sp.missile, m.a + Math.PI / 2, ROT);
@@ -15148,7 +15281,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', lcRate: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', lcRate: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', gmDmg: 'gmsl', gmTrack: 'gmTrack', gmRange: 'gmRange', gmLock: 'gmLock', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -15384,17 +15517,17 @@ window.PXSTYLE = {
     const head = (l) => {
       const body = (id, ico, name, lvs, rows) => '<button class="body" data-body="' + id + '"><span class="ico">' + ico + '</span><b>' + name + (lvs ? ' <small>' + lvs + '</small>' : '') + '</b>' + rows + '</button>';
       if (l.root) {
-        const n = TR.nodes.find((q) => q.id === l.root), q = info(n, l.col), on = G.ammoNow() === l.ammo, can = G.ammoCan(l.ammo), w = l.ammo === 'ap' ? C.gun : l.ammo === 'light' ? C.light : C.lcan;
-        const spec = '초당 ' + w.rate + '발 · 피해 ' + w.dmg + ' · ' + (w.speed ? '탄속 ' + w.speed : '즉시 명중');
+        const n = TR.nodes.find((q) => q.id === l.root), q = info(n, l.col), gw = l.gw, on = gw ? G.groundNow() === gw : G.ammoNow() === l.ammo, can = gw ? G.groundCan(gw) : G.ammoCan(l.ammo), w = l.ammo === 'ap' ? C.gun : l.ammo === 'light' ? C.light : C.lcan;
+        const spec = gw ? '사거리 ' + C.gmsl.range + ' · 피해 ' + C.gmsl.dmg + ' · 추적' : '초당 ' + w.rate + '발 · 피해 ' + w.dmg + ' · ' + (w.speed ? '탄속 ' + w.speed : '즉시 명중');
         HG_TIP[n.id] = HG_TIP[n.id].replace('</h4>', '</h4><p>기본: ' + spec + '</p>');
         return '<div class="hg-n hg-hd ' + q.cls + '" data-info="' + n.id + '" style="--c:' + l.col + '">' +
           body(n.id, G.iconImg(l.icon, q.ico), l.name, 'Lv ' + q.lv, '<span class="row spec">' + spec + '</span><span class="row">' + pips(q.lv, q.d.max) + '<small class="' + q.costCls + '">' + q.short + '</small>' + use(n.e, n.c) + '</span>') + q.btns +
-          '<button class="eq' + (on ? ' on' : can ? '' : ' lock') + '"' + (on || !can ? ' disabled' : ' data-ammo="' + l.ammo + '"') + '>' + (on ? '● 장착 중' : can ? '이 무기 장착' : '개방하면 장착 가능') + '</button></div>';
+          '<button class="eq' + (on ? ' on' : can ? '' : ' lock') + '"' + (on || !can ? ' disabled' : (gw ? ' data-ground="' + gw : ' data-ammo="' + l.ammo) + '"') + '>' + (on ? '● 장착 중' : can ? '이 무기 장착' : '개방하면 장착 가능') + '</button></div>';
       }
       const key = 'lane:' + l.id, sel = G.hgSel === key ? ' sel' : '';
       let desc = l.desc || '', sub = '', eq = '';
       if (l.skill) { const k = G.loadout.indexOf(l.skill), on = G.equipped(l.skill); desc = G.SKILLS[l.skill].desc;
-        eq = l.skill === 'bomb' ? '<button class="eq on" disabled>● 장착 중</button>' : '<button class="eq' + (on ? ' on' : '') + '"' + (live ? ' disabled' : ' data-act="loadout"') + '>' + (on ? '● ' + (k + 1) + '번 칸 장착 중' : '미장착 · 스킬 장착 열기') + '</button>'; }
+        eq = l.gw ? '<button class="eq' + (on ? ' on' : '') + '"' + (on ? ' disabled' : ' data-ground="' + l.gw + '"') + '>' + (on ? '● 장착 중' : '이 무기 장착') + '</button>' : '<button class="eq' + (on ? ' on' : '') + '"' + (live ? ' disabled' : ' data-act="loadout"') + '>' + (on ? '● ' + (k + 1) + '번 칸 장착 중' : '미장착 · 스킬 장착 열기') + '</button>'; }
       if (l.core) { const a = TR.axes.find((q) => q.id === l.core); sub = a.core + ' Lv ' + f.core[a.id]; desc = a.core + ' — 레벨마다 ' + a.desc + '. 장치 강화는 왼쪽 기체 칸에서 합니다.'; }
       HG_TIP[key] = '<h4 style="color:' + l.col + '">' + l.name + (sub ? ' <small>' + sub + '</small>' : '') + '</h4><p>' + desc + '</p>';
       return '<div class="hg-n hg-hd plain' + (l.core ? ' nar' : '') + (l.soon ? ' soon' : ' open has') + sel + '" data-info="' + key + '" style="--c:' + l.col + '">' +
@@ -15537,7 +15670,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', lcRate: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', lcRate: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', gmDmg: '지상 미사일', gmTrack: '지상 미사일', gmRange: '지상 미사일', gmLock: '지상 미사일', mslMax: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
@@ -15627,7 +15760,7 @@ window.PXSTYLE = {
     { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); if (n && e.target.closest('.plus, .minus')) G.sfx('ui'); }
     if (G.bindCap || performance.now() < (G.bindIgnore || 0)) return;   // 키 설정 입력 대기 중이거나 방금 지정한 클릭
     if (e.target.closest('button')) G.sfx('ui');
-    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-ammo],[data-stage],[data-bind],[data-node],[data-refund]');
+    const t = e.target.closest('[data-act],[data-card],[data-slot],[data-skill],[data-ammo],[data-ground],[data-stage],[data-bind],[data-node],[data-refund]');
     const act = t && t.dataset.act;
     if (t && t.dataset.bind) { const [s, k] = t.dataset.bind.split(':').map(Number); G.bindCap = { s, k }; G.bindMsg = ''; G.bindIgnore = performance.now() + 250; G.choiceVer++; return; }
     if (act === 'keys') { G.openKeys(); return; }
@@ -15656,6 +15789,7 @@ window.PXSTYLE = {
     else if (act === 'carry-del') { delete G.runs[G.stageIx - 1]; try { localStorage.setItem('ace.runs', JSON.stringify(G.runs)); } catch (e2) { /* 저장 안 되는 환경 */ } G.choiceVer++; }
     else if (t && t.dataset.slot !== undefined) G.selectSlot(Number(t.dataset.slot));
     else if (t && t.dataset.ammo) G.setAmmo(t.dataset.ammo);
+    else if (t && t.dataset.ground) G.setGround(t.dataset.ground);
     else if (t && t.dataset.skill) G.putSkill(t.dataset.skill);
     else if (act === 'test') G.startTest();
     else if (act === 'test-carry') G.testFromGame();
@@ -15822,7 +15956,7 @@ window.PXSTYLE = {
       '<div class="tp-row"><button data-tp="meter">측정 다시 시작</button></div></section>';
 
     h += '<section><h4>카드 <small>누르면 바로 적용</small></h4>' +
-      '<div class="tp-row"><button data-tp="maxall">전부 최대</button><button data-tp="resetall">전부 0</button><button data-tp="ammo" title="철갑탄 → 속사탄 → 레이저포">기관포 파츠 바꾸기</button></div>';
+      '<div class="tp-row"><button data-tp="maxall">전부 최대</button><button data-tp="resetall">전부 0</button><button data-tp="ammo" title="철갑탄 → 속사탄 → 레이저포">기관포 파츠 바꾸기</button><button data-tp="gwpn" title="탄두 공격 ↔ 지상 미사일">지상 무기 바꾸기</button></div>';
     for (const tag of TAGS) {
       h += '<div class="tp-tag tag-' + tag + '">' + tag + '</div>';
       for (const d of Cards.defs.filter((x) => x.tag === tag)) {
@@ -15853,6 +15987,7 @@ window.PXSTYLE = {
     else if (ds.tp === 'clear') G.testClear();
     else if (ds.tp === 'levelup') G.testLevelUp();
     else if (ds.tp === 'meter') G.testResetMeter();
+    else if (ds.tp === 'gwpn') { G.setGround(G.groundNow() === 'bomb' ? 'gmsl' : 'bomb'); G.say('지상 무기: ' + G.GWPN[G.groundNow()].name, 1.5); }
     else if (ds.tp === 'ammo') { const ks = Object.keys(G.AMMO); G.setAmmo(ks[(ks.indexOf(G.ammoNow()) + 1) % ks.length]); G.say('기관포 파츠: ' + G.AMMO[G.ammoNow()].name, 1.5); }
     else if (ds.tp === 'maxall') G.testAllCards(true);
     else if (ds.tp === 'resetall') G.testAllCards(false);
@@ -16179,7 +16314,7 @@ window.PXSTYLE = {
     'card-수동': card('#e6b422', '#18203c'), 'card-자동': card('#3fc8dc', '#14223a'), 'card-기체': card('#5cc878', '#152438'),
     'hg-shield': card('#62d4ff', '#10233a'), 'hg-engine': card('#ffb43a', '#261c10'), 'hg-power': card('#ffe070', '#24220e'), 'hg-cpu': card('#b08aff', '#1c183a'), 'hg-hull': card('#9be08a', '#13261a'),
     'hg-ap': card('#ffb347', '#261c10'), 'hg-light': card('#8fe6ff', '#10243a'), 'hg-laser': card('#ff8ad8', '#2a1430'), 'hg-bomb': card('#ff9a5a', '#2a180e'),
-    'hg-beam': card('#ff8ad8', '#2a1430'), 'hg-missile': card('#ffe066', '#24220e'), 'hg-emp': card('#7dfcff', '#0e2a34'), 'hg-flare': card('#ffcf6b', '#262010'),
+    'hg-gmsl': card('#ff7a4a', '#2c140e'), 'hg-beam': card('#ff8ad8', '#2a1430'), 'hg-missile': card('#ffe066', '#24220e'), 'hg-emp': card('#7dfcff', '#0e2a34'), 'hg-flare': card('#ffcf6b', '#262010'),
     'hg-open0': card('#7888aa', '#151d36'), 'hg-lock': card('#2e3854', '#0c1222'), 'hg-can': card('#ffd43b', '#2a2610'), 'hg-can2': card('#a8861c', '#1c1a10'),
     'hg-plus': btn('#7be04a'), 'hg-plus-hi': btn('#b8ff7a'), 'hg-pt': btn('#ffd43b'), 'hg-pt-hi': btn('#fff2a8'), 'hg-minus': btn('#4a5a86'), 'hg-minus-hi': btn('#d04a3e'), 'hg-off': btn('#1a2138', true),
     'card-hi': card('#ffffff', '#222c50'), 'card-gray': card('#5a6a8c', '#151d36'), 'card-sel': card('#ffd43b', '#262a3a')

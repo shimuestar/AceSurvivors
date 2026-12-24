@@ -1072,7 +1072,7 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
   B.obj({ id: 'viper', body: g, paints: [(v) => v, hot(hex('#e8ff3a')), grey], glow: [GLOW.eye], shadow: 2 });
   // 솟아오르는 미사일: 기수를 든 모형 (20·40·60도). 몸 한가운데를 축으로 기울이고, 꼬리 끝이 바닥 단면에 닿게 높이를 잡음
   const pitch = (src, deg) => {
-    const th = (deg * Math.PI) / 180, co = Math.cos(th), si = Math.sin(th), D = Math.ceil(src.h * si + src.d * co) + 1;
+    const th = (deg * Math.PI) / 180, co = Math.cos(th), si = Math.sin(th), D = Math.ceil(src.h * Math.abs(si) + src.d * co) + 1;
     const o = new Vox(src.w, src.h, D), cy = (src.h - 1) / 2, cz = (src.d - 1) / 2, oz = (D - 1) / 2;
     for (let z = 0; z < D; z++) for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
       const dy = y - cy, dz = z - oz;
@@ -1084,6 +1084,14 @@ boom('boomG', 14, pal('#f2ffd8', '#c6ff7a', '#7fd94e', '#45a326', '#245c16'));
     B.obj({ id: 'emissile_p' + d, body: pitch(e, d), paints: [(v) => v, hot(hex('#ff2a4a')), grey], glow: [GLOW.pink] });
     B.obj({ id: 'viper_p' + d, body: pitch(g, d), paints: [(v) => v, hot(hex('#e8ff3a')), grey], glow: [GLOW.eye] });
   }
+  // 지상 미사일(아군): 짧고 굵은 짙은 회녹 몸통, 붉은 주황 탄두와 십자 날개. 기수를 숙인 모형 20·40도 (땅으로 내려꽂힐 때)
+  const GB = pal('#1c211c', '#3f4a3c', '#74826a', '#b8c4a4'), GR = pal('#5a1408', '#c2340f', '#ff6a2a', '#ffc27a'), q = new Vox(9, 17, 7), gc = 4, gz = 3;
+  q.tube(gc, 2, gz, gc, 10, gz, () => 1.9, ramp(GB, 0.3, 1, 0.35)); q.tube(gc, 11, gz, gc, 15, gz, (t) => 1.9 - t * 1.5, ramp(GR, 0.4, 1, 0.3));
+  for (const sx of [-1, 1]) { for (let y = 1; y <= 4; y++) for (let k = 2; k <= (y < 4 ? 4 : 3); k++) q.put(gc + sx * k, y, gz, GR[k > 3 ? 2 : 1]); q.put(gc + sx * 3, 8, gz, GB[3]); q.put(gc + sx * 3, 9, gz, GB[2]); }
+  for (let y = 1; y <= 4; y++) q.put(gc, y, gz + 3, GR[y < 3 ? 2 : 1]);
+  q.put(gc, 7, gz + 2, GB[3]); q.put(gc, 1, gz, GLOW.jet);
+  B.obj({ id: 'gmsl', body: q, glow: [GLOW.jet], shadow: 2 });
+  for (const d of [20, 40]) B.obj({ id: 'gmsl_d' + d, body: pitch(q, -d), glow: [GLOW.jet] });
 }
 // 폭탄: 검은 쇠공에 꼬리날개, 도화선 끝이 깜빡임
 {

@@ -50,6 +50,7 @@
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
     for (const id of ['emissile', 'viper']) for (const d of [20, 40, 60]) { const n = D[id + '_p' + d] = ace.object_id(id + '_p' + d); PITCH_OZ[n] = (ace.object_info(n)[2] - 1) / 2; }
+    for (const id of ['gmsl', 'gmsl_d20', 'gmsl_d40']) { const n = D[id] = ace.object_id(id); PITCH_OZ[n] = (ace.object_info(n)[2] - 1) / 2; }
     for (const s of ['S', 'L']) { for (const n of [0, 1]) RUIN_IDS.push('ruWall' + s + n); for (const n of [0, 1, 2]) RUIN_IDS.push('ruGable' + s + n); }
     for (const s of ['S', 'M', 'L']) for (const h of [3, 8, 14, 20]) RUIN_IDS.push('ruFlat' + s + h);
     for (const w of [5, 7, 9]) for (const n of [0, 1, 2, 3]) RUIN_IDS.push('ruRoad' + w + '_' + n);
@@ -567,6 +568,13 @@
       const x = m.x / S, y = m.y / S;
       if (!seen(x, y, 30)) continue;
       obj(m.mini ? D.mini : D.missile, 0, x, y, m.a - Math.PI / 2, AIR - 2, 0, 1, 0);
+    }
+    // 지상 미사일: 기체 높이에서 떨어져 나와 땅의 표적으로 내려꽂힘. 내려가는 기울기만큼 기수를 숙인 모형을 씀
+    for (const m of G.gmsls) {
+      const x = m.x / S, y = (m.y + (G.aimUp || 0) * m.h) / S;
+      if (!seen(x, y, 40)) continue;
+      const dn = (Math.atan2(-m.dh * AIR * S, m.v) * 180) / Math.PI, def = dn > 30 ? D.gmsl_d40 : dn > 9 ? D.gmsl_d20 : D.gmsl;
+      obj(def, 0, x, y, m.ta - Math.PI / 2, Math.max(0, Math.round(AIR * m.h - PITCH_OZ[def])), 0, 1, 0);
     }
     // 적 미사일. 땅에서 쏜 것은 기수를 들고 땅에서 기체 높이까지 실제로 솟아오름 (SK.rise)
     const M = C.emissile, pl = G.player;
