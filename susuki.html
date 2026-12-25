@@ -822,6 +822,7 @@ window.CFG = {
     { id: 'gmDmg', tag: '수동', skill: 'gmsl', name: '지상 미사일', max: 5, desc: '지상 미사일 피해 +20%', apply: (m) => { m.gmDmg *= 1.2; } },
     { id: 'gmTrack', tag: '수동', skill: 'gmsl', name: '추적 강화', max: 3, desc: '미사일이 꺾는 각도와 비행 시간 증가 — 락온하고 선회하거나 빠져나와도 더 잘 맞음', apply: (m) => { m.gmTrack += 1; } },
     { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12%', apply: (m) => { m.gmRange *= 1.12; } },
+    { id: 'gmCone', tag: '수동', skill: 'gmsl', name: '락온 범위 확장', max: 3, desc: '락온되는 좌우 폭 +33% (3단계에서 2배) · 옆의 적까지 맞히려면 추적 강화 필요', apply: (m) => { m.gmCone += 1 / 3; } },
     { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개) · 다음 락온까지 1단계 1초, 2단계 0.5초', apply: (m) => { m.gmLock += 1; } },
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
     { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
@@ -894,7 +895,7 @@ window.CFG = {
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
   const baseMods = () => ({
-    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, gmDmg: 1, gmRange: 1, gmTrack: 0, gmLock: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0, lcAim: 0,
+    gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, gmDmg: 1, gmRange: 1, gmCone: 1, gmTrack: 0, gmLock: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0, lcAim: 0,
     mslMax: 0, mslDmg: 1, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
     empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
@@ -1620,6 +1621,7 @@ window.CFG = {
   const gmTurn = () => C.gmsl.turn[Math.min(C.gmsl.turn.length - 1, G.player.mods.gmTrack)];
   const gmDmg = () => C.gmsl.dmg * G.player.mods.gmDmg;
   G.gmRange = () => C.gmsl.range * G.player.mods.gmRange;
+  G.gmCone = () => C.gmsl.cone * G.player.mods.gmCone;
   function gmPick() {
     const p = G.player, K = C.gmsl, up = G.aimUp || 0, R = G.gmRange(), v = G.view, sq = up ? 0.75 : 1;
     const hw = v && v.zoom ? v.w / 2 / v.zoom : 1e9, hh = v && v.zoom ? v.h / 2 / v.zoom / sq : 1e9;
@@ -1627,11 +1629,12 @@ window.CFG = {
     for (const e of G.enemies) {
       if (e.dead || !e.ground || e.low || e.armored) continue;
       const dx = e.x - p.x, dy = e.y - (p.y - up), d = Math.hypot(dx, dy);
-      if (d > R + e.r || Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))) > K.cone + Math.min(0.6, e.r / Math.max(d, 1))) continue;
+      const off = Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))), tol = Math.min(0.6, e.r / Math.max(d, 1));
+      if (d > R + e.r || off > G.gmCone() + tol) continue;
       if (Math.abs(e.x - G.cam.x) > hw || Math.abs(e.y - (G.cam.y - up)) > hh) continue;   // 화면 밖의 적은 락온하지 않음
       let on = 0; for (const q of p.gmL) if (q.e === e) on++; for (const m of G.gmsls) if (!m.dead && !m.lost && m.e === e) on++;
       if (on * gmDmg() >= e.hp) continue;   // 이미 노린 미사일로 충분히 격추될 적은 건너뜀
-      const s = d + (on + (p.gmHit.includes(e) ? 1 : 0)) * 5000;   // 이번 묶음에서 아직 안 노린 적부터, 그중 가까운 적부터
+      const s = d + (on + (p.gmHit.includes(e) ? 1 : 0)) * 5000 + (off > K.cone + tol ? 1000 : 0);   // 정면(원래 폭) 안의 적이 넓힌 폭의 적보다 먼저. 이번 묶음에서 아직 안 노린 적부터, 그중 가까운 적부터
       if (s < bs) { bs = s; best = e; }
     }
     return best;
@@ -3852,7 +3855,7 @@ window.CFG = {
       // 지상 공격
       { id: 'bombRadius', lane: 'bomb', tier: 1, row: 0.5, e: 1, c: 0 }, { id: 'cluster', lane: 'bomb', tier: 2, row: 0, req: 'bombRadius', e: 0, c: 1 }, { id: 'bombCd', lane: 'bomb', tier: 2, row: 1, req: 'bombRadius', e: 1, c: 0 },
       { id: 'gmDmg', lane: 'gmsl', tier: 1, row: 0.5, e: 1, c: 0 }, { id: 'gmTrack', lane: 'gmsl', tier: 2, row: 0, req: 'gmDmg', e: 0, c: 1 }, { id: 'gmRange', lane: 'gmsl', tier: 2, row: 1, req: 'gmDmg', e: 1, c: 0 },
-      { id: 'gmLock', lane: 'gmsl', tier: 3, row: 0, req: 'gmTrack', e: 1, c: 1 },
+      { id: 'gmLock', lane: 'gmsl', tier: 3, row: 0, req: 'gmTrack', e: 1, c: 1 }, { id: 'gmCone', lane: 'gmsl', tier: 3, row: 1, req: 'gmRange', e: 1, c: 0 },
       // 스킬
       { id: 'beamDmg', lane: 'beam', tier: 1, row: 0.5, e: 2, c: 0 }, { id: 'beamCharge', lane: 'beam', tier: 2, row: 0, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', lane: 'beam', tier: 2, row: 1, req: 'beamDmg', e: 2, c: 0 },
       { id: 'mslMax', lane: 'missile', tier: 1, row: 0, e: 0, c: 1 },
@@ -7789,6 +7792,9 @@ window.PXSPRITES = {
     ],
     gmRange: [
       '..............', '......11......', '.....1ww1.....', '......11......', '......22......', '..............', '......22......', '..............', '..1...22...1..', '.11........11.', '111111111111 1'.replace(' ', '1'), '.11........11.', '..1........1..', '..............'
+    ],
+    gmCone: [
+      '1............1', '11..........11', '.11...22...11.', '..11.2..2.11..', '...112..211...', '....11221.....', '..............', '.....1..1.....', '......11......', '......ww......', '.....1ww1.....', '....111111....', '...11.11.11...', '......11......'
     ],
     gmLock: [
       '.11..11.......', '.1....1.......', '....w.........', '.1....1.......', '.11..11.......', '.......11..11.', '.......1....1.', '..........w...', '.......1....1.', '.......11..11.', '22..22........', '2....2........', '...w..........', '22..22........'
@@ -16814,7 +16820,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', lcRate: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', gmDmg: 'gmsl', gmTrack: 'gmTrack', gmRange: 'gmRange', gmLock: 'gmLock', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', lcRate: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', gmDmg: 'gmsl', gmTrack: 'gmTrack', gmRange: 'gmRange', gmCone: 'gmCone', gmLock: 'gmLock', mslMax: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -17203,7 +17209,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', lcRate: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', gmDmg: '지상 미사일', gmTrack: '지상 미사일', gmRange: '지상 미사일', gmLock: '지상 미사일', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', lcRate: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', gmDmg: '지상 미사일', gmTrack: '지상 미사일', gmRange: '지상 미사일', gmCone: '지상 미사일', gmLock: '지상 미사일', mslMax: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
