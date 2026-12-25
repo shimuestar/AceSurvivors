@@ -587,7 +587,7 @@ window.CFG = {
   // assistOn: 처음 켤 때 폭탄 자동 조준을 켤지. 게임 중 B 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
   // 지상 미사일. range 락온 거리(화면에 보이는 땅 거리) · cone 정면 좌우 각도(rad) · delay 락온 뒤 발사까지 · lockGap 락온 사이 · gap 연속 발사 간격 · cd 마지막 발사 뒤 다시 락온까지
   //   turn 추적 강화 0~3단계의 회전각(rad/s) · life 비행 시간(강화마다 +lifePer) · drop 떨어진 뒤 점화까지 · dive 이 거리 안에서 땅으로 내려꽂힘
-  gmsl: { range: 340, cone: 0.5, delay: 0.5, lockGap: 0.1, gap: 0.2, cd: 1.3, dmg: 32, v0: 230, speed: 560, accel: 1500, turn: [2.7, 3.7, 4.9, 6.6], life: 1.25, lifePer: 0.3, drop: 0.12, dive: 170 },
+  gmsl: { range: 340, cone: 0.5, delay: 0.1, lockGap: 0.03, gap: 0.2, cd: 1.3, dmg: 32, v0: 230, speed: 560, accel: 1500, turn: [1.9, 2.5, 3.6, 5.5], life: 1.25, lifePer: 0.3, drop: 0.12, dive: 170 },
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false, autoR: 26 },   // autoR: 조준점이 지상 적 몸 반경 + 이 거리 안이면 자동 투하
 
   // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
@@ -1639,7 +1639,7 @@ window.CFG = {
   function gmFire(q) {
     const p = G.player, K = C.gmsl; p.gmSide = -(p.gmSide || 1);
     const sx = -Math.sin(p.a) * 11 * p.gmSide, sy = Math.cos(p.a) * 11 * p.gmSide;
-    G.gmsls.push({ x: p.x + sx, y: p.y - (G.aimUp || 0) + sy, a: p.a, ta: p.a, h: 1, dh: 0, e: q.e, t: 0, v: K.v0, life: K.life + K.lifePer * p.mods.gmTrack, turn: gmTurn(), dmg: gmDmg(), smokeT: 0, lost: false, dead: false });
+    G.gmsls.push({ x: p.x + sx, y: p.y - (G.aimUp || 0) + sy, a: p.a, ta: p.a, h: 1, dh: 0, e: q.e, lt: q.lt, t: 0, v: K.v0, life: K.life + K.lifePer * p.mods.gmTrack, turn: gmTurn(), dmg: gmDmg(), smokeT: 0, lost: false, dead: false });
     G.sfx('gmFire');
   }
   function gmUpdate(dt) {   // 락온과 발사
@@ -1647,7 +1647,7 @@ window.CFG = {
     p.gmT -= dt; p.gmL = p.gmL.filter((q) => !q.e.dead && !q.e.low);
     if (G.groundNow() !== 'gmsl') { p.gmL.length = 0; p.gmShot = false; return; }
     if (p.gmT <= 0 && !p.gmShot && p.gmL.length < 1 + p.mods.gmLock && G.t - (p.gmLockT ?? -9) >= K.lockGap) {
-      const e = gmPick(); if (e) { p.gmL.push({ e, t: 0 }); p.gmLockT = G.t; G.sfx('gmLock'); }
+      const e = gmPick(); if (e) { p.gmL.push({ e, t: 0, lt: G.t }); p.gmLockT = G.t; G.sfx('gmLock'); }
     }
     for (const q of p.gmL) q.t += dt;
     if (p.gmL.length && p.gmL[0].t >= K.delay && G.t - (p.gmFireT ?? -9) >= K.gap) { gmFire(p.gmL.shift()); p.gmFireT = G.t; p.gmShot = true; }   // 여러 발은 한 발씩 이어서
@@ -5881,7 +5881,7 @@ window.CFG = {
   const SKILLS = {
     missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 탄창 4발, 4초마다 1발 충전' },
     bomb: { name: '폭탄', short: '폭탄', color: '#ffb27a', desc: '기수 앞 조준점에 떨어지는 지상 전용 폭탄. 누르고 있으면 연속 투하' },
-    gmsl: { name: '지상 미사일', short: '지상탄', color: '#ff7a4a', desc: '멀리 있는 지상 적을 바로 락온하고 0.5초 뒤 발사하는 추적 미사일. 락온한 뒤에는 바로 빠져나와도 됩니다. 탄두보다 화력은 낮습니다' },
+    gmsl: { name: '지상 미사일', short: '지상탄', color: '#ff7a4a', desc: '멀리 있는 지상 적을 바로 락온해서 쏘는 추적 미사일. 락온한 뒤에는 바로 빠져나와도 됩니다. 탄두보다 화력은 낮습니다' },
     emp: { name: 'EMP 충격파', short: 'EMP', color: '#7dfcff', desc: '주변 적 탄과 미사일을 지우고 적을 잠깐 멈춤. 적 탄이 기체를 스쳐 갈수록 게이지가 빨리 참' },
     beam: { name: '차지 레이저', short: '레이저', color: '#ff8ad8', desc: '누르면 바로 기수 방향으로 1초 동안 관통 광선. 누르고 있다 떼면 더 오래, 최대 충전이면 3초. 보스 공략용' },
     flare: { name: '플레어', short: '플레어', color: '#ffcf6b', desc: '기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감. 2회 충전' }
@@ -11824,19 +11824,19 @@ window.PXSTYLE = {
   function sights() {
     const p = G.player;
     if (G.equipped('gmsl') && p.crash == null) {
-      // 지상 미사일: 락온할 수 있는 거리를 땅 위의 점선 호로, 락온한 적은 발밑에 좁혀 드는 괄호로 (0.5초 뒤 발사). 날아가는 동안은 작은 마름모
+      // 지상 미사일: 락온할 수 있는 거리를 땅 위의 점선 호로, 락온한 적은 발밑에 좁혀 드는 괄호로. 발사가 빨라서(0.1초) 괄호는 발사된 뒤에도 잠깐 이어 보임. 날아가는 동안은 작은 마름모
       const K = C.gmsl, up = G.aimUp || 0, R = G.gmRange(), ready = p.gmT <= 0, cx = p.x, cy = p.y - up, n = 13;
       for (let i = 0; i <= n; i++) { const a = p.a + K.cone * (i / n * 2 - 1), x = X(cx + Math.cos(a) * R), y = Y(cy + Math.sin(a) * R), end = i === 0 || i === n;
         ctx.globalAlpha = ready ? 0.6 : 0.25; rect(x - 1, y - 1, 3, 3, '#000000'); ctx.globalAlpha = ready ? 1 : 0.4; rect(x, y, 1, 1, end ? '#ffffff' : '#ff9a5a');
         if (end) for (const k of [0.94, 0.88]) { const x2 = X(cx + Math.cos(a) * R * k), y2 = Y(cy + Math.sin(a) * R * k); ctx.globalAlpha = ready ? 0.8 : 0.3; rect(x2, y2, 1, 1, '#ff9a5a'); } }
       ctx.globalAlpha = 1;
       const cnt = new Map();
-      for (const q of p.gmL) {
-        const k = Math.min(1, q.t / K.delay), i = cnt.get(q.e) || 0, r = Math.round((q.e.r + 8) / S + (1 - k) * (1 - k) * 12) + i * 3, x = X(q.e.x), y = Y(q.e.y), col = k > 0.75 && (now * 20 & 1) ? '#ffffff' : '#ff5a3a'; cnt.set(q.e, i + 1);
+      for (const q of p.gmL.concat(G.gmsls.filter((m) => !m.lost && !m.e.dead && G.t - m.lt < 0.4))) {
+        const k = Math.min(1, (G.t - q.lt) / 0.22), i = cnt.get(q.e) || 0, r = Math.round((q.e.r + 8) / S + (1 - k) * (1 - k) * 12) + i * 3, x = X(q.e.x), y = Y(q.e.y), col = k > 0.75 && (now * 20 & 1) ? '#ffffff' : '#ff5a3a'; cnt.set(q.e, i + 1);
         brackets(x + 1, y + 1, r, '#000000'); brackets(x, y, r, col);
       }
     }
-    for (const m of G.gmsls) if (!m.lost && !m.e.dead) {
+    for (const m of G.gmsls) if (!m.lost && !m.e.dead && G.t - m.lt >= 0.4) {
       const x = X(m.e.x), y = Y(m.e.y), r = Math.round((m.e.r + 6) / S); ctx.globalAlpha = 0.9;
       for (const [sx, sy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { rect(x + sx * r - 1, y + sy * r - 1, 3, 3, '#000000'); rect(x + sx * r, y + sy * r, 1, 1, '#ffb060'); }
       ctx.globalAlpha = 1;
