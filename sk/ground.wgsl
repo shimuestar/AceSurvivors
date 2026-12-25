@@ -263,9 +263,25 @@ fn sink_warp(w0: vec2<f32>) -> vec2<f32> {
 }
 
 fn floor_colour(p: vec2<f32>) -> vec3<f32> {
-  let w = world_at(p);
-  if (g.ground.x > 0.5) { return desert_world(sink_warp(w)); }
-  return grass_world(w);
+  var w = world_at(p);
+  var dark = 0.0;
+  if (g.water.w != 0.0) {   // 블랙홀 (게임이 water 4칸으로 넘김: x, y, 반경, 세기): 땅이 가운데로 감기고 어두워짐. 붕괴하면 물결이 밖으로 퍼짐
+    let dv = wd(w, g.water.xy); let rho = length(dv); let R = g.water.z;
+    if (rho < R && rho > 0.5) {
+      let q = 1.0 - rho / R;
+      if (g.water.w > 0.0) {
+        let k = g.water.w; let th = 2.0 * k * q * q; let cs = cos(th); let sn = sin(th);
+        w = g.water.xy + vec2<f32>(dv.x * cs - dv.y * sn, dv.x * sn + dv.y * cs) * (1.0 + 1.1 * k * q * q);
+        dark = floor(k * q * q * 6.0) / 6.0;
+      } else {
+        let k = -1.0 - g.water.w; let dd = (rho - R * 0.9 * (1.0 - pow(1.0 - k, 3.0))) / 12.0;
+        w = w - dv / rho * 11.0 * (1.0 - k) * exp(-dd * dd);
+      }
+    }
+  }
+  var c = vec3<f32>(0.0);
+  if (g.ground.x > 0.5) { c = desert_world(sink_warp(w)); } else { c = grass_world(w); }
+  return mix(c, vec3<f32>(24.0, 14.0, 52.0), dark * 0.8);
 }
 // ---- 테두리는 검정 한 가지 색
 // 엔진은 물체 둘레 1픽셀을 (6, 8, 14)로 칠한 뒤 그 위에 빛 번짐·시간대 색·안개를 얹어서, 불꽃이나 실드 옆, 모래 먼지 속에서는 테두리가 회색·갈색으로 떠 보임.

@@ -319,6 +319,7 @@
         case 'shooter': case 'swarm': {
           let sc = e.type === 'swarm' ? 1.2 : 1, alt = AIR - 4;   // 돌진형은 20% 크게
           if (e.emerge && G.t - e.born < e.emerge) { const ek = (G.t - e.born) / e.emerge; sc *= 0.35 + 0.65 * (1 - (1 - ek) * (1 - ek)); alt = 6 + (AIR - 10) * ek; }
+          if (e.bhT > 0) sc *= 1 - 0.6 * (e.bhK || 0);   // 블랙홀에 빨려들수록 작아짐
           obj(D[e.type], dmg(e), x, y, e.a - Math.PI / 2, alt, fl, sc, e.x * 0.013 + e.y * 0.007);
           break;
         }
@@ -889,6 +890,7 @@
     for (const g of G.gems) {
       const x = g.x / S, y = g.y / S;
       if (!seen(x, y, 20)) continue;
+      if (g.bhT && G.t - g.bhT < 0.1) continue;   // 블랙홀 원반 속에 들어가 있음
       const ph = (g.x * 0.013 + g.y * 0.017) % TAU;
       const bob = Math.sin(now * 2.2 + ph) * 0.8 + Math.sin(now * 3.7 + ph * 2.3) * 0.2, lift = g.pull ? 0 : bob * 4.5;
       spr(F.gem, x, y, AIR + 3 - Math.round(lift), { t: now + ph, scale: (g.pull ? 0.9 : 1 - lift / 40) * 0.7, layer: 4 });   // 보석 그림은 원래의 70% 크기 (줍는 범위는 그대로)
@@ -929,6 +931,10 @@
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
     buf[24] = W.theme === 'desert' ? 1 : 0; buf[25] = W.dry ? 0.06 : 0; buf[26] = nSink; buf[27] = nCreep;
     if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    // 블랙홀 아래의 땅이 휨 (water 4칸: x, y, 반경, 세기. 음수 = 붕괴 물결의 진행 -1..-2)
+    if (G.bholes) for (const b of G.bholes) { if (b.st === 'fly') continue; const Q = window.CFG.bhole;
+      buf[32] = b.x / S; buf[33] = (b.y - (G.aimUp || 0)) / S; buf[34] = b.R / S;
+      buf[35] = b.st === 'open' ? Math.min(1, b.t / 0.4) * (0.75 + 0.25 * b.t / b.life) : b.st === 'shrink' ? 1 - 0.8 * b.t / Q.shrink : -1 - Math.min(1, b.t / Q.blastT); }
     let at = HEAD;
     buf.set(objs.subarray(0, no * 10), at); at += no * 10;
     buf.set(sprs.subarray(0, ns * 16), at); at += ns * 16;

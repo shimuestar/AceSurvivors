@@ -262,6 +262,7 @@ for (const [n, a] of [['sinkTop', ''], ['gustLow', ''], ['gustTop', ''], ['sandW
 wrap('ambushMounds', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
 wrap('wormGround', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
 wrap('wormTop', '');
+wrap('bholeDraw', '', 'SK.bias = 14; ', 'SK.bias = 0; ');   // 블랙홀: 기체·적 위에 보이게
 wrap('ambushBurst', 'e, x, y');
 rep(`      ctx.globalAlpha = 1; blit(moundCv(big), x + 1, y + 1);`, `      ctx.globalAlpha = 1; if (SK.fx) SK.mound('mound' + big, b.x / S, b.y / S); else blit(moundCv(big), x + 1, y + 1);`, '매복 둔덕');
 // 흘러내리는 모래알은 둔덕 비탈의 높이만큼, 눈은 둔덕 마루만큼 올려 그림
