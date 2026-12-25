@@ -439,7 +439,7 @@ body.padmode, body.padmode * { cursor: none !important; }
   /* ───── 격납고 배치: 왼쪽 기체(네 장치) · 오른쪽 작업판(네 묶음) ───── */
   .hg-main { flex: 1 1 auto; min-height: 830px; display: grid; grid-template-columns: 376px minmax(0, 1fr); gap: 12px; }
   .hg-ship { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 0 6px 6px; border: 6px solid transparent; border-image: var(--fr-sunk) 3 fill / 6px stretch; image-rendering: pixelated; }
-  .hg-bay { position: relative; flex: none; width: 352px; height: 260px; margin: 0 auto; overflow: hidden; background-color: #0a1022;
+  .hg-bay { position: relative; flex: 1 0 260px; width: 352px; margin: 0 auto; overflow: hidden; background-color: #0a1022;
     background-image: linear-gradient(#131c36 1px, transparent 1px), linear-gradient(90deg, #131c36 1px, transparent 1px); background-size: 16px 16px; }
   .hg-bay::before, .hg-bay::after { content: ''; position: absolute; left: 0; right: 0; height: 6px; background: repeating-linear-gradient(135deg, #ffd43b 0 6px, #12141c 6px 12px); box-shadow: 0 0 0 1px #000; }
   .hg-bay::before { top: 0; } .hg-bay::after { bottom: 0; }
@@ -458,7 +458,13 @@ body.padmode, body.padmode * { cursor: none !important; }
   .hg-n.dev .body { padding: 0 1px; gap: 3px; } .hg-n.dev b { font: 12px/1.2 Galmuri11, sans-serif; } .hg-n.core.dev .pips i { width: 6px; height: 7px; }
   .hg-hull { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .hg-hull .hg-n { height: 56px; box-sizing: border-box; }
   .hg-ship .hg-bars { flex: none; }
-  .hg-ship .hg-detail { height: auto; min-height: 120px; }
+  .hg-bayin { position: absolute; left: 0; top: 50%; width: 352px; height: 260px; margin-top: -130px; }
+  .hg-help { flex: none; margin: 2px 0 4px; text-align: center; font: 10px/1.6 Galmuri9, sans-serif; color: #7f93b8; }
+  /* 항목 설명 툴팁: 화면 위에 떠서 마우스를 막지 않음 */
+  #hgtip { position: fixed; left: 0; top: 0; z-index: 60; width: 300px; height: auto; min-height: 0; overflow: visible; padding: 4px 8px 5px; pointer-events: none; visibility: hidden; transform-origin: 0 0; font: 12px/1.5 Galmuri11, sans-serif; word-break: keep-all;
+    border: 0; border-image: none; background: #0b1226; box-shadow: 0 0 0 2px var(--c), 0 0 0 4px #000, 6px 8px 0 2px rgba(0, 0, 0, 0.45); }
+  #hgtip.on { visibility: visible; }
+  #hgtip .lvs { margin: 5px 0 6px; } #hgtip .lvs p { margin: 0; color: #7f93b8; } #hgtip .lvs p.on { color: #fff; } #hgtip .lvs p.on::before { content: '▶ '; color: var(--c); } #hgtip .lvs p:not(.on)::before { content: '▶ '; visibility: hidden; }
   /* 작업판: 위 왼쪽 공중·지상, 위 오른쪽 스킬, 아래 기체 계통. 넘치면 세로로 스크롤 */
   .hg-bd { position: relative; min-width: 0; min-height: 0; display: flex; background-color: #0b1226; box-shadow: inset 0 0 0 2px #2a3762, 0 0 0 1px #000; background-image: radial-gradient(#18223f 1px, transparent 1px); background-size: 12px 12px; }
   .hg-board { position: absolute; inset: 2px; overflow: auto; padding: 8px 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 10px 12px; align-content: start; scrollbar-width: thin; scrollbar-color: #5a6fa8 #0b1226; }
@@ -4029,7 +4035,7 @@ window.CFG = {
     reflect: { chance: 0.2, speed: 950, life: 0.9, mul: 2, min: 12, tier: { color: '#d8fbff', width: 4, glow: '#62d4ff' } },
     thorns: { reach: 26, dmg: 4, every: 0.35, larva: 0.35, tent: 7 },
     absorb: { emp: 0.4, boost: 0.008 },
-    last: { wait: 0.24, col: '#7de1ff' }   // 붕괴 방전의 충격파: 쉴드가 깨진 뒤 힘을 모으는 시간(초, 그동안 무적) · 쉴드 색
+    last: { wait: 0.24, col: '#7de1ff', r: [260, 330, 400], stun: [1.2, 1.6, 2], dmg: [8, 16, 24] }   // 붕괴 방전의 충격파: 쉴드가 깨진 뒤 힘을 모으는 시간(초, 그동안 무적) · 쉴드 색
   };
   { const add = (id, name, desc) => Cards.defs.push({ id, tag: '기체', name, max: 3, desc, apply: (m) => { m[id] = (m[id] || 0) + 1; } });
     add('overcharge', '과충전', '쉴드가 가득 찬 채 3초간 맞지 않으면 덧쉴드가 최대치의 15%까지 더 참');
@@ -4037,7 +4043,7 @@ window.CFG = {
     add('killCharge', '처치 충전', '적을 처치할 때마다 쉴드 +0.5 (날파리·유생은 +0.15)');
     add('heatWard', '열 차단막', '화염 피해의 30%를 쉴드가 대신 받음 (없으면 화염은 쉴드를 그대로 지나감)');
     add('focus', '진행 방벽', '부스터 중 나아가는 방향에서 오는 피해 -20%, 대신 뒤쪽 피해 +15%');
-    add('burst', '붕괴 방전', '쉴드가 0이 되면 자동으로 EMP 충격파. 쉴드가 최대치까지 회복되면 다시 준비됨. 준비 전에 또 깨지면 작은 방전: 주변 탄을 지우고 가까운 공중 적에게 피해 (레벨마다 피해 +10 · 범위 +30, 8초마다)');
+    add('burst', '붕괴 방전', '쉴드가 0이 되면 자동으로 EMP 충격파. 쉴드가 최대치까지 회복되면 다시 준비됨. 준비 전에 또 깨지면 작은 방전 (8초마다)');
     add('reflect', '반사 장막', '쉴드가 막은 탄을 20% 확률로 쏜 적에게 되돌려 보냄');
     add('thorns', '방전 가시', '쉴드가 있는 동안 몸에 닿는 공중 적에게 전기 피해 4, 다가오는 유생을 35% 확률로 태움, 기체를 잡은 촉수를 지짐');
     add('absorb', '흡수 전환', '쉴드로 막은 피해가 EMP 게이지(피해 1당 +0.4%)와 부스터 연료로 바뀜'); }
@@ -6001,7 +6007,8 @@ window.CFG = {
   // EMP 충격파의 효과. last = 붕괴 방전의 충격파 (효과는 같고 쉴드 색, 게이지는 쓰지 않음)
   function empBlast(last) {
     const p = G.player, E = C.emp, m = p.mods, name = last ? '붕괴 방전' : 'EMP', col = last ? C.shieldTech.last.col : '#7dfcff', fc = last ? col : undefined;
-    const R = E.radius * m.empRadius, R2 = R * R;
+    const LL = C.shieldTech.last, li = Math.max(0, Math.min(LL.r.length, m.burst || 1) - 1);
+    const R = last ? LL.r[li] : E.radius * m.empRadius, R2 = R * R;
     let cleared = 0;
     for (const b of G.ebullets) {
       if (b.dead) continue;
@@ -6016,7 +6023,7 @@ window.CFG = {
       if (d < RI) { mm.dead = true; L().boom(mm.x, mm.y, 30, col); G.sfx('shootDown', mm.x, mm.y); }
       else { mm.dead = true; G.after(lag(d), () => L().cripple(mm, px0, py0, true)); }
     }
-    const stun = E.stun + 0.6 * m.empStun, dmg = E.dmg * Math.pow(2, m.empStun);
+    const stun = (last ? LL.stun[li] : E.stun) + 0.6 * m.empStun, dmg = (last ? LL.dmg[li] : E.dmg) * Math.pow(2, m.empStun);
     for (const e of G.enemies) {
       if (e.dead) continue;
       const d = U.dist(e.x, e.y, p.x, p.y);
@@ -15556,8 +15563,6 @@ window.PXSTYLE = {
   // 항목의 + 를 눌러야 개방/강화, − 는 한 단계 되돌리기. 몸통을 누르거나 가리키면 설명 칸에 설명만 나옴 (패드: A 강화 · X 되돌리기)
   const HG_TIP = {}, HG_DESC = { hull: '최대 HP +25' };
   const HG_GRAY = '#5a6a8c';
-  const HG_DEFAULT = '<h4>격납고</h4><p><b class="pt">★ 개방 포인트</b>로 항목을 열고 <b class="gm">◆ 보석</b>으로 강화합니다. 선으로 이어진 앞 항목부터 열립니다.</p>' +
-    '<p>⚡·▣ 을 쓰는 항목이 늘면 동력로와 연산 장치도 올리세요.</p><p class="hint">[+] 개방·강화 &nbsp;[−] 되돌리기 · 항목을 가리키면 설명이 나옵니다</p>';
   const HG_ROW = 56, HG_MID = 26, HG_GAP = 18, HG_COL = 150, HG_COLS = 138;   // 트리 한 줄 간격 · 항목 가운데 높이 · 가지 칸 너비 · 항목 너비 · 3단까지 가는 장치 줄의 항목 너비
   let hgScr = 0;   // 작업판 스크롤 자리
   function hgShipImg() {
@@ -15565,24 +15570,47 @@ window.PXSTYLE = {
     try { url = G.shipImg({ turret: lv.turret > 0, pod: lv.pod > 0, laser: lv.laser > 0, wingGuns: lv.barrels > 0 }); } catch (e) { /* 그림 없이 */ }
     return url ? '<img class="ship" alt="" src="' + url + '">' : '';
   }
-  // 가리킨 항목의 설명을 왼쪽 설명 칸에 (화면을 다시 그리지 않고 그 칸만 바꿈)
+  // 항목 설명은 툴팁으로: 가리킨(패드는 고른) 항목 바로 아래, 자리가 없으면 위에 뜸
+  const hgTip = document.createElement('div'); hgTip.id = 'hgtip'; hgTip.className = 'hg-detail'; hgTip.setAttribute('role', 'tooltip'); document.body.appendChild(hgTip);
+  let hgOn = false;
   function hgShow(id) {
-    if (!id || !HG_TIP[id] || G.hgSel === id) return;
-    G.hgSel = id;
-    const el = ov.querySelector('.hg-detail'); if (el) el.innerHTML = HG_TIP[id];
-    ov.querySelectorAll('.hg-n.sel').forEach((b) => b.classList.remove('sel'));
-    const b = ov.querySelector('.hg-n[data-info="' + id + '"]'); if (b) b.classList.add('sel');
+    if (!id || !HG_TIP[id] || (hgOn && G.hgSel === id)) return;
+    G.hgSel = id; hgOn = true; hgTipSync();
   }
-  G.hgShow = hgShow;
+  function hgHide() {
+    if (!hgOn && !G.hgSel) return;
+    hgOn = false; G.hgSel = null; hgTipSync();
+  }
+  function hgTipSync() {   // 화면을 다시 그린 뒤에도 부름: 내용(레벨·가격)과 자리를 맞춤
+    ov.querySelectorAll('.hg-n.sel').forEach((b) => b.classList.remove('sel'));
+    const b = hgOn && G.state === 'hangar' && HG_TIP[G.hgSel] ? ov.querySelector('.hg-n[data-info="' + G.hgSel + '"]') : null;
+    if (!b) { hgTip.classList.remove('on'); return; }
+    b.classList.add('sel'); hgTip.innerHTML = HG_TIP[G.hgSel]; hgTip.style.setProperty('--c', b.style.getPropertyValue('--c') || '#8fa0c0'); hgPlace();
+  }
+  function hgPlace() {
+    const b = hgOn ? ov.querySelector('.hg-n[data-info="' + G.hgSel + '"]') : null, pn = ov.querySelector('.panel.hangar'); if (!b || !pn) return;
+    const W = window.innerWidth, H = window.innerHeight, pr = pn.getBoundingClientRect(), k = W >= 700 && pr.width ? W / pr.width : 1;   // k: 확대 배율을 좌표에 넣지 않는 예전 브라우저 보정
+    const q = b.getBoundingClientRect(), x0 = q.left * k, y0 = q.top * k, y1 = q.bottom * k, bd = b.closest('.hg-bd'), v = bd && bd.getBoundingClientRect();
+    if (v && W >= 700 && (y1 < v.top * k + 8 || y0 > v.bottom * k - 8)) { hgTip.classList.remove('on'); return; }   // 스크롤로 가려진 항목
+    const z = Math.max(1, Math.min(1.6, W / 1800)), w = hgTip.offsetWidth * z, h = hgTip.offsetHeight * z;
+    const y = y1 + 6 + h <= H - 6 ? y1 + 6 : y0 - 6 - h >= 6 ? y0 - 6 - h : Math.max(6, H - 6 - h), side = y < y1 && y + h > y0;   // 위아래 모두 좁으면 옆에
+    const x = side ? (q.right * k + 8 + w <= W - 6 ? q.right * k + 8 : x0 - 8 - w) : x0;
+    hgTip.style.transform = 'translate(' + Math.round(Math.max(6, Math.min(W - w - 6, x))) + 'px,' + Math.round(y) + 'px) scale(' + z.toFixed(3) + ')'; hgTip.classList.add('on');
+  }
+  G.hgShow = (id) => (id ? hgShow(id) : hgHide());   // 패드: 항목이 아닌 버튼을 고르면 툴팁을 닫음
   function hangarHtml() {
     const f = G.prof, TR = C.tree, B = G.budget(), cap = Math.min(TR.coreMax, f.frame * TR.corePerFrame), live = !!G.hgLive;
     const gem = (n) => '<span class="gem">◆</span>' + n;
     const use = (e, c) => (e || c ? '<span class="use">' + (e ? '<i class="e">⚡' + e + '</i>' : '') + (c ? '<i class="c">▣' + c + '</i>' : '') + '</span>' : '');
     const pips = (lv, max, lim) => '<span class="pips">' + Array.from({ length: max }, (_, i) => '<i class="' + (i < lv ? 'on' : i >= (lim ?? max) ? 'lock' : '') + '"></i>').join('') + '</span>';
     // + : kind 'gem' 강화 가능 · 'pt' 개방 가능 · '' 지금은 못 누름 / − : 되돌릴 레벨이 있을 때만 켜짐 (hide 면 자리만 차지)
-    const plus = (id, kind, tip) => '<span class="plus ' + (kind || 'off') + '"' + (kind ? ' data-node="' + id + '" role="button"' : '') + ' title="' + tip + '">+</span>';
-    const minus = (id, lv, hide) => '<span class="minus' + (hide ? ' none' : lv > 0 ? '' : ' off') + '"' + (lv > 0 && !hide ? ' data-refund="' + id + '" role="button"' : '') + ' title="한 단계 되돌리기 (보석 전액 환불)">−</span>';
+    const plus = (id, kind, tip) => '<span class="plus ' + (kind || 'off') + '"' + (kind ? ' data-node="' + id + '" role="button"' : '') + ' aria-label="' + tip + '">+</span>';
+    const minus = (id, lv, hide) => '<span class="minus' + (hide ? ' none' : lv > 0 ? '' : ' off') + '"' + (lv > 0 && !hide ? ' data-refund="' + id + '" role="button"' : '') + ' aria-label="한 단계 되돌리기 (보석 전액 환불)">−</span>';
     const useLine = (e, c) => (e || c ? '<p class="uses">레벨마다 ' + (e ? '<i class="e">⚡ 에너지 ' + e + '</i> ' : '') + (c ? '<i class="c">▣ 연산 ' + c + '</i>' : '') + '</p>' : '');
+    // 레벨별 수치 표가 있는 항목: 지금 레벨에 표시
+    const lvLines = (id, lv) => { const S = C.shieldTech, P = C.player, rows = id === 'burst' ? S.last.r.map((r, i) => '범위 ' + r + ' · 정지 ' + S.last.stun[i] + '초 · 피해 ' + S.last.dmg[i]) :
+      id === 'shieldRegen' ? [1, 2, 3].map((l) => '초당 ' + (P.shieldRegen * Math.pow(1.4, l)).toFixed(1) + ' 회복 · 맞고 ' + (P.shieldDelay * Math.pow(0.85, l)).toFixed(1) + '초 뒤 시작') : null;
+      return rows ? '<div class="lvs">' + rows.map((t, i) => '<p class="' + (i + 1 === lv ? 'on' : '') + '">Lv' + (i + 1) + ' ' + t + '</p>').join('') + '</div>' : ''; };
     const HOW = '<p class="hint">[+] 강화 · [−] 되돌리기 (보석 전액 환불)</p>';
     const bar = (cls, name, usev, sup, note, state) => { const top = Math.max(usev, sup) * 1.12 || 1;
       return '<div class="hg-bar ' + cls + ' ' + state + '"><label>' + name + '</label><span class="num"><b>' + (+usev.toFixed(1)) + '</b> / ' + sup + '</span>' +
@@ -15600,7 +15628,7 @@ window.PXSTYLE = {
       const long = s === 'open' ? (cost == null ? '<p class="st max">최대 레벨입니다.</p>' : lv === 0 ? '<p class="st ok">꺼 둔 상태입니다. + 를 누르면 보석 없이 1단계로 켜집니다.</p>' : '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') :
         s === 'can' ? '<p class="st can">+ 를 누르면 개방 포인트 1개로 열고 바로 1단계가 됩니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
         s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : (n.req2 ? '<p class="st no">「' + nameOf(n.req) + '」와(과) 「' + nameOf(n.req2) + '」을(를) 모두 열어야 합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>');
-      HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>' + (n.id === 'burst' ? '' : '레벨마다: ') + desc + '</p>' + useLine(n.e, n.c) +
+      HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>' + (n.id === 'burst' ? '' : '레벨마다: ') + desc + '</p>' + lvLines(n.id, lv) + useLine(n.e, n.c) +
         (ammoOff ? '<p class="warn">지금 장착한 공중 무기는 ' + G.AMMO[G.ammoNow()].name + ' — 이 항목은 효과도 소모도 없습니다.</p>' : off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') + long + (s === 'open' ? HOW : '');
       return { d, s, lv, cost, can, short, off, cls: s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (G.hgSel === n.id ? ' sel' : ''),
         ico: s !== 'open' && s !== 'can' ? HG_GRAY : s === 'can' ? '#ffd43b' : col, costCls: 'cost' + (s !== 'open' ? ' no' : cost == null ? ' max' : ''),
@@ -15675,12 +15703,12 @@ window.PXSTYLE = {
     const cable = TR.axes.map((a) => '<path d="' + CAB[POS[a.id]] + '"/>').join('') + TR.axes.map((a) => '<path class="ln" stroke="' + a.col + '" d="' + CAB[POS[a.id]] + '"/>').join('');
     let skin = ''; try { skin = R.skinName(); } catch (e) { /* 이름 없이 */ }
     const devMode = G.mode === 'hangar';
-    const ship = '<section class="hg-ship" style="--c:' + Q.col + ';--fx:var(--fr-hg-hull)"><div class="hg-bay"><i class="pad"></i><i class="lamp a"></i><i class="lamp b"></i>' +
-      '<svg class="hg-links" viewBox="0 0 352 260" aria-hidden="true">' + cable + '</svg><i class="shade"></i>' + hgShipImg() + (skin ? '<h3>' + skin + '</h3>' : '') + TR.axes.map((a) => dev(a, POS[a.id])).join('') + '</div>' +
+    const ship = '<section class="hg-ship" style="--c:' + Q.col + ';--fx:var(--fr-hg-hull)"><div class="hg-bay"><div class="hg-bayin"><i class="pad"></i><i class="lamp a"></i><i class="lamp b"></i>' +
+      '<svg class="hg-links" viewBox="0 0 352 260" aria-hidden="true">' + cable + '</svg><i class="shade"></i>' + hgShipImg() + (skin ? '<h3>' + skin + '</h3>' : '') + TR.axes.map((a) => dev(a, POS[a.id])).join('') + '</div></div>' +
       '<div class="hg-hull"><div class="hg-n core frame' + (G.hgSel === 'frame' ? ' sel' : '') + '" data-info="frame"><button class="body" data-body="frame"><b>' + Q.core + ' <small>' + f.frame + '등급</small></b><span class="row">' + pips(f.frame, TR.frame.max) +
       '<small class="cost' + (fc == null ? ' max' : '') + '">' + (fc == null ? '최고 등급' : gem(fc)) + '</small></span></button>' + plus('frame', fc != null && f.gems >= fc ? 'gem' : '', '등급 올리기') + minus('frame', 0, true) + '</div>' + node(hn, Q.col, '') + '</div>' +
       '<div class="hg-bars">' + bar('e', '⚡ 에너지', B.eUse, B.eSup, eNote, B.fire > 1 ? 'good' : B.slow < 1 ? 'bad' : '') + bar('c', '▣ 연산', B.cUse, B.cCap, cNote, B.auto < 1 ? 'bad' : '') + '</div>' +
-      '<div class="hg-detail">' + (HG_TIP[G.hgSel] || HG_DEFAULT) + '</div></section>';
+      '<p class="hg-help">항목에 마우스를 올리면 설명이 나옵니다<br>[+] 개방·강화 &nbsp; [−] 되돌리기</p></section>';
     const h = '<div class="panel hangar"><div class="hg-top"><h2>격납고</h2>' + (devMode ? '<div class="hg-mode"><b>격납고 모드</b><small>개발용 프로필 · 일반 진행과 따로 저장</small></div>' : '') +
       '<div class="hg-stat lv"><small>LEVEL</small><b>' + f.level + '<span class="xp"><i style="width:' + (xpK * 100).toFixed(0) + '%"></i></span></b></div>' +
       '<div class="hg-stat pt' + (f.pts > 0 ? ' has' : '') + '"><small>개방 포인트</small><b>★ ' + f.pts + '</b></div>' +
@@ -15700,7 +15728,8 @@ window.PXSTYLE = {
     const z = Math.max(0.4, Math.min(W / pn.offsetWidth, H / pn.offsetHeight));
     pn.style.zoom = z.toFixed(4); pn.style.width = (W / z).toFixed(2) + 'px'; pn.style.height = (H / z).toFixed(2) + 'px';
     const bd = pn.querySelector('.hg-board');   // 다시 그려도 보던 자리 유지
-    if (bd) { bd.scrollTop = hgScr; bd.onscroll = () => { hgScr = bd.scrollTop; }; }
+    if (bd) { bd.scrollTop = hgScr; bd.onscroll = () => { hgScr = bd.scrollTop; hgPlace(); }; }
+    hgTipSync();
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => hgFit());
   window.addEventListener('resize', hgFit);
@@ -15856,7 +15885,9 @@ window.PXSTYLE = {
       '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
   }
 
-  ov.addEventListener('mouseover', (e) => { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); });
+  const hgHover = (e) => { if (G.state !== 'hangar' || G.device === 'pad') return; const n = e.target.closest && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); else hgHide(); };
+  ov.addEventListener('mouseover', hgHover); ov.addEventListener('mousemove', hgHover);
+  document.addEventListener('mouseleave', () => { if (G.device !== 'pad') hgHide(); });
   ov.addEventListener('focusin', (e) => { const n = G.state === 'hangar' && e.target.closest('.hg-n'); if (n) hgShow(n.dataset.info); });
   ov.addEventListener('click', (e) => {
     focusGame();
@@ -15917,7 +15948,7 @@ window.PXSTYLE = {
     ov.innerHTML = make ? make() : '';
     ov.dataset.st = G.state; if (keep) { const np = ov.querySelector('.panel'); if (np) np.scrollTop = keep; }
     ov.className = make ? 'on' : '';
-    if (G.state === 'hangar') hgFit();
+    if (G.state === 'hangar') hgFit(); else hgHide();
     if (make) I.gun = I.bomb = false;
   }
 
@@ -16236,7 +16267,7 @@ window.PXSTYLE = {
     if (bs[0] !== navFirst) { if (G.state !== navState || bs.length !== navCount) navIx = 0; navFirst = bs[0]; navState = G.state; navCount = bs.length; }
     navIx = Math.max(0, Math.min(bs.length - 1, navIx));
     bs.forEach((b, i) => b.classList.toggle('padsel', G.device === 'pad' && i === navIx));
-    if (G.state === 'hangar' && G.device === 'pad' && bs[navIx] && bs[navIx].dataset.body) G.hgShow(bs[navIx].dataset.body);
+    if (G.state === 'hangar' && G.device === 'pad' && bs[navIx]) { const hn = bs[navIx].closest('.hg-n'); G.hgShow(hn ? hn.dataset.info : null); }
     return bs;
   }
   // 방향 고르기: 누른 방향에 있는 버튼 중 가장 가까운 것으로 (화면 배치 기준)
