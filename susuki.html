@@ -585,9 +585,9 @@ window.CFG = {
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
   // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐
   // assistOn: 처음 켤 때 폭탄 자동 조준을 켤지. 게임 중 B 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
-  // 지상 미사일. range 락온 거리(화면에 보이는 땅 거리) · cone 정면 좌우 각도(rad) · delay 락온 뒤 발사까지 · lockGap 다중 락온의 다음 락온까지 · cd 마지막 발사 뒤 다시 락온까지
+  // 지상 미사일. range 락온 거리(화면에 보이는 땅 거리) · cone 정면 좌우 각도(rad) · delay 락온 뒤 발사까지 · lockGap 다중 락온의 다음 락온까지(단계별) · cd 마지막 발사 뒤 다시 락온까지
   //   turn 추적 강화 0~3단계의 회전각(rad/s) · life 비행 시간(강화마다 +lifePer) · drop 떨어진 뒤 점화까지 · dive 이 거리 안에서 땅으로 내려꽂힘
-  gmsl: { range: 340, cone: 0.5, delay: 0.1, lockGap: 1, cd: 1.3, dmg: 32, v0: 230, speed: 560, accel: 1500, turn: [1.9, 2.5, 3.6, 5.5], life: 1.25, lifePer: 0.3, drop: 0.12, dive: 170 },
+  gmsl: { range: 340, cone: 0.5, delay: 0.1, lockGap: [1, 0.5], cd: 1.3, dmg: 32, v0: 230, speed: 560, accel: 1500, turn: [1.9, 2.5, 3.6, 5.5], life: 1.25, lifePer: 0.3, drop: 0.12, dive: 170 },
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false, autoR: 26 },   // autoR: 조준점이 지상 적 몸 반경 + 이 거리 안이면 자동 투하
 
   // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
@@ -822,7 +822,7 @@ window.CFG = {
     { id: 'gmDmg', tag: '수동', skill: 'gmsl', name: '지상 미사일', max: 5, desc: '지상 미사일 피해 +20%', apply: (m) => { m.gmDmg *= 1.2; } },
     { id: 'gmTrack', tag: '수동', skill: 'gmsl', name: '추적 강화', max: 3, desc: '미사일이 꺾는 각도와 비행 시간 증가 — 락온하고 선회하거나 빠져나와도 더 잘 맞음', apply: (m) => { m.gmTrack += 1; } },
     { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12%', apply: (m) => { m.gmRange *= 1.12; } },
-    { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개, 두 번째부터 1초 간격)', apply: (m) => { m.gmLock += 1; } },
+    { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개) · 다음 락온까지 1단계 1초, 2단계 0.5초', apply: (m) => { m.gmLock += 1; } },
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
     { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
     { id: 'empRadius', tag: '수동', skill: 'emp', name: 'EMP 증폭', max: 3, desc: 'EMP 범위 +25%', apply: (m) => { m.empRadius *= 1.25; } },
@@ -1642,8 +1642,8 @@ window.CFG = {
     G.gmsls.push({ x: p.x + sx, y: p.y - (G.aimUp || 0) + sy, a: p.a, ta: p.a, h: 1, dh: 0, e: q.e, lt: q.lt, t: 0, v: K.v0, life: K.life + K.lifePer * p.mods.gmTrack, turn: gmTurn(), dmg: gmDmg(), smokeT: 0, lost: false, dead: false });
     G.sfx('gmFire');
   }
-  // 지금 락온할 수 있는지: 첫 락온은 재장전만 끝나면 바로, 다중 락온의 두 번째부터는 앞 락온에서 lockGap 초 뒤에
-  G.gmReady = () => { const p = G.player, K = C.gmsl; return !p.gmL.length && (p.gmN ? p.gmN < 1 + p.mods.gmLock && G.t - p.gmLockT >= K.lockGap : p.gmT <= 0); };
+  // 지금 락온할 수 있는지: 첫 락온은 재장전만 끝나면 바로, 다중 락온의 두 번째부터는 앞 락온에서 lockGap 초 뒤에 (다중 락온 단계가 오르면 짧아짐)
+  G.gmReady = () => { const p = G.player, K = C.gmsl; return !p.gmL.length && (p.gmN ? p.gmN < 1 + p.mods.gmLock && G.t - p.gmLockT >= K.lockGap[Math.min(K.lockGap.length, p.mods.gmLock) - 1] : p.gmT <= 0); };
   function gmUpdate(dt) {   // 락온과 발사
     const p = G.player, K = C.gmsl;
     p.gmT -= dt; p.gmL = p.gmL.filter((q) => !q.e.dead && !q.e.low);
