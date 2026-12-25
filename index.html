@@ -821,7 +821,7 @@ window.CFG = {
     { id: 'cluster', tag: '수동', skill: 'bomb', name: '집속탄', max: 3, desc: '폭탄마다 자탄 +2', apply: (m) => { m.cluster += 1; } },
     { id: 'gmDmg', tag: '수동', skill: 'gmsl', name: '지상 미사일', max: 5, desc: '지상 미사일 피해 +20%', apply: (m) => { m.gmDmg *= 1.2; } },
     { id: 'gmTrack', tag: '수동', skill: 'gmsl', name: '추적 강화', max: 3, desc: '미사일이 꺾는 각도와 비행 시간 증가 — 락온하고 선회하거나 빠져나와도 더 잘 맞음', apply: (m) => { m.gmTrack += 1; } },
-    { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12%', apply: (m) => { m.gmRange *= 1.12; } },
+    { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12% · 늘어난 만큼 기체 둘레와 뒤쪽의 가까운 적도 락온', apply: (m) => { m.gmRange *= 1.12; } },
     { id: 'gmCone', tag: '수동', skill: 'gmsl', name: '락온 범위 확장', max: 3, desc: '락온되는 좌우 폭 +33% (3단계에서 2배) · 범위 안에 적이 여럿이면 다중 락온 수만큼 0.1초 간격으로 연속 발사 · 옆의 적까지 맞히려면 추적 강화 필요', apply: (m) => { m.gmCone += 1 / 3; } },
     { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개) · 다음 락온까지 1단계 1초, 2단계 0.5초', apply: (m) => { m.gmLock += 1; } },
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
@@ -1622,15 +1622,17 @@ window.CFG = {
   const gmDmg = () => C.gmsl.dmg * G.player.mods.gmDmg;
   G.gmRange = () => C.gmsl.range * G.player.mods.gmRange;
   G.gmCone = () => C.gmsl.cone * G.player.mods.gmCone;
+  // 가까운 범위: 락온 사거리로 늘어난 만큼 기체 둘레(옆·뒤 포함)도 락온됨 → 조준점을 가운데 두고 앞뒤로 같은 만큼 넓어짐
+  G.gmNear = () => Math.max(0, G.gmRange() - C.gmsl.range);
   function gmPick() {
-    const p = G.player, K = C.gmsl, up = G.aimUp || 0, R = G.gmRange(), v = G.view, sq = up ? 0.75 : 1;
+    const p = G.player, K = C.gmsl, up = G.aimUp || 0, R = G.gmRange(), near = G.gmNear(), v = G.view, sq = up ? 0.75 : 1;
     const hw = v && v.zoom ? v.w / 2 / v.zoom : 1e9, hh = v && v.zoom ? v.h / 2 / v.zoom / sq : 1e9;
     let best = null, bs = Infinity;
     for (const e of G.enemies) {
       if (e.dead || !e.ground || e.low || e.armored) continue;
       const dx = e.x - p.x, dy = e.y - (p.y - up), d = Math.hypot(dx, dy);
       const off = Math.abs(U.angDiff(p.a, Math.atan2(dy, dx))), tol = Math.min(0.6, e.r / Math.max(d, 1));
-      if (d > R + e.r || off > G.gmCone() + tol) continue;
+      if (d > R + e.r || (off > G.gmCone() + tol && d > near + e.r * 0.5)) continue;
       if (Math.abs(e.x - G.cam.x) > hw || Math.abs(e.y - (G.cam.y - up)) > hh) continue;   // 화면 밖의 적은 락온하지 않음
       let on = 0; for (const q of p.gmL) if (q.e === e) on++; for (const m of G.gmsls) if (!m.dead && !m.lost && m.e === e) on++;
       if (on * gmDmg() >= e.hp) continue;   // 이미 노린 미사일로 충분히 격추될 적은 건너뜀
@@ -1642,7 +1644,9 @@ window.CFG = {
   function gmFire(q) {
     const p = G.player, K = C.gmsl; p.gmSide = -(p.gmSide || 1);
     const sx = -Math.sin(p.a) * 11 * p.gmSide, sy = Math.cos(p.a) * 11 * p.gmSide;
-    G.gmsls.push({ x: p.x + sx, y: p.y - (G.aimUp || 0) + sy, a: p.a, ta: p.a, h: 1, dh: 0, e: q.e, lt: q.lt, t: 0, v: K.v0, life: K.life + K.lifePer * p.mods.gmTrack, turn: gmTurn(), dmg: gmDmg(), smokeT: 0, lost: false, dead: false });
+    // 가까운 범위의 적: 꺾을 거리가 없으므로 처음부터 적 쪽으로 떨어뜨림
+    const gx = p.x, gy = p.y - (G.aimUp || 0), nd = Math.hypot(q.e.x - gx, q.e.y - gy), nr = G.gmNear(), a0 = nr > 0 && nd < nr + q.e.r * 0.5 + 80 ? Math.atan2(q.e.y - gy - sy, q.e.x - gx - sx) : p.a;
+    G.gmsls.push({ x: p.x + sx, y: p.y - (G.aimUp || 0) + sy, a: a0, ta: a0, h: 1, dh: 0, e: q.e, lt: q.lt, t: 0, v: K.v0, life: K.life + K.lifePer * p.mods.gmTrack, turn: gmTurn(), dmg: gmDmg(), smokeT: 0, lost: false, dead: false });
     G.sfx('gmFire');
   }
   // 지금 락온할 수 있는지: 첫 락온은 재장전만 끝나면 바로, 다중 락온의 두 번째부터는 앞 락온에서 lockGap 초 뒤에 (다중 락온 단계가 오르면 짧아짐)
@@ -1669,7 +1673,7 @@ window.CFG = {
       if (!m.lost) {
         const dx = m.e.x - m.x, dy = m.e.y - m.y, d = Math.hypot(dx, dy), w = Math.atan2(dy, dx), off = Math.abs(U.angDiff(m.a, w));
         if (lit) m.a = U.turnToward(m.a, w, m.turn * dt);
-        if (off < 1.2) h1 = Math.min(m.h, Math.max(0.06, (d - m.e.r) / K.dive));   // 다 와 갈수록 땅으로 내려꽂힘
+        if (off < 1.2 || d < m.e.r + 10) h1 = Math.min(m.h, Math.max(0.06, (d - m.e.r) / K.dive));   // 다 와 갈수록 땅으로 내려꽂힘
         if (d < m.e.r + 10 && m.h < 0.55) {
           m.dead = true; const s = G.fx.length; boom(m.x, m.y, 34, '#ffb060'); G.fx[s].grnd = 1; G.sfx('gmHit', m.x, m.y); G.shake = Math.min(8, G.shake + 1.2);
           damage(m.e, m.dmg, false, '지상 미사일'); continue;
@@ -1677,6 +1681,7 @@ window.CFG = {
         if (m.h < 0.5 && off > 1.5) m.lost = true;   // 못 꺾고 지나침
       }
       if (m.lost || m.life < 0) { m.lost = true; h1 = Math.max(0, m.h - dt / 0.3); }
+      h1 = Math.max(h1, m.h - dt / 0.16);   // 가까운 적에게 쏠 때도 순간이동하지 않고 내려감
       if (!lit) h1 = Math.min(h1, 1 - 0.12 * Math.min(1, m.t / K.drop));
       m.dh = dt > 0 ? (h1 - m.h) / dt : 0; m.h = h1;
       m.x += Math.cos(m.a) * m.v * dt; m.y += Math.sin(m.a) * m.v * dt;
@@ -11840,10 +11845,18 @@ window.PXSTYLE = {
     const p = G.player;
     const fat = (x, y, w, h, col) => { rect(x - 1, y - 1, w + 2, h + 2, '#000000'); FATQ.push([x, y, w, h, col]); }, fatEnd = () => { for (const q of FATQ) rect(q[0], q[1], q[2], q[3], q[4]); FATQ.length = 0; };
     if (G.equipped('gmsl') && p.crash == null) {
-      // 지상 미사일 조준점: 기수 앞, 락온이 닿는 끝에 놓인 십자 (화면과 HUD 밖으로 나가지 않게 당김). 탄두 조준과 같은 모양에 팔만 조금 김
-      const R = G.gmRange(), x0 = X(p.x), y0 = Y(p.y - (G.aimUp || 0)), dx = X(p.x + Math.cos(p.a) * R) - x0, dy = Y(p.y - (G.aimUp || 0) + Math.sin(p.a) * R) - y0;
-      let k = 1; if (dx > 0) k = Math.min(k, (bw - 14 - x0) / dx); else if (dx < 0) k = Math.min(k, (14 - x0) / dx); if (dy > 0) k = Math.min(k, (bh - 78 - y0) / dy); else if (dy < 0) k = Math.min(k, (32 - y0) / dy);
-      k = Math.max(0.2, k); aimCross(Math.round(x0 + dx * k), Math.round(y0 + dy * k), 6, 3, G.gmReady(), 0.75);
+      // 지상 미사일 락온 범위: 땅 위에 옅은 빛으로 (앞쪽 부채꼴 + 기체 둘레). 사거리·범위 확장을 올리면 그대로 커짐. 조준점은 그 앞뒤 가운데에 고정
+      const R = G.gmRange(), nr = G.gmNear(), cn = G.gmCone(), gx = p.x, gy = p.y - (G.aimUp || 0), P = (a, r) => [fX(gx + Math.cos(a) * r), fY(gy + Math.sin(a) * r)], far = [], back = [];
+      for (let i = 0; i <= 24; i++) far.push(P(p.a - cn + cn * 2 * i / 24, R));
+      if (nr > 0) for (let i = 0; i <= 24; i++) back.push(P(p.a + cn + (TAU - cn * 2) * i / 24, nr)); else back.push(P(0, 0));
+      ctx.fillStyle = '#fff0c0'; ctx.globalAlpha = 0.1; ctx.beginPath(); far.concat(back).forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill();
+      // 테두리: 검은 그림자 + 밝은 선 (숲·바다·모래 어디서나 보이게). 먼 끝과 가까운 끝은 진하게, 옆선은 옅게
+      const s0 = Math.max(nr, 64), edge = (o, col, k) => { const ln = (a, b) => line(Math.round(a[0]), Math.round(a[1]) + o, Math.round(b[0]), Math.round(b[1]) + o, col, 1);
+        ctx.globalAlpha = 0.7 * k; for (let i = 0; i < 24; i++) ln(far[i], far[i + 1]); if (nr > 0) for (let i = 0; i < 24; i++) ln(back[i], back[i + 1]);
+        ctx.globalAlpha = 0.4 * k; ln(P(p.a - cn, s0), far[0]); ln(P(p.a + cn, s0), far[24]); };
+      edge(1, '#000000', 0.6); edge(0, '#ffe08a', 1);
+      ctx.globalAlpha = 1;
+      const m = (C.gmsl.range / 2); aimCross(X(gx + Math.cos(p.a) * m), Y(gy + Math.sin(p.a) * m), 4, 2, G.gmReady(), 0.75);
     }
     // 락온 틀: 락온한 순간부터 명중할 때까지 같은 모양의 굵은 틀 (적마다 하나). 크게 나타나 0.2초 만에 조여 듦
     const lk = new Map(); for (const q of p.gmL.concat(G.gmsls.filter((m) => !m.lost))) if (!q.e.dead) lk.set(q.e, Math.max(lk.get(q.e) ?? -9, q.lt));
