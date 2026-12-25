@@ -909,6 +909,7 @@
     const pf1 = performance.now();
     // 바닥 셰이더에 넘기는 것: 싱크홀(화면에 걸친 4개까지, 8칸씩), 둥지 군락(5개)
     let e = 9, nSink = 0, nCreep = 0;
+    let hole = null; if (G.bholes) for (const b of G.bholes) if (seen(b.x / S, (b.y - (G.aimUp || 0)) / S, b.R / S + 20)) hole = b;
     if (W.theme === 'desert' && G.sinks) for (const k of G.sinks) {
       if (nSink >= 4 || !seen(k.x / S, k.y / S, k.R / S * 2)) continue;
       const st = W.sinkState ? W.sinkState(k.ph, G.t) : null;
@@ -921,8 +922,21 @@
       extra[e++] = tw * 1.6; extra[e++] = dl * 1.4; extra[e++] = m; extra[e++] = (G.t * 6.5) % TAU; nSink++;
     }
     if (G.creeps) for (const c of G.creeps) {
-      if (nCreep >= 5 || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
+      if (nCreep >= 5 || (hole && e > 48) || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
       extra[e++] = c.x / S; extra[e++] = c.y / S; extra[e++] = c.r / S; extra[e++] = Math.min(1, c.k); nCreep++;
+    }
+    if (hole) {   // 블랙홀 (ground.wgsl 의 hole): 화면의 점마다 셰이더가 그림
+      const b = hole, B = window.CFG.bhole, up = G.aimUp || 0, pl = G.player, ez = (q) => 1 - Math.pow(1 - Math.max(0, Math.min(1, q)), 3);
+      let rs = 13, lens = 1, da = 1, ds = 1, bk = -1; const late = b.st === 'open' ? Math.max(0, (b.t / b.life - 0.65) / 0.35) : 1, eat = b.eatT ? Math.max(0, 1 - (G.t - b.eatT) / 0.25) : 0;
+      if (b.st === 'fly') { rs = 3.2; lens = 0.8; da = 0.7; ds = 0.75; }
+      else if (b.st === 'open') {   // 먼저 공간이 휘고(0~) 그림자가 벌어지고(0.05~) 가스가 모여 원반이 됨(0.2~)
+        rs = 3.2 + 9.8 * ez((b.t - 0.05) / 0.4); lens = 0.8 + 0.2 * ez(b.t / 0.3) + 0.7 * Math.max(0, Math.sin(Math.min(1, b.t / 0.35) * Math.PI)); da = 0.25 + 0.75 * Math.min(1, Math.max(0, b.t - 0.15) / 0.5) + 0.25 * eat + 0.2 * late; ds = 0.75 + 0.25 * ez(b.t / 0.6);
+        rs *= 1 + 0.03 * eat;
+      } else if (b.st === 'shrink') { const q = b.t / B.shrink; rs = 1 + 12 * (1 - q * q); lens = 1.2 + 1.2 * q; da = 1.2 + 0.5 * q; ds = 1 - 0.25 * q; }   // 빛까지 빨아들이며 한 점으로
+      else bk = Math.min(1, b.t / B.blastT);
+      while (e < 52) extra[e++] = 0;
+      if (b._tm == null || G.t < b._t0) { b._tm = b.sd * 20; b._t0 = G.t; } b._tm += (G.t - b._t0) * (1 + 0.9 * late); b._t0 = G.t;   // 끝으로 갈수록 빨리 돎
+      for (const v of [b.x / S, (b.y - up) / S, b.st === 'fly' ? 26 : Math.min(150, b.R / S), rs, lens, da, ds, b._tm, bk, (b.br || 120) / S, pl.x / S, (pl.y - up) / S]) extra[e++] = v;
     }
     const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;
     if (buf.length < n) buf = new Float32Array(n * 2);
@@ -931,10 +945,7 @@
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
     buf[24] = W.theme === 'desert' ? 1 : 0; buf[25] = W.dry ? 0.06 : 0; buf[26] = nSink; buf[27] = nCreep;
     if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
-    // 블랙홀 아래의 땅이 휨 (water 4칸: x, y, 반경, 세기. 음수 = 붕괴 물결의 진행 -1..-2)
-    if (G.bholes) for (const b of G.bholes) { if (b.st === 'fly') continue; const Q = window.CFG.bhole;
-      buf[32] = b.x / S; buf[33] = (b.y - (G.aimUp || 0)) / S; buf[34] = b.R / S;
-      buf[35] = b.st === 'open' ? Math.min(1, b.t / 0.4) * (0.75 + 0.25 * b.t / b.life) : b.st === 'shrink' ? 1 - 0.8 * b.t / Q.shrink : -1 - Math.min(1, b.t / Q.blastT); }
+    if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;
     buf.set(objs.subarray(0, no * 10), at); at += no * 10;
     buf.set(sprs.subarray(0, ns * 16), at); at += ns * 16;

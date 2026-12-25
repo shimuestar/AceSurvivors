@@ -4041,7 +4041,7 @@ window.CFG = {
   //   absorb: 흡수 전환 — 쉴드로 막은 피해 1마다 EMP 게이지 emp × 레벨, 부스터 연료 boost × 레벨(초)
   // 블랙홀: ahead 열리는 거리 · radius 끄는 반경(중력장 확대 0~3단계) · pull 가장자리/중심 끄는 속도 · hold 이 비율 안쪽의 작은 적은 붙잡힘 · core 이 비율 안쪽은 초당 dps 피해
   //   blast 붕괴 피해(반경 blastR), 삼킨 탄 1발마다 +1 (최대 eatMax) · nova 초신성: 삼킨 탄 중 되쏘는 비율
-  C.bhole = { ahead: 320, orb: 900, radius: [220, 270, 320, 370], dur: 3, durPer: 0.7, cd: 14, cdPer: 0.12, openT: 0.35, shrink: 0.35, blastT: 0.55, pull: [90, 300], swirl: 7, hold: 0.45, elite: 0.15, swallow: 14,
+  C.bhole = { ahead: 320, orb: 900, radius: [220, 270, 320, 370], dur: 3, durPer: 0.7, cd: 14, cdPer: 0.12, openT: 0.35, shrink: 0.4, blastT: 1.0, pull: [90, 300], swirl: 7, hold: 0.45, elite: 0.15, swallow: 24,
     core: 0.4, dps: 15, corePer: 0.6, blast: 40, blastPer: 0.4, blastR: 120, blastRPer: 20, eatMax: 40, nova: [0.3, 0.6, 1], novaMax: 60, novaV: 620, novaLife: 0.75, novaDmg: 5, novaTier: { color: '#d6c0ff', width: 4, glow: '#8a5cff' },
     small: { swarm: 1, shooter: 1, gnat: 1, larva: 1 } };
   C.shieldTech = {
@@ -6215,7 +6215,7 @@ window.CFG = {
     }
     for (const g of G.gems) {
       if (g.pull) continue; const dx = b.x - g.x, dy = b.y - g.y, d = Math.hypot(dx, dy); if (d > R) continue;
-      g.vx = g.vy = 0; if (d < 12) { g.bhT = G.t; continue; }   // 한가운데 닿으면 원반 속에 숨어 있다가 붕괴할 때 튀어나옴
+      g.vx = g.vy = 0; if (d < 24) { g.bhT = G.t; continue; }   // 한가운데 닿으면 원반 속에 숨어 있다가 붕괴할 때 튀어나옴
       const mv = Math.min(d - 4, vAt(d) * dt); g.x += dx / d * mv; g.y += dy / d * mv;
     }
   }
@@ -6225,7 +6225,7 @@ window.CFG = {
   function bhCollapse(b) {
     const p = G.player, m = p.mods, B = C.bhole, r = B.blastR + B.blastRPer * m.bhMass;
     b.st = 'blast'; b.t = 0; b.br = r;
-    for (const g of G.gems) if (!g.pull && Math.hypot(g.x - b.x, g.y - b.y) < 14) { const a = Math.random() * TAU, v = 60 + 90 * Math.random(); g.bhT = null; g.vx = Math.cos(a) * v; g.vy = Math.sin(a) * v; }
+    for (const g of G.gems) if (!g.pull && Math.hypot(g.x - b.x, g.y - b.y) < 28) { const a = Math.random() * TAU, v = 60 + 90 * Math.random(); g.bhT = null; g.vx = Math.cos(a) * v; g.vy = Math.sin(a) * v; }
     bhHurt(b, r, (B.blast * (1 + B.blastPer * m.bhMass) + Math.min(B.eatMax, b.eat)) * m.bhDmg);
     for (const q of G.ebullets) if (!q.dead && Math.hypot(q.x - b.x, q.y - b.y) < r) q.dead = true;
     if (m.bhNova > 0 && b.eat > 0) {   // 초신성: 삼킨 탄의 일부를 사방으로 되쏨
@@ -6842,26 +6842,15 @@ fn sink_warp(w0: vec2<f32>) -> vec2<f32> {
   return w;
 }
 
+var<private> hole_q: vec2<f32>;
+var<private> hole_floor: vec3<f32>;
 fn floor_colour(p: vec2<f32>) -> vec3<f32> {
-  var w = world_at(p);
-  var dark = 0.0;
-  if (g.water.w != 0.0) {   // 블랙홀 (게임이 water 4칸으로 넘김: x, y, 반경, 세기): 땅이 가운데로 감기고 어두워짐. 붕괴하면 물결이 밖으로 퍼짐
-    let dv = wd(w, g.water.xy); let rho = length(dv); let R = g.water.z;
-    if (rho < R && rho > 0.5) {
-      let q = 1.0 - rho / R;
-      if (g.water.w > 0.0) {
-        let k = g.water.w; let th = 2.0 * k * q * q; let cs = cos(th); let sn = sin(th);
-        w = g.water.xy + vec2<f32>(dv.x * cs - dv.y * sn, dv.x * sn + dv.y * cs) * (1.0 + 1.1 * k * q * q);
-        dark = floor(k * q * q * 6.0) / 6.0;
-      } else {
-        let k = -1.0 - g.water.w; let dd = (rho - R * 0.9 * (1.0 - pow(1.0 - k, 3.0))) / 12.0;
-        w = w - dv / rho * 11.0 * (1.0 - k) * exp(-dd * dd);
-      }
-    }
-  }
-  var c = vec3<f32>(0.0);
-  if (g.ground.x > 0.5) { c = desert_world(sink_warp(w)); } else { c = grass_world(w); }
-  return mix(c, vec3<f32>(24.0, 14.0, 52.0), dark * 0.8);
+  // 블랙홀이 있으면 휘어 보이는 자리의 땅을 읽음 (엔진이 점마다 이 함수를 한 번 부르므로, 결과를 적어 두고 shade 에서 다시 씀)
+  hole_q = p;
+  if (g.water.w > 0.0) { hole_q = hole_bend(p); }
+  let w = world_at(hole_q);
+  if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
+  return hole_floor;
 }
 // ---- 테두리는 검정 한 가지 색
 // 엔진은 물체 둘레 1픽셀을 (6, 8, 14)로 칠한 뒤 그 위에 빛 번짐·시간대 색·안개를 얹어서, 불꽃이나 실드 옆, 모래 먼지 속에서는 테두리가 회색·갈색으로 떠 보임.
@@ -6870,7 +6859,7 @@ fn outline_at(p: vec2<i32>) -> bool {
   return is_object(p + vec2<i32>(-1, 0)) || is_object(p + vec2<i32>(1, 0)) || is_object(p + vec2<i32>(0, -1)) || is_object(p + vec2<i32>(0, 1));
 }
 // 낮게 흐르는 안개·모래 먼지: 땅(과 땅 그림자) 위에만 깔리고, 서 있는 것·날아다니는 것은 그 위로 솟음
-fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
+fn haze(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let colour = colour0;
   let is_obj = (info.g & OBJECT) != 0u;
   if (is_obj) { return colour; }
@@ -6882,6 +6871,128 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let k = smoothstep(0.5, 0.78, m) * g.ground2.x;
   let steps = floor(k * 5.0 + hash2(wpix(w)) * 0.9) / 5.0;
   return mix(colour, g.ground2.yzw, clamp(steps, 0.0, 0.85));
+}
+
+// ---- 블랙홀
+// 선으로 그리지 않고 화면의 점마다 계산함: 둘레의 장면(땅·절벽·적 모두)이 중력 렌즈로 휘어 보이고, 가스 원반이 안쪽일수록 빠르게 돎.
+// 켜져 있으면 g.water.w = 1, 값은 ex(52..63): x, y, 끄는 반경, 그림자 반지름, 렌즈 세기, 원반 밝기, 원반 크기, 시간, 붕괴 진행(-1 이면 아님), 폭발 반경, 기체 x, 기체 y
+fn hole_offset(p: vec2<f32>, c: vec2<f32>) -> vec2<f32> {   // 중심에서 화면 점까지 (화면 px, 내림 없이)
+  let w = g.cam.xy + vec2<f32>(p.x - g.view.x * 0.5 - g.shake.x, (p.y - g.view.y * 0.5 - g.shake.y) / g.view.z);
+  let d = wd(w, c); return vec2<f32>(d.x, d.y * g.view.z);
+}
+// 중력 렌즈: 화면의 점 p 에 실제로 보이는 자리. 그림자 둘레에서는 중심 쪽(고리 안쪽은 반대편)의 장면이 보이고 살짝 감겨 돎. 붕괴할 때는 충격파가 장면을 밀어냄
+fn hole_bend(p: vec2<f32>) -> vec2<f32> {
+  let s = hole_offset(p, vec2<f32>(ex(52), ex(53))); let d = max(length(s), 0.4); let dir = s / d; let bk = ex(60);
+  var o = s;
+  if (bk >= 0.0) { o = s - dir * hole_wave(s, bk).x * 8.0; }
+  else {
+    let R = ex(54); if (d >= R) { return p; }
+    let lens = ex(56); let rE = ex(55) * 1.75; let edge = 1.0 - d / R; let fall = edge * edge;
+    let sr = dir * (d - lens * fall * (rE * rE / d + 5.0 * edge)); let tw = lens * fall * fall * 0.9; let cs = cos(tw); let sn = sin(tw);
+    o = vec2<f32>(sr.x * cs - sr.y * sn, sr.x * sn + sr.y * cs);
+  }
+  return clamp(floor(p - s + o), vec2<f32>(0.0), g.view.xy - 1.0) + 0.5;
+}
+// 충격파: (미는 세기, 물결 안의 자리)
+fn hole_wave(s: vec2<f32>, bk: f32) -> vec2<f32> {
+  let rr = ex(61) * (0.1 + 1.45 * (1.0 - pow(1.0 - bk, 3.2))); let wv = (length(vec2<f32>(s.x, s.y / g.view.z)) - rr) / (2.5 + 5.0 * bk);
+  return vec2<f32>(exp(-wv * wv) * pow(1.0 - bk, 1.7), wv);
+}
+// 휜 자리의 물체에 입히는 음영 (엔진 light.wgsl 의 물체 명암과 같은 셈)
+fn object_lit(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
+  let c = textureLoad(colour_tex, p, 0).rgb * 255.0;
+  if (g.light.w < 0.5 || (info.g & LAMP) != 0u) { return c; }
+  let k = i32(info.g & 3u); let h = i32(info.r); let lx = g.light.x; let ly = g.light.y; let wx = abs(lx);
+  let sx = select(select(0, -1, lx < -0.2), 1, lx > 0.2); var f = 1.0;
+  if (height_at(p + vec2<i32>(0, -1)) > h) { f = 0.82 + 0.3 * ly; }
+  if (sx != 0) {
+    let toward = height_at(p + vec2<i32>(sx * 2 * k, 0)); let away = height_at(p - vec2<i32>(sx * 2 * k, 0));
+    if (toward >= h + 2 * k) { f *= 1.0 - 0.38 * wx; } else if (toward < h - k) { f *= 1.0 + 0.28 * wx; }
+    if (away < h - k && toward >= h - k) { f *= 1.0 - 0.16 * wx; }
+  }
+  if (ly < -0.2 && height_at(p + vec2<i32>(0, -3 * k)) > h + 4 * k) { f *= 1.0 + 0.3 * ly; }
+  if (ly > 0.2 && height_at(p + vec2<i32>(0, 3 * k)) > h + k) { f *= 1.0 - 0.3 * ly; }
+  return px(c * f * 0.92 * vec3<f32>(0.95, 1.0, 1.06));
+}
+// 둘레로 이어지는 잡음 (a: 각도 칸, 한 바퀴 = n 칸)
+fn ringn(a: f32, y: f32, n: i32, seed: i32) -> f32 {
+  let i = floor(vec2<f32>(a, y)); let f = vec2<f32>(a, y) - i; let u = f * f * (3.0 - 2.0 * f);
+  let x0 = wrapi(i32(i.x), n); let x1 = wrapi(i32(i.x) + 1, n); let y0 = i32(i.y) + seed * 977;
+  return mix(mix(hash2(vec2<i32>(x0, y0)), hash2(vec2<i32>(x1, y0)), u.x), mix(hash2(vec2<i32>(x0, y0 + 1)), hash2(vec2<i32>(x1, y0 + 1)), u.x), u.y);
+}
+fn gas(ang: f32, rho: f32, t: f32) -> f32 {   // 도는 가스의 결: 길게 늘어난 줄무늬. 안쪽일수록 빨리 돌아 감기므로 두 장을 번갈아 섞어 풀어 줌
+  let om = 5.5 / pow(max(rho, 0.6), 1.5); var v = 0.0;
+  for (var k = 0; k < 2; k++) {
+    let f = fract(t * 0.45 + f32(k) * 0.5); let cyc = i32(floor(t * 0.45 + f32(k) * 0.5));
+    let a = (ang / 6.2832 + 0.5 - om * f * 0.36) ;
+    let n = ringn(a * 9.0, rho * 5.0, 9, 3 + k * 7 + (cyc % 16) * 2) * 0.55 + ringn(a * 23.0, rho * 11.0, 23, 5 + k * 7 + (cyc % 16) * 2) * 0.45;
+    v += n * (1.0 - abs(f * 2.0 - 1.0));
+  }
+  return v;
+}
+fn hot(k: f32) -> vec3<f32> {   // 온도 색: 바깥 어두운 남보라 → 푸른 회색 → 거의 흰색
+  let c = mix(vec3<f32>(34.0, 24.0, 66.0), vec3<f32>(116.0, 112.0, 190.0), smoothstep(0.05, 0.45, k));
+  return mix(c, vec3<f32>(238.0, 236.0, 255.0), smoothstep(0.4, 1.0, k));
+}
+fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
+  let c = vec2<f32>(ex(52), ex(53)); let R = ex(54); let rs = ex(55); let lens = ex(56); let da = ex(57); let ds = ex(58); let t = ex(59); let bk = ex(60);
+  let s = hole_offset(p, c); let d = max(length(s), 0.4);
+  let speck = hash2(vec2<i32>(p)) - 0.5;
+  if (bk >= 0.0) {
+    // 붕괴: 짧은 섬광 → 공간을 밀고 나가는 충격파(장면이 밀려 보임) → 식어 가는 가스가 흩어짐
+    let br = ex(61); let e = 1.0 - pow(1.0 - bk, 3.2); let sq = vec2<f32>(s.x, s.y / g.view.z); let dq = length(sq);
+    if (dq > br * 1.9) { return colour; }
+    let w2 = hole_wave(s, bk); var o = colour * (1.0 + 0.3 * w2.x * select(-0.7, 1.0, w2.y > 0.0));
+    let ang = atan2(sq.y, sq.x); let u = dq / (br * (0.35 + 0.75 * e));
+    let n = ringn((ang / 6.2832 + 0.5) * 9.0, u * 2.2 - e * 1.5, 9, 41) * 0.55 + ringn((ang / 6.2832 + 0.5) * 31.0, u * 5.0 - e * 3.0, 31, 43) * 0.45;
+    let cloud = smoothstep(0.36, 0.7, n + 0.3 * (1.0 - u) - 0.25 * bk) * smoothstep(1.05, 0.5, u) * pow(1.0 - bk, 1.1);
+    let heat = clamp((1.0 - bk * 1.25) * (1.35 - u) * (0.55 + 0.7 * n) + speck * 0.08, 0.0, 1.0);
+    let lit = exp(-dq * dq / (br * br * 0.9)) * pow(max(0.0, 1.0 - bk * 1.8), 1.5); o = o * (1.0 + lit * vec3<f32>(0.95, 0.95, 1.35)) + lit * vec3<f32>(16.0, 15.0, 34.0);
+    o = mix(o, hot(heat), clamp(cloud * 1.15 + speck * 0.05, 0.0, 0.92));
+    let fl = exp(-d * d / (br * br * 0.16)) * pow(max(0.0, 1.0 - bk * 4.0), 1.3) + exp(-d * d / 110.0) * pow(max(0.0, 1.0 - bk * 1.8), 1.6);
+    return mix(o, vec3<f32>(244.0, 242.0, 255.0), clamp(fl * 1.3, 0.0, 1.0));
+  }
+  if (d > R) { return colour; }
+  let edge = 1.0 - d / R; var o = colour;   // 이미 휜 장면
+  o *= 1.0 - lens * (0.62 * exp(-pow(d / (rs * 3.4 + 1.0), 2.0)) + 0.14 * edge);   // 빛을 빼앗겨 둘레가 어두움
+  // 빨려드는 먼지: 나선으로 감기며 안쪽으로 흐르는 옅은 결
+  let g2 = vec2<f32>(s.x, s.y / g.view.z); let rg = length(g2); let lr = log(rg / rs);
+  let ad = fract(atan2(g2.y, g2.x) / 6.2832 + 0.5 + 0.42 * lr - t * 0.16 + 4.0);
+  let dn = ringn(ad * 7.0, lr * 2.2 + t * 1.5, 7, 11) * 0.6 + ringn(ad * 19.0, lr * 4.5 + t * 2.4, 19, 13) * 0.4;
+  let dust = smoothstep(0.55, 0.86, dn) * smoothstep(1.0, 0.45, rg / (R * 1.05)) * da;
+  let near = smoothstep(R * 0.6, rs * 2.2, rg); let base = mix(o * 1.25 + 14.0, vec3<f32>(176.0, 172.0, 216.0), near * 0.75);   // 멀리서는 그 땅의 흙·물보라 색, 가까울수록 달궈진 빛
+  o = mix(o, base, clamp(dust * (0.4 + 0.3 * near) + speck * 0.06 * dust, 0.0, 0.7));
+  // 가스 원반: 기울어진 얇은 원반. 다가오는 쪽이 더 밝음
+  let tl = -0.36; let q = vec2<f32>(s.x * cos(tl) + s.y * sin(tl), -s.x * sin(tl) + s.y * cos(tl));
+  let k = vec2<f32>(q.x, q.y / 0.27); let rho = length(k) / rs; let an = atan2(k.y, k.x); let side = 1.0 + 0.7 * dot(normalize(k + vec2<f32>(0.001)), vec2<f32>(-0.94, 0.34));
+  let body = smoothstep(1.25, 1.6, rho) * smoothstep(3.9 * ds, 1.9 * ds, rho);
+  let gs = gas(an, rho, t); let hd = clamp(body * (0.25 + 1.25 * gs) * side * pow(1.75 / max(rho, 1.0), 1.1), 0.0, 1.3) * da;
+  let dcol = hot(clamp(hd + speck * 0.07, 0.0, 1.0)); let dal = clamp(body * da * (0.25 + 1.5 * gs) * smoothstep(0.0, 0.25, hd) + speck * 0.05 * body, 0.0, 0.97);
+  if (q.y < 0.0) { o = mix(o, dcol, dal); }                         // 뒤쪽 절반
+  // 원반 뒤쪽의 빛이 그림자 위로 휘어 넘어온 띠 (위가 밝고 아래는 희미함)
+  let up = 0.35 + 0.65 * smoothstep(0.35, -0.75, q.y / d); let hb = d / rs;
+  let arc = smoothstep(1.02, 1.16, hb) * smoothstep(1.78, 1.2, hb) * up * (0.45 + 0.8 * gas(an, 1.5 + hb, t * 0.8)) * (0.75 + 0.35 * side) * da;
+  o = mix(o, hot(clamp(arc + speck * 0.06, 0.0, 1.0)), clamp(arc * 1.1, 0.0, 0.92));
+  // 그림자(빛이 빠져나오지 못하는 곳)
+  o = mix(vec3<f32>(2.0, 1.0, 5.0), o, smoothstep(rs - 0.4, rs + 0.7, d));
+  if (q.y >= 0.0) { o = mix(o, dcol, dal); }                        // 앞쪽 절반
+  return o;
+}
+fn shade(p: vec2<f32>, colour0: vec3<f32>, info0: vec2<u32>) -> vec3<f32> {
+  var q = p; var c = colour0; var info = info0; let on = g.water.w > 0.0; var ship = false;
+  if (on) {
+    let s = hole_offset(p, vec2<f32>(ex(62), ex(63))); ship = (info0.g & OBJECT) != 0u && i32(info0.r) > 22 && dot(s, s) < 576.0;   // 기체는 휘지 않음
+    let b = hole_q - (floor(p) + 0.5);
+    if (!ship && dot(b, b) >= 0.5) {   // 휘어 보이는 자리의 장면: 물체면 물체 그림, 아니면 floor_colour 가 적어 둔 땅
+      let i = vec2<i32>(hole_q); q = hole_q; info = info_at(i); c = hole_floor;
+      if ((info.g & OBJECT) != 0u) { c = object_lit(i, info); }
+      else if (g.light.z > 0.5 && outline_at(i)) { c = vec3<f32>(6.0, 8.0, 14.0); }
+      else if ((info.g & SHADOW) != 0u) { c = hole_floor * 0.53; }
+    }
+  }
+  c = haze(q, c, info);
+  if (!on || ship) { return c; }
+  return hole(p, c, info0);
 }
 </script>
 <script>
@@ -7796,6 +7907,7 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
     const pf1 = performance.now();
     // 바닥 셰이더에 넘기는 것: 싱크홀(화면에 걸친 4개까지, 8칸씩), 둥지 군락(5개)
     let e = 9, nSink = 0, nCreep = 0;
+    let hole = null; if (G.bholes) for (const b of G.bholes) if (seen(b.x / S, (b.y - (G.aimUp || 0)) / S, b.R / S + 20)) hole = b;
     if (W.theme === 'desert' && G.sinks) for (const k of G.sinks) {
       if (nSink >= 4 || !seen(k.x / S, k.y / S, k.R / S * 2)) continue;
       const st = W.sinkState ? W.sinkState(k.ph, G.t) : null;
@@ -7808,8 +7920,21 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
       extra[e++] = tw * 1.6; extra[e++] = dl * 1.4; extra[e++] = m; extra[e++] = (G.t * 6.5) % TAU; nSink++;
     }
     if (G.creeps) for (const c of G.creeps) {
-      if (nCreep >= 5 || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
+      if (nCreep >= 5 || (hole && e > 48) || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
       extra[e++] = c.x / S; extra[e++] = c.y / S; extra[e++] = c.r / S; extra[e++] = Math.min(1, c.k); nCreep++;
+    }
+    if (hole) {   // 블랙홀 (ground.wgsl 의 hole): 화면의 점마다 셰이더가 그림
+      const b = hole, B = window.CFG.bhole, up = G.aimUp || 0, pl = G.player, ez = (q) => 1 - Math.pow(1 - Math.max(0, Math.min(1, q)), 3);
+      let rs = 13, lens = 1, da = 1, ds = 1, bk = -1; const late = b.st === 'open' ? Math.max(0, (b.t / b.life - 0.65) / 0.35) : 1, eat = b.eatT ? Math.max(0, 1 - (G.t - b.eatT) / 0.25) : 0;
+      if (b.st === 'fly') { rs = 3.2; lens = 0.8; da = 0.7; ds = 0.75; }
+      else if (b.st === 'open') {   // 먼저 공간이 휘고(0~) 그림자가 벌어지고(0.05~) 가스가 모여 원반이 됨(0.2~)
+        rs = 3.2 + 9.8 * ez((b.t - 0.05) / 0.4); lens = 0.8 + 0.2 * ez(b.t / 0.3) + 0.7 * Math.max(0, Math.sin(Math.min(1, b.t / 0.35) * Math.PI)); da = 0.25 + 0.75 * Math.min(1, Math.max(0, b.t - 0.15) / 0.5) + 0.25 * eat + 0.2 * late; ds = 0.75 + 0.25 * ez(b.t / 0.6);
+        rs *= 1 + 0.03 * eat;
+      } else if (b.st === 'shrink') { const q = b.t / B.shrink; rs = 1 + 12 * (1 - q * q); lens = 1.2 + 1.2 * q; da = 1.2 + 0.5 * q; ds = 1 - 0.25 * q; }   // 빛까지 빨아들이며 한 점으로
+      else bk = Math.min(1, b.t / B.blastT);
+      while (e < 52) extra[e++] = 0;
+      if (b._tm == null || G.t < b._t0) { b._tm = b.sd * 20; b._t0 = G.t; } b._tm += (G.t - b._t0) * (1 + 0.9 * late); b._t0 = G.t;   // 끝으로 갈수록 빨리 돎
+      for (const v of [b.x / S, (b.y - up) / S, b.st === 'fly' ? 26 : Math.min(150, b.R / S), rs, lens, da, ds, b._tm, bk, (b.br || 120) / S, pl.x / S, (pl.y - up) / S]) extra[e++] = v;
     }
     const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;
     if (buf.length < n) buf = new Float32Array(n * 2);
@@ -7818,10 +7943,7 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
     buf[24] = W.theme === 'desert' ? 1 : 0; buf[25] = W.dry ? 0.06 : 0; buf[26] = nSink; buf[27] = nCreep;
     if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
-    // 블랙홀 아래의 땅이 휨 (water 4칸: x, y, 반경, 세기. 음수 = 붕괴 물결의 진행 -1..-2)
-    if (G.bholes) for (const b of G.bholes) { if (b.st === 'fly') continue; const Q = window.CFG.bhole;
-      buf[32] = b.x / S; buf[33] = (b.y - (G.aimUp || 0)) / S; buf[34] = b.R / S;
-      buf[35] = b.st === 'open' ? Math.min(1, b.t / 0.4) * (0.75 + 0.25 * b.t / b.life) : b.st === 'shrink' ? 1 - 0.8 * b.t / Q.shrink : -1 - Math.min(1, b.t / Q.blastT); }
+    if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;
     buf.set(objs.subarray(0, no * 10), at); at += no * 10;
     buf.set(sprs.subarray(0, ns * 16), at); at += ns * 16;
@@ -11481,7 +11603,7 @@ window.PXSTYLE = {
     }
   }
   function hpBar(e, x, y) {
-    if (e.hp >= e.maxHp || e.type === 'boss') return;
+    if (e.hp >= e.maxHp || e.type === 'boss' || e.bhT > 0) return;   // 블랙홀에 붙잡힌 적은 체력 막대를 숨김
     const w = Math.max(12, Math.min(40, Math.round(e.r / S * 1.8))) & ~1;
     const by = y - Math.round(e.r / S) - 5, x0 = x - (w >> 1);
     rect(x0 - 1, by - 1, w + 2, 4, st.hud.frame);
@@ -16264,6 +16386,11 @@ window.PXSTYLE = {
   function partsUpdate() {
     const dt = Math.min(0.05, Math.max(0, now - ptLast)); ptLast = now;
     if (G.state === 'paused' || !dt) return;
+    for (const b of G.bholes || []) if (b.st === 'open' || b.st === 'shrink') {   // 블랙홀 그림자 속의 피·파편·연기는 보이지 않음 (삼켜짐)
+      const inn = (q) => Math.hypot(q.x - b.x, q.y - (q.z || 0) - b.y) < 28;
+      for (let i = PT.length - 1; i >= 0; i--) if (inn(PT[i])) PT.splice(i, 1);
+      for (let i = GIBS.length - 1; i >= 0; i--) if (inn(GIBS[i])) GIBS.splice(i, 1);
+    }
     for (let i = PT.length - 1; i >= 0; i--) {
       const q = PT[i];
       if (q.dl > 0) { q.dl -= dt; continue; }
@@ -16547,7 +16674,15 @@ window.PXSTYLE = {
   function bholeDraw() { const pr0 = SK.pr; SK.pr = SK.fx; SK.bias = 14; bholeDraw0(); SK.pr = pr0; SK.bias = 0; }
   function bholeDraw0() {
     if (!G.bholes || !G.bholes.length) return;
-    const B = C.bhole, sq = window.SK && window.SK.fx ? window.SK.sq : 1, PAL = ['#5a34d8', '#9a78ff', '#e6dcff'];
+    // 그림자 속에서 죽은 적은 폭발·시체 없이 삼켜짐 (빛이 빠져나오지 못하는 곳)
+    for (const b of G.bholes) if (b.st === 'open' || b.st === 'shrink') for (let i = G.fx.length - 1; i >= 0; i--) { const f = G.fx[i]; if ((f.k === 'boom' || f.k === 'spark' || f.k === 'smoke') && Math.hypot(f.x - b.x, f.y - b.y) < 30) { if (f.deb) b.eatT = G.t; G.fx.splice(i, 1); } }
+    if (window.SK && window.SK.fx) {   // 엔진 화면: 몸통·렌즈·가스는 셰이더(ground.wgsl 의 hole)가 그림. 여기서는 빨려드는 불티만
+      if (G.state === 'playing') for (const b of G.bholes) if (b.st === 'open' && PT.length < 1200 && vis(b.x, b.y, b.R) && Math.random() < 0.5) {
+        const a = rnd(0, TAU), r = b.R * rnd(0.3, 0.75), v = r * 1.5; PT.push({ k: 'spark', x: b.x + Math.cos(a) * r, y: b.y + Math.sin(a) * r, vx: -Math.cos(a - 0.7) * v, vy: -Math.sin(a - 0.7) * v, t: 0, T: rnd(0.3, 0.5), drag: 0, dl: 0, col: Math.random() < 0.3 ? '#dcd8ff' : '#7f78b8' });
+      }
+      return;
+    }
+    const B = C.bhole, sq = 1, PAL = ['#5a34d8', '#9a78ff', '#e6dcff'];
     for (const b of G.bholes) {
       if (!vis(b.x, b.y, b.R + 60)) continue;
       const x = X(b.x), y = Y(b.y), R = b.R / S;

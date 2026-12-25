@@ -262,26 +262,15 @@ fn sink_warp(w0: vec2<f32>) -> vec2<f32> {
   return w;
 }
 
+var<private> hole_q: vec2<f32>;
+var<private> hole_floor: vec3<f32>;
 fn floor_colour(p: vec2<f32>) -> vec3<f32> {
-  var w = world_at(p);
-  var dark = 0.0;
-  if (g.water.w != 0.0) {   // 블랙홀 (게임이 water 4칸으로 넘김: x, y, 반경, 세기): 땅이 가운데로 감기고 어두워짐. 붕괴하면 물결이 밖으로 퍼짐
-    let dv = wd(w, g.water.xy); let rho = length(dv); let R = g.water.z;
-    if (rho < R && rho > 0.5) {
-      let q = 1.0 - rho / R;
-      if (g.water.w > 0.0) {
-        let k = g.water.w; let th = 2.0 * k * q * q; let cs = cos(th); let sn = sin(th);
-        w = g.water.xy + vec2<f32>(dv.x * cs - dv.y * sn, dv.x * sn + dv.y * cs) * (1.0 + 1.1 * k * q * q);
-        dark = floor(k * q * q * 6.0) / 6.0;
-      } else {
-        let k = -1.0 - g.water.w; let dd = (rho - R * 0.9 * (1.0 - pow(1.0 - k, 3.0))) / 12.0;
-        w = w - dv / rho * 11.0 * (1.0 - k) * exp(-dd * dd);
-      }
-    }
-  }
-  var c = vec3<f32>(0.0);
-  if (g.ground.x > 0.5) { c = desert_world(sink_warp(w)); } else { c = grass_world(w); }
-  return mix(c, vec3<f32>(24.0, 14.0, 52.0), dark * 0.8);
+  // 블랙홀이 있으면 휘어 보이는 자리의 땅을 읽음 (엔진이 점마다 이 함수를 한 번 부르므로, 결과를 적어 두고 shade 에서 다시 씀)
+  hole_q = p;
+  if (g.water.w > 0.0) { hole_q = hole_bend(p); }
+  let w = world_at(hole_q);
+  if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
+  return hole_floor;
 }
 // ---- 테두리는 검정 한 가지 색
 // 엔진은 물체 둘레 1픽셀을 (6, 8, 14)로 칠한 뒤 그 위에 빛 번짐·시간대 색·안개를 얹어서, 불꽃이나 실드 옆, 모래 먼지 속에서는 테두리가 회색·갈색으로 떠 보임.
@@ -290,7 +279,7 @@ fn outline_at(p: vec2<i32>) -> bool {
   return is_object(p + vec2<i32>(-1, 0)) || is_object(p + vec2<i32>(1, 0)) || is_object(p + vec2<i32>(0, -1)) || is_object(p + vec2<i32>(0, 1));
 }
 // 낮게 흐르는 안개·모래 먼지: 땅(과 땅 그림자) 위에만 깔리고, 서 있는 것·날아다니는 것은 그 위로 솟음
-fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
+fn haze(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let colour = colour0;
   let is_obj = (info.g & OBJECT) != 0u;
   if (is_obj) { return colour; }
@@ -302,4 +291,126 @@ fn shade(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let k = smoothstep(0.5, 0.78, m) * g.ground2.x;
   let steps = floor(k * 5.0 + hash2(wpix(w)) * 0.9) / 5.0;
   return mix(colour, g.ground2.yzw, clamp(steps, 0.0, 0.85));
+}
+
+// ---- 블랙홀
+// 선으로 그리지 않고 화면의 점마다 계산함: 둘레의 장면(땅·절벽·적 모두)이 중력 렌즈로 휘어 보이고, 가스 원반이 안쪽일수록 빠르게 돎.
+// 켜져 있으면 g.water.w = 1, 값은 ex(52..63): x, y, 끄는 반경, 그림자 반지름, 렌즈 세기, 원반 밝기, 원반 크기, 시간, 붕괴 진행(-1 이면 아님), 폭발 반경, 기체 x, 기체 y
+fn hole_offset(p: vec2<f32>, c: vec2<f32>) -> vec2<f32> {   // 중심에서 화면 점까지 (화면 px, 내림 없이)
+  let w = g.cam.xy + vec2<f32>(p.x - g.view.x * 0.5 - g.shake.x, (p.y - g.view.y * 0.5 - g.shake.y) / g.view.z);
+  let d = wd(w, c); return vec2<f32>(d.x, d.y * g.view.z);
+}
+// 중력 렌즈: 화면의 점 p 에 실제로 보이는 자리. 그림자 둘레에서는 중심 쪽(고리 안쪽은 반대편)의 장면이 보이고 살짝 감겨 돎. 붕괴할 때는 충격파가 장면을 밀어냄
+fn hole_bend(p: vec2<f32>) -> vec2<f32> {
+  let s = hole_offset(p, vec2<f32>(ex(52), ex(53))); let d = max(length(s), 0.4); let dir = s / d; let bk = ex(60);
+  var o = s;
+  if (bk >= 0.0) { o = s - dir * hole_wave(s, bk).x * 8.0; }
+  else {
+    let R = ex(54); if (d >= R) { return p; }
+    let lens = ex(56); let rE = ex(55) * 1.75; let edge = 1.0 - d / R; let fall = edge * edge;
+    let sr = dir * (d - lens * fall * (rE * rE / d + 5.0 * edge)); let tw = lens * fall * fall * 0.9; let cs = cos(tw); let sn = sin(tw);
+    o = vec2<f32>(sr.x * cs - sr.y * sn, sr.x * sn + sr.y * cs);
+  }
+  return clamp(floor(p - s + o), vec2<f32>(0.0), g.view.xy - 1.0) + 0.5;
+}
+// 충격파: (미는 세기, 물결 안의 자리)
+fn hole_wave(s: vec2<f32>, bk: f32) -> vec2<f32> {
+  let rr = ex(61) * (0.1 + 1.45 * (1.0 - pow(1.0 - bk, 3.2))); let wv = (length(vec2<f32>(s.x, s.y / g.view.z)) - rr) / (2.5 + 5.0 * bk);
+  return vec2<f32>(exp(-wv * wv) * pow(1.0 - bk, 1.7), wv);
+}
+// 휜 자리의 물체에 입히는 음영 (엔진 light.wgsl 의 물체 명암과 같은 셈)
+fn object_lit(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
+  let c = textureLoad(colour_tex, p, 0).rgb * 255.0;
+  if (g.light.w < 0.5 || (info.g & LAMP) != 0u) { return c; }
+  let k = i32(info.g & 3u); let h = i32(info.r); let lx = g.light.x; let ly = g.light.y; let wx = abs(lx);
+  let sx = select(select(0, -1, lx < -0.2), 1, lx > 0.2); var f = 1.0;
+  if (height_at(p + vec2<i32>(0, -1)) > h) { f = 0.82 + 0.3 * ly; }
+  if (sx != 0) {
+    let toward = height_at(p + vec2<i32>(sx * 2 * k, 0)); let away = height_at(p - vec2<i32>(sx * 2 * k, 0));
+    if (toward >= h + 2 * k) { f *= 1.0 - 0.38 * wx; } else if (toward < h - k) { f *= 1.0 + 0.28 * wx; }
+    if (away < h - k && toward >= h - k) { f *= 1.0 - 0.16 * wx; }
+  }
+  if (ly < -0.2 && height_at(p + vec2<i32>(0, -3 * k)) > h + 4 * k) { f *= 1.0 + 0.3 * ly; }
+  if (ly > 0.2 && height_at(p + vec2<i32>(0, 3 * k)) > h + k) { f *= 1.0 - 0.3 * ly; }
+  return px(c * f * 0.92 * vec3<f32>(0.95, 1.0, 1.06));
+}
+// 둘레로 이어지는 잡음 (a: 각도 칸, 한 바퀴 = n 칸)
+fn ringn(a: f32, y: f32, n: i32, seed: i32) -> f32 {
+  let i = floor(vec2<f32>(a, y)); let f = vec2<f32>(a, y) - i; let u = f * f * (3.0 - 2.0 * f);
+  let x0 = wrapi(i32(i.x), n); let x1 = wrapi(i32(i.x) + 1, n); let y0 = i32(i.y) + seed * 977;
+  return mix(mix(hash2(vec2<i32>(x0, y0)), hash2(vec2<i32>(x1, y0)), u.x), mix(hash2(vec2<i32>(x0, y0 + 1)), hash2(vec2<i32>(x1, y0 + 1)), u.x), u.y);
+}
+fn gas(ang: f32, rho: f32, t: f32) -> f32 {   // 도는 가스의 결: 길게 늘어난 줄무늬. 안쪽일수록 빨리 돌아 감기므로 두 장을 번갈아 섞어 풀어 줌
+  let om = 5.5 / pow(max(rho, 0.6), 1.5); var v = 0.0;
+  for (var k = 0; k < 2; k++) {
+    let f = fract(t * 0.45 + f32(k) * 0.5); let cyc = i32(floor(t * 0.45 + f32(k) * 0.5));
+    let a = (ang / 6.2832 + 0.5 - om * f * 0.36) ;
+    let n = ringn(a * 9.0, rho * 5.0, 9, 3 + k * 7 + (cyc % 16) * 2) * 0.55 + ringn(a * 23.0, rho * 11.0, 23, 5 + k * 7 + (cyc % 16) * 2) * 0.45;
+    v += n * (1.0 - abs(f * 2.0 - 1.0));
+  }
+  return v;
+}
+fn hot(k: f32) -> vec3<f32> {   // 온도 색: 바깥 어두운 남보라 → 푸른 회색 → 거의 흰색
+  let c = mix(vec3<f32>(34.0, 24.0, 66.0), vec3<f32>(116.0, 112.0, 190.0), smoothstep(0.05, 0.45, k));
+  return mix(c, vec3<f32>(238.0, 236.0, 255.0), smoothstep(0.4, 1.0, k));
+}
+fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
+  let c = vec2<f32>(ex(52), ex(53)); let R = ex(54); let rs = ex(55); let lens = ex(56); let da = ex(57); let ds = ex(58); let t = ex(59); let bk = ex(60);
+  let s = hole_offset(p, c); let d = max(length(s), 0.4);
+  let speck = hash2(vec2<i32>(p)) - 0.5;
+  if (bk >= 0.0) {
+    // 붕괴: 짧은 섬광 → 공간을 밀고 나가는 충격파(장면이 밀려 보임) → 식어 가는 가스가 흩어짐
+    let br = ex(61); let e = 1.0 - pow(1.0 - bk, 3.2); let sq = vec2<f32>(s.x, s.y / g.view.z); let dq = length(sq);
+    if (dq > br * 1.9) { return colour; }
+    let w2 = hole_wave(s, bk); var o = colour * (1.0 + 0.3 * w2.x * select(-0.7, 1.0, w2.y > 0.0));
+    let ang = atan2(sq.y, sq.x); let u = dq / (br * (0.35 + 0.75 * e));
+    let n = ringn((ang / 6.2832 + 0.5) * 9.0, u * 2.2 - e * 1.5, 9, 41) * 0.55 + ringn((ang / 6.2832 + 0.5) * 31.0, u * 5.0 - e * 3.0, 31, 43) * 0.45;
+    let cloud = smoothstep(0.36, 0.7, n + 0.3 * (1.0 - u) - 0.25 * bk) * smoothstep(1.05, 0.5, u) * pow(1.0 - bk, 1.1);
+    let heat = clamp((1.0 - bk * 1.25) * (1.35 - u) * (0.55 + 0.7 * n) + speck * 0.08, 0.0, 1.0);
+    let lit = exp(-dq * dq / (br * br * 0.9)) * pow(max(0.0, 1.0 - bk * 1.8), 1.5); o = o * (1.0 + lit * vec3<f32>(0.95, 0.95, 1.35)) + lit * vec3<f32>(16.0, 15.0, 34.0);
+    o = mix(o, hot(heat), clamp(cloud * 1.15 + speck * 0.05, 0.0, 0.92));
+    let fl = exp(-d * d / (br * br * 0.16)) * pow(max(0.0, 1.0 - bk * 4.0), 1.3) + exp(-d * d / 110.0) * pow(max(0.0, 1.0 - bk * 1.8), 1.6);
+    return mix(o, vec3<f32>(244.0, 242.0, 255.0), clamp(fl * 1.3, 0.0, 1.0));
+  }
+  if (d > R) { return colour; }
+  let edge = 1.0 - d / R; var o = colour;   // 이미 휜 장면
+  o *= 1.0 - lens * (0.62 * exp(-pow(d / (rs * 3.4 + 1.0), 2.0)) + 0.14 * edge);   // 빛을 빼앗겨 둘레가 어두움
+  // 빨려드는 먼지: 나선으로 감기며 안쪽으로 흐르는 옅은 결
+  let g2 = vec2<f32>(s.x, s.y / g.view.z); let rg = length(g2); let lr = log(rg / rs);
+  let ad = fract(atan2(g2.y, g2.x) / 6.2832 + 0.5 + 0.42 * lr - t * 0.16 + 4.0);
+  let dn = ringn(ad * 7.0, lr * 2.2 + t * 1.5, 7, 11) * 0.6 + ringn(ad * 19.0, lr * 4.5 + t * 2.4, 19, 13) * 0.4;
+  let dust = smoothstep(0.55, 0.86, dn) * smoothstep(1.0, 0.45, rg / (R * 1.05)) * da;
+  let near = smoothstep(R * 0.6, rs * 2.2, rg); let base = mix(o * 1.25 + 14.0, vec3<f32>(176.0, 172.0, 216.0), near * 0.75);   // 멀리서는 그 땅의 흙·물보라 색, 가까울수록 달궈진 빛
+  o = mix(o, base, clamp(dust * (0.4 + 0.3 * near) + speck * 0.06 * dust, 0.0, 0.7));
+  // 가스 원반: 기울어진 얇은 원반. 다가오는 쪽이 더 밝음
+  let tl = -0.36; let q = vec2<f32>(s.x * cos(tl) + s.y * sin(tl), -s.x * sin(tl) + s.y * cos(tl));
+  let k = vec2<f32>(q.x, q.y / 0.27); let rho = length(k) / rs; let an = atan2(k.y, k.x); let side = 1.0 + 0.7 * dot(normalize(k + vec2<f32>(0.001)), vec2<f32>(-0.94, 0.34));
+  let body = smoothstep(1.25, 1.6, rho) * smoothstep(3.9 * ds, 1.9 * ds, rho);
+  let gs = gas(an, rho, t); let hd = clamp(body * (0.25 + 1.25 * gs) * side * pow(1.75 / max(rho, 1.0), 1.1), 0.0, 1.3) * da;
+  let dcol = hot(clamp(hd + speck * 0.07, 0.0, 1.0)); let dal = clamp(body * da * (0.25 + 1.5 * gs) * smoothstep(0.0, 0.25, hd) + speck * 0.05 * body, 0.0, 0.97);
+  if (q.y < 0.0) { o = mix(o, dcol, dal); }                         // 뒤쪽 절반
+  // 원반 뒤쪽의 빛이 그림자 위로 휘어 넘어온 띠 (위가 밝고 아래는 희미함)
+  let up = 0.35 + 0.65 * smoothstep(0.35, -0.75, q.y / d); let hb = d / rs;
+  let arc = smoothstep(1.02, 1.16, hb) * smoothstep(1.78, 1.2, hb) * up * (0.45 + 0.8 * gas(an, 1.5 + hb, t * 0.8)) * (0.75 + 0.35 * side) * da;
+  o = mix(o, hot(clamp(arc + speck * 0.06, 0.0, 1.0)), clamp(arc * 1.1, 0.0, 0.92));
+  // 그림자(빛이 빠져나오지 못하는 곳)
+  o = mix(vec3<f32>(2.0, 1.0, 5.0), o, smoothstep(rs - 0.4, rs + 0.7, d));
+  if (q.y >= 0.0) { o = mix(o, dcol, dal); }                        // 앞쪽 절반
+  return o;
+}
+fn shade(p: vec2<f32>, colour0: vec3<f32>, info0: vec2<u32>) -> vec3<f32> {
+  var q = p; var c = colour0; var info = info0; let on = g.water.w > 0.0; var ship = false;
+  if (on) {
+    let s = hole_offset(p, vec2<f32>(ex(62), ex(63))); ship = (info0.g & OBJECT) != 0u && i32(info0.r) > 22 && dot(s, s) < 576.0;   // 기체는 휘지 않음
+    let b = hole_q - (floor(p) + 0.5);
+    if (!ship && dot(b, b) >= 0.5) {   // 휘어 보이는 자리의 장면: 물체면 물체 그림, 아니면 floor_colour 가 적어 둔 땅
+      let i = vec2<i32>(hole_q); q = hole_q; info = info_at(i); c = hole_floor;
+      if ((info.g & OBJECT) != 0u) { c = object_lit(i, info); }
+      else if (g.light.z > 0.5 && outline_at(i)) { c = vec3<f32>(6.0, 8.0, 14.0); }
+      else if ((info.g & SHADOW) != 0u) { c = hole_floor * 0.53; }
+    }
+  }
+  c = haze(q, c, info);
+  if (!on || ship) { return c; }
+  return hole(p, c, info0);
 }
