@@ -585,9 +585,9 @@ window.CFG = {
   // 수동 무기 2: 폭탄 (우클릭 / K) - 지상 전용, 기수 앞 조준점에 떨어짐
   // assistR: 조준점에서 이 거리 안에 지상 적이 있으면 폭탄이 그 적 위로 떨어짐
   // assistOn: 처음 켤 때 폭탄 자동 조준을 켤지. 게임 중 B 키나 테스트 모드 패널로 켜고 끔 (고른 값은 저장됨)
-  // 지상 미사일. range 락온 거리(화면에 보이는 땅 거리) · cone 정면 좌우 각도(rad) · delay 락온 뒤 발사까지 · lockGap 락온 사이 · gap 연속 발사 간격 · cd 마지막 발사 뒤 다시 락온까지
+  // 지상 미사일. range 락온 거리(화면에 보이는 땅 거리) · cone 정면 좌우 각도(rad) · delay 락온 뒤 발사까지 · lockGap 다중 락온의 다음 락온까지 · cd 마지막 발사 뒤 다시 락온까지
   //   turn 추적 강화 0~3단계의 회전각(rad/s) · life 비행 시간(강화마다 +lifePer) · drop 떨어진 뒤 점화까지 · dive 이 거리 안에서 땅으로 내려꽂힘
-  gmsl: { range: 340, cone: 0.5, delay: 0.1, lockGap: 0.03, gap: 0.2, cd: 1.3, dmg: 32, v0: 230, speed: 560, accel: 1500, turn: [1.9, 2.5, 3.6, 5.5], life: 1.25, lifePer: 0.3, drop: 0.12, dive: 170 },
+  gmsl: { range: 340, cone: 0.5, delay: 0.1, lockGap: 1, cd: 1.3, dmg: 32, v0: 230, speed: 560, accel: 1500, turn: [1.9, 2.5, 3.6, 5.5], life: 1.25, lifePer: 0.3, drop: 0.12, dive: 170 },
   bomb: { cd: 1.1, dmg: 45, radius: 70, dist: 170, fall: 0.55, assistR: 130, assistOn: false, autoR: 26 },   // autoR: 조준점이 지상 적 몸 반경 + 이 거리 안이면 자동 투하
 
   // 수동 스킬 4: EMP 충격파 - 주변 적 탄·미사일을 지우고 적을 잠깐 멈춤. 게이지가 가득 차야 씀
@@ -822,7 +822,7 @@ window.CFG = {
     { id: 'gmDmg', tag: '수동', skill: 'gmsl', name: '지상 미사일', max: 5, desc: '지상 미사일 피해 +20%', apply: (m) => { m.gmDmg *= 1.2; } },
     { id: 'gmTrack', tag: '수동', skill: 'gmsl', name: '추적 강화', max: 3, desc: '미사일이 꺾는 각도와 비행 시간 증가 — 락온하고 선회하거나 빠져나와도 더 잘 맞음', apply: (m) => { m.gmTrack += 1; } },
     { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12%', apply: (m) => { m.gmRange *= 1.12; } },
-    { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '동시에 락온하는 수 +1 (최대 3개, 한 발씩 연속 발사)', apply: (m) => { m.gmLock += 1; } },
+    { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개, 두 번째부터 1초 간격)', apply: (m) => { m.gmLock += 1; } },
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
     { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
     { id: 'empRadius', tag: '수동', skill: 'emp', name: 'EMP 증폭', max: 3, desc: 'EMP 범위 +25%', apply: (m) => { m.empRadius *= 1.25; } },
@@ -979,7 +979,7 @@ window.CFG = {
       hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, shieldT: 0,
       rollT: 0, rollCd: 0, rollAge: 0, rollPerfect: false, inv: 0,
       vx: 0, vy: -P.speed, spd: P.speed, moveX: 0, moveY: 0, moving: false, boosting: false, boost: P.boostMax, boostT: 0, boostOut: false, turnDir: 0, turnPow: 0, flash: 0, shieldFlash: 0,
-      gunT: 0, bombT: 0, gmT: 0, gmL: [], gmShot: false, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
+      gunT: 0, bombT: 0, gmT: 0, gmL: [], gmN: 0, gmHit: [], gmLockT: -9, assist: null, msl: C.missile.max, mslT: 0, counterT: 0,
       emp: 0, beamOn: false, beamC: 0, beamCd: 0, flares: C.flare.max, flareT: 0,
       turretT: 0, podT: 1, laserT: 1, droneA: 0,
       level: 1, xp: 0, xpNeed: xpNeed(1), kills: 0, perfects: 0, gems: 0,
@@ -1631,7 +1631,7 @@ window.CFG = {
       if (Math.abs(e.x - G.cam.x) > hw || Math.abs(e.y - (G.cam.y - up)) > hh) continue;   // 화면 밖의 적은 락온하지 않음
       let on = 0; for (const q of p.gmL) if (q.e === e) on++; for (const m of G.gmsls) if (!m.dead && !m.lost && m.e === e) on++;
       if (on * gmDmg() >= e.hp) continue;   // 이미 노린 미사일로 충분히 격추될 적은 건너뜀
-      const s = d + on * 5000;              // 아직 안 노린 적부터, 그중 가까운 적부터
+      const s = d + (on + (p.gmHit.includes(e) ? 1 : 0)) * 5000;   // 이번 묶음에서 아직 안 노린 적부터, 그중 가까운 적부터
       if (s < bs) { bs = s; best = e; }
     }
     return best;
@@ -1642,16 +1642,16 @@ window.CFG = {
     G.gmsls.push({ x: p.x + sx, y: p.y - (G.aimUp || 0) + sy, a: p.a, ta: p.a, h: 1, dh: 0, e: q.e, lt: q.lt, t: 0, v: K.v0, life: K.life + K.lifePer * p.mods.gmTrack, turn: gmTurn(), dmg: gmDmg(), smokeT: 0, lost: false, dead: false });
     G.sfx('gmFire');
   }
+  // 지금 락온할 수 있는지: 첫 락온은 재장전만 끝나면 바로, 다중 락온의 두 번째부터는 앞 락온에서 lockGap 초 뒤에
+  G.gmReady = () => { const p = G.player, K = C.gmsl; return !p.gmL.length && (p.gmN ? p.gmN < 1 + p.mods.gmLock && G.t - p.gmLockT >= K.lockGap : p.gmT <= 0); };
   function gmUpdate(dt) {   // 락온과 발사
     const p = G.player, K = C.gmsl;
     p.gmT -= dt; p.gmL = p.gmL.filter((q) => !q.e.dead && !q.e.low);
-    if (G.groundNow() !== 'gmsl') { p.gmL.length = 0; p.gmShot = false; return; }
-    if (p.gmT <= 0 && !p.gmShot && p.gmL.length < 1 + p.mods.gmLock && G.t - (p.gmLockT ?? -9) >= K.lockGap) {
-      const e = gmPick(); if (e) { p.gmL.push({ e, t: 0, lt: G.t }); p.gmLockT = G.t; G.sfx('gmLock'); }
-    }
+    if (G.groundNow() !== 'gmsl') { p.gmL.length = 0; p.gmHit.length = 0; p.gmN = 0; return; }
+    if (p.gmT <= 0 && !p.gmL.length) { p.gmN = 0; p.gmHit.length = 0; }   // 재장전이 끝나면 다시 첫 락온부터
+    if (G.gmReady()) { const e = gmPick(); if (e) { p.gmL.push({ e, t: 0, lt: G.t }); p.gmHit.push(e); p.gmN++; p.gmLockT = G.t; G.sfx('gmLock'); } }
     for (const q of p.gmL) q.t += dt;
-    if (p.gmL.length && p.gmL[0].t >= K.delay && G.t - (p.gmFireT ?? -9) >= K.gap) { gmFire(p.gmL.shift()); p.gmFireT = G.t; p.gmShot = true; }   // 여러 발은 한 발씩 이어서
-    if (p.gmShot && !p.gmL.length) { p.gmShot = false; p.gmT = K.cd; }
+    if (p.gmL.length && p.gmL[0].t >= K.delay) { gmFire(p.gmL.shift()); p.gmT = K.cd; }
   }
   function gmFly(dt) {
     const K = C.gmsl, up = G.aimUp || 0;
@@ -11835,7 +11835,7 @@ window.PXSTYLE = {
       // 지상 미사일 조준점: 기수 앞, 락온이 닿는 끝에 놓인 십자 (화면과 HUD 밖으로 나가지 않게 당김). 탄두 조준과 같은 모양에 팔만 조금 김
       const R = G.gmRange(), x0 = X(p.x), y0 = Y(p.y - (G.aimUp || 0)), dx = X(p.x + Math.cos(p.a) * R) - x0, dy = Y(p.y - (G.aimUp || 0) + Math.sin(p.a) * R) - y0;
       let k = 1; if (dx > 0) k = Math.min(k, (bw - 14 - x0) / dx); else if (dx < 0) k = Math.min(k, (14 - x0) / dx); if (dy > 0) k = Math.min(k, (bh - 78 - y0) / dy); else if (dy < 0) k = Math.min(k, (32 - y0) / dy);
-      k = Math.max(0.2, k); aimCross(Math.round(x0 + dx * k), Math.round(y0 + dy * k), 6, 3, p.gmT <= 0, 0.75);
+      k = Math.max(0.2, k); aimCross(Math.round(x0 + dx * k), Math.round(y0 + dy * k), 6, 3, G.gmReady(), 0.75);
     }
     // 락온 틀: 락온한 순간부터 명중할 때까지 같은 모양의 굵은 틀 (적마다 하나). 크게 나타나 0.2초 만에 조여 듦
     const lk = new Map(); for (const q of p.gmL.concat(G.gmsls.filter((m) => !m.lost))) if (!q.e.dead) lk.set(q.e, Math.max(lk.get(q.e) ?? -9, q.lt));
