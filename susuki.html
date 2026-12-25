@@ -821,7 +821,7 @@ window.CFG = {
     { id: 'cluster', tag: '수동', skill: 'bomb', name: '집속탄', max: 3, desc: '폭탄마다 자탄 +2', apply: (m) => { m.cluster += 1; } },
     { id: 'gmDmg', tag: '수동', skill: 'gmsl', name: '지상 미사일', max: 5, desc: '지상 미사일 피해 +20%', apply: (m) => { m.gmDmg *= 1.2; } },
     { id: 'gmTrack', tag: '수동', skill: 'gmsl', name: '추적 강화', max: 3, desc: '미사일이 꺾는 각도와 비행 시간 증가 — 락온하고 선회하거나 빠져나와도 더 잘 맞음', apply: (m) => { m.gmTrack += 1; } },
-    { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12% · 늘어난 만큼 기체 둘레와 뒤쪽의 가까운 적도 락온', apply: (m) => { m.gmRange *= 1.12; } },
+    { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '락온 사정거리 +12% · 기체 둘레와 뒤쪽의 가까운 적도 락온', apply: (m) => { m.gmRange *= 1.12; } },
     { id: 'gmCone', tag: '수동', skill: 'gmsl', name: '락온 범위 확장', max: 3, desc: '락온되는 좌우 폭 +33% (3단계에서 2배) · 범위 안에 적이 여럿이면 다중 락온 수만큼 0.1초 간격으로 연속 발사 · 옆의 적까지 맞히려면 추적 강화 필요', apply: (m) => { m.gmCone += 1 / 3; } },
     { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개) · 다음 락온까지 1단계 1초, 2단계 0.5초', apply: (m) => { m.gmLock += 1; } },
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
@@ -1622,8 +1622,9 @@ window.CFG = {
   const gmDmg = () => C.gmsl.dmg * G.player.mods.gmDmg;
   G.gmRange = () => C.gmsl.range * G.player.mods.gmRange;
   G.gmCone = () => C.gmsl.cone * G.player.mods.gmCone;
-  // 가까운 범위: 락온 사거리로 늘어난 만큼 기체 둘레(옆·뒤 포함)도 락온됨 → 조준점을 가운데 두고 앞뒤로 같은 만큼 넓어짐
-  G.gmNear = () => Math.max(0, G.gmRange() - C.gmsl.range);
+  // 가까운 범위: 락온 사거리를 올리면 기체 둘레(옆·뒤 포함)도 락온됨
+  // 1단계부터 실드 원 바깥(약 70)이라 최소 거리 선이 기체에 가려지지 않음: 약 70 / 102 / 138
+  G.gmNear = () => { const m = G.gmRange() - C.gmsl.range; return m > 1 ? 42 + m * 0.7 : 0; };
   function gmPick() {
     const p = G.player, K = C.gmsl, up = G.aimUp || 0, R = G.gmRange(), near = G.gmNear(), v = G.view, sq = up ? 0.75 : 1;
     const hw = v && v.zoom ? v.w / 2 / v.zoom : 1e9, hh = v && v.zoom ? v.h / 2 / v.zoom / sq : 1e9;
@@ -13309,7 +13310,7 @@ window.PXSTYLE = {
       const R = G.gmRange(), nr = G.gmNear(), gx = p.x, gy = p.y - (G.aimUp || 0), ca = Math.cos(p.a), sa = Math.sin(p.a), x0 = X(gx), y0 = Y(gy), dx = X(gx + ca * R) - x0, dy = Y(gy + sa * R) - y0;
       let k = 1; if (dx > 0) k = Math.min(k, (bw - 14 - x0) / dx); else if (dx < 0) k = Math.min(k, (14 - x0) / dx); if (dy > 0) k = Math.min(k, (bh - 78 - y0) / dy); else if (dy < 0) k = Math.min(k, (36 - y0) / dy);
       k = Math.max(0.2, k); aimCross(Math.round(x0 + dx * k), Math.round(y0 + dy * k), 6, 3, G.gmReady(), 0.75);
-      if (nr > 64) {   // 최소 거리가 실드 원 밖으로 나올 때만 (그 전에는 기체 바로 밑이라 가려짐)
+      if (nr > 0) {   // 락온 사거리 1단계부터
         const tx = gx - ca * nr, ty = gy - sa * nr, q = [X(tx - sa * 8), Y(ty + ca * 8), X(tx + sa * 8), Y(ty - ca * 8)];
         for (const [ox1, oy1] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) line(q[0] + ox1, q[1] + oy1, q[2] + ox1, q[3] + oy1, '#2a2018', 1);
         line(q[0], q[1], q[2], q[3], '#ffc24a', 1);
