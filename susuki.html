@@ -13304,7 +13304,7 @@ window.PXSTYLE = {
   // 지상 미사일 조준 T: 같은 모양의 십자를 돌려서 긴 팔이 항상 기체를 향함. (ux, uy) = 기체 → 조준점 방향(화면)
   function aimTee(x, y, ux, uy, ready, dim) {
     const px = new Map(), arm = (dx, dy, a, b) => { for (let i = a; i <= b; i++) { const qx = Math.round(dx * i), qy = Math.round(dy * i); px.set(qx * 1000 + qy, [x + qx, y + qy]); } };
-    arm(ux, uy, 4, 9); arm(-uy, ux, 4, 9); arm(uy, -ux, 4, 9); arm(-ux, -uy, 4, 18);
+    arm(ux, uy, 4, 5); arm(-uy, ux, 4, 9); arm(uy, -ux, 4, 9); arm(-ux, -uy, 4, 18);
     const edge = new Map(); for (const [qx, qy] of px.values()) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = (qx - x + i) * 1000 + (qy - y + j); if (!px.has(k)) edge.set(k, [qx + i, qy + j]); }
     const a = ready ? 1 : dim; ctx.globalAlpha = 0.7 * a; for (const q of edge.values()) rect(q[0], q[1], 1, 1, '#000000');
     ctx.globalAlpha = a; for (const q of px.values()) rect(q[0], q[1], 1, 1, '#ffc24a');
