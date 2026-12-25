@@ -13305,13 +13305,15 @@ window.PXSTYLE = {
     const p = G.player;
     const fat = (x, y, w, h, col) => { rect(x - 1, y - 1, w + 2, h + 2, '#000000'); FATQ.push([x, y, w, h, col]); }, fatEnd = () => { for (const q of FATQ) rect(q[0], q[1], q[2], q[3], q[4]); FATQ.length = 0; };
     if (G.equipped('gmsl') && p.crash == null) {
-      // 지상 미사일 조준: 십자 하나 + 락온 범위의 앞끝·뒤끝을 알리는 짧은 선 둘 (사거리를 올리면 십자에서 위아래로 멀어짐). 그 밖의 표시는 두지 않음
-      const R = G.gmRange(), nr = G.gmNear(), gx = p.x, gy = p.y - (G.aimUp || 0), ca = Math.cos(p.a), sa = Math.sin(p.a), x0 = X(gx), y0 = Y(gy);
-      const tick = (d) => { let k = 1; const dx = X(gx + ca * d) - x0, dy = Y(gy + sa * d) - y0; if (dx > 0) k = Math.min(k, (bw - 8 - x0) / dx); else if (dx < 0) k = Math.min(k, (8 - x0) / dx); if (dy > 0) k = Math.min(k, (bh - 68 - y0) / dy); else if (dy < 0) k = Math.min(k, (28 - y0) / dy);   // 화면·HUD 밖이면 안쪽으로 당김
-        const tx = gx + ca * d * k, ty = gy + sa * d * k, q = [X(tx - sa * 8), Y(ty + ca * 8), X(tx + sa * 8), Y(ty - ca * 8)];
-        ctx.globalAlpha = 1; for (const [ox1, oy1] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) line(q[0] + ox1, q[1] + oy1, q[2] + ox1, q[3] + oy1, '#2a2018', 1); line(q[0], q[1], q[2], q[3], '#ffc24a', 1); ctx.globalAlpha = 1; };
-      tick(R); if (nr > 64) tick(-nr);   // 뒤끝은 실드 원 밖으로 나올 때만
-      aimCross(X(gx + ca * C.gmsl.range / 2), Y(gy + sa * C.gmsl.range / 2), 4, 2, G.gmReady(), 0.75);
+      // 지상 미사일 조준: 십자 = 락온이 닿는 최대 거리 (화면·HUD 밖이면 안쪽으로 당김), 짧은 선 하나 = 최소 거리(기체 뒤쪽 끝). 그 밖의 표시는 두지 않음
+      const R = G.gmRange(), nr = G.gmNear(), gx = p.x, gy = p.y - (G.aimUp || 0), ca = Math.cos(p.a), sa = Math.sin(p.a), x0 = X(gx), y0 = Y(gy), dx = X(gx + ca * R) - x0, dy = Y(gy + sa * R) - y0;
+      let k = 1; if (dx > 0) k = Math.min(k, (bw - 14 - x0) / dx); else if (dx < 0) k = Math.min(k, (14 - x0) / dx); if (dy > 0) k = Math.min(k, (bh - 78 - y0) / dy); else if (dy < 0) k = Math.min(k, (36 - y0) / dy);
+      k = Math.max(0.2, k); aimCross(Math.round(x0 + dx * k), Math.round(y0 + dy * k), 6, 3, G.gmReady(), 0.75);
+      if (nr > 64) {   // 최소 거리가 실드 원 밖으로 나올 때만 (그 전에는 기체 바로 밑이라 가려짐)
+        const tx = gx - ca * nr, ty = gy - sa * nr, q = [X(tx - sa * 8), Y(ty + ca * 8), X(tx + sa * 8), Y(ty - ca * 8)];
+        for (const [ox1, oy1] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) line(q[0] + ox1, q[1] + oy1, q[2] + ox1, q[3] + oy1, '#2a2018', 1);
+        line(q[0], q[1], q[2], q[3], '#ffc24a', 1);
+      }
     }
     // 락온 틀: 락온한 순간부터 명중할 때까지 같은 모양의 굵은 틀 (적마다 하나). 크게 나타나 0.2초 만에 조여 듦
     const lk = new Map(); for (const q of p.gmL.concat(G.gmsls.filter((m) => !m.lost))) if (!q.e.dead) lk.set(q.e, Math.max(lk.get(q.e) ?? -9, q.lt));
