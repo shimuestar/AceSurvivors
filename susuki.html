@@ -13295,11 +13295,20 @@ window.PXSTYLE = {
     }
     SK.mute = false; SK.prim = false;
   }
-  // 지상 무기 조준 십자 (탄두·지상 미사일 공용): 1점 두께의 노란 십자, 가운데 흰 점, 얇은 검은 테. 재장전 중엔 dim 만큼 흐리게. down = 아래 팔 길이 (지상 미사일은 길게 해서 T자 느낌)
-  function aimCross(x, y, l, g, ready, dim, down = l) {
+  // 지상 무기 조준 십자 (탄두·지상 미사일 공용): 1점 두께의 노란 십자, 가운데 흰 점, 얇은 검은 테. 재장전 중엔 dim 만큼 흐리게.
+  function aimCross(x, y, l, g, ready, dim) {
     const seg = (x0, y0, w, h) => { ctx.globalAlpha = 0.7 * (ready ? 1 : dim); rect(x0 - 1, y0 - 1, w + 2, h + 2, '#000000'); ctx.globalAlpha = ready ? 1 : dim; rect(x0, y0, w, h, '#ffc24a'); };
-    seg(x - g - l, y, l, 1); seg(x + g + 1, y, l, 1); seg(x, y - g - l, 1, l); seg(x, y + g + 1, 1, down);
+    seg(x - g - l, y, l, 1); seg(x + g + 1, y, l, 1); seg(x, y - g - l, 1, l); seg(x, y + g + 1, 1, l);
     ctx.globalAlpha = ready ? 1 : dim; rect(x, y, 1, 1, '#ffffff'); ctx.globalAlpha = 1;
+  }
+  // 지상 미사일 조준 T: 같은 모양의 십자를 돌려서 긴 팔이 항상 기체를 향함. (ux, uy) = 기체 → 조준점 방향(화면)
+  function aimTee(x, y, ux, uy, ready, dim) {
+    const px = new Map(), arm = (dx, dy, a, b) => { for (let i = a; i <= b; i++) { const qx = Math.round(dx * i), qy = Math.round(dy * i); px.set(qx * 1000 + qy, [x + qx, y + qy]); } };
+    arm(ux, uy, 4, 9); arm(-uy, ux, 4, 9); arm(uy, -ux, 4, 9); arm(-ux, -uy, 4, 18);
+    const edge = new Map(); for (const [qx, qy] of px.values()) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const k = (qx - x + i) * 1000 + (qy - y + j); if (!px.has(k)) edge.set(k, [qx + i, qy + j]); }
+    const a = ready ? 1 : dim; ctx.globalAlpha = 0.7 * a; for (const q of edge.values()) rect(q[0], q[1], 1, 1, '#000000');
+    ctx.globalAlpha = a; for (const q of px.values()) rect(q[0], q[1], 1, 1, '#ffc24a');
+    rect(x, y, 1, 1, '#ffffff'); ctx.globalAlpha = 1;
   }
   const FATQ = [];   // 굵은 표시: 검은 테를 모두 깐 뒤 색을 얹음
   function sights() {
@@ -13308,8 +13317,8 @@ window.PXSTYLE = {
     if (G.equipped('gmsl') && p.crash == null) {
       // 지상 미사일 조준: 십자 = 락온이 닿는 최대 거리 (화면·HUD 밖이면 안쪽으로 당김), 짧은 선 하나 = 최소 거리(기체와 십자 사이). 그 밖의 표시는 두지 않음
       const R = G.gmRange(), nr = G.gmNear(), gx = p.x, gy = p.y - (G.aimUp || 0), ca = Math.cos(p.a), sa = Math.sin(p.a), x0 = X(gx), y0 = Y(gy), dx = X(gx + ca * R) - x0, dy = Y(gy + sa * R) - y0;
-      let k = 1; if (dx > 0) k = Math.min(k, (bw - 14 - x0) / dx); else if (dx < 0) k = Math.min(k, (14 - x0) / dx); if (dy > 0) k = Math.min(k, (bh - 88 - y0) / dy); else if (dy < 0) k = Math.min(k, (36 - y0) / dy);
-      k = Math.max(0.2, k); aimCross(Math.round(x0 + dx * k), Math.round(y0 + dy * k), 6, 3, G.gmReady(), 0.75, 15);
+      let k = 1; if (dx > 0) k = Math.min(k, (bw - 14 - x0) / dx); else if (dx < 0) k = Math.min(k, (14 - x0) / dx); if (dy > 0) k = Math.min(k, (bh - 78 - y0) / dy); else if (dy < 0) k = Math.min(k, (36 - y0) / dy);
+      k = Math.max(0.2, k); const ex = fX(gx + ca * R) - fX(gx), ey = fY(gy + sa * R) - fY(gy), el = Math.hypot(ex, ey) || 1; aimTee(Math.round(x0 + dx * k), Math.round(y0 + dy * k), ex / el, ey / el, G.gmReady(), 0.75);
       if (nr > 0) {
         const tx = gx + ca * nr, ty = gy + sa * nr, q = [X(tx - sa * 8), Y(ty + ca * 8), X(tx + sa * 8), Y(ty - ca * 8)];
         for (const [ox1, oy1] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) line(q[0] + ox1, q[1] + oy1, q[2] + ox1, q[3] + oy1, '#2a2018', 1);
