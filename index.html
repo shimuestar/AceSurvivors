@@ -619,7 +619,11 @@ window.CFG = {
   // 날개 아래에서 떨어져(launchSpeed) 점화 후 speed 까지 가속(accel). 기체보다 확실히 빨라 앞으로 치고 나감
   missile: {
     max: 4, reload: 4, dmg: 40, speed: 600, launchSpeed: 230, accel: 1400, turn: 5, life: 3,
-    lockRange: 800, lockCone: 0.9, counterCount: 1
+    lockRange: 800, lockCone: 0.9, counterCount: 1,
+    reloadLv: [4, 3.4, 2.8, 2.2],                       // 신속 장전: 1발이 차는 시간(초)
+    frag: [0, 50, 70, 90], fragK: 0.5,                  // 파편 탄두: 폭발 반경 · 주변 적이 받는 피해 비율
+    split: [0, 2, 3, 4], splitK: 0.3, splitR: 520,      // 분열 탄두: 갈라지는 수 · 소형 미사일 피해 비율 · 다음 적을 찾는 거리
+    salvo: [1, 2, 3, 4], salvoHold: 0.2, salvoGap: 0.1  // 일제 발사: 누르고 있을 때 최대 발수 · 두 번째 발까지 누르는 시간 · 그 뒤 간격
   },
 
   // 자동 파츠 (카드로 획득)
@@ -831,6 +835,10 @@ window.CFG = {
     { id: 'gmCone', tag: '수동', skill: 'gmsl', name: '락온 범위 확장', max: 3, desc: '락온되는 좌우 폭 +33% (3단계에서 2배) · 범위 안에 적이 여럿이면 다중 락온 수만큼 0.1초 간격으로 연속 발사 · 옆의 적까지 맞히려면 추적 강화 필요', apply: (m) => { m.gmCone += 1 / 3; } },
     { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개) · 다음 락온까지 1단계 1초, 2단계 0.5초', apply: (m) => { m.gmLock += 1; } },
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
+    { id: 'mslLoad', tag: '수동', skill: 'missile', name: '신속 장전', max: 3, desc: '유도 미사일 1발이 차는 시간 -0.6초', apply: (m) => { m.mslLoad += 1; } },
+    { id: 'mslFrag', tag: '수동', skill: 'missile', name: '파편 탄두', max: 3, desc: '미사일이 터질 때 주변 적에게도 피해의 50%', apply: (m) => { m.mslFrag += 1; } },
+    { id: 'mslSalvo', tag: '수동', skill: 'missile', name: '일제 발사', max: 3, desc: '버튼을 누르고 있으면 서로 다른 적에게 0.1초 간격으로 연속 발사. 짧게 누르면 1발', apply: (m) => { m.mslSalvo += 1; } },
+    { id: 'mslSplit', tag: '수동', skill: 'missile', name: '분열 탄두', max: 3, desc: '미사일이 적을 격추하면 소형 미사일로 갈라져 다음 적을 추적 (피해 30%)', apply: (m) => { m.mslSplit += 1; } },
     { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
     { id: 'empRadius', tag: '수동', skill: 'emp', name: 'EMP 증폭', max: 3, desc: 'EMP 범위 +25%', apply: (m) => { m.empRadius *= 1.25; } },
     { id: 'empStun', tag: '수동', skill: 'emp', name: 'EMP 과부하', max: 3, desc: 'EMP 정지 시간 +0.6초, 피해 2배', apply: (m) => { m.empStun += 1; } },
@@ -908,7 +916,7 @@ window.CFG = {
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
   const baseMods = () => ({
     gunRate: 1, gunDmg: 1, barrels: 1, bombRadius: 1, bombCd: 1, cluster: 0, gmDmg: 1, gmRange: 1, gmCone: 1, gmTrack: 0, gmLock: 0, light: 0, lightDmg: 1, lightRate: 1, lightBarrels: 1, lightRange: 0, lcDmg: 1, lcRate: 1, lcBarrels: 1, lcPierce: 0, lcAim: 0,
-    mslMax: 0, mslDmg: 1, counterBonus: 0,
+    mslMax: 0, mslDmg: 1, mslLoad: 0, mslFrag: 0, mslSplit: 0, mslSalvo: 0, counterBonus: 0,
     turret: 0, pod: 0, drone: 0, laser: 0,
     empRadius: 1, empStun: 0, empGain: 1, beamDmg: 1, beamCharge: 1, beamCd: 1, beamGround: 0, flareMax: 0, flareCd: 1, flareCount: 0,
     bhRange: 0, bhTime: 0, bhMass: 0, bhCd: 0, bhCore: 0, bhNova: 0, bhDmg: 1,
@@ -1439,7 +1447,37 @@ window.CFG = {
     const t = pickTargets(1, { range: M.lockRange, cone: M.lockCone })[0] || null;
     launch(t, 0, dmg, false);
     p.msl--;
+    p.salvo = p.mods.mslSalvo > 0 && p.msl > 0 ? { t: M.salvoHold, n: 1, used: t ? [t] : [] } : null;
   };
+  G.salvoEnd = () => { if (G.player) G.player.salvo = null; };
+  function salvoStep(dt) {
+    const p = G.player, M = C.missile, s = p.salvo; if (!s) return;
+    if (p.msl <= 0 || s.n >= M.salvo[p.mods.mslSalvo] || !G.equipped('missile')) { p.salvo = null; return; }
+    s.t -= dt; if (s.t > 0) return;
+    s.t += M.salvoGap;
+    const list = pickTargets(24, { range: M.lockRange, cone: M.lockCone });
+    if (!list.length) { s.t = 0; return; }   // 노릴 적이 없으면 아껴 둠 (누르고 있는 동안 적이 들어오면 이어서 쏨)
+    let t = list.find((e) => !s.used.includes(e)); if (!t) { s.used = []; t = list[0]; }   // 적이 발수보다 적으면 처음 적부터 다시
+    s.used.push(t); s.n++;
+    launch(t, (s.n % 2 ? 1 : -1) * 0.22, M.dmg * p.mods.mslDmg, false);
+    p.msl--;
+  }
+  // 직접 쏜 미사일(반격 포함)이 적에게 맞아 터질 때: 파편 탄두 · 분열 탄두
+  function mslBurst(m, hit) {
+    const M = C.missile, md = G.player.mods, R = M.frag[md.mslFrag]; let down = !!(hit && hit.dead);
+    if (R > 0) {
+      G.fx.push({ k: 'mfrag', x: m.x, y: m.y, r: R, t: 0, T: 0.4 });
+      for (const o of G.enemies.slice()) {
+        if (o === hit || o.dead || o.low || o.armored) continue;
+        if (Math.hypot(o.x - m.x, o.y - m.y) - o.r < R) { damage(o, m.dmg * M.fragK, false, '파편 탄두'); if (o.dead) down = true; }
+      }
+    }
+    const n = M.split[md.mslSplit]; if (!down || !n) return;
+    const list = G.enemies.filter((o) => !o.dead && !o.low && !o.armored && Math.hypot(o.x - m.x, o.y - m.y) < M.splitR).sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y));
+    if (!list.length) return;   // 노릴 적이 없으면 갈라지지 않음
+    G.sfx('pod');
+    for (let i = 0; i < n; i++) G.missiles.push({ x: m.x, y: m.y, a: m.a + (i - (n - 1) / 2) * 0.7, target: list[i % list.length], speed: 330, max: M.speed * 0.9, turn: M.turn * 1.5, life: 1.6, dmg: m.dmg * M.splitK, mini: true, split: true, smokeT: 0, dead: false });
+  }
 
   // 조준 보조: 기수 좌우 assistDeg 안, 사거리 안의 공중 적 중 가장 가까운 것
   function assistTarget() {
@@ -1844,10 +1882,11 @@ window.CFG = {
       if (onT || I.bomb || I.bombTap) { dropBomb(); p.bombT = C.bomb.cd * p.mods.bombCd; }
     }
     I.bombTap = false;
+    salvoStep(dt);
     const max = C.missile.max + p.mods.mslMax;
     if (p.msl < max) {
       p.mslT += dt;
-      if (p.mslT >= C.missile.reload) { p.msl++; p.mslT = 0; }
+      if (p.mslT >= C.missile.reloadLv[p.mods.mslLoad]) { p.msl++; p.mslT = 0; }
     } else p.mslT = 0;
     if (G.test && G.test.infMsl) p.msl = max;
   }
@@ -2889,11 +2928,11 @@ window.CFG = {
         const so = m.mini ? 6 : 15;
         G.fx.push({ k: 'smoke', x: m.x - Math.cos(m.a) * so, y: m.y - Math.sin(m.a) * so, r: m.mini ? 2 : 6, t: 0, T: m.mini ? 0.25 : 0.8 });
       }
-      { const g = mouthHit(m.x, m.y, 6); if (g) { mouthDmg(g, m.dmg, m.x - Math.cos(m.a) * 10, m.y - Math.sin(m.a) * 10); boom(m.x, m.y, m.mini ? 14 : 30, m.mini ? '#9ff0ff' : '#ffe066'); m.dead = true; continue; } }
+      { const g = mouthHit(m.x, m.y, 6); if (g) { mouthDmg(g, m.dmg, m.x - Math.cos(m.a) * 10, m.y - Math.sin(m.a) * 10); boom(m.x, m.y, m.mini ? 14 : 30, m.mini ? '#9ff0ff' : '#ffe066'); if (!m.mini) mslBurst(m, null); m.dead = true; continue; } }
       for (const e of G.enemies) {
         if (e.dead || (m.counter && e !== m.target)) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
-        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 14 : 42, m.mini ? '#9ff0ff' : '#ffe066'); if (m.mini) spark(m.x, m.y, '#9ff0ff'); G.sfx(m.mini ? 'podHit' : 'mslHit', m.x, m.y); m.dead = true; break; }
+        if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.split ? '분열 탄두' : m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 14 : 42, m.mini ? '#9ff0ff' : '#ffe066'); if (!m.mini) mslBurst(m, e); if (m.mini) spark(m.x, m.y, '#9ff0ff'); G.sfx(m.mini ? 'podHit' : 'mslHit', m.x, m.y); m.dead = true; break; }
       }
     }
 
@@ -3882,7 +3921,8 @@ window.CFG = {
       { id: 'gmLock', lane: 'gmsl', tier: 3, row: 0, req: 'gmTrack', e: 1, c: 1 }, { id: 'gmCone', lane: 'gmsl', tier: 3, row: 1, req: 'gmRange', e: 1, c: 0 },
       // 스킬
       { id: 'beamDmg', lane: 'beam', tier: 1, row: 0.5, e: 2, c: 0 }, { id: 'beamCharge', lane: 'beam', tier: 2, row: 0, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', lane: 'beam', tier: 2, row: 1, req: 'beamDmg', e: 2, c: 0 },
-      { id: 'mslMax', lane: 'missile', tier: 1, row: 0, e: 0, c: 1 },
+      { id: 'mslMax', lane: 'missile', tier: 1, row: 0.5, e: 0, c: 1 }, { id: 'mslLoad', lane: 'missile', tier: 2, row: 0, req: 'mslMax', e: 1, c: 0 }, { id: 'mslFrag', lane: 'missile', tier: 2, row: 1, req: 'mslMax', e: 1, c: 0 },
+      { id: 'mslSalvo', lane: 'missile', tier: 3, row: 0, req: 'mslLoad', e: 1, c: 1 }, { id: 'mslSplit', lane: 'missile', tier: 3, row: 1, req: 'mslFrag', e: 0, c: 2 },
       { id: 'empRadius', lane: 'emp', tier: 1, row: 0.5, e: 1, c: 1 }, { id: 'empStun', lane: 'emp', tier: 2, row: 0, req: 'empRadius', e: 2, c: 0 }, { id: 'empGain', lane: 'emp', tier: 2, row: 1, req: 'empRadius', e: 0, c: 1 },
       { id: 'flareMax', lane: 'flare', tier: 1, row: 0, e: 0, c: 1 }, { id: 'flareCount', lane: 'flare', tier: 2, row: 0, req: 'flareMax', e: 0, c: 1 }, { id: 'flareCd', lane: 'flare', tier: 1, row: 1, e: 1, c: 0 },
       { id: 'bhRange', lane: 'bhole', tier: 1, row: 1, e: 1, c: 1 }, { id: 'bhTime', lane: 'bhole', tier: 2, row: 0.5, req: 'bhRange', e: 1, c: 0 }, { id: 'bhMass', lane: 'bhole', tier: 2, row: 1.5, req: 'bhRange', e: 2, c: 0 },
@@ -6045,6 +6085,7 @@ window.CFG = {
     const id = G.loadout[slot];
     if (id === 'bomb') G.input.bomb = false;
     else if (id === 'beam') releaseBeam();
+    else if (id === 'missile') G.salvoEnd();
   };
   G.skillReleaseAll = function () { for (let i = 0; i < 4; i++) G.skillUp(i); };
 
@@ -6424,8 +6465,8 @@ window.CFG = {
   function cd(id) {
     const p = G.player, m = p.mods;
     if (id === 'missile') {
-      const max = C.missile.max + m.mslMax, next = p.msl < max ? p.mslT / C.missile.reload : 1;
-      return { ready: p.msl > 0, count: p.msl, max, next, frac: p.msl > 0 ? 0 : 1 - next, secs: C.missile.reload - p.mslT };
+      const max = C.missile.max + m.mslMax, rl = C.missile.reloadLv[m.mslLoad], next = p.msl < max ? p.mslT / rl : 1;
+      return { ready: p.msl > 0, count: p.msl, max, next, frac: p.msl > 0 ? 0 : 1 - next, secs: rl - p.mslT };
     }
     if (id === 'bomb') {
       const tot = C.bomb.cd * m.bombCd, rem = Math.max(0, p.bombT);
@@ -15091,6 +15132,9 @@ window.PXSTYLE = {
         glow(xf, yf, R0 * 2.4, '#ffd9a0', Math.max(0, 1 - k * 5) * 0.9);
         glow(xf, yf, R0 * 1.6, '#ff7a2a', (1 - k) * (1 - k) * 0.5);
         if (R0 > 18) glowRing(xf, yf, R0 * (0.4 + 1.6 * ease(k)), 0.6, '#ffe6c0', (1 - k) * 0.35);   // 큰 폭발만 옅은 충격파
+      } else if (f.k === 'mfrag') {   // 파편 탄두: 달아오른 쇳조각이 피해 반경 끝까지 튀고, 옅은 압력파가 반경까지 퍼짐
+        if (!f._sp) { f._sp = 1; const n = 8 + Math.round(f.r / 9); for (let i = 0; i < n && PT.length < 1400; i++) { const a = (i / n) * TAU + rnd(-0.2, 0.2), v = f.r * rnd(3.2, 5); PT.push({ k: 'shard', x: f.x, y: f.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, T: rnd(0.35, 0.6), drag: 5, dl: 0, ang: rnd(0, TAU), spin: rnd(-16, 16), sz: i % 3 ? 2 : 3, hot: true, c: ['#5a4632', '#c9a878'], st: 0 }); } }
+        glowRing(xf, yf, (f.r / S) * (0.3 + 0.7 * ease(k)), 1.1 * (1 - k), '#ffc98a', 0.55 * (1 - k));
       } else if (f.k === 'smoke') {
         const r = (f.r * (1 + 1.8 * ease(k))) / S;
         puff(x, y - 2 * k, r, k < 0.3 ? st.smoke[0] : st.smoke[1], 0.6 * (1 - k));
@@ -15626,7 +15670,7 @@ window.PXSTYLE = {
     return '<img class="pxi" alt="" src="' + urls[key] + '">';
   }
   const CARD_ICON = {
-    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', lcRate: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', gmDmg: 'gmsl', gmTrack: 'gmTrack', gmRange: 'gmRange', gmCone: 'gmCone', gmLock: 'gmLock', mslMax: 'missile', counter: 'missile',
+    gunRate: 'gun', gunDmg: 'gun', barrels: 'gun', lightGun: 'gun', lightRate: 'gun', lightBarrels: 'gun', lightRange: 'gun', lcGun: 'beam', lcTwin: 'beam', lcPierce: 'beam', lcAim: 'beam', lcRate: 'beam', bombRadius: 'bomb', bombCd: 'bomb', cluster: 'bomb', gmDmg: 'gmsl', gmTrack: 'gmTrack', gmRange: 'gmRange', gmCone: 'gmCone', gmLock: 'gmLock', mslMax: 'missile', mslLoad: 'missile', mslFrag: 'missile', mslSalvo: 'missile', mslSplit: 'missile', counter: 'missile',
     empRadius: 'emp', empStun: 'emp', empGain: 'emp', beamDmg: 'beam', beamCharge: 'beam', beamGround: 'beam', flareMax: 'flare', flareCd: 'flare', flareCount: 'flare', bhRange: 'bhole', bhTime: 'bhole', bhMass: 'bhole', bhCd: 'bhole', bhCore: 'bhole', bhNova: 'bhole',
     turret: 'turret', pod: 'missile', drone: 'drone', laser: 'beam', shield: 'shield', shieldRegen: 'shield', overcharge: 'shOver', dodgeCharge: 'shDodge', killCharge: 'shKill', heatWard: 'shHeat', focus: 'shFocus', burst: 'shBurst', reflect: 'shReflect', thorns: 'shThorns', absorb: 'shAbsorb', hull: 'hull', heal: 'hull', turn: 'wing', rollCd: 'wing', magnet: 'magnet'
   };
@@ -15845,6 +15889,8 @@ window.PXSTYLE = {
     // 레벨별 수치 표가 있는 항목: 지금 레벨에 표시
     const lvLines = (id, lv) => { const S = C.shieldTech, P = C.player, rows = id === 'burst' ? S.last.r.map((r, i) => '범위 ' + r + ' · 정지 ' + S.last.stun[i] + '초 · 피해 ' + S.last.dmg[i]) :
       id === 'shieldRegen' ? [1, 2, 3].map((l) => '초당 ' + (P.shieldRegen * Math.pow(1.4, l)).toFixed(1) + ' 회복 · 맞고 ' + (P.shieldDelay * Math.pow(0.85, l)).toFixed(1) + '초 뒤 시작') :
+      id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + 2 * l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l)), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
+        mslSalvo: () => '한 번에 최대 ' + M.salvo[l] + '발', mslSplit: () => '소형 미사일 ' + M.split[l] + '발 · 발당 피해 ' + M.splitK * 100 + '%' }[id](); }) :
       id.slice(0, 2) === 'bh' ? [1, 2, 3].map((l) => { const Q = C.bhole; return { bhRange: () => '끌어당기는 반경 ' + Q.radius[l], bhTime: () => '지속 ' + (Q.dur + Q.durPer * l).toFixed(1) + '초', bhMass: () => '붕괴 피해 ' + Math.round(Q.blast * (1 + Q.blastPer * l)) + ' · 폭발 반경 ' + (Q.blastR + Q.blastRPer * l),
         bhCd: () => '재사용 대기 ' + (Q.cd * (1 - Q.cdPer * l)).toFixed(1) + '초', bhCore: () => '중심부 초당 피해 ' + Math.round(Q.dps * (1 + Q.corePer * l)), bhNova: () => '삼킨 탄의 ' + Math.round(Q.nova[l - 1] * 100) + '% 발사 (발당 피해 ' + Q.novaDmg + ')' }[id](); }) : null;
       return rows ? '<div class="lvs">' + rows.map((t, i) => '<p class="' + (i + 1 === lv ? 'on' : '') + '">Lv' + (i + 1) + ' ' + t + '</p>').join('') + '</div>' : ''; };
@@ -16039,7 +16085,7 @@ window.PXSTYLE = {
       return '<div class="panel wide"><h2>레벨 ' + p.level + ' — 강화 선택</h2><div class="cards">' +
         G.choices.map((c, i) => {
           const lv = p.cards[c.id] || 0;
-          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', lcRate: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', gmDmg: '지상 미사일', gmTrack: '지상 미사일', gmRange: '지상 미사일', gmCone: '지상 미사일', gmLock: '지상 미사일', mslMax: '유도 미사일', counter: '롤 회피 반격',
+          const FOR = { gunRate: '기관포', gunDmg: '기관포', barrels: '기관포', lightGun: '속사탄', lightRate: '속사탄', lightBarrels: '속사탄', lightRange: '속사탄', lcGun: '레이저포', lcTwin: '레이저포', lcPierce: '레이저포', lcAim: '레이저포', lcRate: '레이저포', bombRadius: '폭탄', bombCd: '폭탄', cluster: '폭탄', gmDmg: '지상 미사일', gmTrack: '지상 미사일', gmRange: '지상 미사일', gmCone: '지상 미사일', gmLock: '지상 미사일', mslMax: '유도 미사일', mslLoad: '유도 미사일', mslFrag: '유도 미사일', mslSalvo: '유도 미사일', mslSplit: '유도 미사일', counter: '롤 회피 반격',
             empRadius: 'EMP 충격파', empStun: 'EMP 충격파', empGain: 'EMP 충격파', beamDmg: '차지 레이저', beamCharge: '차지 레이저', beamGround: '차지 레이저',
             flareMax: '플레어', flareCd: '플레어', flareCount: '플레어', bhRange: '블랙홀', bhTime: '블랙홀', bhMass: '블랙홀', bhCd: '블랙홀', bhCore: '블랙홀', bhNova: '블랙홀', shield: '쉴드', shieldRegen: '쉴드', hull: '기체 장갑', turn: '기체 선회', rollCd: '롤 회피', magnet: '경험치 수집', heal: '기체 수리' };
           const fr = c.tag === '자동' ? (lv === 0 ? '새 자동 무기' : c.name + ' 강화') : (FOR[c.id] || c.name) + (c.id === 'heal' ? '' : ' 강화');
