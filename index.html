@@ -623,7 +623,7 @@ window.CFG = {
     reloadLv: [4, 3.4, 2.8, 2.2],                       // 신속 장전: 1발이 차는 시간(초)
     frag: [0, 50, 70, 90], fragK: 0.5,                  // 파편 탄두: 폭발 반경 · 주변 적이 받는 피해 비율
     split: [0, 2, 3, 4], splitK: 0.3, splitR: 520,      // 분열 탄두: 갈라지는 수 · 소형 미사일 피해 비율 · 다음 적을 찾는 거리
-    salvo: [1, 2, 3, 4], salvoHold: 0.2, salvoGap: 0.1  // 일제 발사: 누르고 있을 때 최대 발수 · 두 번째 발까지 누르는 시간 · 그 뒤 간격
+    salvo: [0, 1, 2, 3], salvoHold: 0.2, salvoFan: 0.85, salvoFanT: 0.26   // 일제 발사: 남은 미사일에 더해지는 수 · 누르고 있는 시간 · 부채꼴로 퍼지는 각도(좌우, 라디안) · 퍼지는 시간(그 뒤 추적)
   },
 
   // 자동 파츠 (카드로 획득)
@@ -837,7 +837,7 @@ window.CFG = {
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
     { id: 'mslLoad', tag: '수동', skill: 'missile', name: '신속 장전', max: 3, desc: '유도 미사일 1발이 차는 시간 -0.6초', apply: (m) => { m.mslLoad += 1; } },
     { id: 'mslFrag', tag: '수동', skill: 'missile', name: '파편 탄두', max: 3, desc: '미사일이 터질 때 주변 적에게도 피해의 50%', apply: (m) => { m.mslFrag += 1; } },
-    { id: 'mslSalvo', tag: '수동', skill: 'missile', name: '일제 발사', max: 3, desc: '버튼을 누르고 있으면 서로 다른 적에게 0.1초 간격으로 연속 발사. 짧게 누르면 1발', apply: (m) => { m.mslSalvo += 1; } },
+    { id: 'mslSalvo', tag: '수동', skill: 'missile', name: '일제 발사', max: 3, desc: '버튼을 누르고 있으면 남은 미사일을 모두 동시에 발사하고 1발을 더함. 짧게 누르면 1발', apply: (m) => { m.mslSalvo += 1; } },
     { id: 'mslSplit', tag: '수동', skill: 'missile', name: '분열 탄두', max: 3, desc: '미사일이 적을 격추하면 소형 미사일로 갈라져 다음 적을 추적 (피해 30%)', apply: (m) => { m.mslSplit += 1; } },
     { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
     { id: 'empRadius', tag: '수동', skill: 'emp', name: 'EMP 증폭', max: 3, desc: 'EMP 범위 +25%', apply: (m) => { m.empRadius *= 1.25; } },
@@ -1447,20 +1447,29 @@ window.CFG = {
     const t = pickTargets(1, { range: M.lockRange, cone: M.lockCone })[0] || null;
     launch(t, 0, dmg, false);
     p.msl--;
-    p.salvo = p.mods.mslSalvo > 0 && p.msl > 0 ? { t: M.salvoHold, n: 1, used: t ? [t] : [] } : null;
   };
-  G.salvoEnd = () => { if (G.player) G.player.salvo = null; };
+  // 일제 발사를 배우면: 짧게 눌렀다 떼면 1발, salvoHold 넘게 누르고 있으면 남은 미사일 전부 + 레벨만큼 덤을 한순간에
+  G.missileDown = function () {
+    const p = G.player; if (G.state !== 'playing' || !G.equipped('missile')) return;
+    if (p.mods.mslSalvo > 0 && p.msl > 0) p.salvo = { t: C.missile.salvoHold }; else G.fireMissile();
+  };
+  G.missileUp = function () { const p = G.player; if (p && p.salvo) { p.salvo = null; G.fireMissile(); } };
   function salvoStep(dt) {
     const p = G.player, M = C.missile, s = p.salvo; if (!s) return;
-    if (p.msl <= 0 || s.n >= M.salvo[p.mods.mslSalvo] || !G.equipped('missile')) { p.salvo = null; return; }
+    if (p.msl <= 0 || !G.equipped('missile')) { p.salvo = null; return; }
     s.t -= dt; if (s.t > 0) return;
-    s.t += M.salvoGap;
-    const list = pickTargets(24, { range: M.lockRange, cone: M.lockCone });
-    if (!list.length) { s.t = 0; return; }   // 노릴 적이 없으면 아껴 둠 (누르고 있는 동안 적이 들어오면 이어서 쏨)
-    let t = list.find((e) => !s.used.includes(e)); if (!t) { s.used = []; t = list[0]; }   // 적이 발수보다 적으면 처음 적부터 다시
-    s.used.push(t); s.n++;
-    launch(t, (s.n % 2 ? 1 : -1) * 0.22, M.dmg * p.mods.mslDmg, false);
-    p.msl--;
+    const n = p.msl + M.salvo[p.mods.mslSalvo], list = pickTargets(n, { range: M.lockRange, cone: M.lockCone });
+    if (!list.length) { s.t = 0; return; }   // 노릴 적이 없으면 아껴 둠 (누르고 있는 동안 적이 들어오면 그때 쏨)
+    // 적마다 고르게 나눔. 적이 하나면 전부 그 적에게. 왼쪽 적은 왼쪽으로 나간 미사일이 맡아 서로 엇갈리지 않게 함
+    const side = (e) => U.angDiff(p.a, Math.atan2(e.y - p.y, e.x - p.x)), tg = Array.from({ length: n }, (_, i) => list[i % list.length]).sort((a, b) => side(a) - side(b)), dmg = M.dmg * p.mods.mslDmg;
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? (i / (n - 1)) * 2 - 1 : 0, near = U.clamp((U.dist(p.x, p.y, tg[i].x, tg[i].y) - 90) / 320, 0, 1); wing = u < 0 ? 1 : -1;   // launch 가 뒤집으므로 반대로 둠: 왼쪽 것은 왼 날개에서
+      launch(tg[i], u * M.salvoFan * near, dmg, false);
+      const m = G.missiles[G.missiles.length - 1]; m.fan = M.salvoFanT * near; m.sv = true;   // 겹쳐 날지 않게 잠깐 곧게 벌어진 뒤 추적. 가까운 적에게는 덜 벌어짐
+      m.x -= Math.sin(p.a) * u * 9; m.y += Math.cos(p.a) * u * 9;
+    }
+    p.msl = 0; p.mslT = 0; p.salvo = null;
+    G.sfx('salvo'); G.shake = Math.max(G.shake, 4); G.rumble(0.7, 0.5, 160);
   }
   // 직접 쏜 미사일(반격 포함)이 적에게 맞아 터질 때: 파편 탄두 · 분열 탄두
   function mslBurst(m, hit) {
@@ -2919,7 +2928,9 @@ window.CFG = {
       if (m.life <= 0) { m.dead = true; boom(m.x, m.y, m.mini ? 9 : 22, '#d8d8d8'); G.sfx('pop', m.x, m.y); continue; }   // 연료가 다하면 공중 폭발
       if (m.blind > 0) { m.blind -= dt; m.target = null; m.counter = false; }
       else if (!m.target || m.target.dead) { m.target = nearestEnemy(m.x, m.y, 520); m.counter = false; }
-      if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * (m.counter ? 1.6 : 1) * dt);
+      if (m.fan > 0) m.fan -= dt; else if (m.sv) m.turn += 9 * dt;   // 일제 발사: 갈수록 더 날카롭게 꺾여 적 주위를 맴돌지 않음
+      if (m.fan > 0) { /* 벌어지는 중 */ }
+      else if (m.target) m.a = U.turnToward(m.a, Math.atan2(m.target.y - m.y, m.target.x - m.x), m.turn * (m.counter ? 1.6 : 1) * dt);
       m.speed = Math.min(m.max, m.speed + C.missile.accel * dt);
       m.x += Math.cos(m.a) * m.speed * dt; m.y += Math.sin(m.a) * m.speed * dt;
       m.smokeT -= dt;
@@ -5230,6 +5241,11 @@ window.CFG = {
     gmFire: { gap: 0.05, play() { nz({ type: 'highpass', f0: 3200, f1: 1800, dur: 0.03, vol: 0.4, att: 0.0005 }); nz({ type: 'bandpass', f0: 420, f1: 2100, dur: 0.42, vol: 0.42, att: 0.03, q: 1.1, delay: 0.1 }); os({ type: 'sawtooth', f0: 130, f1: 330, dur: 0.3, vol: 0.16, att: 0.02, delay: 0.1, dist: true }); } },
     gmHit: { gap: 0.04, play() { blast(0.75); os({ type: 'sine', f0: 120, f1: 42, dur: 0.2, vol: 0.45, att: 0.001 }); } },
     mslHit: { gap: 0.04, play() { blast(0.85); } },
+    salvo: { gap: 0.2, play() {   // 여러 발이 한꺼번에 점화: 낮은 '쿵' + 두껍게 겹친 분사음
+      os({ type: 'sine', f0: 150, f1: 42, dur: 0.4, vol: 0.45, att: 0.003 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 1400, f1: 220, dur: 0.7, vol: 0.6, att: 0.01, dist: true });
+      nz({ type: 'bandpass', f0: 700, f1: 3400, dur: 0.55, vol: 0.3, att: 0.03, q: 1, rv: 0.4 });
+    } },
     podHit: { gap: 0.04, play() { blast(0.3); nz({ type: 'bandpass', f0: 1800, f1: 900, dur: 0.05, vol: 0.25, att: 0.0008, q: 1.2 }); } },
     boomAir: { gap: 0.03, play() { blast(0.65); const r = 0.85 + Math.random() * 0.3; nz({ type: 'lowpass', f0: 1800 * r, f1: 220, dur: 0.14, vol: 0.32, att: 0.002, buf: 'brown', dist: true }); nz({ type: 'bandpass', f0: 1200 * r, f1: 380, dur: 0.08, vol: 0.14, att: 0.002, q: 3, buf: 'brown', delay: 0.02 }); } },
     boomGround: { gap: 0.04, play() { blastGround(1.0); } },
@@ -6072,7 +6088,7 @@ window.CFG = {
     const p = G.player, id = G.loadout[slot];
     // 저스트 회피 반격: 미사일을 장착하지 않았으면 아무 스킬 버튼으로나 반격 미사일이 나감
 
-    if (id === 'missile') G.fireMissile();
+    if (id === 'missile') G.missileDown();
     else if (id === 'bomb') { G.input.bomb = true; G.input.bombTap = true; }
     else if (id === 'emp') fireEmp();
     else if (id === 'beam') startBeam();
@@ -6085,9 +6101,9 @@ window.CFG = {
     const id = G.loadout[slot];
     if (id === 'bomb') G.input.bomb = false;
     else if (id === 'beam') releaseBeam();
-    else if (id === 'missile') G.salvoEnd();
+    else if (id === 'missile') G.missileUp();
   };
-  G.skillReleaseAll = function () { for (let i = 0; i < 4; i++) G.skillUp(i); };
+  G.skillReleaseAll = function () { if (G.player) G.player.salvo = null; for (let i = 0; i < 4; i++) G.skillUp(i); };
 
   // ---------------------------------------------------------------- EMP 충격파
   G.grazeGain = function (amount, x, y) {
@@ -15890,7 +15906,7 @@ window.PXSTYLE = {
     const lvLines = (id, lv) => { const S = C.shieldTech, P = C.player, rows = id === 'burst' ? S.last.r.map((r, i) => '범위 ' + r + ' · 정지 ' + S.last.stun[i] + '초 · 피해 ' + S.last.dmg[i]) :
       id === 'shieldRegen' ? [1, 2, 3].map((l) => '초당 ' + (P.shieldRegen * Math.pow(1.4, l)).toFixed(1) + ' 회복 · 맞고 ' + (P.shieldDelay * Math.pow(0.85, l)).toFixed(1) + '초 뒤 시작') :
       id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + 2 * l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l)), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
-        mslSalvo: () => '한 번에 최대 ' + M.salvo[l] + '발', mslSplit: () => '소형 미사일 ' + M.split[l] + '발 · 발당 피해 ' + M.splitK * 100 + '%' }[id](); }) :
+        mslSalvo: () => '남은 미사일 전부 + ' + M.salvo[l] + '발', mslSplit: () => '소형 미사일 ' + M.split[l] + '발 · 발당 피해 ' + M.splitK * 100 + '%' }[id](); }) :
       id.slice(0, 2) === 'bh' ? [1, 2, 3].map((l) => { const Q = C.bhole; return { bhRange: () => '끌어당기는 반경 ' + Q.radius[l], bhTime: () => '지속 ' + (Q.dur + Q.durPer * l).toFixed(1) + '초', bhMass: () => '붕괴 피해 ' + Math.round(Q.blast * (1 + Q.blastPer * l)) + ' · 폭발 반경 ' + (Q.blastR + Q.blastRPer * l),
         bhCd: () => '재사용 대기 ' + (Q.cd * (1 - Q.cdPer * l)).toFixed(1) + '초', bhCore: () => '중심부 초당 피해 ' + Math.round(Q.dps * (1 + Q.corePer * l)), bhNova: () => '삼킨 탄의 ' + Math.round(Q.nova[l - 1] * 100) + '% 발사 (발당 피해 ' + Q.novaDmg + ')' }[id](); }) : null;
       return rows ? '<div class="lvs">' + rows.map((t, i) => '<p class="' + (i + 1 === lv ? 'on' : '') + '">Lv' + (i + 1) + ' ' + t + '</p>').join('') + '</div>' : ''; };
