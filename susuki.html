@@ -3932,8 +3932,8 @@ window.CFG = {
       { id: 'gmLock', lane: 'gmsl', tier: 3, row: 0, req: 'gmTrack', e: 1, c: 1 }, { id: 'gmCone', lane: 'gmsl', tier: 3, row: 1, req: 'gmRange', e: 1, c: 0 },
       // 스킬
       { id: 'beamDmg', lane: 'beam', tier: 1, row: 0.5, e: 2, c: 0 }, { id: 'beamCharge', lane: 'beam', tier: 2, row: 0, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', lane: 'beam', tier: 2, row: 1, req: 'beamDmg', e: 2, c: 0 },
-      { id: 'mslMax', lane: 'missile', tier: 1, row: 0.5, e: 0, c: 1 }, { id: 'mslLoad', lane: 'missile', tier: 2, row: 0, req: 'mslMax', e: 1, c: 0 }, { id: 'mslFrag', lane: 'missile', tier: 2, row: 1, req: 'mslMax', e: 1, c: 0 },
-      { id: 'mslSalvo', lane: 'missile', tier: 3, row: 0, req: 'mslLoad', e: 1, c: 1 }, { id: 'mslSplit', lane: 'missile', tier: 3, row: 1, req: 'mslFrag', e: 0, c: 2 },
+      { id: 'mslLoad', lane: 'missile', tier: 1, row: 0.5, e: 1, c: 0 }, { id: 'mslMax', lane: 'missile', tier: 2, row: 0, req: 'mslLoad', e: 0, c: 1 }, { id: 'mslFrag', lane: 'missile', tier: 2, row: 1, req: 'mslLoad', e: 1, c: 0 },
+      { id: 'mslSalvo', lane: 'missile', tier: 3, row: 0, req: 'mslMax', e: 1, c: 1 }, { id: 'mslSplit', lane: 'missile', tier: 3, row: 1, req: 'mslFrag', e: 0, c: 2 },
       { id: 'empRadius', lane: 'emp', tier: 1, row: 0.5, e: 1, c: 1 }, { id: 'empStun', lane: 'emp', tier: 2, row: 0, req: 'empRadius', e: 2, c: 0 }, { id: 'empGain', lane: 'emp', tier: 2, row: 1, req: 'empRadius', e: 0, c: 1 },
       { id: 'flareMax', lane: 'flare', tier: 1, row: 0, e: 0, c: 1 }, { id: 'flareCount', lane: 'flare', tier: 2, row: 0, req: 'flareMax', e: 0, c: 1 }, { id: 'flareCd', lane: 'flare', tier: 1, row: 1, e: 1, c: 0 },
       { id: 'bhRange', lane: 'bhole', tier: 1, row: 1, e: 1, c: 1 }, { id: 'bhTime', lane: 'bhole', tier: 2, row: 0.5, req: 'bhRange', e: 1, c: 0 }, { id: 'bhMass', lane: 'bhole', tier: 2, row: 1.5, req: 'bhRange', e: 2, c: 0 },
@@ -3949,7 +3949,7 @@ window.CFG = {
     ]
   };
   const TR = C.tree, CORES = ['shield', 'engine', 'power', 'cpu'];
-  const newProf = () => ({ v: 1, level: 1, xp: 0, gems: TR.start.gems, pts: TR.start.pts, frame: 1, core: { shield: 0, engine: 0, power: 0, cpu: 0 }, open: {}, lv: {}, l1: 1, tv: 2 });
+  const newProf = () => ({ v: 1, level: 1, xp: 0, gems: TR.start.gems, pts: TR.start.pts, frame: 1, core: { shield: 0, engine: 0, power: 0, cpu: 0 }, open: {}, lv: {}, l1: 1, tv: 3 });
   const OLD_TIER = { bombRadius: 2, cluster: 3, bombCd: 3, beamDmg: 2, beamCharge: 3, beamGround: 3, mslMax: 2, empRadius: 2, empStun: 3, empGain: 3, flareMax: 2, flareCd: 2, flareCount: 3 };   // 격납고 개편(tv 2) 전의 단
   // 모드: 'normal' 일반 플레이(격납고는 출격 사이에만) · 'hangar' 격납고 모드 — 실제 스테이지를 플레이하되 출격 중 언제든 격납고를 열어 바꿀 수 있음.
   // 격납고 모드는 자원이 넉넉한 개발용 프로필을 따로 저장해서 일반 진행을 건드리지 않음 (처음 들어갈 때 일반 프로필을 복사해 옴). 테스트 모드(G.test)는 프로필과 무관
@@ -3958,7 +3958,11 @@ window.CFG = {
     try { const v = JSON.parse(localStorage.getItem(key) || 'null');
       if (v && v.v === 1 && v.core && v.open && v.lv && !v.l1) for (const n of TR.nodes) if (v.open[n.id]) v.lv[n.id] = Math.max(1, v.lv[n.id] || 0);
       if (v && v.v === 1 && v.core && v.open && v.lv && !v.tv) for (const n of TR.nodes) if (OLD_TIER[n.id]) for (let k = 1; k < (v.lv[n.id] || 0); k++) { const at = (t) => Math.round(TR.tierCost[t] * (1 + TR.lvCost * k)); v.gems = (v.gems || 0) + at(OLD_TIER[n.id]) - at(n.tier); }
-      if (v && v.v === 1 && v.core && v.open && v.lv) return Object.assign(newProf(), v, { l1: 1, tv: 2, core: Object.assign(newProf().core, v.core) }); } catch (e) { /* 저장 안 되는 환경 */ }
+      if (v && v.v === 1 && v.core && v.open && v.lv && (v.tv || 0) < 3) {
+        for (let k = 1; k < (v.lv.mslLoad || 0); k++) { const at = (t) => Math.round(TR.tierCost[t] * (1 + TR.lvCost * k)); v.gems = (v.gems || 0) + at(2) - at(1); }
+        if (v.open.mslMax && !v.open.mslLoad) { v.open.mslLoad = true; v.lv.mslLoad = 0; }
+      }
+      if (v && v.v === 1 && v.core && v.open && v.lv) return Object.assign(newProf(), v, { l1: 1, tv: 3, core: Object.assign(newProf().core, v.core) }); } catch (e) { /* 저장 안 되는 환경 */ }
     return null;
   }
   const devProf = (from) => Object.assign(from ? JSON.parse(JSON.stringify(from)) : newProf(), { pts: TR.dev.pts, gems: TR.dev.gems });
