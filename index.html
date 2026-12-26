@@ -618,7 +618,7 @@ window.CFG = {
   // 수동 무기 3: 유도 미사일 (L) - 공중/지상 모두
   // 날개 아래에서 떨어져(launchSpeed) 점화 후 speed 까지 가속(accel). 기체보다 확실히 빨라 앞으로 치고 나감
   missile: {
-    max: 4, reload: 4, dmg: 40, speed: 600, launchSpeed: 230, accel: 1400, turn: 5, life: 3,
+    max: 3, reload: 4, dmg: 40, speed: 600, launchSpeed: 230, accel: 1400, turn: 5, life: 3,
     lockRange: 800, lockCone: 0.9, counterCount: 1,
     reloadLv: [4, 3.4, 2.8, 2.2],                       // 신속 장전: 1발이 차는 시간(초)
     frag: [0, 50, 70, 90], fragK: 0.5,                  // 파편 탄두: 폭발 반경 · 주변 적이 받는 피해 비율
@@ -834,7 +834,7 @@ window.CFG = {
     { id: 'gmRange', tag: '수동', skill: 'gmsl', name: '락온 사거리', max: 3, desc: '최대 거리 +12% · 최소 거리 -30 (더 가까운 적도 락온)', apply: (m) => { m.gmRange *= 1.12; } },
     { id: 'gmCone', tag: '수동', skill: 'gmsl', name: '락온 범위 확장', max: 3, desc: '락온되는 좌우 폭 +33% (3단계에서 2배) · 범위 안에 적이 여럿이면 다중 락온 수만큼 0.1초 간격으로 연속 발사 · 옆의 적까지 맞히려면 추적 강화 필요', apply: (m) => { m.gmCone += 1 / 3; } },
     { id: 'gmLock', tag: '수동', skill: 'gmsl', name: '다중 락온', max: 2, desc: '이어서 락온하는 수 +1 (최대 3개) · 다음 락온까지 1단계 1초, 2단계 0.5초', apply: (m) => { m.gmLock += 1; } },
-    { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
+    { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +1, 피해 +15%', apply: (m, p) => { m.mslMax += 1; m.mslDmg *= 1.15; p.msl += 1; } },
     { id: 'mslLoad', tag: '수동', skill: 'missile', name: '신속 장전', max: 3, desc: '유도 미사일 1발이 차는 시간 -0.6초', apply: (m) => { m.mslLoad += 1; } },
     { id: 'mslFrag', tag: '수동', skill: 'missile', name: '파편 탄두', max: 3, desc: '미사일이 터질 때 주변 적에게도 피해의 50%', apply: (m) => { m.mslFrag += 1; } },
     { id: 'mslSalvo', tag: '수동', skill: 'missile', name: '일제 발사', max: 3, desc: '버튼을 누르고 있으면 남은 미사일을 모두 동시에 발사. 2단계부터 1발씩 추가. 짧게 누르면 1발', apply: (m) => { m.mslSalvo += 1; } },
@@ -3932,8 +3932,8 @@ window.CFG = {
       { id: 'gmLock', lane: 'gmsl', tier: 3, row: 0, req: 'gmTrack', e: 1, c: 1 }, { id: 'gmCone', lane: 'gmsl', tier: 3, row: 1, req: 'gmRange', e: 1, c: 0 },
       // 스킬
       { id: 'beamDmg', lane: 'beam', tier: 1, row: 0.5, e: 2, c: 0 }, { id: 'beamCharge', lane: 'beam', tier: 2, row: 0, req: 'beamDmg', e: 1, c: 1 }, { id: 'beamGround', lane: 'beam', tier: 2, row: 1, req: 'beamDmg', e: 2, c: 0 },
-      { id: 'mslLoad', lane: 'missile', tier: 1, row: 0.5, e: 1, c: 0 }, { id: 'mslMax', lane: 'missile', tier: 2, row: 0, req: 'mslLoad', e: 0, c: 1 }, { id: 'mslFrag', lane: 'missile', tier: 2, row: 1, req: 'mslLoad', e: 1, c: 0 },
-      { id: 'mslSalvo', lane: 'missile', tier: 3, row: 0, req: 'mslMax', e: 1, c: 1 }, { id: 'mslSplit', lane: 'missile', tier: 3, row: 1, req: 'mslFrag', e: 0, c: 2 },
+      { id: 'mslMax', lane: 'missile', tier: 1, row: 0.5, e: 0, c: 1 }, { id: 'mslLoad', lane: 'missile', tier: 2, row: 0, req: 'mslMax', e: 1, c: 0 }, { id: 'mslFrag', lane: 'missile', tier: 2, row: 1, req: 'mslMax', e: 1, c: 0 },
+      { id: 'mslSalvo', lane: 'missile', tier: 3, row: 0, req: 'mslLoad', e: 1, c: 1 }, { id: 'mslSplit', lane: 'missile', tier: 3, row: 1, req: 'mslFrag', e: 0, c: 2 },
       { id: 'empRadius', lane: 'emp', tier: 1, row: 0.5, e: 1, c: 1 }, { id: 'empStun', lane: 'emp', tier: 2, row: 0, req: 'empRadius', e: 2, c: 0 }, { id: 'empGain', lane: 'emp', tier: 2, row: 1, req: 'empRadius', e: 0, c: 1 },
       { id: 'flareMax', lane: 'flare', tier: 1, row: 0, e: 0, c: 1 }, { id: 'flareCount', lane: 'flare', tier: 2, row: 0, req: 'flareMax', e: 0, c: 1 }, { id: 'flareCd', lane: 'flare', tier: 1, row: 1, e: 1, c: 0 },
       { id: 'bhRange', lane: 'bhole', tier: 1, row: 1, e: 1, c: 1 }, { id: 'bhTime', lane: 'bhole', tier: 2, row: 0.5, req: 'bhRange', e: 1, c: 0 }, { id: 'bhMass', lane: 'bhole', tier: 2, row: 1.5, req: 'bhRange', e: 2, c: 0 },
@@ -3949,7 +3949,7 @@ window.CFG = {
     ]
   };
   const TR = C.tree, CORES = ['shield', 'engine', 'power', 'cpu'];
-  const newProf = () => ({ v: 1, level: 1, xp: 0, gems: TR.start.gems, pts: TR.start.pts, frame: 1, core: { shield: 0, engine: 0, power: 0, cpu: 0 }, open: {}, lv: {}, l1: 1, tv: 3 });
+  const newProf = () => ({ v: 1, level: 1, xp: 0, gems: TR.start.gems, pts: TR.start.pts, frame: 1, core: { shield: 0, engine: 0, power: 0, cpu: 0 }, open: {}, lv: {}, l1: 1, tv: 4 });
   const OLD_TIER = { bombRadius: 2, cluster: 3, bombCd: 3, beamDmg: 2, beamCharge: 3, beamGround: 3, mslMax: 2, empRadius: 2, empStun: 3, empGain: 3, flareMax: 2, flareCd: 2, flareCount: 3 };   // 격납고 개편(tv 2) 전의 단
   // 모드: 'normal' 일반 플레이(격납고는 출격 사이에만) · 'hangar' 격납고 모드 — 실제 스테이지를 플레이하되 출격 중 언제든 격납고를 열어 바꿀 수 있음.
   // 격납고 모드는 자원이 넉넉한 개발용 프로필을 따로 저장해서 일반 진행을 건드리지 않음 (처음 들어갈 때 일반 프로필을 복사해 옴). 테스트 모드(G.test)는 프로필과 무관
@@ -3958,11 +3958,11 @@ window.CFG = {
     try { const v = JSON.parse(localStorage.getItem(key) || 'null');
       if (v && v.v === 1 && v.core && v.open && v.lv && !v.l1) for (const n of TR.nodes) if (v.open[n.id]) v.lv[n.id] = Math.max(1, v.lv[n.id] || 0);
       if (v && v.v === 1 && v.core && v.open && v.lv && !v.tv) for (const n of TR.nodes) if (OLD_TIER[n.id]) for (let k = 1; k < (v.lv[n.id] || 0); k++) { const at = (t) => Math.round(TR.tierCost[t] * (1 + TR.lvCost * k)); v.gems = (v.gems || 0) + at(OLD_TIER[n.id]) - at(n.tier); }
-      if (v && v.v === 1 && v.core && v.open && v.lv && (v.tv || 0) < 3) {
-        for (let k = 1; k < (v.lv.mslLoad || 0); k++) { const at = (t) => Math.round(TR.tierCost[t] * (1 + TR.lvCost * k)); v.gems = (v.gems || 0) + at(2) - at(1); }
-        if (v.open.mslMax && !v.open.mslLoad) { v.open.mslLoad = true; v.lv.mslLoad = 0; }
+      if (v && v.v === 1 && v.core && v.open && v.lv && v.tv === 3) {
+        for (let k = 1; k < (v.lv.mslMax || 0); k++) { const at = (t) => Math.round(TR.tierCost[t] * (1 + TR.lvCost * k)); v.gems = (v.gems || 0) + at(2) - at(1); }
+        if (v.open.mslLoad && !v.open.mslMax) { v.open.mslMax = true; v.lv.mslMax = 0; }
       }
-      if (v && v.v === 1 && v.core && v.open && v.lv) return Object.assign(newProf(), v, { l1: 1, tv: 3, core: Object.assign(newProf().core, v.core) }); } catch (e) { /* 저장 안 되는 환경 */ }
+      if (v && v.v === 1 && v.core && v.open && v.lv) return Object.assign(newProf(), v, { l1: 1, tv: 4, core: Object.assign(newProf().core, v.core) }); } catch (e) { /* 저장 안 되는 환경 */ }
     return null;
   }
   const devProf = (from) => Object.assign(from ? JSON.parse(JSON.stringify(from)) : newProf(), { pts: TR.dev.pts, gems: TR.dev.gems });
@@ -6036,7 +6036,7 @@ window.CFG = {
 
   // 장착 화면·HUD 에 쓰는 이름과 설명
   const SKILLS = {
-    missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 탄창 4발, 4초마다 1발 충전' },
+    missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 탄창 3발, 4초마다 1발 충전' },
     bomb: { name: '폭탄', short: '폭탄', color: '#ffb27a', desc: '기수 앞 조준점에 떨어지는 지상 전용 폭탄. 누르고 있으면 연속 투하' },
     gmsl: { name: '지상 미사일', short: '지상탄', color: '#ff7a4a', desc: '멀리 있는 지상 적을 바로 락온해서 쏘는 추적 미사일. 락온한 뒤에는 바로 빠져나와도 됩니다. 탄두보다 화력은 낮습니다' },
     emp: { name: 'EMP 충격파', short: 'EMP', color: '#7dfcff', desc: '주변 적 탄과 미사일을 지우고 적을 잠깐 멈춤. 적 탄이 기체를 스쳐 갈수록 게이지가 빨리 참' },
@@ -15909,7 +15909,7 @@ window.PXSTYLE = {
     // 레벨별 수치 표가 있는 항목: 지금 레벨에 표시
     const lvLines = (id, lv) => { const S = C.shieldTech, P = C.player, rows = id === 'burst' ? S.last.r.map((r, i) => '범위 ' + r + ' · 정지 ' + S.last.stun[i] + '초 · 피해 ' + S.last.dmg[i]) :
       id === 'shieldRegen' ? [1, 2, 3].map((l) => '초당 ' + (P.shieldRegen * Math.pow(1.4, l)).toFixed(1) + ' 회복 · 맞고 ' + (P.shieldDelay * Math.pow(0.85, l)).toFixed(1) + '초 뒤 시작') :
-      id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + 2 * l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l)), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
+      id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l)), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
         mslSalvo: () => '남은 미사일 전부' + (M.salvo[l] ? ' + ' + M.salvo[l] + '발' : ''), mslSplit: () => '소형 미사일 ' + M.split[l] + '발 · 발당 피해 ' + M.splitK * 100 + '%' }[id](); }) :
       id.slice(0, 2) === 'bh' ? [1, 2, 3].map((l) => { const Q = C.bhole; return { bhRange: () => '끌어당기는 반경 ' + Q.radius[l], bhTime: () => '지속 ' + (Q.dur + Q.durPer * l).toFixed(1) + '초', bhMass: () => '붕괴 피해 ' + Math.round(Q.blast * (1 + Q.blastPer * l)) + ' · 폭발 반경 ' + (Q.blastR + Q.blastRPer * l),
         bhCd: () => '재사용 대기 ' + (Q.cd * (1 - Q.cdPer * l)).toFixed(1) + '초', bhCore: () => '중심부 초당 피해 ' + Math.round(Q.dps * (1 + Q.corePer * l)), bhNova: () => '삼킨 탄의 ' + Math.round(Q.nova[l - 1] * 100) + '% 발사 (발당 피해 ' + Q.novaDmg + ')' }[id](); }) : null;
