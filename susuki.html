@@ -4133,7 +4133,7 @@ window.CFG = {
   // 화염 방사기 (배열은 강화 0~3단계): fuel 뿜는 시간(연료 탱크) · refill 다 찰 때까지 · delay 멈추고 다시 차기까지 · min 켜는 데 필요한 연료 · len 닿는 거리(고압 노즐) · v 불 속도
   //   amp 좌우로 휩쓰는 각도 · period 왕복 시간(광역 휩쓸기) · twin 노즐이 2개가 되는 단계 · warm 누르고 불이 붙기까지 · quench 떼면 날아가던 불이 꺼지는 시간 · rate 초당 불 덩이 · nose/side 노즐 자리 · w0/spread 굵기 · dps/tick 피해(다 달궈졌을 때) · heatT/coolT 달궈지고 식는 시간 · hold 불이 안 닿아도 식지 않는 시간(좌우로 휩쓰는 사이) · heatMin 스쳤을 때의 피해 배율 · burnT/burnDps 화상 · chain 화상이 옮는 거리 · ember 잔불이 남는 시간
   C.flame = { fuel: [3, 3.7, 4.4, 5], refill: 6, delay: 0.5, min: 0.3, warm: 0.6, quench: 0.08, twin: 2, len: [230, 270, 310, 350], v: 620, amp: [35, 45, 55, 65], period: [0.8, 0.7, 0.6, 0.5], rate: [80, 90, 100, 110], nose: 34, side: 13, w0: 6, spread: 0.1,
-    dps: 28, tick: 0.1, heatT: 1.2, coolT: 0.8, hold: 0.5, heatMin: 0.08, burnT: 3, burnDps: 4, chain: [0, 60, 90, 120], ember: [0, 1, 1.5, 2], emberGap: 30, emberR: 26, emberDps: 14 };
+    dps: 28, tick: 0.1, heatT: 1.2, coolT: 0.8, hold: 0.5, heatMin: 0.08, burnT: 3, burnDps: 4, chain: [0, 60, 90, 120], ember: [0, 2, 3, 4], emberGap: 46, emberR: 32, emberDps: 14 };
   C.shieldTech = {
     over: { wait: 3, cap: 0.15, rate: 0.06 }, dodge: 0.1, kill: 0.5, killSmall: 0.15, heat: 0.3,
     focus: { cone: 75, cut: 0.2, rear: 0.15, minV: 60 },
@@ -16899,14 +16899,18 @@ window.PXSTYLE = {
   function flameDraw() { const pr0 = SK.pr; SK.pr = SK.fx; SK.bias = 14; flameDraw0(); SK.pr = pr0; SK.bias = 0; }
   function flameDraw0() {
     const F = C.flame, p = G.player, go = G.state === 'playing', em = G.embers || [], fl = G.flames || [];
-    for (const q of em) {   // 잔불: 제자리에서 너울거리며 사그라듦
-      if (!vis(q.x, q.y, 50)) continue;
-      const k = q.t / q.T, f = Math.min(1, q.t / 0.12) * Math.min(1, (1 - k) / 0.35), x = X(q.x), y = Y(q.y), r = q.r / S * (0.55 + 0.45 * f);
-      glow(fX(q.x), fY(q.y), r * 1.7, '#ff7a1a', 0.22 * f);
-      for (let i = 0; i < 4; i++) { const a = i * 1.57 + q.h * 6 + now * (i & 1 ? 1.3 : -1.1), d = r * 0.42, w = 0.5 + 0.14 * Math.sin(now * 9 + i * 2 + q.h * 9);
-        const bx = Math.round(x + Math.cos(a) * d), by = Math.round(y + Math.sin(a) * d); ctx.globalAlpha = 0.6 * f; jblit(r * w, k > 0.6 ? '#a8300a' : '#d8480c', i, bx, by); ctx.globalAlpha = 0.8 * f; jblit(r * w * 0.55, k > 0.6 ? '#f46a14' : '#ffb03a', i + 1, bx, by - 1); }
+    for (const q of em) {   // 잔불: 자리마다 따로 타오르는 불더미 (검게 탄 바닥 + 위로 솟는 불꽃 세 갈래). 엔진 분사 불꽃과 구별되게 띄엄띄엄 놓고 위로 세움
+      if (!vis(q.x, q.y, 70)) continue;
+      const left = q.T - q.t, f = Math.min(1, q.t / 0.15) * Math.min(1, left / 0.5), x = X(q.x), y = Y(q.y), r = q.r / S;
+      ctx.globalAlpha = 0.6 * Math.min(1, f * 1.5); for (const sd of [-1, 0, 1]) jblit(r * (sd ? 0.42 : 0.55), '#1c0e0a', sd + 1, Math.round(x + sd * r * 0.5), Math.round(y + r * 0.22));
+      glow(fX(q.x), fY(q.y) - r * 0.4, r * 2.1, '#ff7a1a', (0.34 + 0.08 * Math.sin(now * 13 + q.h * 20)) * f);
+      for (const [n0, k0, c, al] of [[5, 1, '#c8380a', 0.85], [4, 0.72, '#ff8a1e', 0.95], [3, 0.42, '#ffe08a', 1]]) for (const sd of [-1, 1, 0]) {   // 겉불 → 속불 → 심지
+        const fl2 = 0.72 + 0.28 * Math.sin(now * (11 + sd * 2) + q.h * 30 + sd * 2), H = r * (sd ? 0.95 : 1.65) * fl2 * k0 * (0.35 + 0.65 * f), bw = r * (sd ? 0.32 : 0.44) * k0;
+        ctx.globalAlpha = al * f; for (let i = 0; i < n0; i++) { const u = i / (n0 - 1); jblit(Math.max(1, bw * (1 - 0.72 * u)), c, i, Math.round(x + sd * r * 0.48 + Math.sin(now * 8 + q.h * 20 + u * 2.6 + sd) * u * r * 0.22), Math.round(y + r * 0.12 - u * H)); }
+      }
       ctx.globalAlpha = 1;
-      if (go && PT.length < 1300 && Math.random() < 0.16) PT.push({ k: 'fire', rag: 1, x: q.x + rnd(-q.r, q.r) * 0.6, y: q.y + rnd(-q.r, q.r) * 0.5, vx: rnd(-14, 14), vy: rnd(-70, -30), t: 0, T: rnd(0.25, 0.5), r: rnd(3, 6), drag: 1, dl: 0 });
+      if (go && PT.length < 1300 && Math.random() < 0.1 * f) PT.push({ k: 'spark', x: q.x + rnd(-q.r, q.r) * 0.5, y: q.y - q.r, vx: rnd(-20, 20), vy: rnd(-110, -60), t: 0, T: rnd(0.3, 0.6), drag: 1, dl: 0, col: '#ffb050' });
+      if (go && PT.length < 1300 && Math.random() < 0.05) PT.push({ k: 'smoke', x: q.x + rnd(-8, 8), y: q.y - q.r * 1.4, vx: rnd(-8, 8), vy: rnd(-50, -30), t: 0, T: rnd(0.6, 1), r: rnd(4, 7), drag: 1, dl: 0 });
     }
     if (fl.length) {
       const V = []; for (const q of fl) if (vis(q.x, q.y, 60)) { const u = q.t / q.T, h2 = (q.h * 37.7) % 1, rr = (F.w0 + q.t * F.v * F.spread) / S * (q.off == null ? 1 : Math.max(0.15, 1 - q.off / F.quench)), l = Math.hypot(q.vx, q.vy) || 1;
