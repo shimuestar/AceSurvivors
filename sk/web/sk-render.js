@@ -47,7 +47,7 @@
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
     for (const id of ['pil0a', 'pil0b', 'pil0c', 'pil1a', 'pil1b', 'pil1c', 'pil2a', 'pil2b', 'pil2c', 'pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w', 'kfloatS', 'kfloatL']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust');
+    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -174,6 +174,7 @@
       //   v = [모형, 칠, x, y, 방향, 고도, 빛(0 없음 / 1 등불 / 2 결정)]
       const Z = 5120, x = px * S, y = py * S, r5 = h3(ci, cj, 5), r6 = h3(ci, cj, 6);
       for (const pl of window.G.pillars) if (pl.peak) { const dx = U.wrapD(x - pl.x, Z), dy = U.wrapD(y - pl.y, Z); if (dx * dx + dy * dy < (pl.r + 34) * (pl.r + 34)) return null; }   // 산꼭대기 자리는 비움
+      if (h > 0.535 && onStream(px, py, 5)) return null;   // 물길에는 아무것도 두지 않음
       if (h > 0.535) {
         const gv = U.noiseP((x / Z + 0.13) * 20, (y / Z + 0.71) * 20, W.seed + 11, 20) * 0.6 + U.noiseP((x / Z + 0.47) * 57, (y / Z + 0.33) * 57, W.seed + 23, 57) * 0.4;
         const pond = U.noiseP((x / Z + 0.83) * 20, (y / Z + 0.29) * 20, W.seed + 11, 20);
@@ -294,6 +295,71 @@
     }
   }
   let VEG = null;
+  // ---- 폭포와 개울의 자리 (바닥 셰이더의 cascade·karst_stream 과 짝). px 단위. 맵마다 한 번만 정함
+  //   봉우리 발치의 소 → 개울 → 벼랑을 넘는 폭포로 이어지는 것을 먼저 놓고, 나머지는 샘에서 시작하는 개울로 채움
+  const FALL_L = 128, PEAKPOOL = [-4, 40];   // 봉우리 그림의 폭포가 닿는 자리 (봉우리 중심에서, models.mjs 의 물길과 같은 값)
+  let fallKey = null; const falls = [];
+  function streamX(f, s) {
+    const n = Math.floor(f.w), sd = f.w - n, win = Math.max(0, Math.min(1, Math.min(s, n - s) / 18));
+    return (Math.sin(s * 0.07 + sd * 40) * (3 + n * 0.02) + Math.sin(s * 0.031 + sd * 17) * n * 0.05) * win;
+  }
+  function fallList() {
+    const W = window.W, G = window.G; if (W.theme !== 'karst') return falls.length ? (falls.length = 0, fallKey = null, falls) : falls;
+    const key = W.seed + ':' + (G.pillars ? G.pillars.length : 0); if (key === fallKey) return falls;
+    fallKey = key; falls.length = 0;
+    const H = (x, y) => W.height(x * S, y * S), LAND = 0.535, wd = (a, b) => U.wrapD(a - b, WPX), peaks = (G.pillars || []).filter((q) => q.peak);
+    const ground = G.enemies.filter((e) => e.ground).map((e) => [e.x / S, e.y / S, (e.r || 30) / S]);
+    const lipOf = (x, y, max) => { for (let i = 0; i <= max; i += 2) if (H(x, y + i) < LAND) return y + i; return null; };
+    const tryAt = (x, lip, hw, len, sd, own) => {
+      const f = { x, y: lip, hw, w: Math.floor(len) + sd };
+      for (const q of falls) if (!q.pool && Math.hypot(wd(q.x, x), wd(q.y, lip)) < 170) return false;
+      if (H(x, lip - 24) < LAND + 0.018 || H(x, lip - 44) < LAND + 0.02) return false;                       // 섬이 얇은 자리에서는 물이 나올 데가 없음
+      for (const dx of [-hw, hw]) { const l2 = lipOf(x + dx, lip - 16, 34); if (l2 == null || Math.abs(l2 - lip) > 12) return false; }   // 턱이 너무 비스듬하지 않은 곳
+      for (let d = 10; d <= FALL_L + 26; d += 6) for (const dx of [-hw - 10, 0, hw + 10]) if (H(x + dx, lip + 6 + d) >= LAND) return false;   // 아래가 트인 골짜기
+      for (let s = 6; s < len; s += 8) if (H(x + streamX(f, s), lip - s) < LAND + 0.004) return false;
+      for (const e of ground) if (Math.abs(wd(e[0], x)) < e[2] + 26 && wd(e[1], lip) < e[2] + 10 && wd(e[1], lip) > -len - e[2] - 14) return false;
+      for (const q of peaks) if (q !== own && Math.abs(wd(q.x / S, x)) < q.r / S + 16 && wd(q.y / S, lip) < 30 && wd(q.y / S, lip) > -len - q.r / S - 14) return false;
+      for (const q of G.pillars) if (!q.peak && Math.hypot(wd(q.x / S, x), wd(q.y / S, lip + FALL_L)) < q.r / S + hw + 14) return false;
+      falls.push(f); return true;
+    };
+    peaks.forEach((q, i) => {
+      const x = q.x / S + PEAKPOOL[0], y = q.y / S + PEAKPOOL[1], sd = 0.03 + 0.94 * h3(i, 7, 301), lip = lipOf(x, y + 14, 230);
+      falls.push({ x, y, hw: -14, w: sd, pool: true });
+      if (lip != null) tryAt(x, lip, 8 + 5 * h3(i, 8, 302), lip - y, sd, q);
+    });
+    for (let i = 0, n = 0; i < 9000 && n < 46; i++) {
+      const x = h3(i, 1, 303) * WPX, y = h3(i, 2, 304) * WPX; if (H(x, y) < LAND) continue;
+      const lip = lipOf(x, y, 60); if (lip == null) continue;
+      const u = h3(i, 3, 305); if (tryAt(x, lip, u < 0.45 ? 4 + 3 * h3(i, 4, 306) : u < 0.85 ? 7 + 4 * h3(i, 4, 306) : 12 + 4 * h3(i, 4, 306), 46 + (u < 0.85 ? 40 : 60) * h3(i, 5, 307) + (u < 0.85 ? 0 : 20), 0.03 + 0.94 * h3(i, 6, 308), null)) n++;
+    }
+    return falls;
+  }
+  function onStream(px, py, m) {
+    for (const f of fallList()) {
+      const dx = U.wrapD(px - f.x, WPX), dy = U.wrapD(py - f.y, WPX);
+      if (f.pool) { if (dx * dx + dy * dy * 1.5 < (14 + m) * (14 + m)) return true; continue; }
+      const n = Math.floor(f.w), s = -dy; if (s < -30 || s > n + 10 + m || Math.abs(dx) > 60) continue;
+      if (Math.abs(dx - streamX(f, Math.max(0, Math.min(n, s)))) < f.hw + m || (s > n - 8 && Math.abs(dx) < 9 + m)) return true;
+    }
+    return false;
+  }
+  // 떨어진 자리에서 피어오르는 물보라 (폭포 둘레에만)
+  function spray() {
+    const G = window.G, t = G.t;
+    const puffs = (x, y, wid, n, hgt, k0) => { for (let i = 0; i < n; i++) {
+      const life = 1.5 + 0.9 * h3(i, k0, 311), u = ((t / life + h3(i, k0, 312)) % 1 + 1) % 1, c = Math.floor(t / life + h3(i, k0, 312)), ox = (h3(i, k0 + c, 313) - 0.5) * 2 * wid;
+      spr(F.kspray, x + ox * (1 + 0.6 * u) + 3 * u, y + (h3(i, k0 + c, 314) - 0.4) * 6, Math.round(1 + hgt * u), { col: [226, 242, 248], a: 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.06)) * (1 - u * 0.4), scale: 0.45 + 0.75 * u, t: h3(i, c, 315) * 4, layer: 1 });
+    } };
+    fallList().forEach((f, i) => {
+      const x = f.x + Math.round((camx - f.x) / WPX) * WPX, cyw = K / SQ, y = f.y + Math.round((cyw - f.y) / WPX) * WPX;
+      if (f.pool) { if (seen(x, y, 30)) {   // 봉우리 폭포의 발치: 물거품이 끓고 그 위로 물보라
+          for (let j = 0; j < 6; j++) { const c = Math.floor(t * 9 + j * 1.7); spr(F.kspray, x - 6 + j * 2.4 + (h3(j, c, 316) - 0.5) * 2, y - 4.5 + (h3(j, c, 317) - 0.5) * 2, 0, { col: [214, 240, 250], a: 0.95, scale: 0.26 + 0.12 * h3(j, c, 318), t: h3(j, c, 319) * 4, layer: 1 }); }
+          puffs(x, y - 6, 7, 6, 14, i * 37 + 5);
+        } }
+      else if (seen(x, y + FALL_L, 50)) puffs(x, y + FALL_L + 1, f.hw + 4, 5 + Math.round(f.hw * 0.7), 26, i * 37 + 5);
+    });
+  }
+
   const lamps = [];   // 이번 프레임에 화면에 든 등불·결정 (x, y, 종류, 모형) — 끝에서 화면 가운데에 가까운 것부터 빛으로 넘김
   function scenery() {
     const W = window.W, G = window.G;
@@ -983,12 +1049,13 @@
   }
 
   // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
+  SK.falls = fallList;   // 폭포 자리 (검사용)
   SK.end = function () {
     const G = window.G, W = window.W;
     SK.fx = false; SK.beam = false;
     const pf0 = performance.now();
     hashParams(W.seed);
-    scenery(); pillars(); enemies();
+    scenery(); pillars(); if (window.W.theme === 'karst') spray(); enemies();
     ticks();
     gems(); shots(); player();
     const pf1 = performance.now();
@@ -1009,6 +1076,17 @@
     if (G.creeps) for (const c of G.creeps) {
       if (nCreep >= 5 || (hole && e > 48) || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
       extra[e++] = c.x / S; extra[e++] = c.y / S; extra[e++] = c.r / S; extra[e++] = Math.min(1, c.k); nCreep++;
+    }
+    let fall0 = 0, nFall = 0;
+    if (W.theme === 'karst') {   // 화면에 걸치는 폭포와 소 (ground.wgsl 의 kfall). 블랙홀이 있으면 그 칸 앞까지만
+      while (e % 4) extra[e++] = 0;
+      fall0 = e / 4; const cap = Math.floor(((hole ? 52 : 64) - e) / 4), cyw = K / SQ, L = [];
+      for (const f of fallList()) {
+        const dx = U.wrapD(f.x - camx, WPX), dy = U.wrapD(f.y - cyw, WPX), up = f.pool ? 24 : Math.floor(f.w) + 16, dn = f.pool ? 24 : FALL_L + 100;
+        if (Math.abs(dx) < bw / 2 + 60 && dy - up < bh / 2 / SQ + 8 && dy + dn > -bh / 2 / SQ - 8) L.push([Math.hypot(dx, dy), f]);
+      }
+      L.sort((a, b) => a[0] - b[0]);
+      for (const [, f] of L.slice(0, cap)) { extra[e++] = f.x; extra[e++] = f.y; extra[e++] = f.hw; extra[e++] = f.w; nFall++; }
     }
     if (hole) {   // 블랙홀 (ground.wgsl 의 hole): 화면의 점마다 셰이더가 그림
       const b = hole, B = window.CFG.bhole, up = G.aimUp || 0, pl = G.player, ez = (q) => 1 - Math.pow(1 - Math.max(0, Math.min(1, q)), 3);
@@ -1040,7 +1118,8 @@
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
     buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : 0; buf[25] = W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
     if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 0; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
-    if (W.theme === 'karst') { buf[14] = 1.04; buf[15] = 0.93; buf[16] = 0.8; buf[17] = 8; buf[18] = 3; buf[19] = 10; buf[20] = 0.35; }   // 엔진의 시간대: 해 질 녘의 금빛 (등불과 결정 둘레는 제 빛으로 밝음)
+    if (W.theme === 'karst') { buf[14] = 1.02; buf[15] = 0.96; buf[16] = 0.9; buf[17] = 5; buf[18] = 2; buf[19] = 7; buf[20] = 0.35; }   // 엔진의 시간대: 해 질 녘의 금빛 (등불과 결정 둘레는 제 빛으로 밝음)
+    if (W.theme === 'karst') { buf[32] = fall0; buf[33] = nFall; }   // 폭포 칸의 시작과 개수
     if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;
     buf.set(objs.subarray(0, no * 10), at); at += no * 10;

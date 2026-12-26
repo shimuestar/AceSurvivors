@@ -1467,25 +1467,53 @@ function sandCrater(R, H, seed, old) {
 
   // ---- 산꼭대기: 섬 위에 솟은 뾰족한 봉우리 무리 (부딪침). 가운데 봉우리에서 남쪽 벼랑을 타고 폭포가 떨어져 발치의 소에 고임.
   //      폭포는 봉우리 그림의 앞면을 따라 만든 별도의 움직이는 그림 (kpeak{A,B}_w, 4장)
-  const WATER = pal('#6cc0e0', '#a8e2f2', '#e2f8fc', '#ffffff');
+  const WATER = pal('#6aa9c4', '#97cce0', '#cdeaf4', '#f8feff');
   const PEAK = [30, 92];   // 반지름 px, 높이
   [['A', 501, false], ['B', 547, true]].forEach(([nm, sd, pav]) => {
     const keep = {}, v = bundle(PEAK[0], PEAK[1], sd, { peak: true, raw: true, keep }), w = v.w, c = (w - 1) / 2;
     const fl = keep.pr.find((q) => q.flat);
     if (pav) pavilion(v, Math.round(fl.x), Math.round(fl.y), fl.top + 1, 6); else { pine(v, Math.round(fl.x), Math.round(fl.y), fl.top + 1, 8, PINEK); clump(v, LEAFK, fl.x - 3, fl.y + 2, fl.top + 2, 3, 2.4); clump(v, MAPLE, fl.x + 3, fl.y - 2, fl.top + 2.5, 2.6, 2); }
-    // 물길: 가운데 봉우리 중턱에서 시작해 앞면(남쪽)을 타고 내려옴
-    const main = keep.pr[0], x0 = Math.round(main.x) - 2, zTop = Math.round(PEAK[1] * 0.6), path = [], NW = 5;
-    for (let dx = 0; dx < NW; dx++) { const x = x0 + dx; let run = -1;
-      for (let z = zTop; z >= 1; z--) { let y = -1; for (let yy = w - 1; yy >= 0; yy--) if (v.get(x, yy, z)) { y = yy; break; } run = Math.max(run, y + 1); if (run > 0 && run < w - 3) { path.push([x, run, z, dx]); path.push([x, run + 1, z, dx]); } } }
-    const frames = [0, 1, 2, 3].map((f) => { const wv = new Vox(w, w, v.d);
-      for (const [x, y, z, dx] of path) { const k = (((z + f * 2 + dx * 3) % 8) + 8) % 8; wv.put(x, y, z, dx === 0 || dx === NW - 1 ? WATER[k < 3 ? 1 : 0] : WATER[k < 2 ? 3 : k < 5 ? 2 : 1]); }
-      // 발치의 소와 물보라
-      const py = Math.min(w - 4, Math.max(...path.filter((p) => p[2] <= 2).map((p) => p[1])) + 2);
-      wv.ell(x0 + 2, py, 0.5, 8, 4.5, 1, (x, y) => WATER[(((x + y + f) % 4) + 4) % 4 === 0 ? 2 : 0]);
-      for (let i = 0; i < 9; i++) wv.put(x0 - 1 + ((i * 3 + f * 2) % 8), py - 3 + ((i + f) % 3), 2 + ((i * 2 + f) % 4), WATER[3]);   // 물보라
+    // 물길: 봉우리 중턱의 바위틈에서 솟아, 튀어나온 바위 턱을 타고 세 단으로 떨어짐. 아래 단일수록 앞으로 나오고 넓어짐.
+    // 물이 닿는 발치는 늘 (c-4, c+34) — 그 앞의 소와 개울은 바닥 셰이더가 그림 (sk-render.js 의 PEAKPOOL)
+    const front = (x, z) => { for (let yy = w - 1; yy >= 0; yy--) if (v.get(x, yy, z) && !isLeaf(v.get(x, yy, z))) return yy; return -1; };
+    const XC = Math.round(c) - 4, TIER = [[58, 41, 2, -4], [41, 20, 3, 2], [20, 0, 5, 0]].map(([zt, zb, hf, ox]) => ({ zt, zb, hf, x: XC + ox }));   // 단마다 좌우로 어긋남
+    let prev = 0;
+    TIER.forEach((q, n) => { const xc = q.x; let y = 0; for (let x = xc - q.hf; x <= xc + q.hf; x++) y = Math.max(y, front(x, q.zt - 1)); q.y = n === 2 ? Math.round(c) + 34 : Math.min(Math.round(c) + 24 + n * 4, Math.max(prev + 5, y + 1)); prev = q.y; });
+    TIER.forEach((q, n) => {
+      const xc = q.x, jut = (x, z) => Math.round(1.6 * hash3(x >> 1, z >> 2, sd + n) - 0.2);
+      for (let z = q.zb; z < q.zt; z++) for (let x = xc - q.hf - 4; x <= xc + q.hf + 4; x++) {
+        const ax = Math.abs(x - xc), side = ax - q.hf, y1 = side <= 0 ? q.y - 1 : side <= 3 ? q.y + jut(x, z) : q.y - 2 - jut(x, z);   // 물 양옆의 바위가 조금 더 나와 물길이 홈에 앉음
+        const f = front(x, z);
+        for (let y = y1 + 1; y < w; y++) if (side <= 3 || isLeaf(v.get(x, y, z))) v.del(x, y, z);        // 물 앞을 가리는 바위·덤불을 걷어냄
+        for (let y = Math.max(0, f); y <= y1; y++) {
+          let tn = side <= 0 ? 0.14 : 0.42 - 0.07 * (x > xc ? side : -side * 0.6) + (hash3(x, y, z) - 0.5) * 0.14;                          // 물 뒤의 바위는 젖어서 검고, 서쪽 볼은 볕을 받음
+          if (z % 6 === 0) tn -= 0.12; else if (z % 6 === 5) tn += 0.1;
+          v.put(x, y, z, side > 0 && hash3(x >> 1, z >> 1, sd + 41) < 0.16 ? LEAFD[2 + (x & 1)] : SAND[cl(tn, 7)]);
+        }
+      }
+      // 턱 양 끝의 이끼 낀 덤불
+      if (n) for (const g of [-1, 1]) clump(v, g < 0 ? LEAFK : LEAFD, g < 0 ? Math.min(xc - q.hf, TIER[n - 1].x - TIER[n - 1].hf) - 3 : Math.max(xc + q.hf, TIER[n - 1].x + TIER[n - 1].hf) + 3, q.y - 2, q.zt, 2, 1.5);
+    });
+    { const q = TIER[0], xc = q.x; for (let x = xc - 3; x <= xc + 3; x++) for (let z = q.zt; z <= q.zt + 4; z++) if (Math.abs(x - xc) + (z - q.zt) * 0.7 < 4.2) { for (let y = q.y - 2; y < w; y++) v.del(x, y, z); v.put(x, q.y - 3, z, DARK); v.put(x, q.y - 4, z, DARK); } }   // 물이 솟는 바위틈
+    const frames = [0, 1, 2, 3, 4, 5, 6, 7].map((f) => { const wv = new Vox(w, w, v.d), T = f / 8;
+      TIER.forEach((q, n) => {
+        const xc = q.x, y0 = n ? TIER[n - 1].y + 1 : q.y - 2, pv = n ? TIER[n - 1] : q, xa = Math.min(xc - q.hf, pv.x - pv.hf), xb = Math.max(xc + q.hf, pv.x + pv.hf);
+        // 턱 위를 흐르는 물: 위에서 떨어진 물이 희게 끓다가 앞으로 넘어감
+        for (let x = xa; x <= xb; x++) for (let y = y0; y <= q.y; y++) { if (Math.abs(x - xc) > q.hf && y > y0 + 2) continue; const k = hash3(x, y - f, sd + n); wv.put(x, y, q.zt - 1, n && y <= y0 + 1 ? WATER[k < 0.7 ? 3 : 2] : WATER[k < 0.3 ? 2 : 1]); }
+        // 떨어지는 물: 떨어진 시간(깊이의 제곱근)을 따라 무늬가 흐름. 한 바퀴(8장)가 이어지도록 1 주기
+        for (let z = q.zb; z < q.zt - 1; z++) { const k = q.zt - 1 - z, m = Math.sqrt(k) * 0.62;
+          for (let x = xc - q.hf - 1; x <= xc + q.hf + 1; x++) { const ax = Math.abs(x - xc), h0 = hash3(x, n, sd + 3), p1 = (((m + hash3(x >> 1, n, sd + 4) * 1.7 - T) % 1) + 1) % 1, p2 = (((m * 2 + hash3(x >> 1, n, sd + 5) - T) % 1) + 1) % 1;
+            if (ax > q.hf) { if (k > 6 && p1 < 0.3) { wv.put(x, q.y, z, WATER[1]); wv.put(x, q.y + 1, z, WATER[1]); } continue; }              // 가장자리에서 튀는 물
+            if (ax === q.hf && p1 > 0.72) continue;                                                       // 가장자리는 들쭉날쭉
+            const b = (h0 < 0.3 ? 0 : h0 < 0.6 ? 1 : 2) + (p1 < 0.35 ? 1 : 0) + (p2 < 0.3 ? 1 : 0) - (ax === q.hf ? 1 : 0) - (x - xc > 1 ? 0.5 : 0);
+            const wc = WATER[Math.max(0, Math.min(3, Math.round(b)))]; wv.put(x, q.y, z, wc); wv.put(x, q.y + 1, z, wc);   // 두께 2: 화면이 세로로 눌려(0.75) 4줄 중 1줄은 찍히지 않음
+          } }
+        // 떨어져 부딪힌 자리의 물거품
+        for (let i = 0; i < 5 + n * 2; i++) { const a = hash3(i, f, sd + n), z = q.zb + (hash3(i, f, sd + 9) < 0.5 ? 0 : 1) + (n < 2 ? 0 : 0); wv.put(Math.round(xc + (a - 0.5) * 2 * (q.hf + 1.4)), q.y + 2, z, WATER[a < 0.6 ? 3 : 2]); }
+      });
       return wv; });
     B.obj({ id: 'kpeak' + nm, body: hollow(v), glow: pav ? [LAMP] : [], shadow: SH, light: 2, sway: 0 });
-    B.obj({ id: 'kpeak' + nm + '_w', body: frames, fps: 9, glow: [WATER[3], WATER[2]], shadow: 0, sway: 0 });
+    B.obj({ id: 'kpeak' + nm + '_w', body: frames, fps: 18, glow: WATER, shadow: 0, sway: 0 });
   });
 
   // ---- 뜬 바위: 섬 둘레에 둥실 떠 있는 작은 바위. 위는 풀이 덮이고 아래는 뿔처럼 좁아지며 덩굴이 늘어짐. 천천히 오르내림
@@ -1506,6 +1534,11 @@ function sandCrater(R, H, seed, old) {
     const dusts = [0, 1, 2, 3].map((n) => { const im = new Img(21, 21);
       for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283 + n, d = k ? 4.6 : 0, r = k ? 4 + 1.6 * hash3(n, k, 71) : 6.5; for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) { const dx = x - 10 - Math.cos(a) * d, dy = y - 10 - Math.sin(a) * d * 0.85, q = Math.hypot(dx, dy) / r; if (q > 1 || (q > 0.8 && hash3(x, y, 72 + n) < 0.5)) continue; const g = dx + dy < -r * 0.5 ? 255 : dx + dy > r * 0.6 ? 150 : 205; im.dot(x, y, [g, g, g]); } }
       return im; });
+    // 폭포의 물보라: 가운데가 옅게 뭉치고 둘레로 물방울이 흩어짐
+    const sprays = [0, 1, 2, 3].map((n) => { const im = new Img(17, 17);
+      for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const dx = x - 8, dy = y - 8, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy * 1.15) / (6.4 + 1.5 * Math.sin(a * 3 + n * 1.7) + Math.sin(a * 5 + n)); if (d > 1.05) continue; if (d > 0.72 && hash3(x, y, 91 + n) < (d - 0.72) * 2.6) continue; const g = d < 0.45 ? 255 : dy < 0 ? 246 : 222; im.dot(x, y, [g, g, g]); }
+      return im; });
+    B.flat({ id: 'kspray', cells: [sprays], fw: 17, fh: 17, pivot: [8, 8], anims: four });
     B.flat({ id: 'kdust', cells: [dusts], fw: 21, fh: 21, pivot: [10, 10], anims: four }); }
 }
 
