@@ -17172,6 +17172,7 @@ window.PXSTYLE = {
           if (j < cd.count) { rect(qx, py2, pw2, 2, col); rect(qx, py2, pw2, 1, mix(col, '#ffffff', 0.5)); }
           else if (j === cd.count) rect(qx, py2 + 1, Math.round(pw2 * cd.next), 1, mix(col, '#000000', 0.2));
         }
+        if (id === 'missile') TO(String(cd.count), x + Z - 2, sy + Z - lh - 1, { font: Fs, align: 'right', color: cd.count > 0 ? '#ffffff' : st.pal.X });   // 지금 쏠 수 있는 미사일 수
       } else if (cd.max !== undefined) TO(String(cd.count), x + Z - 3, sy + Z - lh - 2, { font: Fs, align: 'right', color: cd.count > 0 ? H.ink : st.pal.X });
       else if (!cd.ready && cd.pct) TO(cd.pct, ccx, sy + ((Z - lh) >> 1) + 1, { font: Fs, align: 'center' });
       { let lv = 0, mxl = 0; for (const d of Cards.defs) if (d.skill === id) { lv += p.cards[d.id] || 0; mxl += d.max; }   // 이 스킬의 강화 단계
