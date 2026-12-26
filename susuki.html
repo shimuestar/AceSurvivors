@@ -862,7 +862,7 @@ window.CFG = {
     { id: 'flareCount', tag: '수동', skill: 'flare', name: '섬광 강화', max: 2, desc: '한 번에 뿌리는 섬광탄 +2, 타는 시간 +30%', apply: (m) => { m.flareCount += 1; } },
     { id: 'flTank', tag: '수동', skill: 'flame', name: '연료 탱크', max: 3, desc: '불을 뿜는 시간 +0.7초 (3단계 5초)', apply: (m) => { m.flTank += 1; } },
     { id: 'flLen', tag: '수동', skill: 'flame', name: '고압 노즐', max: 3, desc: '불줄기가 닿는 거리 +40', apply: (m) => { m.flLen += 1; } },
-    { id: 'flWide', tag: '수동', skill: 'flame', name: '광역 휩쓸기', max: 3, desc: '노즐이 2개가 되어 서로 엇갈려 휩쓺. 강화하면 더 넓고 빠르게', apply: (m) => { m.flWide += 1; } },
+    { id: 'flWide', tag: '수동', skill: 'flame', name: '광역 휩쓸기', max: 3, desc: '더 넓고 빠르게 휩쓺. 2단계부터 노즐이 2개가 되어 서로 엇갈림', apply: (m) => { m.flWide += 1; } },
     { id: 'flChain', tag: '수동', skill: 'flame', name: '연쇄 점화', max: 3, desc: '불타는 적이 죽으면 주변 적에게 화상이 옮음. 강화하면 더 멀리', apply: (m) => { m.flChain += 1; } },
     { id: 'flEmber', tag: '수동', skill: 'flame', name: '잔불', max: 3, desc: '불을 뿜으며 지나간 자리에 불길이 남아 쫓아오는 적을 태움', apply: (m) => { m.flEmber += 1; } },
     { id: 'bhRange', tag: '수동', skill: 'bhole', name: '중력장 확대', max: 3, desc: '블랙홀이 끌어당기는 반경 +50', apply: (m) => { m.bhRange += 1; } },
@@ -4131,9 +4131,9 @@ window.CFG = {
     core: 0.4, dps: 15, corePer: 0.6, blast: 40, blastPer: 0.4, blastR: 120, blastRPer: 20, eatMax: 40, nova: [0.3, 0.6, 1], novaMax: 60, novaV: 620, novaLife: 0.75, novaDmg: 5, novaTier: { color: '#d6c0ff', width: 4, glow: '#8a5cff' },
     small: { swarm: 1, shooter: 1, gnat: 1, larva: 1 } };
   // 화염 방사기 (배열은 강화 0~3단계): fuel 뿜는 시간(연료 탱크) · refill 다 찰 때까지 · delay 멈추고 다시 차기까지 · min 켜는 데 필요한 연료 · len 닿는 거리(고압 노즐) · v 불 속도
-  //   amp 좌우로 휩쓰는 각도 · period 왕복 시간(광역 휩쓸기, 1단계부터 노즐 2개) · rate 초당 불 덩이 · nose/side 노즐 자리 · w0/spread 굵기 · dps/tick 피해 · burnT/burnDps 화상 · chain 화상이 옮는 거리 · ember 잔불이 남는 시간
-  C.flame = { fuel: [3, 3.7, 4.4, 5], refill: 6, delay: 0.5, min: 0.3, len: [230, 270, 310, 350], v: 620, amp: [35, 45, 55, 65], period: [0.8, 0.7, 0.6, 0.5], rate: [80, 90, 100, 110], nose: 34, side: 13, w0: 6, spread: 0.1,
-    dps: 40, tick: 0.1, burnT: 3, burnDps: 6, chain: [0, 60, 90, 120], ember: [0, 1, 1.5, 2], emberGap: 30, emberR: 26, emberDps: 20 };
+  //   amp 좌우로 휩쓰는 각도 · period 왕복 시간(광역 휩쓸기) · twin 노즐이 2개가 되는 단계 · warm 누르고 불이 붙기까지 · quench 떼면 날아가던 불이 꺼지는 시간 · rate 초당 불 덩이 · nose/side 노즐 자리 · w0/spread 굵기 · dps/tick 피해(다 달궈졌을 때) · heatT/coolT 달궈지고 식는 시간 · hold 불이 안 닿아도 식지 않는 시간(좌우로 휩쓰는 사이) · heatMin 스쳤을 때의 피해 배율 · burnT/burnDps 화상 · chain 화상이 옮는 거리 · ember 잔불이 남는 시간
+  C.flame = { fuel: [3, 3.7, 4.4, 5], refill: 6, delay: 0.5, min: 0.3, warm: 1, quench: 0.08, twin: 2, len: [230, 270, 310, 350], v: 620, amp: [35, 45, 55, 65], period: [0.8, 0.7, 0.6, 0.5], rate: [80, 90, 100, 110], nose: 34, side: 13, w0: 6, spread: 0.1,
+    dps: 28, tick: 0.1, heatT: 1.2, coolT: 0.8, hold: 0.5, heatMin: 0.08, burnT: 3, burnDps: 4, chain: [0, 60, 90, 120], ember: [0, 1, 1.5, 2], emberGap: 30, emberR: 26, emberDps: 14 };
   C.shieldTech = {
     over: { wait: 3, cap: 0.15, rate: 0.06 }, dodge: 0.1, kill: 0.5, killSmall: 0.15, heat: 0.3,
     focus: { cone: 75, cut: 0.2, rear: 0.15, minV: 60 },
@@ -5871,7 +5871,7 @@ window.CFG = {
       n1.start(); n2.start(); lfo.start(); flL = { g, bp };
       setInterval(() => { if (flLOn && performance.now() - flLAt > 160) { flLOn = false; flL.g.gain.setTargetAtTime(0, ac.currentTime, 0.04); } }, 100);   // 일시정지·메뉴
     }
-    flLOn = v > 0; flL.g.gain.setTargetAtTime(v > 0 ? (two ? 0.34 : 0.27) : 0, t, v > 0 ? 0.05 : 0.06); flL.bp.frequency.setTargetAtTime(two ? 900 : 720, t, 0.1);
+    flLOn = v > 0; flL.g.gain.setTargetAtTime(v > 0 ? (two ? 0.34 : 0.27) * v : 0, t, v > 0 ? 0.05 : 0.02); flL.bp.frequency.setTargetAtTime(v < 1 ? 1900 : two ? 900 : 720, t, 0.05);
   };
   // 블랙홀이 열려 있는 동안의 울림. v 크기(거리) · k 진행 0~1 (끝으로 갈수록 음이 올라감). 0 이면 뚝 끊음
   let bhL = null, bhLAt = 0, bhLOn = false;
@@ -6105,7 +6105,7 @@ window.CFG = {
     beam: { name: '차지 레이저', short: '레이저', color: '#ff8ad8', desc: '누르면 바로 기수 방향으로 1초 동안 관통 광선. 누르고 있다 떼면 더 오래, 최대 충전이면 3초. 보스 공략용' },
     flare: { name: '플레어', short: '플레어', color: '#ffcf6b', desc: '기체 뒤로 섬광탄을 뿌려 쫓아오던 적 미사일을 끌어감. 2회 충전' },
     bhole: { name: '블랙홀', short: '블랙홀', color: '#a98aff', desc: '기수 앞에 3초 동안 블랙홀을 엽니다. 작은 공중 적과 적 탄·미사일을 빨아들이고, 끝날 때 붕괴하며 폭발. 날아가는 중에 다시 누르면 바로 열림' },
-    flame: { name: '화염 방사기', short: '화염', color: '#ff8a3a', desc: '누르고 있는 동안 기수 정면으로 불을 뿜습니다. 불줄기가 좌우로 저절로 휩쓸며 공중·지상의 적을 태우고, 닿은 적은 3초 더 탑니다. 연료 3초분' }
+    flame: { name: '화염 방사기', short: '화염', color: '#ff8a3a', desc: '1초 동안 누르면 불이 붙어, 떼기 전까지 기수 정면으로 뿜습니다. 불줄기가 좌우로 저절로 휩쓸며 공중·지상의 적을 태우고, 닿은 적은 3초 더 탑니다. 연료 3초분' }
   };
   G.SKILLS = SKILLS;
   G.SLOT_KEYS = { kbm: ['좌클릭', 'Q', 'E', '우클릭'], pad: ['LT', 'RT', 'LB', 'RB'] };
@@ -6381,11 +6381,14 @@ window.CFG = {
   };
 
   // ---------------------------------------------------------------- 화염 방사기
-  // 누르고 있는 동안 연료를 태워 기수 정면으로 불을 뿜음. 불줄기는 정면을 가운데로 좌우로 저절로 휩쓸고, 불 덩이가 떠난 뒤로는 제 갈 길을 가므로 기수를 돌리면 줄기가 휨.
+  // 누르고 warm 초가 지나야 불이 붙음 (그 전에 떼면 아무것도 안 나가고 연료도 안 씀). 불이 붙은 뒤에는 누르고 있는 동안 연료를 태워 기수 정면으로 뿜고, 떼면 날아가던 불까지 바로 꺼짐. 불줄기는 정면을 가운데로 좌우로 저절로 휩쓸고, 불 덩이가 떠난 뒤로는 제 갈 길을 가므로 기수를 돌리면 줄기가 휨.
+  //   달궈짐(e.flH 0~1): 불에 계속 닿아 있으면 heatT 초에 걸쳐 오르고, hold 초 넘게 안 닿으면 coolT 초에 걸쳐 식음. 피해와 화상은 이 값을 따라 heatMin 배 → 1배 (잠깐 스치면 미미)
   //   닿은 적(공중·지상)을 모두 꿰뚫고 0.1초마다 피해 + 화상. 땅속(low)·껍질을 닫은(armored) 적은 안 탐
-  //   광역 휩쓸기: 노즐이 2개가 되어 서로 반대로 엇갈려 휩쓺 · 연쇄 점화: 불타는 적이 죽으면 둘레로 화상이 옮음 · 잔불: 뿜으며 지나간 자리에 불길이 남음
+  //   광역 휩쓸기: twin 단계부터 노즐이 2개가 되어 서로 반대로 엇갈려 휩쓺 · 연쇄 점화: 불타는 적이 죽으면 둘레로 화상이 옮음 · 잔불: 뿜으며 지나간 자리에 불길이 남음
   G.flames = []; G.embers = []; G.flArcs = [];
-  const flMax = (m) => C.flame.fuel[m.flTank], flBurn = (e) => { if (!(e.flT > 0)) { e.flK = 0; if (Math.random() < 0.5) G.sfx('flCatch', e.x, e.y); } e.flT = C.flame.burnT; };
+  const flMul = (e) => { const F = C.flame, h = e.flH || 0; return F.heatMin + (1 - F.heatMin) * h * h; };
+  G.flMul = flMul;
+  const flMax = (m) => C.flame.fuel[m.flTank], flBurn = (e, b) => { e.flB = e.flT > 0 ? Math.max(e.flB || 0, b) : b; if (!(e.flT > 0)) { e.flK = 0; if (Math.random() < 0.5) G.sfx('flCatch', e.x, e.y); } e.flT = C.flame.burnT; };
   const flOk = (e) => !e.dead && !e.low && !e.armored;
   G.flMax = flMax;
   function startFlame() {
@@ -6394,24 +6397,34 @@ window.CFG = {
       if (G.t - (p.flMsgT || -9) > 0.6) { L().text(p.x, p.y - 34, '연료 부족', '#9fb3d9'); p.flMsgT = G.t; }
       G.sfx('empty'); return;
     }
-    p.flOn = true; p.flT = 0; p.flAcc = 0; p.flEx = p.x; p.flEy = p.y; G.sfx('flOn'); G.rumble(0.3, 0.5, 160);
+    p.flPre = true; p.flW = 0;   // 예열 시작
   }
-  function stopFlame() { const p = G.player; if (!p || !p.flOn) return; p.flOn = false; p.flIdle = 0; if (G.flLoop) G.flLoop(0); G.sfx('flOff'); }
+  function stopFlame() {
+    const p = G.player; if (!p) return;
+    if (p.flPre) { p.flPre = false; p.flW = 0; if (G.flLoop) G.flLoop(0); }
+    if (!p.flOn) return;
+    p.flOn = false; p.flIdle = 0; if (G.flLoop) G.flLoop(0); G.sfx('flOff');
+    for (const q of G.flames) if (q.off == null) q.off = 0;   // 날아가던 불: 바로 꺼지며 더는 피해가 없음
+  }
   // 불타던 적이 죽음: 둘레의 적에게 화상이 옮음 (kill 에서 부름)
   G.flKill = function (e) {
     const p = G.player, r = p ? C.flame.chain[p.mods.flChain] : 0; if (!(e.flT > 0) || !r) return;
     let n = 0;
     for (const o of G.enemies) if (o !== e && flOk(o) && !(o.flT > 0) && Math.hypot(o.x - e.x, o.y - e.y) < r + o.r * 0.8) {
       n++; G.flArcs.push({ x: e.x, y: e.y, tx: o.x, ty: o.y });
-      const o0 = o; G.after(0.12, () => { if (flOk(o0)) flBurn(o0); });
+      const o0 = o, b = e.flB || C.flame.heatMin; G.after(0.12, () => { if (flOk(o0)) flBurn(o0, b); });
     }
     if (n) { G.flArcs.push({ x: e.x, y: e.y, r }); G.sfx('flChain', e.x, e.y); }
   };
-  function flHit(e, k, dmg, every) { if (G.t - (e[k] ?? -9) < every - 1e-4) return; e[k] = G.t; flBurn(e); L().damage(e, dmg, true, '화염 방사기'); }
+  function flHit(e, k, dmg, every) { if (G.t - (e[k] ?? -9) < every - 1e-4) return; e[k] = e.flC = G.t; const u = flMul(e); flBurn(e, u); L().damage(e, dmg * u, true, '화염 방사기'); }
   G.updateFlame = function (dt) {
-    const p = G.player, F = C.flame, m = p.mods, w = m.flWide, len = F.len[m.flLen], max = flMax(m), two = w > 0;
+    const p = G.player, F = C.flame, m = p.mods, w = m.flWide, len = F.len[m.flLen], max = flMax(m), two = w >= F.twin;
     p.flA = p.a;   // 뿜는 방향: 늘 기수 정면 (이동 방향과 상관없음)
-    if (p.flOn && (G.state !== 'playing' || p.crash != null || p.outro != null || !G.equipped('flame'))) stopFlame();
+    if ((p.flOn || p.flPre) && (G.state !== 'playing' || p.crash != null || p.outro != null || !G.equipped('flame'))) stopFlame();
+    if (p.flPre) {
+      p.flW += dt; if (G.flLoop) G.flLoop(0.12 + 0.3 * Math.min(1, p.flW / Math.max(0.01, F.warm)), false);
+      if (p.flW >= F.warm - 1e-6) { p.flPre = false; p.flOn = true; p.flT = 0; p.flAcc = 0; p.flEx = p.x; p.flEy = p.y; G.sfx('flOn'); G.rumble(0.3, 0.5, 160); }
+    }
     if (p.flOn) {
       p.flT += dt; p.flFuel -= dt; if (G.test && G.test.infMsl) p.flFuel = max;
       const ca = Math.cos(p.flA), sa = Math.sin(p.flA), T = F.period[w], amp = F.amp[w] * Math.PI / 180, gap = 1 / F.rate[w];
@@ -6433,14 +6446,18 @@ window.CFG = {
     p.flFuel = Math.min(max, p.flFuel);
     // 불 덩이: 날아가며 닿은 적을 태움 (노즐마다 따로 셈)
     const dmg = F.dps * F.tick * m.flDmg;
-    for (const q of G.flames) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.t >= q.T) { q.dead = true; continue; } q.r = F.w0 + q.t * F.v * F.spread; }
+    for (const e of G.enemies) if (e.flC != null) {   // 달궈지고 식음
+      e.flH = U.clamp((e.flH || 0) + (G.t - e.flC < F.hold ? dt / F.heatT : -dt / F.coolT), 0, 1);
+      if (!e.flH) e.flC = null;
+    }
+    for (const q of G.flames) { if (q.off != null) { q.off += dt; if (q.off >= F.quench) { q.dead = true; continue; } } q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; if (q.t >= q.T) { q.dead = true; continue; } q.r = F.w0 + q.t * F.v * F.spread; }
     if (G.flames.length) {
       G.flames = G.flames.filter((q) => !q.dead);
       for (const e of G.enemies) for (let n = 0; n < 2; n++) {
         const k = n ? '_flB' : '_flA'; if (!flOk(e) || G.t - (e[k] ?? -9) < F.tick - 1e-4) continue;
-        for (const q of G.flames) if (q.n === n && Math.abs(q.x - e.x) < q.r + e.r && Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r * 0.8) { flHit(e, k, dmg, F.tick); break; }
+        for (const q of G.flames) if (q.n === n && q.off == null && Math.abs(q.x - e.x) < q.r + e.r && Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r * 0.8) { flHit(e, k, dmg, F.tick); break; }
       }
-      for (const g of G.vulnL) if (g.vuln && !g.dead && G.t - (g._flM ?? -9) >= F.tick) for (const q of G.flames) if (Math.hypot(q.x - g.mx, q.y - g.my) < q.r + C.enemy.leech.mouthR) { g._flM = G.t; L().mouthDmg(g, dmg, p.x, p.y); break; }
+      for (const g of G.vulnL) if (g.vuln && !g.dead && G.t - (g._flM ?? -9) >= F.tick) for (const q of G.flames) if (q.off == null && Math.hypot(q.x - g.mx, q.y - g.my) < q.r + C.enemy.leech.mouthR) { g._flM = g.flC = G.t; L().mouthDmg(g, dmg * flMul(g), p.x, p.y); break; }
     }
     if (G.embers.length) {
       for (const q of G.embers) { q.t += dt; if (q.t >= q.T) q.dead = true; }
@@ -6449,7 +6466,7 @@ window.CFG = {
       for (const e of G.enemies) if (flOk(e)) for (const q of G.embers) if (Math.hypot(q.x - e.x, q.y - e.y) < q.r + e.r * 0.8) { flHit(e, '_flE', ed, F.tick); break; }
     }
     // 화상: 0.25초마다
-    for (const e of G.enemies) if (e.flT > 0 && !e.dead) { e.flT -= dt; e.flK = (e.flK || 0) + dt; if (e.flK >= 0.25) { e.flK -= 0.25; if (flOk(e)) L().damage(e, F.burnDps * 0.25 * m.flDmg, true, '화상'); } }
+    for (const e of G.enemies) if (e.flT > 0 && !e.dead) { e.flT -= dt; e.flK = (e.flK || 0) + dt; if (e.flK >= 0.25) { e.flK -= 0.25; if (flOk(e)) L().damage(e, F.burnDps * 0.25 * m.flDmg * (e.flB ?? 1), true, '화상'); } }
   };
 
   // ---------------------------------------------------------------- 플레어
@@ -6607,7 +6624,7 @@ window.CFG = {
       return { bar: p.beamCd > 0 ? 1 - p.beamCd / (C.beam.cd * m.beamCd) : 1, note: p.beamCd > 0 ? '냉각' : '누르고 있다 떼기' };
     }
     if (id === 'flare') return { pips: p.flares, max: C.flare.max + m.flareMax };
-    if (id === 'flame') return { bar: p.flFuel / G.flMax(m), note: p.flOn ? '분사 중' : p.flFuel < C.flame.min ? '연료 부족' : '누르고 있기' };
+    if (id === 'flame') return { bar: p.flFuel / G.flMax(m), note: p.flOn ? '분사 중' : p.flPre ? '예열 중' : p.flFuel < C.flame.min ? '연료 부족' : '누르고 있기' };
     if (id === 'bhole') { const T = G.bhCdMax(m); return { bar: p.bhCd > 0 ? 1 - p.bhCd / T : 1, note: p.bhCd > 0 ? '재충전' : '기수 앞에 열기' }; }
     return {};
   };
@@ -6640,7 +6657,7 @@ window.CFG = {
       if (p.beamFire) return { ready: false, frac: p.beamFire.t / p.beamFire.T, secs: p.beamFire.T - p.beamFire.t, charging: false, charge: 0 };
       return { ready: rem <= 0, frac: rem / tot, secs: rem, charging: p.beamOn, charge };
     }
-    if (id === 'flame') { const max = G.flMax(m), k = p.flFuel / max; return { ready: p.flOn || p.flFuel >= C.flame.min, frac: 1 - k, secs: Math.max(0, C.flame.min - p.flFuel) * C.flame.refill / max, charging: k < 0.999, charge: Math.min(0.99, k) }; }
+    if (id === 'flame') { const max = G.flMax(m), k = p.flFuel / max; return { ready: p.flOn || p.flPre || p.flFuel >= C.flame.min, frac: 1 - k, secs: Math.max(0, C.flame.min - p.flFuel) * C.flame.refill / max, charging: k < 0.999, charge: Math.min(0.99, k) }; }
     if (id === 'bhole') { const tot = G.bhCdMax(m), rem = Math.max(0, p.bhCd || 0); return { ready: rem <= 0, frac: rem / tot, secs: rem }; }
     if (id === 'flare') {
       const max = C.flare.max + m.flareMax, tot = C.flare.cd * m.flareCd, next = p.flares < max ? p.flareT / tot : 1;
@@ -16892,7 +16909,7 @@ window.PXSTYLE = {
       if (go && PT.length < 1300 && Math.random() < 0.16) PT.push({ k: 'fire', rag: 1, x: q.x + rnd(-q.r, q.r) * 0.6, y: q.y + rnd(-q.r, q.r) * 0.5, vx: rnd(-14, 14), vy: rnd(-70, -30), t: 0, T: rnd(0.25, 0.5), r: rnd(3, 6), drag: 1, dl: 0 });
     }
     if (fl.length) {
-      const V = []; for (const q of fl) if (vis(q.x, q.y, 60)) { const u = q.t / q.T, h2 = (q.h * 37.7) % 1, rr = (F.w0 + q.t * F.v * F.spread) / S, l = Math.hypot(q.vx, q.vy) || 1;
+      const V = []; for (const q of fl) if (vis(q.x, q.y, 60)) { const u = q.t / q.T, h2 = (q.h * 37.7) % 1, rr = (F.w0 + q.t * F.v * F.spread) / S * (q.off == null ? 1 : Math.max(0.15, 1 - q.off / F.quench)), l = Math.hypot(q.vx, q.vy) || 1;
         const w = ((h2 - 0.5) * 1.3 * u * rr + Math.sin(now * 23 + q.h * 40) * u) * S, up = u * u * 5 * S;   // 멀어질수록 옆으로 흩어지고 위로 솟음
         const wx = q.x - q.vy / l * w, wy = q.y + q.vx / l * w - up; V.push({ u, h: q.h, h2, x: X(wx), y: Y(wy), fx: fX(wx), fy: fY(wy), r: Math.max(1.5, rr * (0.55 + 0.75 * q.h)), v: (q.h * 9) | 0 }); }
       const fade = (u, a, b) => Math.max(0, Math.min(1, (b - u) / (b - a)));
@@ -16902,12 +16919,19 @@ window.PXSTYLE = {
       for (const q of V) { if (q.h > fade(q.u, 0.4, 1)) continue; ctx.globalAlpha = 0.85 * fade(q.u, 0.5, 1); jblit(q.r * 0.74, q.u < 0.1 ? '#7ac4ff' : q.u < 0.35 ? '#ff9a22' : q.u < 0.65 ? '#f8761a' : '#d8480c', q.v + 2, q.x, q.y); }
       for (const q of V) { if (q.h2 > fade(q.u, 0.3, 0.95)) continue; ctx.globalAlpha = 0.95 * fade(q.u, 0.35, 1.1); jblit(q.r * (0.5 - 0.2 * q.u), q.u < 0.1 ? '#e8f8ff' : q.u < 0.25 ? '#fff6c8' : q.u < 0.5 ? '#ffe46a' : '#ffb032', q.v, q.x, q.y); }
       ctx.globalAlpha = 1;
-      if (go && PT.length < 1300) for (let i = 0; i < 3; i++) { const q = fl[(Math.random() * fl.length) | 0], u = q.t / q.T;
+      if (go && p && p.flOn && PT.length < 1300) for (let i = 0; i < 3; i++) { const q = fl[(Math.random() * fl.length) | 0], u = q.t / q.T;
         if (u > 0.65) PT.push({ k: 'smoke', x: q.x, y: q.y - 8, vx: q.vx * 0.12 + rnd(-15, 15), vy: q.vy * 0.12 + rnd(-45, -10), t: 0, T: rnd(0.5, 1), r: rnd(4, 8), drag: 1.4, dl: 0 });
         else if (u > 0.2) PT.push(Math.random() < 0.5 ? { k: 'spark', x: q.x, y: q.y, vx: q.vx * 0.7 + rnd(-90, 90), vy: q.vy * 0.7 + rnd(-90, 90), t: 0, T: rnd(0.15, 0.35), drag: 2, dl: 0, col: Math.random() < 0.5 ? '#ffb060' : '#ffe08a' } : { k: 'fire', rag: 1, x: q.x, y: q.y, vx: q.vx * 0.3 + rnd(-40, 40), vy: q.vy * 0.3 + rnd(-50, 20), t: 0, T: rnd(0.2, 0.4), r: rnd(4, 9), drag: 2, dl: 0 }); }
     }
+    if (p && p.flPre && G.state !== 'dead') {   // 예열: 기수 끝에서 푸른 점화 불꽃이 1초 동안 커짐 (불은 아직 안 나감)
+      const k = Math.min(1, p.flW / Math.max(0.01, F.warm)), ca = Math.cos(p.a), sa = Math.sin(p.a), two = p.mods.flWide >= F.twin;
+      for (const sd of two ? [-1, 1] : [0]) { const bx = fX(p.x) + (ca * F.nose - sa * sd * F.side) / S, by = fY(p.y) + (sa * F.nose + ca * sd * F.side) / S, n = 1 + Math.round(3 * k + Math.sin(now * 31 + sd));
+        for (let i = 0; i < n; i++) { ctx.globalAlpha = 0.9 - i * 0.15; jblit(Math.max(1, 1.6 + 1.6 * k - i * 0.5), i ? '#4a9aff' : '#e8f8ff', i, Math.round(bx + ca * i * (1.4 + k)), Math.round(by + sa * i * (1.4 + k))); } ctx.globalAlpha = 1;
+        glow(bx, by, 6 + 11 * k, k > 0.8 ? '#ffc060' : '#5aa8ff', 0.5 + 0.5 * k);
+        if (go && PT.length < 1300 && Math.random() < 0.25 + 0.5 * k) { const a = p.a + rnd(-0.7, 0.7), v = rnd(60, 160); PT.push({ k: 'spark', x: p.x + ca * F.nose - sa * sd * F.side, y: p.y + sa * F.nose + ca * sd * F.side, vx: Math.cos(a) * v + (p.vx || 0), vy: Math.sin(a) * v + (p.vy || 0), t: 0, T: rnd(0.08, 0.2), drag: 3, dl: 0, col: Math.random() < 0.5 ? '#8ac8ff' : '#ffd08a' }); } }
+    }
     if (p && p.flOn && G.state !== 'dead') {   // 노즐: 기수 끝의 짧은 대롱 (광역 휩쓸기면 2개가 서로 엇갈려 돎)
-      const two = p.mods.flWide > 0, ca = Math.cos(p.flA), sa = Math.sin(p.flA);
+      const two = p.mods.flWide >= F.twin, ca = Math.cos(p.flA), sa = Math.sin(p.flA);
       for (const sd of two ? [-1, 1] : [0]) { const a = p.flA + (two ? sd : 1) * (p.flSw || 0), cx = Math.cos(a), sx = Math.sin(a), bx = fX(p.x) + (ca * (F.nose - 12) - sa * sd * F.side) / S, by = fY(p.y) + (sa * (F.nose - 12) + ca * sd * F.side) / S;
         for (let i = 0; i <= 5; i++) rect(Math.round(bx + cx * i) - 1, Math.round(by + sx * i) - 1, 3, 3, i < 2 ? '#2a3040' : i < 5 ? '#6a7488' : '#c8d4e8');
         glow(bx + cx * 7, by + sx * 7, 6, '#8ac8ff', 0.8); }
@@ -16918,11 +16942,12 @@ window.PXSTYLE = {
     }
     if (G.flArcs) G.flArcs.length = 0;
     for (const e of G.enemies) if (e.flT > 0 && !e.dead && !e.low && vis(e.x, e.y, e.r + 30)) {   // 불타는 적
-      const f = Math.min(1, e.flT / 0.6), n = e.r > 40 ? 3 : 1;
+      const f = Math.min(1, e.flT / 0.6) * (0.2 + 0.8 * (e.flB ?? 1)), n = e.r > 40 ? 3 : 1;
       glow(fX(e.x), fY(e.y), e.r / S * 1.5, '#ff7a1a', (0.26 + 0.08 * Math.sin(now * 17 + e.x)) * f);
+      if (e.flH > 0.05) glow(fX(e.x), fY(e.y), e.r / S * (0.9 + 0.5 * e.flH), e.flH > 0.8 ? '#ffd890' : '#ff5a1a', 0.45 * e.flH * e.flH);   // 달궈진 만큼 밝아짐
       if (go && PT.length < 1350) for (let i = 0; i < n; i++) { const a = rnd(0, TAU), d = e.r * rnd(0, 0.7);
         if (Math.random() < 0.55 * f) PT.push({ k: 'fire', rag: 1, x: e.x + Math.cos(a) * d, y: e.y + Math.sin(a) * d, vx: (e.vx || 0) * 0.5 + rnd(-12, 12), vy: (e.vy || 0) * 0.5 + rnd(-70, -25), t: 0, T: rnd(0.25, 0.45), r: rnd(4, 7) * (e.r > 40 ? 1.5 : 1), drag: 1, dl: 0 });
-        if (Math.random() < 0.12) PT.push({ k: 'smoke', x: e.x + Math.cos(a) * d, y: e.y - e.r * 0.4, vx: rnd(-10, 10), vy: rnd(-55, -30), t: 0, T: rnd(0.6, 1.1), r: rnd(4, 7), drag: 1, dl: 0 }); }
+        if (Math.random() < 0.12 * f) PT.push({ k: 'smoke', x: e.x + Math.cos(a) * d, y: e.y - e.r * 0.4, vx: rnd(-10, 10), vy: rnd(-55, -30), t: 0, T: rnd(0.6, 1.1), r: rnd(4, 7), drag: 1, dl: 0 }); }
     }
   }
 
@@ -17796,7 +17821,7 @@ window.PXSTYLE = {
       id === 'shieldRegen' ? [1, 2, 3].map((l) => '초당 ' + (P.shieldRegen * Math.pow(1.4, l)).toFixed(1) + ' 회복 · 맞고 ' + (P.shieldDelay * Math.pow(0.85, l)).toFixed(1) + '초 뒤 시작') :
       id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l) * B.fire), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
         mslSalvo: () => '남은 미사일 전부' + (M.salvo[l] ? ' + ' + M.salvo[l] + '발' : ''), mslSplit: () => '작은 총알 ' + M.split[l] + '발 · 거리 ' + M.splitR[l] + ' · 1발 피해 ' + M.splitK * 100 + '%' }[id](); }) :
-      id.slice(0, 2) === 'fl' && defOf(id).skill === 'flame' ? [1, 2, 3].map((l) => { const F = C.flame; return { flTank: () => '뿜는 시간 ' + F.fuel[l] + '초', flLen: () => '닿는 거리 ' + F.len[l], flWide: () => '노즐 2개 · 좌우 ' + F.amp[l] + '도 · 왕복 ' + F.period[l] + '초',
+      id.slice(0, 2) === 'fl' && defOf(id).skill === 'flame' ? [1, 2, 3].map((l) => { const F = C.flame; return { flTank: () => '뿜는 시간 ' + F.fuel[l] + '초', flLen: () => '닿는 거리 ' + F.len[l], flWide: () => '노즐 ' + (l >= F.twin ? 2 : 1) + '개 · 좌우 ' + F.amp[l] + '도 · 왕복 ' + F.period[l] + '초',
         flChain: () => '주변 ' + F.chain[l] + ' 안으로 옮음', flEmber: () => '불길이 ' + F.ember[l] + '초 남음' }[id](); }) :
       id.slice(0, 2) === 'bh' ? [1, 2, 3].map((l) => { const Q = C.bhole; return { bhRange: () => '끌어당기는 반경 ' + Q.radius[l], bhTime: () => '지속 ' + (Q.dur + Q.durPer * l).toFixed(1) + '초', bhMass: () => '붕괴 피해 ' + Math.round(Q.blast * (1 + Q.blastPer * l) * B.fire) + ' · 폭발 반경 ' + (Q.blastR + Q.blastRPer * l),
         bhCd: () => '재사용 대기 ' + (Q.cd * (1 - Q.cdPer * l)).toFixed(1) + '초', bhCore: () => '중심부 초당 피해 ' + Math.round(Q.dps * (1 + Q.corePer * l) * B.fire), bhNova: () => '삼킨 탄의 ' + Math.round(Q.nova[l - 1] * 100) + '% 발사 (발당 피해 ' + +(Q.novaDmg * B.fire).toFixed(1) + ')' }[id](); }) : null;
@@ -17825,8 +17850,8 @@ window.PXSTYLE = {
       flare: ({ m }) => { const F = C.flare, n = F.max + m.flareMax, k = F.count + 2 * m.flareCount, t = F.cd * m.flareCd; return { rows: [['최대 소지', n + '회'], ['한 번에', '섬광탄 ' + k + '발'], ['타는 시간', n1(F.life * (1 + 0.3 * m.flareCount)) + '초'], ['1회 충전', n1(t) + '초']], card: ['소지 ' + n + '회 · 섬광탄 ' + k + '발', '충전 ' + n1(t) + '초'] }; },
       bhole: ({ m }) => { const Q = C.bhole, R = Q.radius[Math.min(3, m.bhRange)], T = Q.dur + Q.durPer * m.bhTime, d = Q.blast * (1 + Q.blastPer * m.bhMass) * m.bhDmg, w = Q.cd * (1 - Q.cdPer * m.bhCd); return { rows: [['흡입 반경', '' + R], ['지속', n1(T) + '초'], ['붕괴 피해', dm(d)], ['붕괴 반경', '' + (Q.blastR + Q.blastRPer * m.bhMass)], ['중심 초당 피해', dm(Q.dps * (1 + Q.corePer * m.bhCore) * m.bhDmg)], ['초신성', m.bhNova ? '삼킨 탄의 ' + Math.round(Q.nova[m.bhNova - 1] * 100) + '%' : null], ['초신성 1발 피해', m.bhNova ? dm(Q.novaDmg * m.bhDmg) : null], ['재사용 대기', n1(w) + '초']],
         card: ['반경 ' + R + ' · 지속 ' + n1(T) + '초', '피해 ' + dm(d) + ' · 대기 ' + n1(w) + '초'] }; },
-      flame: ({ m }) => { const F = C.flame, w = m.flWide, d = F.dps * m.flDmg; return { rows: [['뿜는 시간', n1(F.fuel[m.flTank]) + '초'], ['연료 다시 채우기', F.refill + '초'], ['닿는 거리', '' + F.len[m.flLen]], ['노즐', (w ? 2 : 1) + '개'], ['초당 피해', dm(d) + (w ? ' × 2줄기' : '')], ['좌우 휩쓸기', F.amp[w] + '도'], ['왕복 시간', F.period[w] + '초'], ['화상', '초당 ' + dm(F.burnDps * m.flDmg) + ' · ' + F.burnT + '초'], ['연쇄 점화 거리', m.flChain ? '' + F.chain[m.flChain] : null], ['잔불', m.flEmber ? F.ember[m.flEmber] + '초' : null]],
-        card: ['거리 ' + F.len[m.flLen] + ' · 분사 ' + n1(F.fuel[m.flTank]) + '초', '초당 ' + dm(d) + (w ? ' × 2' : '') + ' + 화상'] }; },
+      flame: ({ m }) => { const F = C.flame, w = m.flWide, two = w >= F.twin, d = F.dps * m.flDmg; return { rows: [['뿜는 시간', n1(F.fuel[m.flTank]) + '초'], ['연료 다시 채우기', F.refill + '초'], ['닿는 거리', '' + F.len[m.flLen]], ['불이 붙기까지', F.warm + '초'], ['노즐', (two ? 2 : 1) + '개'], ['초당 피해 (스칠 때)', dm(d * F.heatMin)], ['초당 피해 (' + F.heatT + '초 지진 뒤)', dm(d) + (two ? ' × 2줄기' : '')], ['좌우 휩쓸기', F.amp[w] + '도'], ['왕복 시간', F.period[w] + '초'], ['화상', '초당 ' + dm(F.burnDps * m.flDmg) + ' · ' + F.burnT + '초'], ['연쇄 점화 거리', m.flChain ? '' + F.chain[m.flChain] : null], ['잔불', m.flEmber ? F.ember[m.flEmber] + '초' : null]],
+        card: ['거리 ' + F.len[m.flLen] + ' · 분사 ' + n1(F.fuel[m.flTank]) + '초', '초당 최대 ' + dm(d) + (two ? ' × 2' : '') + ' + 화상'] }; },
       shield: ({ p, m }) => { const T = C.shieldTech, P = C.player, k = (id) => m[id] || 0, pc = (x) => Math.round(x * 100) + '%', rg = P.shieldRegen * m.shieldRegen, X = T.last; return { rows: [['쉴드 최대치', '' + p.maxShield], ['초당 회복', n1(rg)], ['회복 시작', '맞고 ' + n1(P.shieldDelay * m.shieldDelay) + '초 뒤'], ['과충전 덧쉴드', k('overcharge') ? '+' + n1(p.maxShield * T.over.cap * k('overcharge')) : null], ['처치 시 회복', k('killCharge') ? '+' + n1(T.kill * k('killCharge')) : null], ['저스트 회피 회복', k('dodgeCharge') ? '+' + n1(p.maxShield * T.dodge * k('dodgeCharge')) : null],
           ['화염 차단', k('heatWard') ? pc(Math.min(1, T.heat * k('heatWard'))) : null], ['부스터 정면 피해', k('focus') ? '-' + pc(T.focus.cut * k('focus')) : null], ['EMP 전환', k('absorb') ? '막은 피해 1당 ' + n1(T.absorb.emp * k('absorb')) + '%' : null], ['가시 피해', k('thorns') ? dm(T.thorns.dmg * k('thorns')) : null], ['붕괴 방전 범위', k('burst') ? '' + X.r[k('burst') - 1] : null], ['탄 반사 확률', k('reflect') ? pc(T.reflect.chance * k('reflect')) : null]], card: ['최대 ' + p.maxShield, '초당 +' + n1(rg)] }; },
       engine: ({ m }) => { const P = C.player, v = Math.round(P.speed * m.speed), t = (P.rollCd * m.rollCd).toFixed(2), c = C.missile.counterCount + m.counterBonus; return { rows: [['이동 속도', '' + v], ['선회력', Math.round(m.turn * 100) + '%'], ['롤 대기', t + '초'], ['부스터 가득 채우기', n1(P.boostMax / (P.boostRegen * m.boostRegen)) + '초'], ['반격 미사일', c + '발']], card: ['속도 ' + v, '롤 대기 ' + t + '초'] }; },
