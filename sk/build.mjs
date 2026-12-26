@@ -262,6 +262,7 @@ for (const [n, a] of [['sinkTop', ''], ['gustLow', ''], ['gustTop', ''], ['sandW
 wrap('ambushMounds', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
 wrap('wormGround', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
 wrap('wormTop', '');
+wrap('flameDraw', '', 'SK.bias = 14; ', 'SK.bias = 0; ');   // 화염 방사기: 불줄기가 적 위에 보이게
 wrap('bholeDraw', '', 'SK.bias = 14; ', 'SK.bias = 0; ');   // 블랙홀: 기체·적 위에 보이게
 wrap('ambushBurst', 'e, x, y');
 rep(`      ctx.globalAlpha = 1; blit(moundCv(big), x + 1, y + 1);`, `      ctx.globalAlpha = 1; if (SK.fx) SK.mound('mound' + big, b.x / S, b.y / S); else blit(moundCv(big), x + 1, y + 1);`, '매복 둔덕');
@@ -307,7 +308,7 @@ rep(`          for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 
     if (html[i] !== ',') throw new Error('jetBlob 뒤가 예상과 다름');
     html = html.slice(0, at) + 'jblit(' + html.slice(at + key.length, i - 1) + html.slice(i); n++;
   }
-  if (n !== 6) throw new Error(`jetBlob 을 찍는 곳이 ${n}군데 (6이어야 함)`);
+  if (n !== 12) throw new Error(`jetBlob 을 찍는 곳이 ${n}군데 (12이어야 함)`);
   count += n;
 }
 rep(`  function jetBlob(r, col, v) {\n`, `  function jblit(r, col, v, x, y) { if (SK.fx) SK.blob(x, y, r, col, ctx.globalAlpha, v); else blit(jetBlob(r, col, v), x, y); }\n  function jetBlob(r, col, v) {\n`, 'jblit');
