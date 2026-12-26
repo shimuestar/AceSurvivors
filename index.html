@@ -465,6 +465,9 @@ body.padmode, body.padmode * { cursor: none !important; }
     border: 0; border-image: none; background: #0b1226; box-shadow: 0 0 0 2px var(--c), 0 0 0 4px #000, 6px 8px 0 2px rgba(0, 0, 0, 0.45); }
   #hgtip.on { visibility: visible; }
   #hgtip .lvs { margin: 5px 0 6px; } #hgtip .lvs p { margin: 0; color: #7f93b8; } #hgtip .lvs p.on { color: #fff; } #hgtip .lvs p.on::before { content: '▶ '; color: var(--c); } #hgtip .lvs p:not(.on)::before { content: '▶ '; visibility: hidden; }
+  #hgtip .now { margin: 5px 0; padding: 3px 7px 4px; background: #131d38; box-shadow: inset 2px 0 0 var(--c); } #hgtip .now p { display: flex; justify-content: space-between; gap: 10px; margin: 0; } #hgtip .now span { flex: none; color: #a8b8d4; } #hgtip .now b { font-weight: 400; color: #fff; text-align: right; } #hgtip .now .t { color: var(--c); }
+  #hgtip .now i { font-style: normal; color: #7f93b8; } #hgtip .now u { text-decoration: none; color: #9be04a; }
+  .hg-sum { flex: none; display: flex; justify-content: center; gap: 8px; margin: 0; font: 12px/1.5 Galmuri11, sans-serif; color: #a8b8d4; } .hg-sum b { font-weight: 400; color: #fff; } .hg-sum i { font-style: normal; color: #4a5f96; }
   /* 작업판: 위 왼쪽 공중·지상, 위 오른쪽 스킬, 아래 기체 계통. 넘치면 세로로 스크롤 */
   .hg-bd { position: relative; min-width: 0; min-height: 0; display: flex; background-color: #0b1226; box-shadow: inset 0 0 0 2px #2a3762, 0 0 0 1px #000; background-image: radial-gradient(#18223f 1px, transparent 1px); background-size: 12px 12px; }
   .hg-board { position: absolute; inset: 2px; overflow: auto; padding: 8px 8px 10px; display: grid; grid-template-columns: minmax(0, 597fr) minmax(0, 763fr); grid-template-rows: auto 1fr auto; gap: 10px 12px; align-content: start; scrollbar-width: thin; scrollbar-color: #5a6fa8 #0b1226; }
@@ -481,13 +484,13 @@ body.padmode, body.padmode * { cursor: none !important; }
   .hg-lane.soon { background: repeating-linear-gradient(135deg, rgba(26, 36, 64, 0.5) 0 8px, rgba(14, 21, 42, 0.5) 8px 16px); box-shadow: inset 4px 0 0 #33415f, inset 0 0 0 1px #2a3762; }
   .hg-lane .soon-t { margin: 0 0 0 18px; color: #7f93b8; }
   /* 줄 머리 카드 */
-  .hg-n.hg-hd { flex: none; width: 236px; box-sizing: border-box; grid-template-columns: minmax(0, 1fr) 22px; grid-template-rows: 23px 23px auto; gap: 3px 4px; }
+  .hg-n.hg-hd { flex: none; width: 236px; box-sizing: border-box; grid-template-columns: minmax(0, 1fr) 22px; grid-template-rows: 23px auto auto; gap: 3px 4px; } .hg-n.hg-hd .minus { box-sizing: border-box; height: 23px; align-self: start; } .hg-n.hg-hd .ico { grid-row: 1 / span 4; align-self: start; } .hg-n.hg-hd.plain .ico { grid-row: 1 / span 3; }
   .hg-n.hg-hd.nar { width: 168px; } .hg-hd.nar .body { grid-template-columns: 30px minmax(0, 1fr); gap: 2px 7px; } .hg-hd.nar .ico, .hg-n.hg-hd.nar .pxi { width: 28px; height: 28px; }
   .hg-n.hg-hd.plain { grid-template-rows: auto auto; } .hg-n.hg-hd.plain .body { grid-row: 1; grid-column: 1 / 3; min-height: 44px; }
   .hg-hd .body { grid-row: 1 / 3; grid-template-columns: 44px minmax(0, 1fr); gap: 2px 8px; }
   .hg-hd .ico, .hg-n.hg-hd .pxi { width: 42px; height: 42px; } .hg-n.hg-hd b { font: 15px/1.2 Galmuri14, Galmuri11, sans-serif; font-weight: 400; color: var(--c); }
   .hg-n.hg-hd b small { color: #b8c8dc; } .hg-n.hg-hd.can b { color: #ffd43b; } .hg-n.hg-hd.soon b { color: #8fa0c0; }
-  .hg-hd .row.spec { color: #a8b8d4; overflow: hidden; }
+  .hg-hd .row.spec { color: #eaf2ff; overflow: hidden; white-space: nowrap; }
   .hg-hd .eq { grid-column: 1 / -1; height: 20px; padding: 0 8px; font: 12px/18px Galmuri11, sans-serif; color: #dfe6ee; background: #24345c; border: 0; box-shadow: inset 0 1px 0 #4a5f96, 0 0 0 1px #000; cursor: pointer; white-space: nowrap; }
   .hg-hd .eq:hover { background: #35508e; color: #fff; }
   .hg-hd .eq.on { color: #0a1022; background: var(--c); box-shadow: 0 0 0 1px #000; } .hg-hd .eq.on:disabled { cursor: default; }
@@ -4036,17 +4039,28 @@ window.CFG = {
     return { eSup, eUse, cCap, cUse, er, cr, fire: er >= E.boostAt ? E.boost : 1, slow: er < 1 ? Math.max(E.floor, er) : 1, auto: cr < 1 ? Math.max(K.floor, cr) : 1 };
   };
   // 출격할 때: 프로필을 기체에 입힘. live = 출격 중에 격납고를 고친 뒤 다시 입힘 (선체·쉴드·탄약·레벨은 그대로 두고, 최대치가 늘어난 만큼만 더해 줌)
-  function applyProfile(live) {
-    const f = G.prof, p = G.player, m0 = {};
-    const k = live ? { hp: p.hp, maxHp: p.maxHp, sh: p.shield, maxSh: p.maxShield, over: p.over || 0, msl: p.msl, mslMax: C.missile.max + p.mods.mslMax, fl: p.flares, flMax: C.flare.max + p.mods.flareMax } : null;
-    for (const n of TR.nodes) if (f.lv[n.id]) m0[n.id] = f.lv[n.id];
-    rebuild(m0);
-    const m = p.mods, g = f.frame - 1, B = G.budget();
+  // 장치·프레임·에너지 수지의 효과를 기체 p 에 더함
+  function profBoost(p) {
+    const f = G.prof, m = p.mods, g = f.frame - 1, B = G.budget();
     p.maxShield += TR.shieldPer * f.core.shield;
     m.speed = (1 + TR.speedPer * f.core.engine) * (1 - TR.frame.slow * g); m.turn *= 1 + TR.turnPer * f.core.engine;
     p.maxHp += TR.frame.hp * g; p.armor = TR.frame.armor * g;
     m.gunDmg *= B.fire; m.beamDmg *= B.fire; m.mslDmg *= B.fire; m.bhDmg *= B.fire;
     m.gunRate *= B.slow; m.shieldRegen *= B.slow; m.autoRate = B.auto; m.lightDmg *= B.fire; m.lightRate *= B.slow; m.lcDmg *= B.fire; m.lcRate *= B.slow;
+    return B;
+  }
+  // 지금 프로필로 출격하면 갖게 될 실제 값 (격납고 화면의 숫자). 기체는 건드리지 않음
+  G.profStats = function () {
+    const P = C.player, f = G.prof, p = { cards: {}, mods: baseMods(), hp: P.hp, maxHp: P.hp, shield: P.shield, maxShield: P.shield, msl: 0, flares: 0, armor: 0 };
+    for (const n of TR.nodes) for (let i = 0; i < (f.lv[n.id] || 0); i++) Cards.take(p, defOf(n.id));
+    const B = profBoost(p); return { p, m: p.mods, B };
+  };
+  function applyProfile(live) {
+    const f = G.prof, p = G.player, m0 = {};
+    const k = live ? { hp: p.hp, maxHp: p.maxHp, sh: p.shield, maxSh: p.maxShield, over: p.over || 0, msl: p.msl, mslMax: C.missile.max + p.mods.mslMax, fl: p.flares, flMax: C.flare.max + p.mods.flareMax } : null;
+    for (const n of TR.nodes) if (f.lv[n.id]) m0[n.id] = f.lv[n.id];
+    rebuild(m0);
+    const B = profBoost(p), m = p.mods;
     if (live) {
       p.hp = U.clamp(k.hp + Math.max(0, p.maxHp - k.maxHp), 1, p.maxHp); p.shield = U.clamp(k.sh + Math.max(0, p.maxShield - k.maxSh), 0, p.maxShield); p.over = k.over;
       p.msl = U.clamp(k.msl + Math.max(0, C.missile.max + m.mslMax - k.mslMax), 0, C.missile.max + m.mslMax); p.flares = U.clamp(k.fl + Math.max(0, C.flare.max + m.flareMax - k.flMax), 0, C.flare.max + m.flareMax);
@@ -6036,7 +6050,7 @@ window.CFG = {
 
   // 장착 화면·HUD 에 쓰는 이름과 설명
   const SKILLS = {
-    missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 탄창 3발, 4초마다 1발 충전' },
+    missile: { name: '유도 미사일', short: '미사일', color: '#ffe066', desc: '공중·지상 적을 쫓아가는 미사일. 기본 3발, 4초마다 1발 충전' },
     bomb: { name: '폭탄', short: '폭탄', color: '#ffb27a', desc: '기수 앞 조준점에 떨어지는 지상 전용 폭탄. 누르고 있으면 연속 투하' },
     gmsl: { name: '지상 미사일', short: '지상탄', color: '#ff7a4a', desc: '멀리 있는 지상 적을 바로 락온해서 쏘는 추적 미사일. 락온한 뒤에는 바로 빠져나와도 됩니다. 탄두보다 화력은 낮습니다' },
     emp: { name: 'EMP 충격파', short: 'EMP', color: '#7dfcff', desc: '주변 적 탄과 미사일을 지우고 적을 잠깐 멈춤. 적 탄이 기체를 스쳐 갈수록 게이지가 빨리 참' },
@@ -15910,10 +15924,10 @@ window.PXSTYLE = {
     // 레벨별 수치 표가 있는 항목: 지금 레벨에 표시
     const lvLines = (id, lv) => { const S = C.shieldTech, P = C.player, rows = id === 'burst' ? S.last.r.map((r, i) => '범위 ' + r + ' · 정지 ' + S.last.stun[i] + '초 · 피해 ' + S.last.dmg[i]) :
       id === 'shieldRegen' ? [1, 2, 3].map((l) => '초당 ' + (P.shieldRegen * Math.pow(1.4, l)).toFixed(1) + ' 회복 · 맞고 ' + (P.shieldDelay * Math.pow(0.85, l)).toFixed(1) + '초 뒤 시작') :
-      id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l)), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
+      id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l) * B.fire), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
         mslSalvo: () => '남은 미사일 전부' + (M.salvo[l] ? ' + ' + M.salvo[l] + '발' : ''), mslSplit: () => '소형 미사일 ' + M.split[l] + '발 · 발당 피해 ' + M.splitK * 100 + '%' }[id](); }) :
-      id.slice(0, 2) === 'bh' ? [1, 2, 3].map((l) => { const Q = C.bhole; return { bhRange: () => '끌어당기는 반경 ' + Q.radius[l], bhTime: () => '지속 ' + (Q.dur + Q.durPer * l).toFixed(1) + '초', bhMass: () => '붕괴 피해 ' + Math.round(Q.blast * (1 + Q.blastPer * l)) + ' · 폭발 반경 ' + (Q.blastR + Q.blastRPer * l),
-        bhCd: () => '재사용 대기 ' + (Q.cd * (1 - Q.cdPer * l)).toFixed(1) + '초', bhCore: () => '중심부 초당 피해 ' + Math.round(Q.dps * (1 + Q.corePer * l)), bhNova: () => '삼킨 탄의 ' + Math.round(Q.nova[l - 1] * 100) + '% 발사 (발당 피해 ' + Q.novaDmg + ')' }[id](); }) : null;
+      id.slice(0, 2) === 'bh' ? [1, 2, 3].map((l) => { const Q = C.bhole; return { bhRange: () => '끌어당기는 반경 ' + Q.radius[l], bhTime: () => '지속 ' + (Q.dur + Q.durPer * l).toFixed(1) + '초', bhMass: () => '붕괴 피해 ' + Math.round(Q.blast * (1 + Q.blastPer * l) * B.fire) + ' · 폭발 반경 ' + (Q.blastR + Q.blastRPer * l),
+        bhCd: () => '재사용 대기 ' + (Q.cd * (1 - Q.cdPer * l)).toFixed(1) + '초', bhCore: () => '중심부 초당 피해 ' + Math.round(Q.dps * (1 + Q.corePer * l) * B.fire), bhNova: () => '삼킨 탄의 ' + Math.round(Q.nova[l - 1] * 100) + '% 발사 (발당 피해 ' + +(Q.novaDmg * B.fire).toFixed(1) + ')' }[id](); }) : null;
       return rows ? '<div class="lvs">' + rows.map((t, i) => '<p class="' + (i + 1 === lv ? 'on' : '') + '">Lv' + (i + 1) + ' ' + t + '</p>').join('') + '</div>' : ''; };
     const HOW = '<p class="hint">[+] 강화 · [−] 되돌리기 (보석 전액 환불)</p>';
     const bar = (cls, name, usev, sup, note, state) => { const top = Math.max(usev, sup) * 1.12 || 1;
@@ -15924,6 +15938,40 @@ window.PXSTYLE = {
     const xpK = Math.max(0, Math.min(1, f.xp / Math.round(C.xp.base + C.xp.perLevel * Math.pow(f.level, C.xp.pow))));
     const defOf = (id) => Cards.defs.find((q) => q.id === id), nameOf = (id) => defOf(id).name;
     for (const k in HG_TIP) delete HG_TIP[k];
+    // 줄마다 지금 강화가 모두 반영된 실제 수치. rows: [이름, 값(null 이면 없음)] · card: 카드에 보이는 두 줄
+    const n1 = (x) => String(+x.toFixed(1)), dm = (x) => (x < 20 ? n1(x) : String(Math.round(x))), fan = (d, n) => dm(d) + (n > 1 ? ' × ' + n + '발' : '');
+    const STAT = {
+      ap: ({ m }) => { const d = C.gun.dmg * m.gunDmg, r = C.gun.rate * m.gunRate, n = m.barrels; return { rows: [['피해', fan(d, n)], ['초당 발사', n1(r) + '회'], ['초당 피해', dm(d * n * r)], ['사거리', '' + Math.round(C.gun.speed * C.gun.life)]], card: ['피해 ' + fan(d, n) + ' · 초당 ' + n1(r) + '회', '초당 피해 ' + dm(d * n * r)] }; },
+      light: ({ m }) => { const L = C.light, d = L.dmg * m.lightDmg, r = L.rate * m.lightRate, n = m.lightBarrels, g = Math.round(L.speed * L.life * Math.min(1, L.range0 + L.rangeStep * m.lightRange)); return { rows: [['피해', fan(d, n)], ['초당 발사', n1(r) + '회'], ['초당 피해', dm(d * n * r)], ['사거리', '' + g]], card: ['피해 ' + fan(d, n) + ' · 초당 ' + n1(r) + '회', '초당 피해 ' + dm(d * n * r) + ' · 사거리 ' + g] }; },
+      laser: ({ m }) => { const L = C.lcan, d = L.dmg * m.lcDmg, r = L.rate * m.lcRate, n = Math.min(2, m.lcBarrels); return { rows: [['피해', fan(d, n)], ['초당 발사', n1(r) + '회'], ['초당 피해', dm(d * n * r)], ['관통', m.lcPierce ? m.lcPierce + '회' : null], ['자동조준', m.lcAim ? '좌우 ' + (L.aimDeg + L.aimStep * (m.lcAim - 1)) + '도' : null]], card: ['피해 ' + fan(d, n) + ' · 초당 ' + n1(r) + '회', '초당 피해 ' + dm(d * n * r) + (m.lcPierce ? ' · 관통 ' + m.lcPierce : '')] }; },
+      bomb: ({ m }) => { const Q = C.bomb, R = Math.round(Q.radius * m.bombRadius), k = m.cluster * 2; return { rows: [['피해', dm(Q.dmg)], ['폭발 반경', '' + R], ['자탄', k ? k + '발' : null], ['자탄 피해', k ? dm(Q.dmg * 0.5) : null], ['투하 간격', (Q.cd * m.bombCd).toFixed(2) + '초']], card: ['피해 ' + dm(Q.dmg) + ' · 폭발 반경 ' + R, (k ? '자탄 ' + k + '발 · ' : '') + (Q.cd * m.bombCd).toFixed(2) + '초마다'] }; },
+      gmsl: ({ m }) => { const K = C.gmsl, far = Math.round(K.range * m.gmRange), near = Math.max(0, K.near - K.nearPer * Math.round(Math.log(m.gmRange) / Math.log(1.12))), n = 1 + m.gmLock; return { rows: [['피해', dm(K.dmg * m.gmDmg)], ['한 번에 락온', n + '발'], ['락온 거리', near + ' ~ ' + far], ['락온 폭', Math.round(m.gmCone * 100) + '%'], ['추적 회전', '초당 ' + Math.round(K.turn[Math.min(K.turn.length - 1, m.gmTrack)] * 180 / Math.PI) + '도']], card: ['피해 ' + dm(K.dmg * m.gmDmg) + ' · 락온 ' + n + '발', '거리 ' + near + ' ~ ' + far] }; },
+      beam: ({ m }) => { const Q = C.beam, d = Q.dmg * Q.dps * m.beamDmg, T = Q.dur * Q.durMax; return { rows: [['초당 피해', dm(d)], ['완충 발사 시간', n1(T) + '초'], ['완충 총 피해', dm(d * T)], ['완충까지', (Q.charge * m.beamCharge).toFixed(2) + '초'], ['재사용 대기', (Q.cd * m.beamCd).toFixed(1) + '초'], ['굵기', Math.round(100 * (1 + 0.4 * m.beamGround)) + '%'], ['지상 적', m.beamGround ? '맞힘' : null]], card: ['완충 총 피해 ' + dm(d * T), '충전 ' + (Q.charge * m.beamCharge).toFixed(2) + '초 · 대기 ' + (Q.cd * m.beamCd).toFixed(1) + '초'] }; },
+      missile: ({ m }) => { const M = C.missile, n = M.max + m.mslMax, v = m.mslSalvo, d = M.dmg * m.mslDmg, rl = M.reloadLv[m.mslLoad]; return { rows: [['최대 소지', n + '발'], ['일제 발사', v ? n + M.salvo[v] + '발' : null], ['1발 피해', dm(d)], ['1발 장전', n1(rl) + '초'], ['모두 채우기', n1(rl * n) + '초'], ['폭발 반경', m.mslFrag ? '' + M.frag[m.mslFrag] : null], ['폭발 주변 피해', m.mslFrag ? dm(d * M.fragK) : null], ['격추하면 분열', m.mslSplit ? '소형 ' + M.split[m.mslSplit] + '발' : null], ['소형 1발 피해', m.mslSplit ? dm(d * M.splitK) : null]],
+        card: ['소지 ' + n + '발' + (v ? ' · 일제 발사 ' + (n + M.salvo[v]) + '발' : ''), '피해 ' + dm(d) + ' · 장전 ' + n1(rl) + '초'] }; },
+      emp: ({ m }) => { const E = C.emp, R = Math.round(E.radius * m.empRadius), st = E.stun + 0.6 * m.empStun, d = E.dmg * Math.pow(2, m.empStun), t = E.cost / (E.passive * m.empGain); return { rows: [['범위', '' + R], ['정지 시간', n1(st) + '초'], ['피해', dm(d)], ['저절로 충전', n1(t) + '초'], ['탄 스침 1번', '+' + n1(E.graze * m.empGain) + '%']], card: ['범위 ' + R + ' · 정지 ' + n1(st) + '초', '피해 ' + dm(d) + ' · 충전 ' + n1(t) + '초'] }; },
+      flare: ({ m }) => { const F = C.flare, n = F.max + m.flareMax, k = F.count + 2 * m.flareCount, t = F.cd * m.flareCd; return { rows: [['최대 소지', n + '회'], ['한 번에', '섬광탄 ' + k + '발'], ['타는 시간', n1(F.life * (1 + 0.3 * m.flareCount)) + '초'], ['1회 충전', n1(t) + '초']], card: ['소지 ' + n + '회 · 섬광탄 ' + k + '발', '충전 ' + n1(t) + '초'] }; },
+      bhole: ({ m }) => { const Q = C.bhole, R = Q.radius[Math.min(3, m.bhRange)], T = Q.dur + Q.durPer * m.bhTime, d = Q.blast * (1 + Q.blastPer * m.bhMass) * m.bhDmg, w = Q.cd * (1 - Q.cdPer * m.bhCd); return { rows: [['흡입 반경', '' + R], ['지속', n1(T) + '초'], ['붕괴 피해', dm(d)], ['붕괴 반경', '' + (Q.blastR + Q.blastRPer * m.bhMass)], ['중심 초당 피해', dm(Q.dps * (1 + Q.corePer * m.bhCore) * m.bhDmg)], ['초신성', m.bhNova ? '삼킨 탄의 ' + Math.round(Q.nova[m.bhNova - 1] * 100) + '%' : null], ['초신성 1발 피해', m.bhNova ? dm(Q.novaDmg * m.bhDmg) : null], ['재사용 대기', n1(w) + '초']],
+        card: ['반경 ' + R + ' · 지속 ' + n1(T) + '초', '피해 ' + dm(d) + ' · 대기 ' + n1(w) + '초'] }; },
+      shield: ({ p, m }) => { const T = C.shieldTech, P = C.player, k = (id) => m[id] || 0, pc = (x) => Math.round(x * 100) + '%', rg = P.shieldRegen * m.shieldRegen, X = T.last; return { rows: [['쉴드 최대치', '' + p.maxShield], ['초당 회복', n1(rg)], ['회복 시작', '맞고 ' + n1(P.shieldDelay * m.shieldDelay) + '초 뒤'], ['과충전 덧쉴드', k('overcharge') ? '+' + n1(p.maxShield * T.over.cap * k('overcharge')) : null], ['처치 시 회복', k('killCharge') ? '+' + n1(T.kill * k('killCharge')) : null], ['저스트 회피 회복', k('dodgeCharge') ? '+' + n1(p.maxShield * T.dodge * k('dodgeCharge')) : null],
+          ['화염 차단', k('heatWard') ? pc(Math.min(1, T.heat * k('heatWard'))) : null], ['부스터 정면 피해', k('focus') ? '-' + pc(T.focus.cut * k('focus')) : null], ['EMP 전환', k('absorb') ? '막은 피해 1당 ' + n1(T.absorb.emp * k('absorb')) + '%' : null], ['가시 피해', k('thorns') ? dm(T.thorns.dmg * k('thorns')) : null], ['붕괴 방전 범위', k('burst') ? '' + X.r[k('burst') - 1] : null], ['탄 반사 확률', k('reflect') ? pc(T.reflect.chance * k('reflect')) : null]], card: ['최대 ' + p.maxShield, '초당 +' + n1(rg)] }; },
+      engine: ({ m }) => { const P = C.player, v = Math.round(P.speed * m.speed), t = (P.rollCd * m.rollCd).toFixed(2), c = C.missile.counterCount + m.counterBonus; return { rows: [['이동 속도', '' + v], ['선회력', Math.round(m.turn * 100) + '%'], ['롤 대기', t + '초'], ['부스터 가득 채우기', n1(P.boostMax / (P.boostRegen * m.boostRegen)) + '초'], ['반격 미사일', c + '발']], card: ['속도 ' + v, '롤 대기 ' + t + '초'] }; },
+      cpu: ({ m, B }) => { const T = C.parts, a = m.autoRate || 1, g = Math.round(C.player.magnet * m.magnet), k = (m.turret > 0) + (m.pod > 0) + (m.drone > 0) + (m.laser > 0); return { rows: [['자동 포탑', m.turret ? '피해 ' + dm(T.turret.dmg * m.gunDmg) + ' · 초당 ' + n1(Math.pow(m.turret, 0.8) / T.turret.cd * a) + '발' : null], ['유도탄 포드', m.pod ? '피해 ' + dm(T.pod.dmg * m.mslDmg) + ' × ' + (m.pod + 1) + '발 · ' + n1(T.pod.cd / a) + '초마다' : null], ['궤도 드론', m.drone ? m.drone + '기 · 1기당 초당 피해 ' + T.drone.dps : null], ['대지 레이저', m.laser ? '피해 ' + dm(T.laser.dmg * m.laser) + ' · ' + n1(T.laser.cd / a) + '초마다' : null], ['보석 수집 범위', '' + g]], card: ['자동 무기 ' + k + '종', '수집 범위 ' + g] }; },
+      power: ({ B: b }) => ({ rows: [['에너지 출력', n1(b.eSup)]], card: [] }), cpuDev: ({ B: b }) => ({ rows: [['연산 용량', n1(b.cCap)]], card: [] }),
+      frame: ({ p, m }) => ({ rows: [['최대 HP', '' + p.maxHp], ['받는 피해', p.armor ? '-' + Math.round(p.armor * 100) + '%' : null], ['이동 속도', '' + Math.round(C.player.speed * m.speed)]], card: [] })
+    };
+    const NOW = G.profStats(), FIRED = { ap: 1, light: 1, laser: 1, beam: 1, missile: 1, bhole: 1, cpu: 1 };
+    // 지금 수치 표 (아직 배우지 않은 것은 빼고)
+    const nowTab = (id) => '<div class="now"><p class="t">지금 수치</p>' + STAT[id](NOW).rows.filter((q) => q[1] != null).map((q) => '<p><span>' + q[0] + '</span><b>' + q[1] + '</b></p>').join('') + '</div>' + (FIRED[id] && B.fire > 1 ? '<p class="hint">에너지 여유 화력 +' + Math.round((B.fire - 1) * 100) + '%가 더해진 값</p>' : '');
+    // 한 단계 올리면 달라지는 수치: 프로필을 잠깐 바꿔 같은 계산을 해 보고 되돌림
+    const nextTab = (o, key, ids, title) => {
+      const had = key === 'frame' ? true : key in o, v = o[key]; let N; o[key] = (v || 0) + 1;
+      try { N = G.profStats(); } finally { if (had) o[key] = v; else delete o[key]; }
+      const out = [], seen = {};
+      for (const id of ids) { const a = STAT[id](NOW).rows, z = STAT[id](N).rows; a.forEach((q, i) => { if (q[1] !== z[i][1] && !seen[q[0]]) { seen[q[0]] = 1; out.push('<p><span>' + q[0] + '</span><b>' + (q[1] == null ? '없음' : q[1]) + ' <i>→</i> <u>' + (z[i][1] == null ? '없음' : z[i][1]) + '</u></b></p>'); } }); }
+      const w = N.B.fire < B.fire ? '에너지 여유가 줄어 화력 +' + Math.round((B.fire - 1) * 100) + '%가 사라집니다.' : N.B.slow < B.slow ? '에너지가 모자라 연사와 쉴드 회복이 느려집니다.' : N.B.auto < B.auto ? '연산이 모자라 자동 무기가 느려집니다.' : '';
+      return (out.length ? '<div class="now next"><p class="t">' + title + '</p>' + out.join('') + '</div>' : '') + (w ? '<p class="warn">' + w + '</p>' : '') + (N.B.fire > B.fire ? '<p class="st ok">에너지 여유가 생겨 화력 +' + Math.round((N.B.fire - 1) * 100) + '%가 붙습니다.</p>' : N.B.slow > B.slow || N.B.auto > B.auto ? '<p class="st ok">' + (N.B.slow > B.slow ? '느려진 연사와 쉴드 회복이' : '느려진 자동 무기가') + (N.B.slow >= 1 && N.B.auto >= 1 ? ' 정상으로 돌아옵니다.' : ' 빨라집니다.') + '</p>' : '');
+    };
     // 항목 하나의 상태·설명 (설명은 HG_TIP 에 넣어 둠)
     const info = (n, col) => {
       const d = defOf(n.id), s = G.treeState(n.id), lv = f.lv[n.id] || 0, cost = G.treeCost(n.id), ammoOff = !!d.ammo && d.ammo !== G.ammoNow(), off = (d.skill && !G.equipped(d.skill)) || ammoOff, desc = HG_DESC[n.id] || d.desc;
@@ -15932,7 +15980,7 @@ window.PXSTYLE = {
       const long = s === 'open' ? (cost == null ? '<p class="st max">최대 레벨입니다.</p>' : lv === 0 ? '<p class="st ok">꺼 둔 상태입니다. + 를 누르면 보석 없이 1단계로 켜집니다.</p>' : '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') :
         s === 'can' ? '<p class="st can">+ 를 누르면 개방 포인트 1개로 열고 바로 1단계가 됩니다. (개방은 되돌릴 수 없음)</p>' : s === 'pts' ? '<p class="st no">개방 포인트가 없습니다. 레벨이 오르면 1개씩 받습니다.</p>' :
         s === 'frame' ? '<p class="st no">프레임 ' + n.tier + '등급이 필요합니다.</p>' : (n.req2 ? '<p class="st no">「' + nameOf(n.req) + '」와(과) 「' + nameOf(n.req2) + '」을(를) 모두 열어야 합니다.</p>' : '<p class="st no">앞 항목 「' + nameOf(n.req) + '」을(를) 먼저 열어야 합니다.</p>');
-      HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>' + (n.id === 'burst' ? '' : '레벨마다: ') + desc + '</p>' + lvLines(n.id, lv) + useLine(n.e, n.c) +
+      HG_TIP[n.id] = '<h4 style="color:' + col + '">' + d.name + ' <small>Lv ' + lv + ' / ' + d.max + '</small></h4><p>' + (n.id === 'burst' ? '' : '레벨마다: ') + desc + '</p>' + (n.id === (TR.groups.flatMap((g) => g.lanes).find((l) => l.id === n.lane) || {}).root ? nowTab(n.lane) : '') + lvLines(n.id, lv) + (lv < d.max ? nextTab(f.lv, n.id, [n.lane], lv ? '강화하면' : '1단계가 되면') : '') + useLine(n.e, n.c) +
         (ammoOff ? '<p class="warn">지금 장착한 공중 무기는 ' + G.AMMO[G.ammoNow()].name + ' — 이 항목은 효과도 소모도 없습니다.</p>' : off ? '<p class="warn">' + G.SKILLS[d.skill].name + ' 미장착 — 지금은 효과도 소모도 없습니다.</p>' : '') + long + (s === 'open' ? HOW : '');
       return { d, s, lv, cost, can, short, off, cls: s + (lv > 0 ? ' has' : '') + (off ? ' unequip' : '') + (G.hgSel === n.id ? ' sel' : ''),
         ico: s !== 'open' && s !== 'can' ? HG_GRAY : s === 'can' ? '#ffd43b' : col, costCls: 'cost' + (s !== 'open' ? ' no' : cost == null ? ' max' : ''),
@@ -15952,11 +16000,10 @@ window.PXSTYLE = {
     const head = (l) => {
       const body = (id, ico, name, lvs, rows) => '<button class="body" data-body="' + id + '"><span class="ico">' + ico + '</span><b>' + name + (lvs ? ' <small>' + lvs + '</small>' : '') + '</b>' + rows + '</button>';
       if (l.root) {
-        const n = TR.nodes.find((q) => q.id === l.root), q = info(n, l.col), gw = l.gw, on = gw ? G.groundNow() === gw : G.ammoNow() === l.ammo, can = gw ? G.groundCan(gw) : G.ammoCan(l.ammo), w = l.ammo === 'ap' ? C.gun : l.ammo === 'light' ? C.light : C.lcan;
-        const spec = gw ? '사거리 ' + C.gmsl.range + ' · 피해 ' + C.gmsl.dmg + ' · 추적' : '초당 ' + w.rate + '발 · 피해 ' + w.dmg + ' · ' + (w.speed ? '탄속 ' + w.speed : '즉시 명중');
-        HG_TIP[n.id] = HG_TIP[n.id].replace('</h4>', '</h4><p>기본: ' + spec + '</p>');
+        const n = TR.nodes.find((q) => q.id === l.root), q = info(n, l.col), gw = l.gw, on = gw ? G.groundNow() === gw : G.ammoNow() === l.ammo, can = gw ? G.groundCan(gw) : G.ammoCan(l.ammo);
+        const spec = STAT[l.id](NOW).card;
         return '<div class="hg-n hg-hd ' + q.cls + '" data-info="' + n.id + '" style="--c:' + l.col + '">' +
-          body(n.id, G.iconImg(l.icon, q.ico), l.name, 'Lv ' + q.lv, '<span class="row spec">' + spec + '</span><span class="row">' + pips(q.lv, q.d.max) + '<small class="' + q.costCls + '">' + q.short + '</small>' + use(n.e, n.c) + '</span>') + q.btns +
+          body(n.id, G.iconImg(l.icon, q.ico), l.name, 'Lv ' + q.lv, spec.map((t) => '<span class="row spec">' + t + '</span>').join('') + '<span class="row">' + pips(q.lv, q.d.max) + '<small class="' + q.costCls + '">' + q.short + '</small>' + use(n.e, n.c) + '</span>') + q.btns +
           '<button class="eq' + (on ? ' on' : can ? '' : ' lock') + '"' + (on || !can ? ' disabled' : (gw ? ' data-ground="' + gw : ' data-ammo="' + l.ammo) + '"') + '>' + (on ? '● 장착 중' : can ? '이 무기 장착' : '개방하면 장착 가능') + '</button></div>';
       }
       const key = 'lane:' + l.id, sel = G.hgSel === key ? ' sel' : '';
@@ -15964,9 +16011,9 @@ window.PXSTYLE = {
       if (l.skill) { const k = G.loadout.indexOf(l.skill), on = G.equipped(l.skill); desc = G.SKILLS[l.skill].desc;
         eq = l.gw ? '<button class="eq' + (on ? ' on' : '') + '"' + (on ? ' disabled' : ' data-ground="' + l.gw + '"') + '>' + (on ? '● 장착 중' : '이 무기 장착') + '</button>' : '<button class="eq' + (on ? ' on' : '') + '"' + (live ? ' disabled' : ' data-act="loadout"') + '>' + (on ? '● ' + (k + 1) + '번 칸 장착 중' : '미장착 · 스킬 장착 열기') + '</button>'; }
       if (l.core) { const a = TR.axes.find((q) => q.id === l.core); sub = a.core + ' Lv ' + f.core[a.id]; desc = a.core + ' — 레벨마다 ' + a.desc + '. 장치 강화는 왼쪽 기체 칸에서 합니다.'; }
-      HG_TIP[key] = '<h4 style="color:' + l.col + '">' + l.name + (sub ? ' <small>' + sub + '</small>' : '') + '</h4><p>' + desc + '</p>';
+      HG_TIP[key] = '<h4 style="color:' + l.col + '">' + l.name + (sub ? ' <small>' + sub + '</small>' : '') + '</h4><p>' + desc + '</p>' + (STAT[l.id] ? nowTab(l.id) : '');
       return '<div class="hg-n hg-hd plain' + (l.core ? ' nar' : '') + (l.soon ? ' soon' : ' open has') + sel + '" data-info="' + key + '" style="--c:' + l.col + '">' +
-        body(key, G.iconImg(l.icon, l.soon ? HG_GRAY : l.col), l.name, l.soon ? '개발 예정' : '', '<span class="row spec">' + (sub || l.sub || '') + '</span>') + eq + '</div>';
+        body(key, G.iconImg(l.icon, l.soon ? HG_GRAY : l.col), l.name, l.soon ? '개발 예정' : '', (STAT[l.id] ? STAT[l.id](NOW).card : [sub || l.sub || '']).map((t) => '<span class="row spec">' + t + '</span>').join('')) + eq + '</div>';
     };
     // 줄 하나: 머리 카드에서 오른쪽으로 가지가 뻗음. 머리가 1단 항목을 겸하면(root) 트리는 2단부터
     const lane = (l) => {
@@ -15993,10 +16040,10 @@ window.PXSTYLE = {
     // 왼쪽: 기체와 네 장치
     const fc = G.treeCost('frame'), Q = TR.hull, hn = TR.nodes.find((n) => n.id === 'hull');
     HG_TIP.frame = '<h4 style="color:' + Q.col + '">' + Q.core + ' <small>' + f.frame + ' / ' + TR.frame.max + '등급</small></h4><p>등급마다: ' + Q.desc + '</p>' +
-      '<p>지금: ' + f.frame + '단 항목까지 · 장치 Lv ' + cap + '까지</p>' + (fc == null ? '<p class="st max">최고 등급입니다.</p>' : '<p class="st' + (f.gems >= fc ? ' ok' : ' no') + '">등급 올리기 ' + gem(fc) + (f.gems >= fc ? ' (되돌릴 수 없음)' : ' — 보석이 모자랍니다') + '</p>');
+      '<p>지금: ' + f.frame + '단 항목까지 · 장치 Lv ' + cap + '까지</p>' + nowTab('frame') + (f.frame < TR.frame.max ? nextTab(f, 'frame', ['frame'], '올리면') : '') + (fc == null ? '<p class="st max">최고 등급입니다.</p>' : '<p class="st' + (f.gems >= fc ? ' ok' : ' no') + '">등급 올리기 ' + gem(fc) + (f.gems >= fc ? ' (되돌릴 수 없음)' : ' — 보석이 모자랍니다') + '</p>');
     const dev = (a, pos) => {
       const lv = f.core[a.id], cost = G.treeCost(a.id);
-      HG_TIP[a.id] = '<h4 style="color:' + a.col + '">' + a.core + ' <small>Lv ' + lv + ' / ' + TR.coreMax + '</small></h4><p>레벨마다: ' + a.desc + '</p>' + useLine(a.e, a.c) +
+      HG_TIP[a.id] = '<h4 style="color:' + a.col + '">' + a.core + ' <small>Lv ' + lv + ' / ' + TR.coreMax + '</small></h4><p>레벨마다: ' + a.desc + '</p>' + (a.id === 'shield' || a.id === 'engine' ? nowTab(a.id) : '') + (lv < TR.coreMax ? nextTab(f.core, a.id, a.id === 'shield' || a.id === 'engine' ? [a.id] : [a.id === 'cpu' ? 'cpuDev' : 'power'], '강화하면') : '') + useLine(a.e, a.c) +
         (cost == null ? (lv >= TR.coreMax ? '<p class="st max">최대 레벨입니다.</p>' : '<p class="st no">지금 프레임으로는 Lv ' + cap + '까지입니다. 프레임 등급을 올리면 더 강화할 수 있습니다.</p>') :
           '<p class="st' + (f.gems >= cost ? ' ok' : ' no') + '">강화 ' + gem(cost) + (f.gems >= cost ? '' : ' — 보석이 모자랍니다') + '</p>') + HOW;
       return '<div class="hg-n core dev ' + pos + (G.hgSel === a.id ? ' sel' : '') + '" data-info="' + a.id + '" style="--c:' + a.col + ';--fx:var(--fr-hg-' + a.id + ')"><button class="body" data-body="' + a.id + '"><b>' + a.core + ' <small>' + lv + '</small></b><span class="row">' + pips(lv, TR.coreMax, cap) +
@@ -16011,6 +16058,7 @@ window.PXSTYLE = {
       '<svg class="hg-links" viewBox="0 0 352 260" aria-hidden="true">' + cable + '</svg><i class="shade"></i>' + hgShipImg() + (skin ? '<h3>' + skin + '</h3>' : '') + TR.axes.map((a) => dev(a, POS[a.id])).join('') + '</div></div>' +
       '<div class="hg-hull"><div class="hg-n core frame' + (G.hgSel === 'frame' ? ' sel' : '') + '" data-info="frame"><button class="body" data-body="frame"><b>' + Q.core + ' <small>' + f.frame + '등급</small></b><span class="row">' + pips(f.frame, TR.frame.max) +
       '<small class="cost' + (fc == null ? ' max' : '') + '">' + (fc == null ? '최고 등급' : gem(fc)) + '</small></span></button>' + plus('frame', fc != null && f.gems >= fc ? 'gem' : '', '등급 올리기') + minus('frame', 0, true) + '</div>' + node(hn, Q.col, '') + '</div>' +
+      '<p class="hg-sum">' + ['최대 HP <b>' + NOW.p.maxHp + '</b>', '쉴드 <b>' + NOW.p.maxShield + '</b>', '속도 <b>' + Math.round(C.player.speed * NOW.m.speed) + '</b>'].join('<i>·</i>') + '</p>' +
       '<div class="hg-bars">' + bar('e', '⚡ 에너지', B.eUse, B.eSup, eNote, B.fire > 1 ? 'good' : B.slow < 1 ? 'bad' : '') + bar('c', '▣ 연산', B.cUse, B.cCap, cNote, B.auto < 1 ? 'bad' : '') + '</div>' +
       '<p class="hg-help">항목에 마우스를 올리면 설명이 나옵니다<br>[+] 개방·강화 &nbsp; [−] 되돌리기</p></section>';
     const h = '<div class="panel hangar"><div class="hg-top"><h2>격납고</h2>' + (devMode ? '<div class="hg-mode"><b>격납고 모드</b><small>개발용 프로필 · 일반 진행과 따로 저장</small></div>' : '') +
