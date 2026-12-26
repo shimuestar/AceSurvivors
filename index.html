@@ -680,7 +680,14 @@ window.CFG = {
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
 
   // 테마: 스테이지를 묶는 단위. 스테이지의 theme(없으면 grass)으로 묶이고, 보스는 테마의 마지막 스테이지에만 나옴 (그 밖의 스테이지는 noBoss: 둥지를 모두 부수면 클리어)
-  themes: [{ id: 'grass', name: '초원 테마' }, { id: 'desert', name: '사막 테마' }],
+  themes: [{ id: 'grass', name: '초원 테마' }, { id: 'desert', name: '사막 테마' }, { id: 'karst', name: '석림 테마' }],
+  // 천공 석림: sink 땅 높이를 이만큼 내려 섬을 작게 · r 기둥 반지름(소·중·대) · tall 기둥 높이(화면 점, 그림과 같은 값: 기체가 뒤에 가렸는지 볼 때 씀) · gap 기둥 사이 최소 틈 · shore 섬에서 떨어지는 거리 · clear 시작 지점 둘레는 비움
+  //   groups 무리 수 · groupN 무리마다 기둥 수 · groupR 무리 반경 · singles 홀로 선 기둥 · crackRate 소·중 기둥 중 부술 수 있는 비율 · crackHp 그 체력(소·중)
+  //   reach 기체에서 이 거리 안의 기둥만 판정 · shipR 기체 충돌 반경 · pushMaxR 이보다 큰 적은 기둥에 안 걸림 · slide 적이 옆으로 돌아가는 속도
+  //   bump 충돌: dmg 평소 속도로 정면충돌할 때 피해(속도에 비례, 0.6~1.8배) · soft 이보다 느리게 닿으면 피해 없이 미끄러짐 · cd 연속 피해 간격 · bounce 튕기는 정도 · minV 최소 튕김 속도
+  //   fall 붕괴: r 낙석 반경(기둥 가장자리에서) · dmg 공중 적 피해 · gems·xp 남기는 보석
+  karst: { sink: 0.05, r: [26, 36, 48, 60], tall: [60, 74, 88, 92], peak: { r: 60, n: 16, minH: 0.6, shore: 70, gap: 620, keep: 130 }, gap: 120, shore: 70, clear: 520, groups: 22, groupN: [4, 8], groupR: 420, singles: 26, crackRate: 0.4, crackHp: [110, 170],
+    reach: 1150, shipR: 13, pushMaxR: 44, slide: 140, bump: { dmg: 12, soft: 130, cd: 0.6, bounce: 0.5, minV: 110 }, fall: { r: 120, dmg: 70, gems: 6, xp: 12 } },
   // 스테이지. leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
     { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, noBoss: true, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
@@ -690,7 +697,9 @@ window.CFG = {
     // 사막 5~7 (임시): 4와 같은 구성에 지형만 다르고 수·난이도가 조금씩 오름. 사막 보스는 아직 없어 7은 모체가 대신 나옴
     { name: '묻힌 도시', desc: '둥지 4개 · 사막 구성 전부 · 매복·따개비 증가 · 적 체력 +110% · 피해 +50%', seed: 5120733, theme: 'desert', noBoss: true, hives: 4, ambush: 18, worm: 3, manta: true, barnacle: 9, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.1, groundHp: 2, hiveHp: 1.7, dmg: 1.5, spawn: 0.62, boss: 1.75, time: 600 },
     { name: '검은 유전', desc: '둥지 5개 · 사막 구성 전부 · 유정 진드기 4 · 적 체력 +130% · 피해 +60%', seed: 6630219, theme: 'desert', noBoss: true, hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.3, groundHp: 2, hiveHp: 1.8, dmg: 1.6, spawn: 0.6, boss: 1.85, time: 600 },
-    { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 모체 (사막 보스가 생기기 전까지 임시) · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 }
+    { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 모체 (사막 보스가 생기기 전까지 임시) · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 },
+    // 석림 1 (천공 석림): 운해 위 뜬 섬에 둥지가 있고, 그 사이를 돌기둥 숲이 메움. 순간이동 적과 보스는 다음 단계에서 들어옴
+    { name: '천공 석림', desc: '둥지 4개 · 숲 골짜기 위 뜬 섬과 뾰족한 돌기둥 · 기둥과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 결정이 박힌 기둥은 부술 수 있음 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -773,7 +782,7 @@ window.CFG = {
     const S = window.CFG.world.size;
     return U.noiseP(x * 7 / S, y * 7 / S, W.seed, 7) * 0.62 +
       U.noiseP(x * 20 / S, y * 20 / S, W.seed + 11, 20) * 0.28 +
-      U.noiseP(x * 57 / S, y * 57 / S, W.seed + 23, 57) * 0.10 + (W.dry ? 0.06 : 0);
+      U.noiseP(x * 57 / S, y * 57 / S, W.seed + 23, 57) * 0.10 + (W.hOff || 0);
   };
 
   W.blight = (x, y) => {
@@ -783,7 +792,7 @@ window.CFG = {
   };
 
   W.LAND = 0.535;
-  W.theme = 'grass'; W.dry = false;
+  W.theme = 'grass'; W.dry = false; W.hOff = 0;   // hOff: 테마별 땅 높이 보정 (사막 +0.06 · 석림은 내려서 섬을 작게)
   W.isLand = (x, y) => W.dry || W.height(x, y) > W.LAND;
 
   function color(h) {
@@ -1000,6 +1009,7 @@ window.CFG = {
     const st = G.stage();
     C.world.leech = st.leech || [0, 0];
     W.theme = st.theme || 'grass'; W.dry = W.theme === 'desert';   // 사막: 바다 자리도 마른 땅
+    W.hOff = W.dry ? 0.06 : W.theme === 'karst' ? -C.karst.sink : 0;
     C.world.seed = st.seed; C.world.hives = st.hives; C.world.seaTurrets = st.sea; C.world.timeLimit = st.time;
     G.diff = G.test ? { hp: 1, dmg: 1, spawn: 1, boss: 1 } : { hp: st.hp, groundHp: st.groundHp || 1, hiveHp: st.hiveHp || 0, dmg: st.dmg, spawn: st.spawn, boss: st.boss };
   }
@@ -1011,7 +1021,7 @@ window.CFG = {
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = []; G.gmsls = []; G.lshots = [];
     G.gusts = []; G.gustT = null; G.wakes = [];
-    G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.bholes = []; G.flames = []; G.embers = []; G.flArcs = []; G.wrecks = []; G.cfalls = [];
+    G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.bholes = []; G.flames = []; G.embers = []; G.flArcs = []; G.wrecks = []; G.cfalls = []; G.pillars = []; G.pillarNear = [];
     G.choices = [];
     G.player = {
       x: S / 2, y: S / 2, a: -Math.PI / 2,
@@ -1085,9 +1095,12 @@ window.CFG = {
       const hive = mk('hive', h.x, h.y, { kids: 0 });
       G.creeps.push({ x: h.x, y: h.y, r: C.enemy.hive.creep, hive, k: 1 });
       for (let i = 0; i < 3; i++) {
-        const a = rnd() * TAU, d = 140 + rnd() * 190;
-        const x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d;
-        mk(i < 2 ? 'turret' : 'sam', x, y, { sea: !W.isLand(x, y) });
+        let x = 0, y = 0, ok = false;
+        for (let t2 = 0; t2 < 24 && !ok; t2++) {   // 석림: 뜬 섬 위에만 (운해에는 뗏목이 뜨지 못함). 다른 테마는 예전처럼 첫 자리 그대로
+          const a = rnd() * TAU, d = 140 + rnd() * 190;
+          x = h.x + Math.cos(a) * d; y = h.y + Math.sin(a) * d; ok = W.theme !== 'karst' || W.isLand(x, y);
+        }
+        if (ok) mk(i < 2 ? 'turret' : 'sam', x, y, { sea: !W.isLand(x, y) });
       }
     }
     const LC = C.world.leech || [0, 0];
@@ -1117,6 +1130,7 @@ window.CFG = {
     placeTicks();
     placeAmbush();
     placeBarnacles();
+    placePillars();
   }
 
   // ---------------------------------------------------------------- 도구
@@ -1591,6 +1605,7 @@ window.CFG = {
       const done = [], thru = [];
       for (let d = 0; d <= RANGE && stop < 0; d += 6) {
         const x = x0 + ca * d, y = y0 + sa * d;
+        { const pl = G.pillarNear.length ? G.pillarAt(x, y, 0) : null; if (pl) { G.pillarHit(pl, rem, x, y); spark(x, y, '#e2d8c6'); stop = d; break; } }
         for (const e of G.enemies) {
           if (e.dead || e.ground || e.type === 'worm' || done.includes(e)) continue;
           const small = e.type === 'gnat' || e.type === 'larva', rr = small ? 14 : e.r + 3, dx = e.x - x, dy = e.y - y;
@@ -1781,6 +1796,7 @@ window.CFG = {
       if (e.dead || !(e.ground || e.bombable)) continue;
       if (U.dist(x, y, e.x, e.y) < r + e.r * 0.6) { if (e.bombable) { e.low = false; G.wormBombed(e, x, y, dmg); } damage(e, dmg, false, '폭탄'); if (e.bombable && !e.dead) e.low = true; }
     }
+    if (G.pillarBlast) G.pillarBlast(x, y, r, dmg);
   }
 
   // 시간 초과: 연료가 바닥나 엔진이 꺼지고, 조종을 잃은 채 빙글빙글 돌며 땅으로 떨어짐
@@ -2264,7 +2280,8 @@ window.CFG = {
       // 꼬리에서 광선: 반동으로 살짝 밀리며, 플레이어 쪽으로 천천히 쓸어옴
       e.face = e.la;   // 고정 구간에 정한 각도 그대로 끝까지 쏨
       e.x -= Math.cos(e.la) * 14 * dt; e.y -= Math.sin(e.la) * 14 * dt;
-      const t0 = waspTail(e), x2 = t0.x + Math.cos(e.la) * d.len, y2 = t0.y + Math.sin(e.la) * d.len;
+      const t0 = waspTail(e), wpr = G.pillarRay ? G.pillarRay(t0.x, t0.y, Math.cos(e.la), Math.sin(e.la), d.len, 0) : null, wl = wpr ? wpr.d : d.len;
+      const x2 = t0.x + Math.cos(e.la) * wl, y2 = t0.y + Math.sin(e.la) * wl;
       e.beam = { x1: t0.x, y1: t0.y, x2, y2 };
       e.tk -= dt;
       if (e.tk <= 0) {
@@ -4503,6 +4520,132 @@ window.CFG = {
   };
 
   // ---------------------------------------------------------------- 메인 업데이트
+  // ---------------------------------------------------------------- 천공 석림: 돌기둥
+  // 운해 위로 솟은 돌기둥. 꼭대기가 비행 고도보다 높아 기체·작은 공중 적·탄·미사일이 모두 부딪침 (엄폐로 쓸 수 있음).
+  //   rock  부서지지 않음
+  //   crack 금이 간 기둥: 아군 무기로 체력을 다 깎으면 무너지며 둘레의 공중 적에게 낙석 피해, 보석을 남김. 무너진 자리는 지나갈 수 있음
+  // 기둥은 뜬 섬(땅)에서 떨어진 운해 자리에만, 무리 지어 서고 사이는 기체가 지나갈 만큼 벌어짐. 좌표는 다른 물체처럼 늘 플레이어 반 바퀴 안으로 감김.
+  G.pillars = []; G.pillarNear = [];
+  function placePillars() {
+    G.pillars = []; G.pillarNear = [];
+    if (W.theme !== 'karst') return;
+    const K = C.karst, S = C.world.size, rnd = U.rng(C.world.seed + 555), cx = S / 2, cy = S / 2, out = G.pillars;
+    const free = (x, y, r) => {
+      if (Math.hypot(U.wrapD(x - cx, S), U.wrapD(y - cy, S)) < K.clear + r) return false;
+      if (W.isLand(x, y)) return false;
+      for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; if (W.isLand(x + Math.cos(a) * (r + K.shore), y + Math.sin(a) * (r + K.shore))) return false; }
+      for (const dx of [-r, 0, r]) for (const d of [50, 100, 150, 200, 250]) if (W.isLand(x + dx, y - r - d)) return false;   // 섬 남쪽 아래로 뻗은 바위 몸통에 박혀 보이지 않게
+      for (const q of out) if (Math.hypot(U.wrapD(x - q.x, S), U.wrapD(y - q.y, S)) < r + q.r + K.gap) return false;
+      return true;
+    };
+    const add = (x, y) => {
+      const u = rnd(), u2 = rnd(), u3 = rnd(), u4 = rnd(), size = u < 0.42 ? 0 : u < 0.8 ? 1 : 2, r = K.r[size];
+      x = ((x % S) + S) % S; y = ((y % S) + S) % S;
+      if (!free(x, y, r)) return false;
+      const crack = size < 2 && u2 < K.crackRate, hp = crack ? K.crackHp[size] : 0;
+      out.push({ x, y, r, size, kind: crack ? 'crack' : 'rock', hp, maxHp: hp, turn: u3 * TAU, v: Math.floor(u4 * 3), flash: 0, hitT: -9, fallT: -9, dead: false });
+      return true;
+    };
+    for (let c = 0, tries = 0; c < K.groups && tries < 4000; tries++) {
+      const gx = rnd() * S, gy = rnd() * S, n = K.groupN[0] + Math.floor(rnd() * (K.groupN[1] - K.groupN[0] + 1));
+      if (W.isLand(gx, gy)) continue;
+      let got = 0;
+      for (let t2 = 0; got < n && t2 < 50; t2++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * K.groupR; if (add(gx + Math.cos(a) * d, gy + Math.sin(a) * d)) got++; }
+      if (got) c++;
+    }
+    for (let i = 0, tries = 0; i < K.singles && tries < 3000; tries++) if (add(rnd() * S, rnd() * S)) i++;
+    // 산꼭대기: 섬의 높은 안쪽 땅에 솟은 뾰족한 봉우리 무리. 기둥처럼 부딪히고 탄을 막지만 부서지지 않음
+    const P = K.peak, pr = P.r;
+    const okPeak = (x, y) => {
+      if (W.height(x, y) < P.minH) return false;
+      if (Math.hypot(U.wrapD(x - cx, S), U.wrapD(y - cy, S)) < K.clear + pr) return false;
+      for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; if (!W.isLand(x + Math.cos(a) * (pr + P.shore), y + Math.sin(a) * (pr + P.shore))) return false; }
+      for (const q of out) if (q.peak && Math.hypot(U.wrapD(x - q.x, S), U.wrapD(y - q.y, S)) < P.gap) return false;
+      for (const e of G.enemies) if (e.ground && Math.hypot(U.wrapD(x - e.x, S), U.wrapD(y - e.y, S)) < pr + (e.r || 30) + P.keep) return false;
+      return true;
+    };
+    for (let n = 0, tries = 0; n < P.n && tries < 6000; tries++) {
+      const x = rnd() * S, y = rnd() * S;
+      if (!okPeak(x, y)) continue;
+      out.push({ x, y, r: pr, size: 3, kind: 'rock', peak: true, hp: 0, maxHp: 0, turn: 0, v: n % 2, flash: 0, hitT: -9, fallT: -9, dead: false }); n++;
+    }
+  }
+  function pillarAt(x, y, m) {
+    for (const pl of G.pillarNear) { if (pl.dead) continue; const dx = x - pl.x, dy = y - pl.y, R = pl.r + m; if (dx < R && dx > -R && dy < R && dy > -R && dx * dx + dy * dy < R * R) return pl; }
+    return null;
+  }
+  // 곧게 나가는 것(레이저·광선)이 처음 닿는 기둥: { pl, d: 거기까지의 거리 }
+  function pillarRay(x, y, ca, sa, len, w) {
+    let best = null;
+    for (const pl of G.pillarNear) {
+      if (pl.dead) continue;
+      const dx = pl.x - x, dy = pl.y - y, t = dx * ca + dy * sa, R = pl.r + (w || 0); if (t <= -R) continue;
+      const d = Math.abs(dy * ca - dx * sa); if (d >= R) continue;
+      const ent = Math.max(0, t - Math.sqrt(R * R - d * d));
+      if (ent < len && (!best || ent < best.d)) best = { pl, d: ent };
+    }
+    return best;
+  }
+  function pillarFall(pl) {
+    const F = C.karst.fall, R = F.r + pl.r;
+    pl.dead = true; pl.fallT = G.t; pl.hp = 0;
+    boom(pl.x, pl.y, pl.r * 2.4, '#cfc6b6'); G.sfx('rockFall', pl.x, pl.y); G.shake = Math.min(12, G.shake + 5); G.rumble(0.7, 0.5, 280);
+    for (const e of G.enemies) { if (e.dead || e.ground || e.low || e.type === 'worm') continue; if (Math.hypot(e.x - pl.x, e.y - pl.y) < R + e.r * 0.5) damage(e, F.dmg, false, '낙석'); }
+    for (const m of G.emissiles) if (!m.dead && Math.hypot(m.x - pl.x, m.y - pl.y) < R) { m.dead = true; boom(m.x, m.y, 20, '#c8b8a8'); }
+    for (let i = 0; i < F.gems && G.gems.length < 400; i++) { const a = U.rand(TAU), s = U.rand(40, 120); G.gems.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: F.xp / F.gems, life: 40 }); }
+    text(pl.x, pl.y - 40, '붕괴!', '#f0e6d2');
+  }
+  function pillarHit(pl, dmg, x, y) {
+    if (pl.dead) return;
+    const tick = G.t - (pl.tinkT ?? -9) > 0.11; if (tick) pl.tinkT = G.t;
+    pl.hitT = G.t; pl.hx = x; pl.hy = y;
+    if (pl.kind !== 'crack') { if (tick) G.sfx('rockTink', x, y); return; }
+    pl.hp -= dmg; pl.flash = 0.1; if (tick) G.sfx('rockHit', x, y);
+    if (G.test && G.test.hits) G.test.hits.push({ t: G.t, d: dmg, src: '기둥' });
+    if (pl.hp <= 0) pillarFall(pl);
+  }
+  G.pillarAt = pillarAt; G.pillarRay = pillarRay; G.pillarHit = pillarHit;
+  G.pillarBlast = function (x, y, r, dmg) { for (const pl of G.pillarNear) if (!pl.dead && pl.kind === 'crack' && Math.hypot(pl.x - x, pl.y - y) < r + pl.r) pillarHit(pl, dmg, x, y); };
+  function updatePillars(dt) {
+    const L = G.pillars; if (!L.length) return;
+    const p = G.player, K = C.karst, near = G.pillarNear; near.length = 0;
+    for (const pl of L) { if (pl.flash > 0) pl.flash -= dt; if (!pl.dead && Math.abs(pl.x - p.x) < K.reach && Math.abs(pl.y - p.y) < K.reach) near.push(pl); }
+    if (!near.length) return;
+    // 기체: 밀려나며 튕김. 정면으로 세게 박았을 때만 피해 (스치면 미끄러짐). 피해는 박은 속도에 비례하고 스테이지 난이도와 무관
+    if (p.crash == null && p.outro == null) for (const pl of near) {
+      const dx = p.x - pl.x, dy = p.y - pl.y, R = pl.r + K.shipR, d2 = dx * dx + dy * dy; if (d2 >= R * R) continue;
+      const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d, vn = p.vx * nx + p.vy * ny, B = K.bump;
+      p.x = pl.x + nx * R; p.y = pl.y + ny * R;
+      if (vn >= 0) continue;
+      p.vx -= (1 + B.bounce) * vn * nx; p.vy -= (1 + B.bounce) * vn * ny;
+      if (-vn <= B.soft) continue;
+      const o = p.vx * nx + p.vy * ny; if (o < B.minV) { p.vx += (B.minV - o) * nx; p.vy += (B.minV - o) * ny; }
+      if (G.t - (p.bumpT ?? -9) < B.cd) continue;
+      p.bumpT = G.t; pl.hitT = G.t; pl.hx = pl.x + nx * pl.r; pl.hy = pl.y + ny * pl.r;
+      G.sfx('bump', p.x, p.y); G.shake = Math.max(G.shake, 6); spark(pl.hx, pl.hy, '#e8dcc8');
+      const dmg = B.dmg * U.clamp(-vn / C.player.speed, 0.6, 1.8) / ((G.diff && G.diff.dmg) || 1);
+      if (hurt(dmg, 'touch', pl.x, pl.y)) text(p.x, p.y - 34, '충돌', '#ffb0a0');
+    }
+    // 작은 공중 적: 기둥을 뚫지 못하고 플레이어 쪽으로 옆으로 돌아감 (큰 적은 기둥보다 높이 떠 있어 그냥 지나감)
+    for (const e of G.enemies) {
+      if (e.dead || e.ground || e.low || e.r > K.pushMaxR || e.type === 'worm' || e.type === 'larva') continue;
+      for (const pl of near) {
+        const dx = e.x - pl.x, dy = e.y - pl.y, R = pl.r + e.r * 0.7; if (dx >= R || dx <= -R || dy >= R || dy <= -R) continue;
+        const d2 = dx * dx + dy * dy; if (d2 >= R * R || pl.dead) continue;
+        const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d, side = (p.x - e.x) * -ny + (p.y - e.y) * nx >= 0 ? 1 : -1, sl = K.slide * dt * side;
+        e.x = pl.x + nx * R - ny * sl; e.y = pl.y + ny * R + nx * sl;
+        if (e.vx != null && e.vy != null) { const vn = e.vx * nx + e.vy * ny; if (vn < 0) { e.vx -= vn * nx; e.vy -= vn * ny; } }
+      }
+    }
+    // 탄·미사일·화염: 기둥에 막힘. 아군 무기는 균열 기둥을 깎음
+    for (const b of G.pbullets) { if (b.dead || b.hid) continue; const pl = pillarAt(b.x, b.y, 2); if (pl) { b.dead = true; spark(b.x, b.y, '#e2d8c6'); pillarHit(pl, b.dmg, b.x, b.y); } }
+    for (const b of G.ebullets) { if (b.dead) continue; const pl = pillarAt(b.x, b.y, 1); if (pl) { b.dead = true; spark(b.x, b.y, '#c9b6d6'); } }
+    for (const m of G.emissiles) { if (m.dead || (m.rise && G.t - m.born < m.rise)) continue; if (pillarAt(m.x, m.y, 4)) { m.dead = true; boom(m.x, m.y, 22, '#d8c8b8'); G.sfx('pop', m.x, m.y); } }
+    for (const m of G.missiles) { if (m.dead) continue; const pl = pillarAt(m.x, m.y, 4); if (pl) { m.dead = true; boom(m.x, m.y, m.mini ? 12 : 30, m.mini ? '#9ff0ff' : '#ffe066'); G.sfx('pop', m.x, m.y); pillarHit(pl, m.dmg, m.x, m.y); } }
+    for (const m of G.gmsls) { if (m.dead) continue; const pl = pillarAt(m.x, m.y, 4); if (pl) { m.dead = true; boom(m.x, m.y, 30, '#ffb060'); G.sfx('pop', m.x, m.y); pillarHit(pl, m.dmg, m.x, m.y); } }
+    if (G.flames) for (const q of G.flames) if (!q.dead && pillarAt(q.x, q.y, 0)) q.dead = true;
+  }
+
   function sweep() {
     const alive = (o) => !o.dead;
     G.enemies = G.enemies.filter(alive);
@@ -4539,7 +4682,7 @@ window.CFG = {
       if (o.snapX !== undefined) { o.snapX += dx; o.snapY += dy; }
       for (const k of ['tip', 'miss', 'burst', 'fk']) { const q = o[k]; if (q && q.x !== undefined) { q.x += dx; q.y += dy; if (q.sx !== undefined) { q.sx += dx; q.sy += dy; } } }
     };
-    for (const L of [G.enemies, G.ebullets, G.pbullets, G.bombs, G.gmsls, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.bholes, G.flames, G.embers, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds, G.k2coils, G.gusts, G.wrecks, G.cfalls, G.wbleed]) if (L) for (const o of L) fix(o);
+    for (const L of [G.pillars, G.enemies, G.ebullets, G.pbullets, G.bombs, G.gmsls, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.bholes, G.flames, G.embers, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds, G.k2coils, G.gusts, G.wrecks, G.cfalls, G.wbleed]) if (L) for (const o of L) fix(o);
     if (G.worms) for (const w of G.worms) {
       const dx = w.x - p.x > H ? -S : w.x - p.x < -H ? S : 0, dy = w.y - p.y > H ? -S : w.y - p.y < -H ? S : 0;
       if (!dx && !dy) continue;
@@ -4600,6 +4743,7 @@ window.CFG = {
     updateEnemies(dt);
     updateWrecks(dt); updateCFalls(dt);
     updateShots(dt);
+    updatePillars(dt);
     updateGems(dt);
     for (const f of G.fx) f.t += realDt;
     sweep();
@@ -5421,6 +5565,19 @@ window.CFG = {
     flChain: { gap: 0.08, play() {
       nz({ type: 'bandpass', f0: 420, f1: 1900, dur: 0.22, vol: 0.32, att: 0.02, q: 0.8 });
       os({ type: 'sine', f0: 170, f1: 60, dur: 0.22, vol: 0.24, att: 0.004 });
+    } },
+    bump: { gap: 0.2, play() {   // 둔탁한 충돌 + 긁히는 금속
+      os({ type: 'sine', f0: 150, f1: 46, dur: 0.22, vol: 0.6, att: 0.002 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 900, f1: 160, dur: 0.25, vol: 0.6, att: 0.002 });
+      nz({ type: 'bandpass', f0: vary(2600, 0.15), f1: 1200, dur: 0.16, vol: 0.2, att: 0.004, q: 2.5, delay: 0.02 });
+    } },
+    rockTink: { gap: 0.09, play() { nz({ type: 'bandpass', f0: vary(3400, 0.2), f1: 2200, dur: 0.04, vol: 0.1, att: 0.001, q: 3 }); } },
+    rockHit: { gap: 0.09, play() { nz({ type: 'bandpass', f0: vary(1500, 0.2), f1: 700, dur: 0.07, vol: 0.2, att: 0.001, q: 1.6 }); os({ type: 'triangle', f0: vary(240, 0.1), f1: 120, dur: 0.06, vol: 0.12, att: 0.001 }); } },
+    rockFall: { gap: 0.3, play() {   // 갈라지는 소리에 이어 길게 무너져 내림
+      nz({ type: 'bandpass', f0: 2400, f1: 900, dur: 0.12, vol: 0.4, att: 0.001, q: 1.2 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 700, f1: 90, dur: 1.1, vol: 0.9, att: 0.03, delay: 0.05 });
+      os({ type: 'sine', f0: 90, f1: 34, dur: 0.9, vol: 0.5, att: 0.02, delay: 0.05 });
+      nz({ type: 'bandpass', f0: 1300, f1: 300, dur: 0.7, vol: 0.25, att: 0.05, q: 0.8, delay: 0.15 });
     } },
     bhCast: { gap: 0.1, play() {
       os({ type: 'sine', f0: 520, f1: 130, dur: 0.35, vol: 0.2, att: 0.004, rv: 0.4 });
@@ -6270,11 +6427,14 @@ window.CFG = {
       const ent = Math.max(0, t - Math.sqrt(Math.max(0, R * R - d * d)));
       if (ent < len) { len = ent; blk = e; }
     }
+    const prk = G.pillarRay ? G.pillarRay(x1, y1, ca, sa, len, w * 0.25) : null;
+    if (prk) { len = prk.d; blk = null; }
     const x2 = x1 + ca * len, y2 = y1 + sa * len;
-    p.beamGeo = { x1, y1, x2, y2, w, hit: blk ? { type: blk.type } : null };
+    p.beamGeo = { x1, y1, x2, y2, w, hit: blk ? { type: blk.type } : prk ? { type: 'pillar' } : null };
     if (f.tick <= 0) {
       f.tick += 0.1;
       const dmg = B.dmg * B.dps * m.beamDmg * 0.1;
+      if (prk) G.pillarHit(prk.pl, dmg, x2, y2);
       for (const g of G.vulnL) if (g.vuln && !g.dead && L().segDist2(x1, y1, x2, y2, g.mx, g.my) < (w / 2 + C.enemy.leech.mouthR) ** 2) L().mouthDmg(g, dmg, p.x, p.y);
       for (const e of G.enemies) {
         if (e.dead || (e.ground && m.beamGround <= 0)) continue;
@@ -10010,7 +10170,7 @@ window.PXSTYLE = {
   }
   function minimapCv(rt, mm) {
     if (rt.mm && rt.mm.width === mm) return rt.mm;
-    const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands.map((hx) => { const q = C3(hx), lu = q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15, f = (v) => Math.round((lu + (v - lu) * 0.6) * 0.72).toString(16).padStart(2, '0'); return '#' + f(q[0]) + f(q[1]) + f(q[2]); })).map(u32), size = C.world.size;   // 초원: 오염돼 탁해진 색
+    const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (W.theme === 'karst' ? ['#12281f', '#16332a', '#1b3d2d', '#20472f', '#c9a678', '#58a23f', '#4a9339', '#448c39', '#c0a070'] : isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands.map((hx) => { const q = C3(hx), lu = q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15, f = (v) => Math.round((lu + (v - lu) * 0.6) * 0.72).toString(16).padStart(2, '0'); return '#' + f(q[0]) + f(q[1]) + f(q[2]); })).map(u32), size = C.world.size;   // 초원: 오염돼 탁해진 색
     const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6c6266');
     for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
     c.putImageData(img, 0, 0);
@@ -15849,6 +16009,7 @@ window.PXSTYLE = {
       else if (e.type === 'rig' || e.type === 'oiltick') { rect(ex - 2, ey - 1, 5, 3, '#000000'); rect(ex - 1, ey - 2, 3, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, e.armored ? '#c2701a' : (Math.floor(now * 6) & 1 ? '#fff2a8' : '#ff9a3a')); }
       else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) { rect(ex - 2, ey - 2, 5, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, st.pal.X); }
     }
+    if (G.pillars) for (const pl of G.pillars) { if (pl.dead) continue; rect(mx + Math.round(wm(pl.x) * kk), mmy + Math.round(wm(pl.y) * kk), 1, 1, pl.kind === 'crack' ? '#c98cff' : pl.peak ? '#f1d7a5' : '#b89468'); }   // 석림의 돌기둥 (보라 = 부술 수 있는 기둥)
     { const a = p.a, c = Math.cos(a), s2 = Math.sin(a), qx = Math.round(ppx) + 0.5, qy = Math.round(ppy) + 0.5;   // 내 기체: 진행 방향 화살촉
       ctx.beginPath(); ctx.moveTo(qx + c * 4, qy + s2 * 4); ctx.lineTo(qx - c * 3 - s2 * 3, qy - s2 * 3 + c * 3); ctx.lineTo(qx - c * 1.5, qy - s2 * 1.5); ctx.lineTo(qx - c * 3 + s2 * 3, qy - s2 * 3 - c * 3); ctx.closePath();
       ctx.lineWidth = 2; ctx.strokeStyle = '#000000'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill(); }
@@ -15881,6 +16042,37 @@ window.PXSTYLE = {
     if (G.msg && (G.msg.t > 0.25 || (Math.floor(now * 20) & 1))) banner(G.msg.s, Math.round(bh * 0.22), '#ffe27a');
   }
 
+  // ---------------------------------------------------------------- 천공 석림: 돌기둥 덧그림
+  // 엔진 화면: 기둥은 입체 모형이라 그 뒤(북쪽)로 들어간 기체가 가려짐 → 가려진 동안 기체 자리에 밝은 윤곽을 그려 위치를 알려 줌.
+  // 예전 화면(2D): 모형이 없으므로 기둥을 단순한 원기둥으로 그림 (충돌 자리를 알 수 있을 만큼만).
+  function pillarOverlay() {
+    const L = G.pillars; if (!L || !L.length) return;
+    const p = G.player, K = C.karst, sk = window.SK && window.SK.on;
+    if (!sk) {
+      const list = L.filter((pl) => Math.abs(pl.x - G.cam.x) < bw * S * 0.6 + 80 && Math.abs(pl.y - G.cam.y) < bh * S * 0.6 + 240).sort((a, b) => a.y - b.y);
+      for (const pl of list) {
+        const x = X(pl.x), y = Y(pl.y), r = pl.r / S, h = pl.dead ? 6 : K.tall[pl.size], crack = pl.kind === 'crack';
+        ctx.fillStyle = crack ? '#9a7f8c' : '#a87c52'; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.75, 0, 0, Math.PI); ctx.lineTo(x - r, y - h); ctx.lineTo(x + r, y - h); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = pl.dead ? '#8a8480' : crack ? '#a48ab8' : '#3f7040'; ctx.beginPath(); ctx.ellipse(x, y - h, r, r * 0.75, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#000000'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y - h, r, r * 0.75, 0, 0, TAU); ctx.stroke();
+      }
+      return;
+    }
+    if (!p || p.crash != null || G.state === 'dead') return;
+    const sx = fX(p.x), sy = fY(p.y - (G.aimUp || 0)), sq = window.SK.sq;
+    let hid = false;
+    for (const pl of L) {
+      if (pl.dead || pl.y <= p.y) continue;   // 기체보다 남쪽(앞)에 선 기둥만 기체를 가림
+      const r = pl.r / S, bx = fX(pl.x), by = fY(pl.y);
+      if (Math.abs(sx - bx) < r + 2 && sy > by - K.tall[pl.size] - r * sq && sy < by) { hid = true; break; }
+    }
+    if (!hid) return;
+    const ca = Math.cos(p.a), sa = Math.sin(p.a) * sq, x = Math.round(sx), y = Math.round(sy), P = [[ca * 9, sa * 9], [-ca * 6 - sa / sq * 7, -sa * 6 + ca * sq * 7], [-ca * 2.5, -sa * 2.5], [-ca * 6 + sa / sq * 7, -sa * 6 - ca * sq * 7]];
+    ctx.globalAlpha = 0.55 + 0.25 * Math.sin(now * 9);
+    for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4]; line(x + Math.round(a[0]), y + Math.round(a[1]), x + Math.round(b[0]), y + Math.round(b[1]), '#8ff0ff', 1); }
+    ctx.globalAlpha = 1;
+  }
+
   // ---------------------------------------------------------------- 한 프레임
   R.draw = function (c) {
     ctx = c; rt = RT; st = ST; sp = RT.sp; S = ST.S; bw = c.canvas.width; bh = c.canvas.height; now = performance.now() / 1000; FRAMENO++;
@@ -15900,6 +16092,7 @@ window.PXSTYLE = {
     oy = Math.round(G.cam.y / S) - (bh >> 1) + shy;
     terrain(); cactiDraw(); sinkWarp(); sinkFx(); wormGround(); ambushMounds(); rigLow(); tickLow(); ground(); fog(); sinkTop(); gustLow(); wakeDraw(0); sandWind(); leechTop(); gems(); sights(); barnResonance(); barnRingsDraw(); whirlDraw(0); gasCloudDraw(0); emberLow(); air(); wormTop(); markers();   // 안개는 땅 위, 기체·탄 아래
     if (G.state !== 'dead') player();
+    pillarOverlay();
     rigHigh(); tickHigh();
     flameDraw(); shots(); gustTop(); wakeDraw(1); bholeDraw(); fx(); gasCloudDraw(1);
     for (const f of RISEQ) f();   // 지상에서 쏜 미사일: 발사대 연기에 가리지 않게 연기 위에 한 번 더

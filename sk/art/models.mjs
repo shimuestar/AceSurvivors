@@ -1224,4 +1224,289 @@ function sandCrater(R, H, seed, old) {
   }
 }
 
+// ================================================================ 천공 석림
+// 이 테마의 그림은 모두 여기서 새로 빚음 (초원·사막의 나무·바위는 쓰지 않음).
+//   돌기둥  pil{0,1,2}{a,b,c}  가는 사암 기둥 여러 가닥이 한 뭉치로 솟음. 층층이 쌓인 덩어리(층리)와 세로 틈(절리), 볕 드는 서쪽 면과 그늘진 동쪽 면.
+//           꼭대기와 턱·벽면에 수풀이 붙고, 밑동은 골짜기 숲에 묻힘. 아래로 갈수록 어둡고 푸르게 가라앉아 높이감을 줌.
+//           pilc{0,1}  부술 수 있는 기둥: 절리를 따라 보라 결정맥이 빛나고 결정이 돋음 (칠 0..2 = 깎인 정도),  pilc{0,1}_f{0,1,2}  무너지는 중간 그림 (f2 = 남는 밑동)
+//   섬의 소품  ktreeA·B(활엽수) kpine(층층 소나무) kbamboo(대숲) kbush(꽃 핀 덤불) kstone·kstoneL(사암 덩이) kspire·kspireL(작은 돌기둥)
+//             kcrysS·L(오염 결정) ktreeD(말라 죽은 나무)
+{
+  const SAND = pal('#49332b', '#694936', '#8a6344', '#ab8055', '#c99d6b', '#e0bb85', '#f1d7a5');
+  const ORANGE = hex('#e08a48');
+  const LEAFK = pal('#163d28', '#21552b', '#2e6e2f', '#448a35', '#61a73d', '#8bc34b');
+  const LEAFY = pal('#2a4a22', '#3f6a2a', '#5a8a30', '#7aa83a', '#9cc446', '#c0dc5a');   // 연둣빛 새잎
+  const LEAFD = pal('#10352a', '#184a30', '#226034', '#33783a', '#4a9040', '#6aaa4a');   // 짙은 숲빛
+  const WITHER = pal('#2c3434', '#3e4a48', '#54625c', '#6e7c70', '#8a9684', '#a4ae98');  // 오염에 잿빛으로 시듦
+  const SICK = pal('#2a2238', '#3a2f4c', '#4c3e62', '#625078', '#7a668e', '#9480a4');    // 죽어 가는 보랏빛
+  const VALE = pal('#10261f', '#16332a', '#1d4232', '#26543a', '#33683f', '#33683f');    // 골짜기 숲과 같은 빛 (밑동이 숲에 묻혀 보이게)
+  const PINEK = pal('#0f3329', '#174834', '#23603c', '#357a44', '#4f9450', '#4f9450');
+  const TRK = pal('#33211a', '#553824', '#7a5332');
+  const DARK = hex('#1b1620'), VEIN = hex('#b45cff'), VEINH = hex('#ecc8ff'), ROCK = [1, 1, 1], BLOOM = hex('#ff8fc0');
+  const cl = (t, n) => Math.max(0, Math.min(n - 1, Math.round(t * (n - 1))));
+  // 수풀 덩이: 위와 서쪽(볕)이 밝고 아래와 동쪽이 어두움
+  const leafCol = (P, cx, cz, r) => (x, y, z) => P[cl(0.48 + 0.4 * ((z - cz) / r) - 0.24 * ((x - cx) / r) + (hash3(x, y, z) - 0.5) * 0.3, P.length)];
+  const clump = (v, P, x, y, z, r, rz) => v.ell(x, y, z, r, r, rz || r * 0.85, leafCol(P, x, z, r));
+  const isLeaf = (c) => LEAFK.includes(c) || LEAFY.includes(c) || LEAFD.includes(c) || WITHER.includes(c) || VALE.includes(c) || PINEK.includes(c) || TRK.includes(c);
+  const repal = (A, Bp) => (v) => v.paint((c) => { const k = A.indexOf(c); return k >= 0 ? Bp[k] : null; });
+  const SH = 10;   // 그림자로 쓰는 단면
+  // 속을 비움: 겉에서 3점보다 깊은 곳은 위 단면에 가려 보이지 않으므로 지워서 그림 용량을 줄임
+  const hollow = (v) => {
+    const kill = [];
+    v.each((x, y, z, col) => {
+      if (!col || z === SH) return;
+      for (let dz = 0; dz <= 3; dz++) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (!v.get(x + dx, y + dy, z + dz)) return;
+      kill.push([x, y, z]);
+    });
+    for (const [x, y, z] of kill) v.del(x, y, z);
+    return v;
+  };
+  // 층층 소나무 한 그루
+  const pine = (v, x, y, z, hgt, P) => {
+    const lean = [(hash3(x, y, 3) - 0.5) * 2.4, (hash3(x, y, 4) - 0.5) * 1.6];
+    for (let i = 0; i <= hgt; i++) v.put(Math.round(x + lean[0] * (i / hgt)), Math.round(y + lean[1] * (i / hgt)), z + i, TRK[i % 2 ? 1 : 2]);
+    const tx = x + lean[0], ty = y + lean[1];
+    [[0.45, 3.3], [0.75, 2.6], [1, 1.8]].forEach(([k, r], n) => { const cz = z + hgt * k, ox = (hash3(x, y, 5 + n) - 0.5) * 2; v.ell(tx * k + x * (1 - k) + ox, ty * k + y * (1 - k), cz, r, r * 0.85, 1.1, (px, py, pz) => P[cl(0.35 + 0.5 * (pz - cz + 0.6) - 0.2 * ((px - tx) / r) + (hash3(px, py, pz) - 0.5) * 0.3, P.length)]); });
+  };
+  // 사암 기둥 뭉치. R 반지름 px, H 높이(단면 수). o: { crack 결정맥, lush 수풀이 벽을 뒤덮음, small 섬 위의 작은 돌기둥(숲 밑동·가라앉는 빛 없음) }
+  const bundle = (R, H, seed, o = {}) => {
+    const w = R * 2 + (o.peak ? 19 : 13), D = H + 10, v = new Vox(w, w, D), c = (w - 1) / 2, own = new Int8Array(w * w * D).fill(-1), lf = new Int8Array(w * w * D), lix = new Int8Array(w * w * D);
+    const n = o.peak ? 5 : R < 9 ? 2 : R < 15 ? 3 : R < 20 ? 4 : 5, rot0 = hash3(seed, 0, 1) * 6.283, pr = [];
+    for (let i = 0; i < n; i++) {
+      const h1 = hash3(seed, i, 2), h2 = hash3(seed, i, 3), h4 = hash3(seed, i, 4);
+      if (i === 0) pr.push({ x: (h1 - 0.5) * R * 0.3 - (o.peak ? R * 0.1 : 0), y: (h2 - 0.5) * R * 0.3 - (o.peak ? R * 0.14 : 0), r: R * (o.peak ? 0.66 : n > 2 ? 0.6 : 0.72), top: H - 1 });
+      else if (o.peak && i === 1) pr.push({ x: R * 0.5, y: R * 0.34, r: R * 0.34, top: Math.round(H * 0.34), flat: true });   // 정자가 앉는 평평한 어깨
+      else { const a = rot0 + ((i - 1) / (n - 1)) * 6.283 + (h1 - 0.5) * 0.9, rr = R * (o.peak ? 0.34 + 0.1 * h2 : 0.36 + 0.2 * h2), d = R - rr; pr.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: rr, top: Math.round(H * (o.peak ? 0.38 + 0.3 * h4 : 0.4 + 0.5 * h4)) }); }
+    }
+    pr.forEach((q, k) => {
+      q.rot = rot0 + (hash3(seed, k, 5) - 0.5) * 0.5; q.lean = [(hash3(seed, k, 35) - 0.5) * q.r * 0.9, (hash3(seed, k, 36) - 0.5) * q.r * 0.6];
+      q.vr = [0, 1, 2, 3, 4, 5].map((i) => 0.86 + 0.24 * hash3(seed + k, i, 6)); q.va = [0, 1, 2, 3, 4, 5].map((i) => (i / 6) * 6.283 + (hash3(seed + k, i, 7) - 0.5) * 0.4);
+      let z = 0, li = 0;
+      while (z <= q.top) {   // 층마다 조금씩 어긋나고 굵기가 달라, 덩어리를 쌓아 올린 꼴
+        const hgt = 5 + Math.floor(hash3(seed + k, li, 8) * 6), sc = 0.93 + 0.13 * hash3(seed + k, li, 9), ox = (hash3(seed + k, li, 10) - 0.5) * 1.3, oy = (hash3(seed + k, li, 11) - 0.5) * 1.3;
+        for (let zz = z; zz < z + hgt && zz <= q.top; zz++) {
+          // 옆모습: 밑동은 퍼지고, 위 3분의 1 부터 바늘처럼 뾰족해지며 한쪽으로 살짝 기욺 (flat 은 끝을 자른 평평한 어깨)
+          const u = zz / q.top, s0 = o.peak ? 0.42 : 0.58, sharp = q.flat ? 1 : u > s0 ? 1 - ((u - s0) / (1 - s0)) ** 1.25 * (o.peak ? 0.9 : 0.8) : 1, lk = q.flat || u < s0 ? 0 : ((u - s0) / (1 - s0)) ** 1.5;
+          const tp = (1 - 0.16 * u) * sharp * (zz < 12 && o.peak ? 1 + 0.35 * (1 - zz / 12) : zz < 6 && !o.small ? 1 + 0.14 * (1 - zz / 6) : 1);
+          const pts = q.vr.map((vr, i) => [c + q.x + ox * sharp + q.lean[0] * lk + Math.cos(q.rot + q.va[i]) * Math.max(0.9, q.r * vr * sc * tp), c + q.y + oy * sharp + q.lean[1] * lk + Math.sin(q.rot + q.va[i]) * Math.max(0.9, q.r * vr * sc * tp)]);
+          const flag = zz === z ? 1 : zz === z + hgt - 1 ? 2 : 0;
+          v.poly(pts, zz, zz, (x, y, pz) => { const ix = v.ix(x, y, pz); own[ix] = k; lf[ix] = flag; lix[ix] = li; return ROCK; });
+        }
+        z += hgt; li++;
+      }
+    });
+    const fill = (x, y, z) => (v.get(x, y, z) ? 1 : 0);
+    const seamOf = [hash3(seed, 1, 30) * 11 | 0, hash3(seed, 2, 30) * 11 | 0];
+    v.each((x, y, z, col) => {
+      if (col !== ROCK) return;
+      const i = v.ix(x, y, z), k = own[i], q = pr[k], nx = fill(x - 2, y, z) - fill(x + 2, y, z), ny = fill(x, y - 2, z) - fill(x, y + 2, z), top = !v.get(x, y, z + 1);
+      let tone = 0.55 - (o.peak ? 0.3 : 0.25) * nx - 0.05 * ny + (hash3(x, y, z + seed) - 0.5) * (o.peak ? 0.05 : 0.12) + (z / H - 0.5) * (o.peak ? 0.22 : 0.1) + (top ? 0.16 : 0);
+      if (lf[i] === 1) tone += 0.1; else if (lf[i] === 2) tone -= 0.2;                         // 층리: 턱 위는 밝고, 그 아래 처마는 어두움
+      const a = Math.atan2(y - c - q.y, x - c - q.x), jn = (a + 3.1416) * 1.75 + lix[i] * 0.37 + hash3(seed, k, 12), jf = jn - Math.floor(jn), ji = Math.floor(jn) % 11;
+      if (jf < (o.peak ? 0.06 : 0.1)) tone -= o.peak ? 0.16 : 0.24;                             // 절리: 층마다 어긋난 세로 틈
+      if (hash3(seed + k, Math.floor((a + 3.1416) * 4), 13) < 0.2 && z > q.top * 0.45) tone -= 0.1;   // 빗물 자국
+      let out = SAND[cl(tone, SAND.length)];
+      if (hash3(x >> 2, y >> 2, (z >> 3) + seed) < (o.peak ? 0.07 : 0.16)) out = mix(out, ORANGE, 0.28);          // 붉게 물든 자리
+      if (o.crack) {
+        out = mix(out, hex('#8e7a96'), 0.3);                                                   // 결정에 물든 푸석한 돌빛
+        if (k < 2 && z > 5 && jf < 0.2 && ji === seamOf[k]) out = hash3(x + y, z, seed + 24) < 0.6 ? (hash3(x, y, z + 25) < 0.3 ? VEINH : VEIN) : DARK;   // 절리 한 줄을 따라 결정맥
+      }
+      v.v[i] = out;
+    });
+    const VEG = o.crack ? WITHER : LEAFK, sc = Math.max(0.6, R / 18);
+    // 꼭대기: 수북한 수풀과 소나무
+    pr.forEach((q, k) => {
+      if (q.flat) return;
+      // 뾰족한 끝 바로 아래 어깨에 수풀이 걸리고, 소나무 한 그루가 비스듬히 매달림
+      const nc = o.crack ? 1 : 2 + Math.round(q.r * 0.25), zs = Math.round(q.top * (o.peak ? 0.62 : 0.74));
+      for (let i = 0; i < nc; i++) { const a = hash3(seed + k, i, 14) * 6.283, zz = zs + Math.round((hash3(seed + k, i, 15) - 0.3) * q.top * 0.16), rr = q.r * 0.55, r = (1.6 + 1.4 * hash3(seed + k, i, 16)) * sc; clump(v, i % 3 === 2 ? LEAFY : VEG, c + q.x + Math.cos(a) * rr, c + q.y + Math.sin(a) * rr, zz, r, r * 0.8); }
+      if (!o.crack && q.r > 4 && hash3(seed, k, 17) < 0.8) { const a = hash3(seed, k, 18) * 6.283; pine(v, Math.round(c + q.x + Math.cos(a) * q.r * 0.5), Math.round(c + q.y + Math.sin(a) * q.r * 0.5), zs, o.small ? 4 : 7, PINEK); }
+    });
+    // 벽면: 층리의 턱마다 매달린 덤불 (lush 면 기둥을 뒤덮을 만큼)
+    const nw = o.peak ? 12 : Math.round(H * (o.lush ? 0.75 : o.crack ? 0.1 : 0.3) * (R / 18 + 0.4));
+    for (let i = 0; i < nw; i++) {
+      const k = Math.floor(hash3(seed, i, 20) * n), q = pr[k], z = Math.round(6 + hash3(seed, i, 21) * (q.top - 8)), a = hash3(seed, i, 22) * 6.283, rr = q.r * (1 - 0.2 * (z / q.top)) * 0.92;
+      const x = c + q.x + Math.cos(a) * rr, y = c + q.y + Math.sin(a) * rr, r = (1.3 + 1.5 * hash3(seed, i, 23)) * sc;
+      if (v.get(Math.round(x + Math.cos(a) * 3), Math.round(y + Math.sin(a) * 3), z)) continue;   // 다른 가닥 속에 묻히는 자리
+      clump(v, hash3(seed, i, 26) < 0.25 ? LEAFY : hash3(seed, i, 26) < 0.6 ? LEAFD : VEG, x, y, z, r, r * 1.15);
+    }
+    if (o.crack) {   // 결정 송이: 절리에서 비스듬히 돋고, 꼭대기에는 큰 결정
+      for (let i = 0; i < 11; i++) {
+        const k = i % 2, q = pr[k], z = Math.round(8 + hash3(seed, i, 27) * (q.top - 10)), a = hash3(seed, i, 28) * 6.283, rr = q.r * (1 - 0.2 * (z / q.top)) * 0.85, L = 4 + 3 * hash3(seed, i, 29);
+        v.tube(c + q.x + Math.cos(a) * rr, c + q.y + Math.sin(a) * rr, z, c + q.x + Math.cos(a) * (rr + L), c + q.y + Math.sin(a) * (rr + L), z + L * 0.9, (t) => 1.8 * (1 - t) + 0.4, (x, y, zz, t) => (t > 0.5 ? VEINH : VEIN));
+      }
+      const q = pr[0]; for (let i = 0; i < 3; i++) { const a = i * 2.1 + rot0; v.tube(c + q.x + Math.cos(a) * 2, c + q.y + Math.sin(a) * 2, q.top, c + q.x + Math.cos(a) * 4.5, c + q.y + Math.sin(a) * 4.5, q.top + 7 - i * 1.5, (t) => 2.2 * (1 - t) + 0.4, (x, y, zz, t) => (t > 0.5 ? VEINH : VEIN)); }
+    }
+    if (o.peak) { const ns = 14; for (let i = 0; i < ns; i++) { const a = (i / ns) * 6.283 + hash3(seed, i, 31) * 0.4, d = R * (0.95 + 0.25 * hash3(seed, i, 32)), r = 2.6 + 1.8 * hash3(seed, i, 33); clump(v, i % 4 === 1 ? LEAFY : i % 4 === 3 ? LEAFD : LEAFK, c + Math.cos(a) * d, c + Math.sin(a) * d, 1 + r * 0.6, r, r * 0.9); } }
+    else if (!o.small) {
+      // 밑동을 감싼 골짜기 숲
+      const ns = Math.round(10 + R * 0.5);
+      for (let i = 0; i < ns; i++) { const a = (i / ns) * 6.283 + hash3(seed, i, 31) * 0.5, d = R * (0.78 + 0.3 * hash3(seed, i, 32)), r = 3 + 1.6 * hash3(seed, i, 33); clump(v, VALE, c + Math.cos(a) * d, c + Math.sin(a) * d, 1 + r * 0.7 + 3 * hash3(seed, i, 34), r, r); }
+      // 아래로 갈수록 어둡고 푸르게 가라앉음 (까마득한 높이)
+      const F = H * 0.45, DEEP = hex('#16302c');
+      v.paint((col, x, y, z) => (z < F && col !== VEIN && col !== VEINH && !VALE.includes(col) ? mix(col, DEEP, ((1 - z / F) ** 1.2) * 0.45) : null));
+    }
+    if (o.keep) o.keep.pr = pr.map((q) => ({ x: c + q.x, y: c + q.y, r: q.r, top: q.top, flat: !!q.flat }));
+    return o.raw ? v : hollow(v);
+  };
+  // 깎인 정도에 따른 칠: 결정맥 둘레가 벌어지고 겉으로 번짐
+  const worn = (st) => (v) => (st ? v.skin((x, y, z, col) => {
+    if (col === VEIN || col === VEINH || col === DARK || isLeaf(col)) return null;
+    let near = 0; for (const [a, b, d] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1], [-1, 0, -1], [0, 1, 1], [0, -1, -1]]) { const q = v.get(x + a, y + b, z + d); if (q === VEIN || q === VEINH || q === DARK) near++; }
+    if (near && hash3(x, y, z + 31) < 0.3 * st) return hash3(x, y, z + 32) < 0.45 ? VEIN : DARK;
+    return hash3(x, y, z + 33) < 0.04 * st ? (hash3(x, y, z + 34) < 0.3 ? VEIN : mul(col, 0.6)) : null;
+  }) : v);
+  // 위를 비스듬히 잘라 낸 그림 (무너지는 중간·밑동). 잘린 면은 갓 깨진 밝은 돌
+  const cut = (src, keep, seed) => {
+    const v = new Vox(src.w, src.h, Math.max(4, keep + 6)), c = (src.w - 1) / 2;
+    src.each((x, y, z, col) => { if (!col) return; const lim = keep + (x - c) * 0.2 + (hash3(x >> 1, y >> 1, seed) - 0.5) * 6; if (z <= lim) v.put(x, y, z, col); });
+    v.top((col, x, y, z) => (col === VEIN || col === VEINH || VALE.includes(col) || z < 6 ? null : hash3(x, y, seed + 2) < 0.14 ? VEIN : SAND[3 + Math.floor(hash3(x, y, seed + 3) * 3.99)]));
+    return v;
+  };
+  const DIM = [[13, 60], [18, 74], [24, 88]];   // [반지름 px, 높이 단면 수] 소·중·대. 비행 고도(34)보다 꼭대기가 높음
+  DIM.forEach(([R, H], sz) => { [['a', 101, {}], ['b', 157, { lush: true }], ['c', 233, {}]].forEach(([nm, sd, o], vi) => B.obj({ id: `pil${sz}${nm}`, body: bundle(R, H - vi * 4, sd + sz * 31, o), shadow: SH, light: 2, sway: 0 })); });
+  for (const sz of [0, 1]) {
+    const [R, H] = DIM[sz], src = bundle(R, H - 3, 311 + sz * 37, { crack: true });
+    B.obj({ id: `pilc${sz}`, body: src, paints: [worn(0), worn(1), worn(2)], glow: [VEIN, VEINH], shadow: SH, light: 2, sway: 0 });
+    const w2 = worn(2)(src.clone());
+    [0.68, 0.38, 0.13].forEach((k, i) => B.obj({ id: `pilc${sz}_f${i}`, body: cut(w2, Math.round(H * k), 300 + sz * 7 + i), glow: [VEIN, VEINH], shadow: Math.min(SH, Math.round(H * k)), light: 2, sway: 0 }));
+  }
+  // 무너질 때 튀는 돌덩이
+  { const ch = new Vox(9, 9, 7); ch.ell(4, 4, 3, 3.6, 3.2, 3, (x, y, z) => SAND[cl(0.3 + 0.12 * z - 0.08 * (x - 4) + (hash3(x, y, z) - 0.5) * 0.2, 7)]); ch.ell(6, 5, 2, 2, 2, 1.8, SAND[2]); B.obj({ id: 'pilchunk', body: ch, shadow: 2 }); }
+
+  // ---- 섬의 소품
+  // 층층 소나무: 굽은 줄기가 한쪽으로 기울고, 옆으로 뻗은 가지 끝마다 납작한 잎 방석이 층층이 얹힘 (동양화의 소나무)
+  const pad = (v, P, x, y, z, r) => v.ell(x, y, z, r, r * 0.82, 1.15, (px, py, pz) => P[cl(0.4 + 0.42 * (pz - z + 0.7) - 0.2 * ((px - x) / r) + (hash3(px, py, pz) - 0.5) * 0.3, P.length)]);
+  const cpine = (wd, hgt, seed, P = PINEK) => {
+    const v = new Vox(wd, wd, hgt + 4), c = (wd - 1) / 2, dir = hash3(seed, 0, 1) * 6.283, ln = wd * 0.16;
+    const at = (u) => [c + Math.cos(dir) * ln * u * u + Math.sin(u * 4 + seed) * 1.1, c + Math.sin(dir) * ln * u * u, hgt * u];
+    for (let i = 0; i < 24; i++) { const a = at(i / 24), b = at((i + 1) / 24); v.tube(a[0], a[1], a[2], b[0], b[1], b[2], i < 5 ? 1.25 : 0.8, TRK[i % 3 === 0 ? 0 : 1]); }
+    const nb = 3 + Math.floor(hash3(seed, 0, 2) * 2);
+    for (let i = 0; i < nb; i++) { const u = 0.42 + 0.5 * (i / nb), p = at(u), a = dir + (i % 2 ? 1.9 : -1.7) + (hash3(seed, i, 3) - 0.5) * 0.8, L = wd * (0.22 + 0.12 * hash3(seed, i, 4)) * (1 - 0.3 * u), ex = p[0] + Math.cos(a) * L, ey = p[1] + Math.sin(a) * L;
+      v.tube(p[0], p[1], p[2], ex, ey, p[2] + 1, 0.5, TRK[1]); pad(v, P, ex, ey, p[2] + 2, wd * (0.17 + 0.05 * hash3(seed, i, 5))); }
+    const t = at(1); pad(v, P, t[0], t[1], t[2] + 1, wd * 0.2); pad(v, P, t[0] + 1.5, t[1] - 1, t[2] + 2.4, wd * 0.11);
+    return v;
+  };
+  const PINE_PAINTS = [(q) => q, repal(PINEK, LEAFD), repal(PINEK, WITHER), repal(PINEK, SICK)];
+  B.obj({ id: 'kpineA', body: cpine(21, 15, 3), paints: PINE_PAINTS, shadow: 9, sway: 0.18 });
+  B.obj({ id: 'kpineB', body: cpine(23, 20, 8), paints: PINE_PAINTS, shadow: 12, sway: 0.18 });
+  B.obj({ id: 'kpineC', body: cpine(17, 10, 14), paints: PINE_PAINTS, shadow: 6, sway: 0.18 });
+  // 단풍·벚꽃: 갈라진 줄기 위에 납작한 잎 방석을 어긋나게 겹침. 칠로 단풍(붉음)·은행(노랑)·벚꽃(분홍)
+  const MAPLE = pal('#7a1a16', '#a8281c', '#d0442a', '#ea6a30', '#f6983c', '#ffc452');
+  const GINKGO = pal('#8a6a12', '#b08a18', '#d4aa22', '#ecc634', '#f8de58', '#fff08a');
+  const SAKURA = pal('#8a3a5e', '#b8527e', '#de78a0', '#f2a0c0', '#fbc6da', '#ffe6f0');
+  const padtree = (wd, hgt, seed) => {
+    const v = new Vox(wd, wd, hgt + 4), c = (wd - 1) / 2, th = Math.round(hgt * 0.45), BK = pal('#241a1e', '#3c2a2a');
+    v.tube(c, c, 0, c + 0.6, c, th, 0.9, BK[1]);
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + seed; v.tube(c + 0.6, c, th - 1, c + Math.cos(a) * wd * 0.2, c + Math.sin(a) * wd * 0.2, th + 3, 0.5, BK[i % 2]); }
+    const np = 7;
+    for (let i = 0; i < np; i++) { const a = i * 2.4 + seed, d = i === 0 ? 0 : wd * (0.12 + 0.16 * hash3(seed, i, 2)), z = th + 2 + (hgt - th - 2) * (i === 0 ? 1 : hash3(seed, i, 3) * 0.8), r = wd * (i === 0 ? 0.2 : 0.16 + 0.07 * hash3(seed, i, 4)); pad(v, MAPLE, c + Math.cos(a) * d, c + Math.sin(a) * d, z, r); }
+    return v;
+  };
+  B.obj({ id: 'kmaple', body: padtree(19, 13, 5), paints: [(q) => q, repal(MAPLE, GINKGO), repal(MAPLE, SAKURA), repal(MAPLE, WITHER)], shadow: 9, sway: 0.25 });
+  // 대숲: 가는 줄기 여럿이 위에서 바깥으로 휘고, 마디마다 잎
+  { const v = new Vox(15, 15, 18), c = 7, ST = pal('#6f9a34', '#93bb44', '#b6d45a');
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, d = 1 + 2.2 * hash3(i, 1, 41), hg = 11 + Math.floor(hash3(i, 2, 41) * 6), bx = c + Math.cos(a) * d, by = c + Math.sin(a) * d;
+      for (let z = 0; z <= hg; z++) { const u = z / hg, x = Math.round(bx + Math.cos(a) * u * u * 2.5), y = Math.round(by + Math.sin(a) * u * u * 2.5); v.put(x, y, z, z % 4 === 3 ? ST[0] : ST[1]); if (z > hg * 0.45 && z % 2 === 0) { const la = a + (z % 4 ? 1.3 : -1.3); v.put(Math.round(x + Math.cos(la)), Math.round(y + Math.sin(la)), z, LEAFY[4]); v.put(Math.round(x + Math.cos(la) * 2), Math.round(y + Math.sin(la) * 2), z - 1, LEAFY[3]); } }
+      clump(v, LEAFY, bx + Math.cos(a) * 2.5, by + Math.sin(a) * 2.5, hg + 0.5, 1.7, 1.2); }
+    B.obj({ id: 'kbamboo', body: v, paints: [(q) => q, repal(LEAFY, WITHER)], shadow: 8, sway: 0.45 }); }
+  // 꽃 핀 덤불 (진달래): 낮고 둥근 덤불 위에 꽃송이. 칠 0 분홍 / 1 흰 꽃 / 2 꽃 없음 / 3 마름
+  { const v = new Vox(11, 11, 6); clump(v, LEAFK, 5, 5, 1.6, 4.4, 3); v.ell(2.5, 6.5, 1, 2.2, 2, 2, leafCol(LEAFD, 2.5, 1, 2.2));
+    v.top((col, x, y, z) => (hash3(x, y, 51) < 0.3 ? BLOOM : null));
+    const bl = (to) => (q) => q.paint((col) => (col === BLOOM ? to : null));
+    B.obj({ id: 'kbush', body: v, paints: [(q) => q, bl(hex('#fff2e6')), bl(LEAFK[4]), (q) => repal(LEAFK, WITHER)(bl(WITHER[3])(q))], shadow: 1, sway: 0.3 }); }
+  // 사암 덩이: 층이 진 각진 바위
+  const stone = (id, wd, dp, hg, seed) => {
+    const v = new Vox(wd, dp, hg + 1), cx = (wd - 1) / 2, cy = (dp - 1) / 2;
+    for (let z = 0; z <= hg; z++) { const u = z / hg, layer = z >> 1, s = (1 - u * 0.45) * (0.92 + 0.12 * hash3(seed, layer, 1)), pts = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + seed, r = 0.78 + 0.3 * hash3(seed, i, 2); pts.push([cx + Math.cos(a) * cx * r * s, cy + Math.sin(a) * cy * r * s]); }
+      v.poly(pts, z, z, (x, y) => SAND[cl(0.4 + 0.35 * u - 0.03 * (x - cx) + (hash3(x, y, z + seed) - 0.5) * 0.14 - (z % 2 ? 0.1 : 0), 7)]); }
+    v.top((col, x, y, z) => (hash3(x, y, seed + 3) < 0.22 ? LEAFK[3 + (hash3(x, y, seed + 4) < 0.5 ? 1 : 0)] : null));
+    B.obj({ id, body: v, shadow: 0, light: 2 });
+  };
+  stone('kstone', 11, 9, 5, 3); stone('kstoneL', 17, 15, 9, 7);
+  B.obj({ id: 'kspire', body: bundle(6, 20, 401, { small: true }), shadow: 2, light: 2, sway: 0 });
+  B.obj({ id: 'kspireL', body: bundle(9, 30, 433, { small: true }), shadow: 2, light: 2, sway: 0 });
+  // 오염 결정: 땅을 뚫고 비스듬히 돋은 보라 결정 다발
+  const crystal = (id, wd, n, L, seed) => {
+    const v = new Vox(wd, wd, Math.ceil(L) + 3), c = (wd - 1) / 2;
+    v.ell(c, c, 0.5, wd * 0.3, wd * 0.26, 1.4, DARK);
+    for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + hash3(seed, i, 1), tilt = i === 0 ? 0.1 : 0.35 + 0.4 * hash3(seed, i, 2), len = L * (i === 0 ? 1 : 0.45 + 0.4 * hash3(seed, i, 3)), bx = c + Math.cos(a) * (i ? 1.5 : 0), by = c + Math.sin(a) * (i ? 1.5 : 0);
+      v.tube(bx, by, 0, bx + Math.cos(a) * len * tilt, by + Math.sin(a) * len * tilt, len, (t) => (i === 0 ? 2.1 : 1.5) * (1 - t * 0.85) + 0.3, (x, y, z, t) => (t > 0.6 || x < bx - 0.5 ? VEINH : hash3(x, y, z) < 0.25 ? hex('#7a3ac8') : VEIN)); }
+    B.obj({ id, body: v, glow: [VEIN, VEINH], shadow: 1 });
+  };
+  crystal('kcrysS', 9, 4, 7, 11); crystal('kcrysL', 15, 6, 13, 17);
+  // 말라 죽은 나무: 뒤틀린 줄기와 앙상한 가지, 가지 끝에 결정이 맺힘
+  { const v = new Vox(15, 15, 16), c = 7, BK = pal('#2c2436', '#463a54', '#62546e');
+    v.tube(c, c, 0, c + 1, c, 8, 1.1, BK[1]);
+    for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4, z0 = 5 + i, L = 4 + 2 * hash3(i, 2, 61); v.tube(c + 1, c, z0, c + 1 + Math.cos(a) * L, c + Math.sin(a) * L, z0 + 3 + hash3(i, 3, 61) * 2, 0.5, BK[i % 2 ? 2 : 1]); if (i % 2 === 0) v.put(Math.round(c + 1 + Math.cos(a) * L), Math.round(c + Math.sin(a) * L), Math.round(z0 + 4), VEIN); }
+    B.obj({ id: 'ktreeD', body: v, glow: [VEIN, VEINH], shadow: 6, sway: 0.08 }); }
+
+  // ---- 정자·탑·석등: 붉은 기둥, 네 귀가 들린 청기와 지붕, 금빛 꼭지. 창과 등불은 스스로 빛남
+  const TILE = pal('#1f3a44', '#2c525c', '#3d6e78', '#5a909a'), RED = pal('#6e1a16', '#a52a20', '#cf4030'), GOLD = hex('#ffcc55'), LAMP = hex('#ffd27a'), STONE = pal('#6f6a62', '#8f8a80', '#b0aa9c', '#cfc8b8');
+  // 네모 지붕 한 채: 반폭 hw 에서 시작해 위로 좁아지고, 처마 네 귀는 한 단 들려 금빛
+  const roof = (v, cx, cy, z, hw, hgt) => {
+    for (let k = 0; k < hgt; k++) { const w2 = Math.round(hw * (1 - k / hgt) ** 1.4 + 0.2);
+      for (let y = -w2; y <= w2; y++) for (let x = -w2; x <= w2; x++) { const edge = Math.max(Math.abs(x), Math.abs(y)) === w2, diag = Math.abs(x) === Math.abs(y); v.put(cx + x, cy + y, z + k, edge ? (diag ? TILE[3] : TILE[k ? 1 : 0]) : diag ? TILE[3] : TILE[2 - (((x + y) & 1) ? 1 : 0)]); } }
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { v.put(cx + sx * hw, cy + sy * hw, z + 1, GOLD); v.put(cx + sx * (hw + 1), cy + sy * (hw + 1), z + 2, GOLD); }
+  };
+  const pavilion = (v, cx, cy, z, hw) => {
+    v.box(cx - hw + 1, cy - hw + 1, z, cx + hw - 1, cy + hw - 1, z + 1, (x, y, zz) => STONE[zz === z ? 1 : 3 - ((x + y) & 1)]);
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 2; k <= 6; k++) v.put(cx + sx * (hw - 2), cy + sy * (hw - 2), z + k, RED[k === 6 ? 2 : 1]);
+    v.put(cx, cy, z + 2, LAMP); v.put(cx, cy, z + 3, STONE[1]);   // 가운데 화로
+    roof(v, cx, cy, z + 7, hw, 4); v.put(cx, cy, z + 11, GOLD); v.put(cx, cy, z + 12, GOLD);
+  };
+  { const v = new Vox(21, 21, 15); pavilion(v, 10, 10, 0, 7); B.obj({ id: 'kpav', body: v, glow: [LAMP], shadow: 8, light: 2 }); }
+  { const v = new Vox(23, 23, 26); let z = 0;   // 삼층탑: 층마다 붉은 벽에 빛나는 창, 그 위에 지붕
+    v.box(4, 4, 0, 18, 18, 1, (x, y, zz) => STONE[zz ? 2 : 1]); z = 2;
+    [[5, 8], [4, 6], [3, 5]].forEach(([hw, rw], t) => { v.box(11 - hw, 11 - hw, z, 11 + hw, 11 + hw, z + 3, (x, y, zz) => (Math.max(Math.abs(x - 11), Math.abs(y - 11)) < hw ? null : (zz === z + 1 || zz === z + 2) && ((x + y) & 1) === 0 && Math.abs(x - 11) < hw && Math.abs(y - 11) <= hw ? LAMP : RED[zz === z + 3 ? 2 : 1]));
+      v.box(11 - hw + 1, 11 - hw + 1, z, 11 + hw - 1, 11 + hw - 1, z + 3, RED[0]); roof(v, 11, 11, z + 4, rw, 3); z += 7; });
+    for (let k = 0; k < 4; k++) v.put(11, 11, z + k, GOLD);
+    B.obj({ id: 'kpagoda', body: v, glow: [LAMP], shadow: 4, light: 2 }); }
+  { const v = new Vox(7, 7, 9); v.box(2, 2, 0, 4, 4, 0, STONE[1]); for (let k = 1; k <= 3; k++) v.put(3, 3, k, STONE[2]); v.box(2, 2, 4, 4, 4, 5, LAMP); for (const [x, y] of [[2, 2], [4, 2], [2, 4], [4, 4]]) { v.put(x, y, 4, STONE[1]); v.put(x, y, 5, STONE[1]); } v.box(1, 1, 6, 5, 5, 6, STONE[2]); v.box(2, 2, 7, 4, 4, 7, STONE[3]); v.put(3, 3, 8, STONE[2]);
+    B.obj({ id: 'klantern', body: v, glow: [LAMP], shadow: 0 }); }
+
+  // ---- 산꼭대기: 섬 위에 솟은 뾰족한 봉우리 무리 (부딪침). 가운데 봉우리에서 남쪽 벼랑을 타고 폭포가 떨어져 발치의 소에 고임.
+  //      폭포는 봉우리 그림의 앞면을 따라 만든 별도의 움직이는 그림 (kpeak{A,B}_w, 4장)
+  const WATER = pal('#6cc0e0', '#a8e2f2', '#e2f8fc', '#ffffff');
+  const PEAK = [30, 92];   // 반지름 px, 높이
+  [['A', 501, false], ['B', 547, true]].forEach(([nm, sd, pav]) => {
+    const keep = {}, v = bundle(PEAK[0], PEAK[1], sd, { peak: true, raw: true, keep }), w = v.w, c = (w - 1) / 2;
+    const fl = keep.pr.find((q) => q.flat);
+    if (pav) pavilion(v, Math.round(fl.x), Math.round(fl.y), fl.top + 1, 6); else { pine(v, Math.round(fl.x), Math.round(fl.y), fl.top + 1, 8, PINEK); clump(v, LEAFK, fl.x - 3, fl.y + 2, fl.top + 2, 3, 2.4); clump(v, MAPLE, fl.x + 3, fl.y - 2, fl.top + 2.5, 2.6, 2); }
+    // 물길: 가운데 봉우리 중턱에서 시작해 앞면(남쪽)을 타고 내려옴
+    const main = keep.pr[0], x0 = Math.round(main.x) - 2, zTop = Math.round(PEAK[1] * 0.6), path = [], NW = 5;
+    for (let dx = 0; dx < NW; dx++) { const x = x0 + dx; let run = -1;
+      for (let z = zTop; z >= 1; z--) { let y = -1; for (let yy = w - 1; yy >= 0; yy--) if (v.get(x, yy, z)) { y = yy; break; } run = Math.max(run, y + 1); if (run > 0 && run < w - 3) { path.push([x, run, z, dx]); path.push([x, run + 1, z, dx]); } } }
+    const frames = [0, 1, 2, 3].map((f) => { const wv = new Vox(w, w, v.d);
+      for (const [x, y, z, dx] of path) { const k = (((z + f * 2 + dx * 3) % 8) + 8) % 8; wv.put(x, y, z, dx === 0 || dx === NW - 1 ? WATER[k < 3 ? 1 : 0] : WATER[k < 2 ? 3 : k < 5 ? 2 : 1]); }
+      // 발치의 소와 물보라
+      const py = Math.min(w - 4, Math.max(...path.filter((p) => p[2] <= 2).map((p) => p[1])) + 2);
+      wv.ell(x0 + 2, py, 0.5, 8, 4.5, 1, (x, y) => WATER[(((x + y + f) % 4) + 4) % 4 === 0 ? 2 : 0]);
+      for (let i = 0; i < 9; i++) wv.put(x0 - 1 + ((i * 3 + f * 2) % 8), py - 3 + ((i + f) % 3), 2 + ((i * 2 + f) % 4), WATER[3]);   // 물보라
+      return wv; });
+    B.obj({ id: 'kpeak' + nm, body: hollow(v), glow: pav ? [LAMP] : [], shadow: SH, light: 2, sway: 0 });
+    B.obj({ id: 'kpeak' + nm + '_w', body: frames, fps: 9, glow: [WATER[3], WATER[2]], shadow: 0, sway: 0 });
+  });
+
+  // ---- 뜬 바위: 섬 둘레에 둥실 떠 있는 작은 바위. 위는 풀이 덮이고 아래는 뿔처럼 좁아지며 덩굴이 늘어짐. 천천히 오르내림
+  const floater = (id, wd, hg, seed) => {
+    const v = new Vox(wd, wd, hg + 2), c = (wd - 1) / 2, Rm = wd * 0.42;
+    for (let z = 0; z <= hg; z++) { const u = z / hg, rr = Rm * Math.pow(u, 0.65) * (0.9 + 0.14 * hash3(seed, z >> 1, 1)), pts = []; if (rr < 0.6) { v.put(Math.round(c), Math.round(c), z, SAND[1]); continue; }
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283 + seed; pts.push([c + Math.cos(a) * rr * (0.82 + 0.3 * hash3(seed, i, 2)), c + Math.sin(a) * rr * (0.82 + 0.3 * hash3(seed, i, 2))]); }
+      v.poly(pts, z, z, (x, y) => SAND[cl(0.12 + 0.5 * u - 0.05 * (x - c) + (hash3(x, y, z + seed) - 0.5) * 0.14 - (z % 3 === 2 ? 0.1 : 0), 7)]); }
+    v.top((col, x, y, z) => (z >= hg - 1 ? LEAFK[3 + Math.floor(hash3(x, y, seed + 3) * 2.99)] : null));
+    clump(v, LEAFK, c - 1, c, hg + 0.6, wd * 0.16, 1.4); if (wd > 14) pine(v, Math.round(c + 2), Math.round(c - 1), hg, 4, PINEK);
+    for (let i = 0; i < 6; i++) { const a = i * 1.1 + seed, x = Math.round(c + Math.cos(a) * Rm * 0.8), y = Math.round(c + Math.sin(a) * Rm * 0.8), L = 2 + Math.floor(hash3(seed, i, 4) * 4); for (let k = 1; k <= L; k++) v.put(x, y, hg - 1 - k, LEAFD[2 + (k & 1)]); }
+    B.obj({ id, body: v, shadow: hg - 1, light: 2, loop: 6, bob: (t) => Math.round(Math.sin((t / 6) * Math.PI * 2) * 1.6) });
+  };
+  floater('kfloatS', 13, 9, 3); floater('kfloatL', 19, 13, 8);
+
+  // 무너지는 기둥의 흙먼지: 뭉게뭉게한 덩이 넷 (밝기만 그려 두고 색은 쓸 때 곱함)
+  { const four = { a: { row: 0, frames: 4, fps: 1, loop: true } };
+    const dusts = [0, 1, 2, 3].map((n) => { const im = new Img(21, 21);
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.283 + n, d = k ? 4.6 : 0, r = k ? 4 + 1.6 * hash3(n, k, 71) : 6.5; for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) { const dx = x - 10 - Math.cos(a) * d, dy = y - 10 - Math.sin(a) * d * 0.85, q = Math.hypot(dx, dy) / r; if (q > 1 || (q > 0.8 && hash3(x, y, 72 + n) < 0.5)) continue; const g = dx + dy < -r * 0.5 ? 255 : dx + dy > r * 0.6 ? 150 : 205; im.dot(x, y, [g, g, g]); } }
+      return im; });
+    B.flat({ id: 'kdust', cells: [dusts], fw: 21, fh: 21, pivot: [10, 10], anims: four }); }
+}
+
 export default B;

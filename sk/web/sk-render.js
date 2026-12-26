@@ -46,6 +46,8 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
+    for (const id of ['pil0a', 'pil0b', 'pil0c', 'pil1a', 'pil1b', 'pil1c', 'pil2a', 'pil2b', 'pil2c', 'pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w', 'kfloatS', 'kfloatL']) D[id] = ace.object_id(id);
+    F.kdust = ace.sheet_id('kdust');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -167,7 +169,45 @@
     if (v !== undefined) return v;
     v = null;
     const r = h3(ci, cj, 1), px = ci * CELL + 2 + h3(ci, cj, 2) * 6, py = cj * CELL + 2 + h3(ci, cj, 3) * 6, h = W.height(px * S, py * S), tn = h3(ci, cj, 4) * TAU;
-    if (W.theme === 'desert') {
+    if (W.theme === 'karst') {
+      // 석림: 이 테마만의 소품 (바닥 셰이더의 grove·blight·연못과 같은 값을 써서 숲 그늘·오염 자리와 맞춤)
+      //   v = [모형, 칠, x, y, 방향, 고도, 빛(0 없음 / 1 등불 / 2 결정)]
+      const Z = 5120, x = px * S, y = py * S, r5 = h3(ci, cj, 5), r6 = h3(ci, cj, 6);
+      for (const pl of window.G.pillars) if (pl.peak) { const dx = U.wrapD(x - pl.x, Z), dy = U.wrapD(y - pl.y, Z); if (dx * dx + dy * dy < (pl.r + 34) * (pl.r + 34)) return null; }   // 산꼭대기 자리는 비움
+      if (h > 0.535) {
+        const gv = U.noiseP((x / Z + 0.13) * 20, (y / Z + 0.71) * 20, W.seed + 11, 20) * 0.6 + U.noiseP((x / Z + 0.47) * 57, (y / Z + 0.33) * 57, W.seed + 23, 57) * 0.4;
+        const pond = U.noiseP((x / Z + 0.83) * 20, (y / Z + 0.29) * 20, W.seed + 11, 20);
+        const season = U.noiseP((x / Z + 0.31) * 8, (y / Z + 0.57) * 8, W.seed + 37, 8);   // 넓게 무리 지는 단풍·벚꽃 밭
+        const bl = W.blight(x, y) + (h3(ci, cj, 8) - 0.5) * 0.03, sick = bl > 0.7 ? 2 : bl > 0.64 ? 1 : 0;
+        const pine = () => [r6 < 0.4 ? D.kpineA : r6 < 0.75 ? D.kpineB : D.kpineC, sick ? 2 : r5 < 0.3 ? 1 : 0, px, py, tn];
+        const maple = () => [D.kmaple, sick ? 3 : season > 0.62 ? 2 : season < 0.4 ? (r6 < 0.7 ? 0 : 1) : Math.floor(r6 * 3), px, py, tn];
+        if (h >= 0.72) {   // 꼭대기 너럭바위: 작은 돌기둥과 사암 덩이, 굽은 소나무, 드물게 삼층탑
+          const up = h - 0.72;
+          if (r > 0.994) v = [D.kpagoda, 0, px, py, 0, 0, 1];
+          else if (r < 0.035) v = [D.kspireL, 0, px, py, 0];
+          else if (r < 0.08) v = [D.kspire, 0, px, py, 0];
+          else if (r < 0.14) v = [r < 0.1 ? D.kstoneL : D.kstone, 0, px, py, tn];
+          else if (r > 0.86) v = pine(); else if (r > 0.82) v = maple();
+        } else if (h < 0.549) {   // 가장자리 사암 턱: 벼랑 끝에 매달린 소나무
+          if (r < 0.03) v = [D.kstone, 0, px, py, tn]; else if (r < 0.06) v = [D.kbush, sick ? 3 : Math.floor(r6 * 3), px, py, tn]; else if (r > 0.9) v = pine(); else if (r > 0.893) v = [D.klantern, 0, px, py, 0, 0, 1];
+        } else if (h < 0.66 && h > 0.565 && pond < 0.2) { /* 연못 */ }
+        else if (h < 0.66 && h > 0.565 && pond < 0.23) {   // 연못가: 대숲과 석등, 드물게 정자
+          if (r < 0.5) v = [D.kbamboo, sick ? 1 : 0, px, py, tn]; else if (r > 0.975) v = [D.kpav, 0, px, py, 0, 0, 1]; else if (r > 0.93) v = [D.klantern, 0, px, py, 0, 0, 1];
+        } else {
+          const dens = gv > 0.545 ? 0.8 : gv > 0.5 ? 0.36 : 0.035;
+          if (sick === 2) { if (r < 0.3) v = [r5 < 0.5 ? D.ktreeD : r5 < 0.88 ? D.kcrysS : D.kcrysL, 0, px, py, tn, 0, r5 >= 0.88 ? 2 : 0]; }
+          else if (r < dens) {
+            const mp = season > 0.62 || season < 0.4 ? 0.62 : 0.14;   // 단풍·벚꽃 밭에서는 그 나무가 많고, 나머지는 솔숲
+            if (r5 < mp) v = maple(); else if (r5 < 0.93) v = pine(); else v = [D.kbamboo, sick ? 1 : 0, px, py, tn];
+          } else if (r < dens + 0.05) v = [D.kbush, sick ? 3 : Math.floor(r6 * 3), px, py, tn];
+          else if (r > 0.993) v = [D.kstone, 0, px, py, tn];
+          else if (r > 0.9905) v = [D.klantern, 0, px, py, 0, 0, 1];
+        }
+      } else if (h > 0.5 && r < 0.022) {
+        // 섬 둘레의 허공에 둥실 뜬 작은 바위 (엔진의 움직이는 그림: 천천히 오르내림)
+        v = [r5 < 0.3 ? D.kfloatL : D.kfloatS, 0, px, py, tn, 8 + Math.floor(r6 * 14)];
+      }
+    } else if (W.theme === 'desert') {
       if (h > 0.8) {
         const up = h - 0.8;
         if (up > 0.055 && r < 0.5) v = [D.dcragL, 0, px, py, tn];
@@ -254,11 +294,13 @@
     }
   }
   let VEG = null;
+  const lamps = [];   // 이번 프레임에 화면에 든 등불·결정 (x, y, 종류, 모형) — 끝에서 화면 가운데에 가까운 것부터 빛으로 넘김
   function scenery() {
     const W = window.W, G = window.G;
-    const key = W.seed + ':' + W.theme + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
+    lamps.length = 0;
+    const key = W.seed + ':' + W.theme + ':' + (G.pillars ? G.pillars.length : 0) + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
     if (key !== propKey) { propKey = key; props.clear(); }
-    if (!VEG) VEG = new Set([D.tree, D.tree2, D.treeD, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock]);
+    if (!VEG) VEG = new Set([D.tree, D.tree2, D.treeD, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock, D.kpineA, D.kpineB, D.kpineC, D.kmaple, D.kbamboo, D.kbush, D.kstone, D.ktreeD, D.kcrysS, D.klantern]);
     const ck = W.seed + ':' + W.theme;
     if (ck !== clearKey) { clearKey = ck; cleared.clear(); for (const e of G.enemies) e._skClr = false; if (G.buried) for (const e of G.buried) e._skClr = false; }
     for (const e of G.enemies) if (e.ground && !e._skClr) { e._skClr = true; clearAround(e); }
@@ -267,11 +309,54 @@
     const y0 = Math.floor((cyw - (bh / 2 + 10) / SQ) / CELL), y1 = Math.floor((cyw + (bh / 2 + 44) / SQ) / CELL);
     for (let cj = y0; cj <= y1; cj++) for (let ci = x0; ci <= x1; ci++) {
       const wi = ((ci % NC) + NC) % NC, wj = ((cj % NC) + NC) % NC, v = propCell(wi, wj);
-      if (v && !(cleared.size && cleared.has(wj * NC + wi))) obj(v[0], v[1], v[2] + (ci - wi) * CELL, v[3] + (cj - wj) * CELL, v[4], 0, 0, 1, v[2] * 0.37, null);
+      if (v && !(cleared.size && cleared.has(wj * NC + wi))) {
+        const ox = v[2] + (ci - wi) * CELL, oy = v[3] + (cj - wj) * CELL;
+        obj(v[0], v[1], ox, oy, v[4], v[5] || 0, 0, 1, v[2] * 0.37, null);
+        if (v[6]) lamps.push(ox, oy, v[6], v[0]);
+      }
     }
     for (const r of ruinList()) {
       const x = r[2] + Math.round((camx - r[2]) / WPX) * WPX, y = r[3] + Math.round((cyw - r[3]) / WPX) * WPX;
       if (seen(x, y, 48)) obj(r[0], r[1], x, y, r[4], 0, 0, 1, 0, null);
+    }
+  }
+
+  // ---------------------------------------------------------------- 천공 석림: 돌기둥
+  // 기둥은 서 있는 입체 모형. 금 간 기둥은 깎인 만큼 칠이 바뀌고, 맞으면 번쩍이며 살짝 떨림.
+  // 무너질 때는 위에서부터 잘려 나가는 그림 세 장을 차례로 보여 주고(마지막 장이 남는 밑동), 돌덩이가 튀고 먼지가 퍼짐.
+  const DUSTC = [214, 184, 142];
+  function pillars() {
+    const G = window.G, L = G.pillars;
+    if (!L || !L.length) return;
+    for (const pl of L) {
+      const x = pl.x / S, y = pl.y / S, rp = pl.r / S;
+      if (!seen(x, y, rp + 60)) continue;
+      const ph = pl.turn * 7 + pl.size;
+      if (pl.peak) {   // 산꼭대기와, 그 벼랑을 타고 떨어지는 폭포 (움직이는 그림 4장)
+        if (!seen(x, y, 110)) continue;
+        const nm = pl.v ? 'kpeakB' : 'kpeakA'; obj(D[nm], 0, x, y, 0, 0, 0, 1, 0, null); obj(D[nm + '_w'], 0, x, y, 0, 0, 0, 1, 0, null);
+        if (pl.v) lamps.push(x + 15, y + 10, 1, D.kpav);
+      } else if (pl.kind === 'rock') { obj(D['pil' + pl.size + 'abc'[pl.v]], 0, x, y, 0, 0, 0, 1, 0, null); }   // 볕 드는 면을 그림에 칠해 두었으므로 돌리지 않음
+      else if (!pl.dead) {
+        const k = pl.hp / pl.maxHp, hit = G.t - pl.hitT, sh = hit < 0.12 ? Math.round(Math.sin(G.t * 90)) : 0;
+        obj(D['pilc' + pl.size], k > 0.66 ? 0 : k > 0.33 ? 1 : 2, x + sh, y, 0, 0, pl.flash > 0 ? 0.55 : 0, 1, 0, null);
+        lamps.push(x, y, 2, 0);
+      } else {
+        const t = G.t - pl.fallT, f = t < 0.14 ? 0 : t < 0.32 ? 1 : 2;
+        obj(D['pilc' + pl.size + '_f' + f], 0, x + (t < 0.4 ? Math.round(Math.sin(t * 80) * 1.5) : 0), y, 0, 0, t < 0.08 ? 0.7 : 0, 1, 0, null);
+        if (t < 1.6) {
+          const H = pl.size ? 64 : 52;
+          for (let i = 0; i < 9; i++) {   // 돌덩이: 꼭대기 높이에서 사방으로 튀어 떨어짐
+            const a = h3(i, pl.size, 71) * TAU + pl.turn, v0 = 26 + 46 * h3(i, 3, 72), z0 = H * (0.35 + 0.6 * h3(i, 5, 73)), vz = 20 + 50 * h3(i, 7, 74), z = z0 + vz * t - 150 * t * t;
+            if (z > 0) obj(D.pilchunk, 0, x + Math.cos(a) * (rp * 0.6 + v0 * t), y + Math.sin(a) * (rp * 0.6 + v0 * t), a + t * (3 + 5 * h3(i, 9, 75)), Math.round(z), 0, 0.7 + 0.7 * h3(i, 11, 76), 0, null);
+          }
+          for (let i = 0; i < 16; i++) {   // 먼지: 기둥 높이를 따라 피어올라 옆으로 퍼지며 가라앉음
+            const a = h3(i, 2, 77) * TAU, u = t / (1.1 + 0.5 * h3(i, 4, 78)); if (u >= 1) continue;
+            const d = rp * 0.5 + (16 + 26 * h3(i, 6, 79)) * (1 - (1 - u) * (1 - u)), z = H * h3(i, 8, 80) * (1 - u * 0.8) + 3;
+            spr(F.kdust, x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, Math.round(z), { col: DUSTC, a: 0.9 * (1 - u), scale: 0.9 + 1.4 * u + 0.6 * h3(i, 10, 81), t: h3(i, 12, 82) * 4, layer: 1 });
+          }
+        }
+      }
     }
   }
 
@@ -903,7 +988,7 @@
     SK.fx = false; SK.beam = false;
     const pf0 = performance.now();
     hashParams(W.seed);
-    scenery(); enemies();
+    scenery(); pillars(); enemies();
     ticks();
     gems(); shots(); player();
     const pf1 = performance.now();
@@ -938,13 +1023,24 @@
       if (b._tm == null || G.t < b._t0) { b._tm = b.sd * 20; b._t0 = G.t; } b._tm += (G.t - b._t0) * (1 + 0.9 * late); b._t0 = G.t;   // 끝으로 갈수록 빨리 돎
       for (const v of [b.x / S, (b.y - up) / S, b.st === 'fly' ? 26 : Math.min(150, b.R / S), rs, lens, da, ds, b._tm, bk, (b.br || 120) / S, pl.x / S, (pl.y - up) / S]) extra[e++] = v;
     }
+    if (W.theme === 'karst' && lamps.length) {   // 엔진의 빛은 한 번에 16개: 화면 가운데에 가까운 것부터
+      const cyw = K / SQ, L = [];
+      for (let i = 0; i < lamps.length; i += 4) L.push([Math.hypot(lamps[i] - camx, (lamps[i + 1] - cyw) * SQ), i]);
+      L.sort((a, b) => a[0] - b[0]);
+      for (const [, i] of L.slice(0, 16 - nl)) {
+        const big = lamps[i + 3] === D.kpagoda || lamps[i + 3] === D.kpav, fl = 0.92 + 0.08 * Math.sin(now * 5 + lamps[i] * 0.7);
+        if (lamps[i + 2] === 1) light(lamps[i], lamps[i + 1], (big ? 44 : 24) * fl, big ? 0.9 : 0.8, [1.3, 1.0, 0.62]);
+        else light(lamps[i], lamps[i + 1], 30 + 2 * Math.sin(now * 2.2 + lamps[i]), 0.75, [1.05, 0.72, 1.4]);
+      }
+    }
     const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;
     if (buf.length < n) buf = new Float32Array(n * 2);
     buf.fill(0, 0, HEAD);
     buf[0] = camx; buf[1] = K / SQ; buf[2] = SQ; buf[3] = 1; buf[4] = -shx; buf[5] = -shy; buf[6] = now % 3600; buf[7] = no; buf[8] = ns; buf[9] = nl;
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
-    buf[24] = W.theme === 'desert' ? 1 : 0; buf[25] = W.dry ? 0.06 : 0; buf[26] = nSink; buf[27] = nCreep;
-    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : 0; buf[25] = W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
+    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 0; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    if (W.theme === 'karst') { buf[14] = 1.04; buf[15] = 0.93; buf[16] = 0.8; buf[17] = 8; buf[18] = 3; buf[19] = 10; buf[20] = 0.35; }   // 엔진의 시간대: 해 질 녘의 금빛 (등불과 결정 둘레는 제 빛으로 밝음)
     if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;
     buf.set(objs.subarray(0, no * 10), at); at += no * 10;

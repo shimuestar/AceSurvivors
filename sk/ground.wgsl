@@ -2,7 +2,7 @@
 //
 // 게임 규칙의 지형 함수 W.height(x, y) 를 그대로 다시 계산해서, 땅·바다·사막의 경계가 게임 판정과 한 점도 어긋나지 않게 그립니다.
 // 게임이 넘겨 주는 값:
-//   g.ground  = (테마 0 초원·바다 / 1 사막, 높이 보정(사막 0.06), 싱크홀 수, 군락 수)
+//   g.ground  = (테마 0 초원·바다 / 1 사막 / 2 석림(숲 골짜기 위에 뜬 섬), 높이 보정(사막 +0.06 · 석림 −0.05), 싱크홀 수, 군락 수)
 //   g.ground2 = (안개 세기 0..1, 안개 색 rgb 0..255)
 //   g.pushers = 추가 칸 (ex(i)): 0..8 노이즈 3겹의 해시 상수(아래 16비트, 위 16비트, 반올림 단위), 9.. 싱크홀 8칸씩 (x, y, 반경, 흐름, 비틀림 각, 벌어짐, 잔물결 세기(0 이상) 또는 -1-날숨 진행, 잔물결 위상),
 //               이어서 군락 4칸씩 (x, y, 반경, 세기)
@@ -168,6 +168,198 @@ fn grass_world(w: vec2<f32>) -> vec3<f32> {
   return c;
 }
 
+// ================================================================ 천공 석림 (테마 2)
+// 땅(높이 >= LAND)은 하늘에 뜬 바위섬, 그 밖은 까마득한 아래의 숲 골짜기. 초원·사막의 그림은 하나도 쓰지 않음.
+//   섬 윗면  : 볕 드는 풀밭과 그늘진 숲 바닥, 사암 턱으로 나뉜 단, 꼭대기의 사암 너럭바위, 연못
+//   섬 옆·밑 : 남쪽 가장자리 아래로 두껍게 뻗은 바위 덩어리 (층층의 사암 → 아래로 갈수록 그늘), 늘어진 덩굴과 뿌리, 폭포
+//   골짜기   : 위에서 내려다본 숲 (나무 하나하나가 작은 둥근 수관), 물줄기, 드러난 바위. 섬의 그림자가 멀찍이 떨어져 드리움
+fn bayer4(p: vec2<i32>) -> f32 {
+  var m = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  return (m[(p.y & 3) * 4 + (p.x & 3)] + 0.5) / 16.0;
+}
+// 숲이 우거진 정도 0..1 (게임 쪽 소품 배치와 같은 값: 높이 노이즈의 둘째·셋째 겹을 자리만 옮겨 씀)
+fn grove(w: vec2<f32>) -> f32 {
+  let q = (w + 0.5) / WORLD;
+  return noisep((q.x + 0.13) * 20.0, (q.y + 0.71) * 20.0, 1, 20) * 0.6 + noisep((q.x + 0.47) * 57.0, (q.y + 0.33) * 57.0, 2, 57) * 0.4;
+}
+fn kband(h: f32) -> i32 {
+  if (h < LAND + 0.014) { return 0; } if (h < 0.6) { return 1; } if (h < 0.66) { return 2; } if (h < 0.72) { return 3; }
+  return 4;
+}
+// 수관 하나하나: 6px 칸마다 중심을 흩어 두고 가장 가까운 것을 찾음. (가까운 정도 0 중심..1 가장자리, 그 나무의 난수, 중심에서 본 방향의 볕(-1..1))
+fn crowns(w: vec2<f32>, cell: f32, seed: i32) -> vec3<f32> {
+  let q = w / cell; let i = vec2<i32>(floor(q)); let per = i32(WORLD / cell);
+  var best = 9.0; var id = 0.0; var lit = 0.0;
+  for (var dy = -1; dy <= 1; dy++) { for (var dx = -1; dx <= 1; dx++) {
+    let c = i + vec2<i32>(dx, dy);
+    let k = vec2<i32>(wrapi(c.x, per), wrapi(c.y, per)) + vec2<i32>(seed * 37, seed * 91);
+    let r1 = hash2(k); let r2 = hash2(k + vec2<i32>(17, 5)); let r3 = hash2(k + vec2<i32>(3, 29));
+    let ctr = (vec2<f32>(c) + vec2<f32>(0.2 + 0.6 * r1, 0.2 + 0.6 * r2)) * cell;
+    let d = (w + 0.5 - ctr) / (cell * (0.56 + 0.3 * r3));
+    let dd = dot(d, d);
+    if (dd < best) { best = dd; id = r3; lit = -(d.x + d.y) * 0.7; }
+  } }
+  return vec3<f32>(sqrt(best), id, lit);
+}
+// 골짜기 숲
+fn karst_valley(w: vec2<f32>) -> vec3<f32> {
+  let t = g.wind.w; let pw = wpix(w);
+  let relief = pn(w, 160.0, 81) * 0.6 + pn(w, 80.0, 82) * 0.4;          // 골과 등성이
+  let cr = crowns(w, 5.0, 3);
+  var tone = relief * 3.4 + pn(w, 40.0, 79) * 1.0 + cr.y * 0.9 + cr.z * 1.3 - 1.6;   // 등성이일수록, 볕 쪽일수록 밝음
+  var c = hexc(0x10261fu);
+  if (cr.x > 0.93) { c = hexc(0x0a1a18u); }                             // 나무 사이의 어두운 틈
+  else if (tone < 0.5) { c = hexc(0x122b24u); } else if (tone < 1.2) { c = hexc(0x16332au); } else if (tone < 1.9) { c = hexc(0x1d4232u); } else if (tone < 2.6) { c = hexc(0x26543au); } else { c = hexc(0x33683fu); }
+  // 물줄기: 골의 바닥을 따라 굽이침. 가운데는 하늘빛, 가장자리는 자갈
+  let rv = abs(pn(w, 160.0, 83) - 0.5);
+  let wid = 0.006 + 0.01 * pn(w, 80.0, 84);
+  if (rv < wid) {
+    c = mix(hexc(0x266a78u), hexc(0x3c8c96u), step(0.5, pn(w + vec2<f32>(t * 5.0, t * 2.0), 8.0, 85)));
+    if (hash2(pw + vec2<i32>(i32(t * 4.0), 7)) > 0.975) { c = hexc(0xa8d8d8u); }
+  } else if (rv < wid + 0.003) { c = hexc(0x5c7462u); }
+  // 오염: 짙은 곳의 숲은 잿빛 보라로 죽고, 결정이 드문드문 빛남
+  let pk = clamp((blight(w) - 0.69) / 0.05, 0.0, 1.0);
+  if (bayer4(pw) < pk * 0.7) {
+    let l = (c.r + c.g + c.b) / 3.0;
+    c = mix(vec3<f32>(l * 0.95, l * 0.78, l * 1.15), hexc(0x2c2440u), 0.3);
+    if (pk > 0.7 && hash2(pw + vec2<i32>(5, 3)) > 0.994) { c = hexc(0xb45cffu) * (0.7 + 0.3 * sin(t * 2.4 + f32(pw.x))); }
+  }
+  return c;
+}
+// 섬의 옆면과 밑면. k: 섬 가장자리에서 남쪽으로 내려온 거리(px). 그릴 것이 없으면 r < 0
+fn karst_under(w: vec2<f32>, k: f32) -> vec4<f32> {
+  let t = g.wind.w; let pw = wpix(w);
+  let inner = max(height(w + vec2<f32>(0.0, -(k + 14.0))), height(w + vec2<f32>(0.0, -(k + 40.0))));
+  let n1 = pn(vec2<f32>(w.x, 0.0), 32.0, 51); let n2 = pn(vec2<f32>(w.x, 3.0), 4.0, 52); let n3 = pn(vec2<f32>(w.x, 5.0), 8.0, 57);
+  let body = 14.0 + 70.0 * smoothstep(0.0, 0.11, inner - LAND);       // 안쪽이 넓은 섬일수록 두꺼운 덩어리
+  let thick = body * (0.5 + 0.5 * n1) * (0.8 + 0.2 * n3) + 8.0 * n2 * n2;   // 아래 끝은 들쭉날쭉한 고드름 꼴
+  let colr = hash2(vec2<i32>(pw.x, 7)); let col3 = hash2(vec2<i32>(pw.x / 3, 19));
+  // 폭포: 몇몇 자리에서 가장자리 너머로 쏟아져 섬 아래까지 길게 떨어짐
+  let fall = pn(vec2<f32>(w.x, 0.0), 16.0, 55);
+  if (fall > 0.74 && inner > LAND + 0.02 && k < thick + 46.0) {
+    let fade = clamp((k - thick - 16.0) / 30.0, 0.0, 1.0);
+    if (bayer4(pw) >= fade * fade) {
+      let streak = hash2(vec2<i32>(pw.x, 77));
+      let run = fract(f32(pw.y) / 14.0 - t * (2.2 + streak) + streak * 7.0);          // 물줄기마다 다른 빠르기로 흘러내리는 밝은 마디
+      var wc = hexc(0x8fc9d6u);
+      if (run < 0.5) { wc = hexc(0xc4ecf0u); }
+      if (run < 0.18) { wc = hexc(0xf6fffcu); }
+      if (fall < 0.765) { wc = hexc(0x6fb0c4u); }                                      // 물줄기의 가장자리
+      if (k < 3.0) { wc = hexc(0xf6fffcu); }                                           // 넘쳐 떨어지는 턱의 흰 물마루
+      if (k > thick + 18.0 && hash2(pw + vec2<i32>(i32(t * 12.0), 3)) > 0.5) { wc = hexc(0xf6fffcu); }   // 아래에서 부서지는 물보라
+      return vec4<f32>(wc, 1.0);
+    }
+  }
+  if (k >= thick) {
+    // 덩굴과 뿌리: 밑동 아래로 몇 가닥이 더 늘어짐
+    if (col3 > 0.8 && k < thick + 4.0 + 12.0 * hash2(vec2<i32>(pw.x / 3, 23)) && (pw.x % 3) == 1) { return vec4<f32>(mix(hexc(0x2f6a2au), hexc(0x4a8f32u), step(0.5, colr)), 1.0); }
+    return vec4<f32>(0.0, 0.0, 0.0, -1.0);
+  }
+  let u = k / thick;
+  // 사암: 위쪽은 볕 받은 황토빛, 아래로 갈수록 그늘진 갈색 → 밑동은 어두운 보랏빛 갈색
+  var c = hexc(0xd2a878u);
+  let lv = u * 4.2 + (bayer4(pw) - 0.5) * 0.9 + (colr - 0.5) * 0.5;
+  if (lv > 3.2) { c = hexc(0x2c2228u); } else if (lv > 2.3) { c = hexc(0x44322eu); } else if (lv > 1.5) { c = hexc(0x684a36u); } else if (lv > 0.8) { c = hexc(0x94683fu); } else if (lv > 0.35) { c = hexc(0xb88a58u); }
+  let bed = i32(k + 2.0 * pn(w, 16.0, 53)) % 5;
+  if (bed == 0) { c = c * 0.8; } else if (bed == 1) { c = c * 1.07; }                           // 층리: 어두운 줄과 그 아래 밝은 턱
+  if (col3 > 0.9 || hash2(vec2<i32>(pw.x / 2, 31 + i32(k) / 9)) > 0.9) { c = c * 0.72; }       // 세로 절리
+  if (k <= 2.5) { c = hexc(0x4f3a2cu); }                                                       // 섬 윗면 바로 아래의 처마 그늘
+  // 가장자리에서 흘러내린 수풀, 벽에 붙은 덤불
+  let drape = 3.0 + 9.0 * pn(vec2<f32>(w.x, 9.0), 8.0, 54);
+  if (k > 1.5 && k < drape) { c = mix(hexc(0x3d8430u), hexc(0x62a83cu), step(0.55, hash2(pw / vec2<i32>(2, 2)))); if (k > drape - 1.5) { c = hexc(0x275c28u); } }
+  else if (pn(w, 5.0, 56) > 0.8 && u < 0.7) { c = mix(hexc(0x2f6a2au), hexc(0x4a8f32u), step(0.5, colr)); }
+  else if (col3 > 0.8 && (pw.x % 3) == 1) { c = hexc(0x2f6a2au); }                             // 덩굴 줄기
+  if (blight(w + vec2<f32>(0.0, -k)) > 0.58 && hash2(pw / vec2<i32>(1, 2) + vec2<i32>(3, 0)) > 0.94) { c = hexc(0xb45cffu) * (0.7 + 0.3 * sin(t * 2.2 + f32(pw.x))); }
+  return vec4<f32>(c, 1.0);
+}
+// 섬 윗면
+fn karst_land(w: vec2<f32>, h: f32) -> vec3<f32> {
+  let t = g.wind.w; let pw = wpix(w); let by = bayer4(pw); let grit = hash2(pw);
+  let b = kband(h);
+  let gv = grove(w); let bl = blight(w);
+  var c = hexc(0x4a9a3cu);
+  if (b == 0) {
+    // 가장자리: 맨 사암 턱. 금이 가 있고, 안쪽에서 풀이 번져 나옴
+    c = mix(hexc(0xd6b486u), hexc(0xbf9a6eu), step(0.5, pn(w, 8.0, 71)));
+    if (abs(pn(w, 16.0, 72) - 0.5) < 0.03) { c = hexc(0x7d5f48u); }
+    if (h < LAND + 0.004) { c = hexc(0xf0dcb0u); }
+    else if (grit > 0.92) { c = c * 0.88; }
+    if (pn(w, 8.0, 73) > 0.58 + 0.3 * (LAND + 0.014 - h) / 0.014) { c = mix(hexc(0x4a9a3cu), hexc(0x62b045u), step(0.5, by)); }
+  } else if (b < 4) {
+    // 풀밭: 밝은 연두에서 짙은 초록까지 넓은 얼룩
+    let m = pn(w, 40.0, 74) * 0.55 + pn(w, 10.0, 75) * 0.45;
+    let i = clamp(i32(floor(m * 4.6 - 0.3 + (by - 0.5) * 1.0)), 0, 3);
+    if (i == 0) { c = hexc(0x357534u); } else if (i == 1) { c = hexc(0x448c39u); } else if (i == 2) { c = hexc(0x58a23fu); } else { c = hexc(0x78b84au); }
+    c = c * (1.0 + 0.035 * f32(b - 2));
+    // 숲이 우거진 자리는 나무 그늘이 진 짙은 바닥
+    let gk = clamp((gv - 0.5) / 0.045, 0.0, 1.0);
+    if (by < gk) { c = mix(hexc(0x27592eu), hexc(0x2f6a33u), step(0.5, pn(w, 8.0, 76))); }
+    let tf = hash2(pw / vec2<i32>(2, 1) + vec2<i32>(5, 9));
+    if (tf > 0.95) { c = c * 0.86; } else if (tf < 0.035) { c = c * 1.1 + vec3<f32>(6.0, 8.0, 0.0); }
+    let fl = hash2(pw + vec2<i32>(31, 17));
+    if (gk < 0.3 && fl > 0.9955) { c = hexc(0xfff6e0u); if (fl > 0.9985) { c = hexc(0xffe066u); } else if (fl > 0.997) { c = hexc(0xff9ec4u); } }
+    // 연못: 옥빛 물, 밝은 물가
+    let qd = (w + 0.5) / WORLD;
+    let pd = noisep((qd.x + 0.83) * 20.0, (qd.y + 0.29) * 20.0, 1, 20) + (pn(w, 10.0, 88) - 0.5) * 0.02;
+    if (b <= 2 && pd < 0.2 && h > LAND + 0.03) {
+      if (pd > 0.186) { c = hexc(0xe2d2a4u); }
+      else { c = mix(hexc(0x2f97a6u), hexc(0x52bcc0u), step(0.16, pd)); if (hash2(pw + vec2<i32>(i32(t * 3.0), 13)) > 0.985) { c = hexc(0xdffaf4u); } }
+    }
+  } else {
+    // 꼭대기: 사암 너럭바위. 격자처럼 금이 가고 틈마다 이끼
+    c = mix(hexc(0xd0ac7eu), hexc(0xba9568u), step(0.5, pn(w, 20.0, 79)));
+    if (abs(pn(w, 16.0, 77) - 0.5) < 0.022 || abs(pn(w, 8.0, 78) - 0.5) < 0.016) { c = hexc(0x775a44u); }
+    else if (pn(w, 8.0, 80) > 0.66) { c = mix(hexc(0x4a9a3cu), hexc(0x62b045u), step(0.5, by)); }
+    else if (grit > 0.92) { c = c * 0.9; }
+  }
+  // 오염: 풀이 누렇게 마르고, 짙은 곳은 보랏빛 결정질 딱지가 덮임
+  if (b > 0) {
+    let wk = clamp((bl - 0.64) / 0.05, 0.0, 1.0);
+    if (by < wk * 0.9) { c = mix(hexc(0x9a9448u), hexc(0x7e783cu), step(0.5, pn(w, 8.0, 89))); }
+    let dk = clamp((bl - 0.7) / 0.03, 0.0, 1.0);
+    if (by < dk) {
+      c = mix(hexc(0x4c3a62u), hexc(0x3a2c4eu), step(0.5, pn(w, 16.0, 90)));
+      if (abs(pn(w, 8.0, 91) - 0.5) < 0.03) { c = hexc(0x241a30u); }
+      if (abs(pn(w, 16.0, 92) - 0.5) < 0.02) { c = hexc(0xb45cffu) * (0.72 + 0.28 * sin(t * 2.0 + f32(pw.x + pw.y) * 0.3)); }
+    }
+  }
+  // 단: 북쪽이 높으면 사암 턱의 옆면이 보이고, 왼쪽 위가 높으면 그늘, 오른쪽 아래가 낮으면 볕 받는 모서리
+  let bn = kband(height(w + vec2<f32>(0.0, -4.0)));
+  if (bn > b) {
+    c = mix(hexc(0x8a6646u), hexc(0xa87c52u), f32(kband(height(w + vec2<f32>(0.0, -2.0))) > b));
+    c = c * (0.92 + 0.16 * hash2(vec2<i32>(pw.x / 2, pw.y)));
+    if (hash2(vec2<i32>(pw.x, 3)) > 0.86) { c = c * 0.76; }
+  } else if (kband(height(w + vec2<f32>(-3.0, -3.0))) > b) { c = c * 0.76; }
+  else if (b >= 1 && kband(height(w + vec2<f32>(2.0, 3.0))) < b) { c = c * 1.1 + vec3<f32>(8.0, 8.0, 0.0); }
+  // 둥지 군락 (적의 것: 어느 테마에서나 같은 보랏빛)
+  let kc = creep(w);
+  if (kc > 0.0) {
+    var pc = mix(hexc(0x4a1d6bu), hexc(0x2e1048u), step(0.5, pn(w, 16.0, 8)));
+    if (abs(pn(w, 8.0, 7) - 0.5) < 0.035) { pc = hexc(0x6a2c90u); }
+    if (hash2(pw) > 0.985) { pc = hexc(0x7fd94eu) * (0.7 + 0.3 * sin(t * 3.0 + f32(pw.x))); }
+    c = mix(c, pc, step(grit, kc * 1.15));
+  }
+  return min(c, vec3<f32>(255.0));
+}
+fn karst_world(w: vec2<f32>) -> vec3<f32> {
+  let h = height(w);
+  if (h >= LAND) { return karst_land(w, h); }
+  // 북쪽으로 섬 가장자리를 찾음: 먼저 성기게(8px) 훑고, 걸린 구간만 2px 로 다시 훑음
+  var k = -1.0;
+  for (var i = 1; i <= 17; i++) {
+    if (height(w + vec2<f32>(0.0, -8.0 * f32(i))) >= LAND) {
+      k = 8.0 * f32(i);
+      for (var j = 1; j <= 3; j++) { let kk = 8.0 * f32(i - 1) + 2.0 * f32(j); if (height(w + vec2<f32>(0.0, -kk)) >= LAND) { k = kk; break; } }
+      break;
+    }
+  }
+  if (k > 0.0) { let u = karst_under(w, k); if (u.a > 0.0) { return u.rgb; } }
+  var c = karst_valley(w);
+  // 섬이 골짜기에 드리운 그림자: 높이 떠 있으므로 오른쪽 아래로 멀찍이 떨어짐
+  if (height(w + vec2<f32>(-40.0, -120.0)) >= LAND) { c = c * 0.55 + vec3<f32>(0.0, 1.0, 5.0); }
+  return c;
+}
+
 // 사구의 높이: 방향이 다른 두 물결을 지역마다 섞고, 평평한 곳은 낮춤. 맵 한 바퀴로 이어짐.
 fn ridge(w: vec2<f32>, kx: f32, ky: f32, warp: f32) -> f32 {
   let s = fract((kx * w.x + ky * w.y) / WORLD + warp);
@@ -269,7 +461,7 @@ fn floor_colour(p: vec2<f32>) -> vec3<f32> {
   hole_q = p;
   if (g.water.w > 0.0) { hole_q = hole_bend(p); }
   let w = world_at(hole_q);
-  if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
+  if (g.ground.x > 1.5) { hole_floor = karst_world(w); } else if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
   return hole_floor;
 }
 // ---- 테두리는 검정 한 가지 색
