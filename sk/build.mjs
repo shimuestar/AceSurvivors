@@ -309,7 +309,7 @@ rep(`          for (let j = 0; j < len; j++) {\n            const rr = r0 + j * 
     if (html[i] !== ',') throw new Error('jetBlob 뒤가 예상과 다름');
     html = html.slice(0, at) + 'jblit(' + html.slice(at + key.length, i - 1) + html.slice(i); n++;
   }
-  if (n !== 13) throw new Error(`jetBlob 을 찍는 곳이 ${n}군데 (13이어야 함)`);
+  if (n !== 15) throw new Error(`jetBlob 을 찍는 곳이 ${n}군데 (15이어야 함)`);
   count += n;
 }
 rep(`  function jetBlob(r, col, v) {\n`, `  function jblit(r, col, v, x, y) { if (SK.fx) SK.blob(x, y, r, col, ctx.globalAlpha, v); else blit(jetBlob(r, col, v), x, y); }\n  function jetBlob(r, col, v) {\n`, 'jblit');
