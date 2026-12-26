@@ -623,7 +623,7 @@ window.CFG = {
     reloadLv: [4, 3.4, 2.8, 2.2],                       // 신속 장전: 1발이 차는 시간(초)
     frag: [0, 50, 70, 90], fragK: 0.5,                  // 파편 탄두: 폭발 반경 · 주변 적이 받는 피해 비율
     split: [0, 2, 3, 4], splitK: 0.3, splitR: 520,      // 분열 탄두: 갈라지는 수 · 소형 미사일 피해 비율 · 다음 적을 찾는 거리
-    salvo: [0, 1, 2, 3], salvoHold: 0.2, salvoFan: 0.85, salvoFanT: 0.26   // 일제 발사: 남은 미사일에 더해지는 수 · 누르고 있는 시간 · 부채꼴로 퍼지는 각도(좌우, 라디안) · 퍼지는 시간(그 뒤 추적)
+    salvo: [0, 0, 1, 2], salvoHold: 0.25, salvoFan: 0.85, salvoFanT: 0.26   // 일제 발사: 남은 미사일에 더해지는 수 · 누르고 있는 시간 · 부채꼴로 퍼지는 각도(좌우, 라디안) · 퍼지는 시간(그 뒤 추적)
   },
 
   // 자동 파츠 (카드로 획득)
@@ -837,7 +837,7 @@ window.CFG = {
     { id: 'mslMax', tag: '수동', skill: 'missile', name: '미사일 랙', max: 3, desc: '미사일 최대 +2, 피해 +15%', apply: (m, p) => { m.mslMax += 2; m.mslDmg *= 1.15; p.msl += 2; } },
     { id: 'mslLoad', tag: '수동', skill: 'missile', name: '신속 장전', max: 3, desc: '유도 미사일 1발이 차는 시간 -0.6초', apply: (m) => { m.mslLoad += 1; } },
     { id: 'mslFrag', tag: '수동', skill: 'missile', name: '파편 탄두', max: 3, desc: '미사일이 터질 때 주변 적에게도 피해의 50%', apply: (m) => { m.mslFrag += 1; } },
-    { id: 'mslSalvo', tag: '수동', skill: 'missile', name: '일제 발사', max: 3, desc: '버튼을 누르고 있으면 남은 미사일을 모두 동시에 발사하고 1발을 더함. 짧게 누르면 1발', apply: (m) => { m.mslSalvo += 1; } },
+    { id: 'mslSalvo', tag: '수동', skill: 'missile', name: '일제 발사', max: 3, desc: '버튼을 누르고 있으면 남은 미사일을 모두 동시에 발사. 2단계부터 1발씩 추가. 짧게 누르면 1발', apply: (m) => { m.mslSalvo += 1; } },
     { id: 'mslSplit', tag: '수동', skill: 'missile', name: '분열 탄두', max: 3, desc: '미사일이 적을 격추하면 소형 미사일로 갈라져 다음 적을 추적 (피해 30%)', apply: (m) => { m.mslSplit += 1; } },
     { id: 'counter', tag: '수동', name: '반격 증폭', max: 3, desc: '저스트 회피 반격 미사일 +2', apply: (m) => { m.counterBonus += 2; } },
     { id: 'empRadius', tag: '수동', skill: 'emp', name: 'EMP 증폭', max: 3, desc: 'EMP 범위 +25%', apply: (m) => { m.empRadius *= 1.25; } },
@@ -1448,7 +1448,7 @@ window.CFG = {
     launch(t, 0, dmg, false);
     p.msl--;
   };
-  // 일제 발사를 배우면: 짧게 눌렀다 떼면 1발, salvoHold 넘게 누르고 있으면 남은 미사일 전부 + 레벨만큼 덤을 한순간에
+  // 일제 발사를 배우면: 짧게 눌렀다 떼면 1발, salvoHold 넘게 누르고 있으면 남은 미사일 전부(2단계부터 1발씩 추가)를 한순간에
   G.missileDown = function () {
     const p = G.player; if (G.state !== 'playing' || !G.equipped('missile')) return;
     if (p.mods.mslSalvo > 0 && p.msl > 0) p.salvo = { t: C.missile.salvoHold }; else G.fireMissile();
@@ -17583,7 +17583,7 @@ window.PXSTYLE = {
     const lvLines = (id, lv) => { const S = C.shieldTech, P = C.player, rows = id === 'burst' ? S.last.r.map((r, i) => '범위 ' + r + ' · 정지 ' + S.last.stun[i] + '초 · 피해 ' + S.last.dmg[i]) :
       id === 'shieldRegen' ? [1, 2, 3].map((l) => '초당 ' + (P.shieldRegen * Math.pow(1.4, l)).toFixed(1) + ' 회복 · 맞고 ' + (P.shieldDelay * Math.pow(0.85, l)).toFixed(1) + '초 뒤 시작') :
       id.slice(0, 3) === 'msl' ? [1, 2, 3].map((l) => { const M = C.missile; return { mslMax: () => '탄창 ' + (M.max + 2 * l) + '발 · 피해 ' + Math.round(M.dmg * Math.pow(1.15, l)), mslLoad: () => '1발에 ' + M.reloadLv[l] + '초', mslFrag: () => '폭발 반경 ' + M.frag[l] + ' · 주변 피해 ' + M.fragK * 100 + '%',
-        mslSalvo: () => '남은 미사일 전부 + ' + M.salvo[l] + '발', mslSplit: () => '소형 미사일 ' + M.split[l] + '발 · 발당 피해 ' + M.splitK * 100 + '%' }[id](); }) :
+        mslSalvo: () => '남은 미사일 전부' + (M.salvo[l] ? ' + ' + M.salvo[l] + '발' : ''), mslSplit: () => '소형 미사일 ' + M.split[l] + '발 · 발당 피해 ' + M.splitK * 100 + '%' }[id](); }) :
       id.slice(0, 2) === 'bh' ? [1, 2, 3].map((l) => { const Q = C.bhole; return { bhRange: () => '끌어당기는 반경 ' + Q.radius[l], bhTime: () => '지속 ' + (Q.dur + Q.durPer * l).toFixed(1) + '초', bhMass: () => '붕괴 피해 ' + Math.round(Q.blast * (1 + Q.blastPer * l)) + ' · 폭발 반경 ' + (Q.blastR + Q.blastRPer * l),
         bhCd: () => '재사용 대기 ' + (Q.cd * (1 - Q.cdPer * l)).toFixed(1) + '초', bhCore: () => '중심부 초당 피해 ' + Math.round(Q.dps * (1 + Q.corePer * l)), bhNova: () => '삼킨 탄의 ' + Math.round(Q.nova[l - 1] * 100) + '% 발사 (발당 피해 ' + Q.novaDmg + ')' }[id](); }) : null;
       return rows ? '<div class="lvs">' + rows.map((t, i) => '<p class="' + (i + 1 === lv ? 'on' : '') + '">Lv' + (i + 1) + ' ' + t + '</p>').join('') + '</div>' : ''; };
