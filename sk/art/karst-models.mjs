@@ -18,8 +18,8 @@ const cl = (v, a, b) => Math.max(a, Math.min(b, v)), h = hash3;
 const vn = (x, y, z, s) => { const f = (a) => { const i = Math.floor(a), t = a - i; return [i, t * t * (3 - 2 * t)]; }, [i, u] = f(x), [j, v] = f(y), [k, w] = f(z), q = (a, b, c) => h(i + a, j + b, k + c * 57 + s * 131), m = (a, b, t) => a + (b - a) * t; return m(m(m(q(0, 0, 0), q(1, 0, 0), u), m(q(0, 1, 0), q(1, 1, 0), u), v), m(m(q(0, 0, 1), q(1, 0, 1), u), m(q(0, 1, 1), q(1, 1, 1), u), v), w); };
 
 // ---- 재질 덩어리. 칸마다 재질 번호와 톤 치우침을 두고, 마지막에 paint 로 색을 셈함
-const ROCK = 1, SLAB = 2, PINE = 3, MAPLE = 4, OBS = 5, GLOW = 6, TILE = 7, RED = 8, PAVE = 9, RAW = 10, MOSS = 11, HULL = 12, VIOL = 13;
-export const MAT = { ROCK, SLAB, PINE, MAPLE, OBS, GLOW, PAVE, MOSS, HULL, VIOL };
+const ROCK = 1, SLAB = 2, PINE = 3, MAPLE = 4, OBS = 5, GLOW = 6, TILE = 7, RED = 8, PAVE = 9, RAW = 10, MOSS = 11, HULL = 12, VIOL = 13, BLIGHT = 14;
+export const MAT = { ROCK, SLAB, PINE, MAPLE, OBS, GLOW, PAVE, MOSS, HULL, VIOL, BLIGHT };
 const RNO = new Map(KB.ramps.map((k, i) => [R[k], i]));   // 색 계단 → 구워 둔 땅의 색 번호
 export class Mass {
   constructor(w, hh, d) { this.w = w; this.h = hh; this.d = d; this.m = new Uint8Array(w * hh * d); this.t = new Float32Array(w * hh * d); this.raw = new Map(); }
@@ -68,7 +68,7 @@ export class Mass {
       if (m === ROCK) {
         const bed = z + Math.round(vn(x / 40, y / 40, seed, 80) * 9), b1 = bed % 23, b2 = bed % 9; ramp = cool ? COOL : R.rock0;
         if (wall) { if (b1 === 0) st -= 1.6; else if (b1 === 22) st += 0.9; else if (b2 === 0 && h(x >> 4, Math.floor(bed / 9), 81 + seed) < 0.6) st -= 0.8; if (h(x >> 1, Math.floor(bed / 23), 82 + seed) < 0.1) st -= 0.9; if (h((x + (y >> 3)) >> 4, Math.floor(bed / 23), 83 + seed) < 0.24) st += 0.6; if (vn(x / 6, y / 6, z / 2.6, 85 + seed) > 0.8) { ramp = R.pine0; st += 0.4; } }
-      } else if (m === SLAB) { ramp = enc ? R.slab : cool ? COOL : R.rock0; if (vn(x / 7, y / 7, 3, 86 + seed) > (enc ? 0.76 : 0.66)) { ramp = R.pine0; st -= 1.2; } } else if (m === PINE || m === MOSS) { ramp = R.pine0; if (!enc) st += 0.8; } else if (m === HULL) { ramp = R.hull; L *= wall ? 0.95 : 0.78; const g = (x + 3) % 11 === 0 || (wall ? z % 9 === 0 : (y + 5) % 9 === 0); if (g) st -= 0.9; else if (h(Math.floor((x + 3) / 11), Math.floor((wall ? z : y + 5) / 9), 88 + seed) < 0.3) st += 0.5; } else if (m === VIOL) { ramp = R.viol; L = 1.15; } else if (m === MAPLE) ramp = R.maple; else if (m === TILE) { ramp = R.tile; L *= 0.62; } else if (m === RED) { ramp = R.red; st += 0.6; } else if (m === PAVE) ramp = R.pave;
+      } else if (m === SLAB) { ramp = enc ? R.slab : cool ? COOL : R.rock0; if (vn(x / 7, y / 7, 3, 86 + seed) > (enc ? 0.76 : 0.66)) { ramp = R.pine0; st -= 1.2; } } else if (m === PINE || m === MOSS) { ramp = R.pine0; if (!enc) st += 0.8; } else if (m === HULL) { ramp = R.hull; L *= wall ? 0.95 : 0.78; const g = (x + 3) % 11 === 0 || (wall ? z % 9 === 0 : (y + 5) % 9 === 0); if (g) st -= 0.9; else if (h(Math.floor((x + 3) / 11), Math.floor((wall ? z : y + 5) / 9), 88 + seed) < 0.3) st += 0.5; } else if (m === VIOL) { ramp = R.viol; L = 1.15; } else if (m === BLIGHT) { ramp = R.blight; L *= 0.86; if (vn(x / 11, y / 11, z / 11, 87 + seed) > 0.62) st -= 0.8; } else if (m === MAPLE) ramp = R.maple; else if (m === TILE) { ramp = R.tile; L *= 0.62; } else if (m === RED) { ramp = R.red; st += 0.6; } else if (m === PAVE) ramp = R.pave;
       else if (m === OBS) { ramp = R.obs; L *= wall ? 0.92 : 0.66; if (!wall && lit && (this.get(x - 1, y, z) === 0)) st += 1.6; }
       else { const e = this.top(x, y) - z; v.put(x, y, z, R.glow[wall ? cl((e < 6 ? 4 : e < 16 ? 3 : 2) - (h(x >> 1, 1, 47) < 0.45 ? 2 : 0), 0, 7) : 4]); continue; }
       const step = cl(Math.round(0.3 + L * 3.75 + st), 0, 7);
@@ -104,6 +104,12 @@ export default function karstModels(B) {
       B.obj({ id: `pilc${sz}_f${i}`, body: m2, glow, shadow: 0, light: 2, sway: 0 }); });
   }
   { const ch = new Mass(9, 9, 8); for (let z = 0; z < 7; z++) for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (Math.hypot((x - 4) / 3.7, (y - 4) / 3.3, (z - 3) / 3.2) + (h(x >> 1, y >> 1, z >> 1) - 0.5) * 0.3 < 1) ch.put(x, y, z, OBS, h(x, y, z) < 0.3 ? 1 : 0); B.obj({ id: 'pilchunk', body: ch.paint(), shadow: 0 }); }
+
+  { const v = new Mass(9, 9, 9); for (let z = 0; z < 9; z++) for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (Math.hypot((x - 4) / 3.8, (y - 4) / 3.4, (z - 5) / 4) + (h(x >> 1, y >> 1, (z >> 1) + 9) - 0.5) * 0.35 < 1) v.put(x, y, z, z > 6 ? SLAB : ROCK); B.obj({ id: 'pilstone', body: v.paint(3, true), shadow: 0 }); }   // 뜬 바위 둘레의 잔돌
+  // 튀는 결정 조각(빛남), 육각기둥 토막, 광석 속에서 나오는 수리 결정(금빛: 줍는 것)
+  { const v = new Vox(7, 5, 5); for (let x = 0; x < 7; x++) { const r = 1.9 * (1 - Math.abs(x - 2.4) / 4.8); for (let z = 0; z < 5; z++) for (let y = 0; y < 5; y++) if (Math.abs(y - 2) + Math.abs(z - 2) <= r) v.put(x, y, z, R.glow[z > 2 ? 6 : y < 2 ? 5 : 3]); } B.obj({ id: 'kshard', body: v, glow: R.glow.slice(3, 7), shadow: 0 }); }
+  { const v = new Mass(15, 11, 9); for (let z = 0; z < 9; z++) for (let y = 0; y < 11; y++) for (let x = 0; x < 15; x++) { const a = Math.abs(y - 5), b = Math.abs(z - 4), cut = 7 + Math.round((h(y >> 1, z >> 1, 98) - 0.5) * 4); if (a <= 3.9 && a * 0.5 + b * 0.94 <= 3.9 && Math.abs(x - 7) < cut) v.put(x, y, z, OBS, x < 2 || x > 12 ? 1 : 0); } for (let x = 1; x < 14; x++) { v.put(x, 9, 4, GLOW); v.put(x, 5, 8, GLOW); } B.obj({ id: 'kslab', body: v.paint(), glow: R.glow.slice(2, 7), shadow: 0 }); }
+  { const v = new Vox(9, 9, 13), C = ['#8a4a12', '#d8871e', '#ffc23e', '#ffe48a', '#fffbe0'].map(hex); for (let z = 0; z < 13; z++) { const r = z < 5 ? 1 + z * 0.8 : 4.2 * (1 - (z - 5) / 8.4); for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) { const q = Math.abs(x - 4) + Math.abs(y - 4); if (q <= r) v.put(x, y, z, C[x - y < -1 ? 4 : x - y < 1 ? 3 : x - y < 3 ? 2 : 1]); } } B.obj({ id: 'kcore', body: v, glow: C.slice(1), shadow: 0 }); }
 
   // ---- 절집: 붉은 벽에 등불 켜진 창, 귀가 들린 기와 지붕, 금빛 꼭지
   const roof = (v, cx, cy, z, hw, hi, hgt) => {   // 처마 hw 에서 안쪽 hi 까지 오목하게 올라가는 지붕
@@ -162,7 +168,7 @@ export default function karstModels(B) {
     for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const k = at(x, y); if (k < 0) continue; const seam = sm[y * TW + x] < 1.7, u = h(k, n, 96), d = Math.hypot((x - TW / 2) / 48, (y - TH / 2) / 36); im.dot(x, y, seam ? (d < 0.62 && h(k >> 1, n, 97) < 0.6 ? R.glow[d < 0.35 ? 4 : 2] : R.obs[0]) : at(x - 2, y) !== k ? R.obs[4] : at(x + 2, y) !== k ? R.obs[1] : R.obs[2 + (u < 0.35 ? 1 : 0)]); }
     return im; })], fw: TW, fh: TH, pivot: [TW / 2, 0], anims: { a: { row: 0, frames: 3, fps: 1, loop: true } } });
   // 뜬 섬 (karst-isles.mjs 가 만든 정보 그림): 큰 섬 3장, 작은 바위 3장. 땅처럼 셰이더가 해석함
-  for (const [id, w, hh, row] of [['kisle', 288, 308, 150], ['kfloat', 56, 96, 36]]) B.sheetFile(id, fs.readFileSync(new URL(id === 'kisle' ? './karst-isles.png' : './karst-floats.png', import.meta.url)), { frameW: w, frameH: hh, pivot: [w / 2, row], anims: { a: { row: 0, dirs: 1, frames: 3, fps: 1, loop: true } } });
+  for (const [id, w, hh, row] of [['kisle', 288, 320, 160], ['kfloat', 56, 96, 36]]) B.sheetFile(id, fs.readFileSync(new URL(id === 'kisle' ? './karst-isles.png' : './karst-floats.png', import.meta.url)), { frameW: w, frameH: hh, pivot: [w / 2, row], anims: { a: { row: 0, dirs: 1, frames: 3, fps: 1, loop: true } } });
   // 구워 둔 땅 그림: 256×240 칸 80장 (가로 10, 세로 8). 색이 아니라 정보라 엔진의 바닥 셰이더가 해석함
   { const anims = {}; for (let i = 0; i < 8; i++) anims['r' + i] = { row: i, dirs: 1, frames: 10, fps: 1, loop: true }; B.sheetFile('kground', fs.readFileSync(new URL('./karst-ground.png', import.meta.url)), { frameW: 256, frameH: 240, pivot: [0, 0], anims }); }
 }

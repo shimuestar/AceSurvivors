@@ -7,7 +7,7 @@ import { png, hash3 } from './vox.mjs';
 import { Mass, MAT, KB } from './karst-models.mjs';
 import { rim } from './karst-isle-shape.mjs';
 
-const { ROCK, SLAB, PINE, MAPLE, OBS, PAVE, HULL, VIOL } = MAT, h = hash3, TAU = Math.PI * 2;
+const { ROCK, SLAB, PINE, MAPLE, OBS, PAVE, HULL, VIOL, BLIGHT } = MAT, h = hash3, TAU = Math.PI * 2;
 // 모형 v (가상의 땅 높이 0 이 단면 z0) → w×hh 그림. 화면 줄 = floor(y*0.75) - z
 function press(v, z0, w, hh, row0, seed) {
   const code = v.paint(seed, false, true), W = v.w, px = Buffer.alloc(w * hh * 4), ox = (w - W) >> 1, c = (v.h - 1) / 2;
@@ -44,39 +44,79 @@ function pipe(v, x0, y0, x1, y1, z0, w = 2.6) { const L = Math.hypot(x1 - x0, y1
 function clamp(v, c, a, R, z0, len) { const ca = Math.cos(a), sa = Math.sin(a), hw = 5; for (let t = -hw; t <= hw; t += 0.5) for (let s = -20; s <= 6; s += 0.5) { const x = Math.round(c + ca * (R + s) - sa * t), y = Math.round(c + sa * (R + s) + ca * t), e = Math.abs(t) > hw - 1.6; const top = z0 + (s < -14 ? 3 : 6) - (e ? 2 : 0), low = s > 0 ? z0 - len + Math.round(Math.abs(t) * 1.6) : z0 - 1; for (let z = low; z <= top; z++) v.put(x, y, z, HULL, e ? -0.9 : (z - low) % 9 === 0 ? -1.4 : 0.5); if (Math.abs(t) < 1.3 && s > -12 && s < 3) v.put(x, y, top + 1, VIOL, 0); if (Math.abs(t) < 1.6 && s > 5) for (let z = low + 6; z < z0 - 3; z++) v.put(x, y, z, VIOL, 0); } }
 // 밑면의 부양 엔진: 매달린 통, 아래로 갈수록 넓어지고 입이 빛남
 function thruster(v, x, y, r, zt, len) { for (let k = 0; k < len; k++) { const rr = r * (k < 3 ? 0.62 : k > len - 8 ? 1.12 : 0.84); disc(v, x, y, rr, zt - k, zt - k, k > len - 4 ? VIOL : HULL, k % 6 === 0 ? -1.4 : k > len - 8 ? 0.7 : 0); } }
-const grove = (v, c, z0, R, k, n, rimFn, ok) => { for (let i = 0; i < n; i++) { const a = h(i >> 3, k, 31) * TAU + (h(i, k, 32) - 0.5) * 0.5, d = rimFn(a) * (0.7 + 0.24 * h(i, k, 33)), x = c + Math.cos(a) * d, y = c + Math.sin(a) * d; if (!ok(x, y)) continue; const s = h(i, k, 34); v.crown(x, y, 3.6 + 2.6 * s, 8 + 6 * s, h(i >> 3, k, 35) < 0.24 ? MAPLE : PINE, k * 50 + i); } };
 
-const BW = 288, BH = 308, ROW = 150, big = [0, 1, 2].map((k) => {
-  const w = 277, c = 138, z0 = 116, R = 122, v = new Mass(w, w, 170), rf = (a) => rim(k, a, R), used = [];
-  land(v, c, z0, R, 76, k, 15, rf);
-  const rot = [0.35, 0.9, 0.1][k], P = [];
-  // 뜯길 때 함께 딸려 온 절 마당: 섬 끝에서 반이 잘려 나감
-  { const a = [3.6, 5.6, 3.9][k], d = 98, X = Math.round(c + Math.cos(a) * d), Y = Math.round(c + Math.sin(a) * d); for (let j = -18; j <= 18; j++) for (let i = -18; i <= 18; i++) { const x = X + i, y = Y + j, t = v.top(x, y); if (t < z0 - 4 || h(x >> 2, y >> 2, 41 + k) < 0.1) continue; for (let z = z0 - 2; z <= z0 + 1; z++) v.put(x, y, z, PAVE, i % 6 === 0 || j % 6 === 0 ? -2 : -0.4); } used.push([X, Y, 24]);
-    for (const [i, j, n] of [[-12, -12, 9], [0, -12, 5], [12, -12, 7], [-12, 4, 4], [12, 6, 3]]) if (v.top(X + i, Y + j) >= z0) disc(v, X + i, Y + j, 1.8, z0 + 2, z0 + 1 + n, PAVE, 0.4); }
-  // 갈라진 틈: 심장부에서 뻗어 나가는 금. 안에서 자홍빛이 샘
-  for (let i = 0; i < 9; i++) { let a = rot + 0.35 + (i * TAU) / 9 + (h(i, k, 51) - 0.5) * 0.4, x = c + Math.cos(a) * 30, y = c + Math.sin(a) * 30; for (let s = 0; s < 78; s++) { a += (h(s >> 2, i, 52 + k) - 0.5) * 0.55; x += Math.cos(a); y += Math.sin(a); const X = Math.round(x), Y = Math.round(y), t = v.top(X, Y); if (t < z0 - 4) break; for (const [i2, j2] of s < 46 ? [[0, 0], [1, 0], [0, 1]] : [[0, 0]]) { const t2 = v.top(X + i2, Y + j2); if (t2 < z0 - 4) continue; v.del(X + i2, Y + j2, t2); v.del(X + i2, Y + j2, t2 - 1); if (s < 54) v.put(X + i2, Y + j2, t2 - 2, VIOL, -1.6); } } }
-  // 관과 집게
-  const arms = [6, 5, 6][k]; for (let i = 0; i < arms; i++) { const a = rot + (i * TAU) / arms, e = rf(a); pipe(v, c + Math.cos(a) * 24, c + Math.sin(a) * 24, c + Math.cos(a) * (e - 14), c + Math.sin(a) * (e - 14), z0 + 1); clamp(v, c, a, e - 1, z0, 26 + Math.round(10 * h(i, k, 61))); for (const d of [50, 66, 84]) used.push([c + Math.cos(a) * d, c + Math.sin(a) * d, 12]); used.push([c + Math.cos(a) * e, c + Math.sin(a) * e, 17]);
-    { const x = c + Math.cos(a) * 66, y = c + Math.sin(a) * 66; disc(v, x, y, 7, z0 - 3, z0 + 5, HULL, 0.2); disc(v, x, y, 5, z0 + 6, z0 + 8, HULL, 0.6); disc(v, x, y, 2.6, z0 + 9, z0 + 10, VIOL); } }   // 관 중간의 변압기
-  // 빈 포대 자리
-  const pads = [4, 3, 4][k]; for (let i = 0; i < pads; i++) { const a = rot + TAU / arms / 2 + Math.round((i * arms) / pads) * (TAU / arms), d = 76, x = c + Math.cos(a) * d, y = c + Math.sin(a) * d; pad(v, x, y, z0); used.push([x, y, 20]); P.push([Math.round(x - c), Math.round(y - c)]); }
+// 부드러운 노이즈 (0..1)
+const vn = (x, y, cs, sd) => { const X = x / cs, Y = y / cs, i = Math.floor(X), j = Math.floor(Y), u = X - i, w = Y - j, a = u * u * (3 - 2 * u), b = w * w * (3 - 2 * w), m = (p, q, t) => p + (q - p) * t; return m(m(h(i, j, sd), h(i + 1, j, sd), a), m(h(i, j + 1, sd), h(i + 1, j + 1, sd), a), b); };
+
+// ---- 큰 섬. 뜯길 때 갈라진 판이 저마다 솟고 꺼져 턱과 골이 짐. 오염은 심장부와 관을 따라 번져 검은 육각기둥이 되고, 골에는 자홍빛 진액이 고임
+const BW = 288, BH = 320, ROW = 160, big = [0, 1, 2].map((k) => {
+  const w = 277, c = 138, z0 = 122, R = 122, D = 78, v = new Mass(w, w, 190), rf = (a) => rim(k, a, R), used = [], P = [], rot = [0.35, 0.9, 0.1][k], arms = [6, 5, 6][k];
+  const armA = Array.from({ length: arms }, (_, i) => rot + (i * TAU) / arms), qAt = (x, y) => Math.hypot(x - c, y - c) / rf(Math.atan2(y - c, x - c));
+  const armD = (x, y) => { let b = 1e9; for (const a of armA) { const ca = Math.cos(a), sa = Math.sin(a), s = (x - c) * ca + (y - c) * sa; if (s > 0) b = Math.min(b, Math.abs((y - c) * ca - (x - c) * sa)); } return b; };
+  // 오염도 0..1: 가운데와 관 둘레가 짙고, 바깥은 얼룩덜룩하게 남음
+  const taint = (x, y) => 0.92 - 0.62 * qAt(x, y) + (vn(x, y, 46, 201 + k) - 0.5) * 1.05 + (vn(x, y, 15, 202 + k) - 0.5) * 0.1 + Math.max(0, 0.12 - armD(x, y) * 0.012);
+  // 판: 30px 안팎의 덩어리마다 높이가 다름 (크게 묶어야 어지럽지 않음) (-17 .. +19). 갈라진 자리는 깊은 틈
+  const CS = 45, plate = (x, y) => { const gx = Math.floor(x / CS), gy = Math.floor(y / CS); let b = 1e9, b2 = 1e9, o = null; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const a = gx + i, e = gy + j, px = (a + 0.1 + 0.8 * h(a, e, 211 + k)) * CS, py = (e + 0.1 + 0.8 * h(a, e, 212 + k)) * CS, wob = (vn(x, y, 9, 213) - 0.5) * 7, d = Math.hypot(px - x, py - y) + wob * (h(a, e, 214) - 0.5); if (d < b) { b2 = b; b = d; o = [a, e, px, py]; } else if (d < b2) b2 = d; }
+    const u = h(o[0], o[1], 215 + k), q = qAt(o[2], o[3]); let z = u < 0.17 ? -15 : u < 0.36 ? -7 : u < 0.56 ? 0 : u < 0.76 ? 7 : u < 0.91 ? 13 : 19; if (q > 0.82) z = Math.min(z, 7) - 3;
+    z += ((x - o[2]) * (h(o[0], o[1], 216) - 0.5) + (y - o[3]) * (h(o[0], o[1], 217) - 0.5)) * 0.24; return [z, b2 - b, u]; };
+  // 평평해야 하는 자리: 심장부, 포대 자리, 절 마당
+  const flats = [[c, c, 37, 9]]; const pads = [4, 3, 4][k];
+  for (let i = 0; i < pads; i++) { const a = rot + TAU / arms / 2 + Math.round((i * arms) / pads) * (TAU / arms), x = c + Math.cos(a) * 78, y = c + Math.sin(a) * 78; flats.push([x, y, 16, Math.round(Math.max(-3, Math.min(14, plate(x, y)[0])))]); P.push([Math.round(x - c), Math.round(y - c)]); }
+  const ya = [3.6, 5.6, 3.9][k], YX = Math.round(c + Math.cos(ya) * 100), YY = Math.round(c + Math.sin(ya) * 100); flats.push([YX, YY, 21, 5]);
+  const flatOf = (x, y, m = 0) => flats.find((f) => Math.hypot(x - f[0], y - f[1]) < f[2] + m);
+  const surf = (x, y) => { const f = flatOf(x, y); if (f) return [f[3], 9, 0.5]; const p = plate(x, y), g = flatOf(x, y, 7); if (g) p[0] = (p[0] + g[3]) / 2; return p; };
+  // 땅덩어리
+  { const cs = 15, cell = (x, y) => { const gx = Math.floor(x / cs), gy = Math.floor(y / cs); let b = 1e9, b2 = 1e9, o = null; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = gx + i, e = gy + j, px = (a + 0.15 + 0.7 * h(a, e, 11 + k)) * cs, py = (e + 0.15 + 0.7 * h(a, e, 12 + k)) * cs, d = Math.hypot(px - x, py - y); if (d < b) { b2 = b; b = d; o = [a, e, px, py]; } else if (d < b2) b2 = d; } return [o, b2 - b]; };
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const q = qAt(x, y); if (q >= 1) continue; const [o, seam] = cell(x, y), q2 = Math.min(1, qAt(o[2], o[3])), u = h(o[0], o[1], 13 + k), [pz, ps] = surf(x, y), t = taint(x, y) + (h(x >> 1, y >> 1, 218) - 0.5) * 0.05;
+      let zb = Math.round(z0 - Math.max(q > 0.93 ? 14 : 22, D * (1 - q2 ** 1.9) * (0.62 + 0.5 * u) + 12) + (seam < 1.2 ? 4 : 0));
+      let zt = z0 + Math.round(pz); if (ps < 1.6) zt -= 5; else if (seam < 1.1) zt -= 1; if (q > 0.91 && u < 0.45) zt -= 4 + Math.round(u * 16);
+      zb = Math.min(zb, zt - 8); const pool = pz < -11 && ps > 4 && t > 0.36, bl = t > 0.44;
+      for (let z = zb; z <= zt; z++) v.put(x, y, z, z > zt - (bl ? 7 : 0) && bl ? BLIGHT : z === zt ? SLAB : ROCK, (u < 0.25 ? -0.45 : u > 0.75 ? 0.4 : 0) - 0.5 * Math.min(1, Math.max(0, (z0 - z) / D)));
+      if (pool) { v.put(x, y, zt, VIOL, ps < 5.5 ? -1.2 : -2.6 + (vn(x, y, 12, 219) > 0.6 ? 0.9 : 0)); } } }
+  // 오염이 굳은 육각기둥 밭
+  { const s = 13, sy = s * 0.866; for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { if (qAt(x, y) >= 0.985 || flatOf(x, y, 1)) continue; const b0 = Math.floor(y / sy); let d0 = 1e9, d1 = 1e9, o = null, X = 0, Y = 0; for (let b = b0 - 1; b <= b0 + 1; b++) { const a0 = Math.floor(x / s - (b & 1) * 0.5); for (let a = a0 - 1; a <= a0 + 1; a++) { const px = (a + (b & 1) * 0.5 + 0.5) * s, py = (b + 0.5) * sy, d = Math.hypot(px - x, py - y); if (d < d0) { d1 = d0; d0 = d; o = [a, b]; X = px; Y = py; } else if (d < d1) d1 = d; } }
+      const t = taint(X, Y), u = h(o[0], o[1], 221 + k); if (t < 0.6 + 0.04 * u || qAt(X, Y) > 0.99 || flatOf(X, Y, 3)) continue; const pz = surf(X, Y)[0]; if (pz < -11) continue;
+      const near = Math.min(1, (t - 0.56) / 0.3), z = z0 + Math.round(pz + 3 + 6 * u * near + (h(o[0], o[1], 222) < 0.1 * near ? 10 : 0)), sm = d1 - d0 < 1.6, hot = sm && h(o[0] + o[1] * 3, k, 223) < 0.2, top = z - (sm ? (hot ? 3 : 1) : 0); if (v.top(x, y) < 0) continue;
+      for (let q = Math.min(v.top(x, y), top) - 1; q < 190; q++) if (q <= top) v.put(x, y, q, hot && q > top - 6 ? VIOL : OBS, hot ? -1.7 : (u - 0.5) * 0.9); else v.del(x, y, q); } }
+  // 뜯길 때 딸려 온 절 마당: 섬 끝에서 반이 잘리고 기둥만 남음
+  for (let j = -19; j <= 19; j++) for (let i = -19; i <= 19; i++) { const x = YX + i, y = YY + j, t = v.top(x, y); if (t < z0 - 2 || qAt(x, y) > 0.97 || h(x >> 2, y >> 2, 41 + k) < 0.16) continue; v.put(x, y, z0 + 6, PAVE, i % 6 === 0 || j % 6 === 0 ? -2 : -0.5); } used.push([YX, YY, 24]);
+  for (const [i, j, n] of [[-12, -12, 9], [0, -12, 5], [12, -12, 7], [-12, 4, 4], [12, 6, 3]]) if (v.top(YX + i, YY + j) >= z0 + 4) disc(v, YX + i, YY + j, 1.8, z0 + 6, z0 + 6 + n, PAVE, 0.4);
+  // 심장부에서 뻗은 자홍빛 핏줄: 땅의 높낮이를 그대로 타고 번짐
+  for (let i = 0; i < 6; i++) { let a = rot + 0.5 + (i * TAU) / 6 + (h(i, k, 51) - 0.5) * 0.4, x = c + Math.cos(a) * 34, y = c + Math.sin(a) * 34; const L = 40 + 40 * h(i, k, 53); for (let s = 0; s < L; s++) { a += (h(s >> 2, i, 52 + k) - 0.5) * 0.62; x += Math.cos(a); y += Math.sin(a); if (flatOf(x, y)) continue; for (const [i2, j2] of s < L * 0.55 ? [[0, 0], [1, 0], [0, 1]] : [[0, 0]]) { const X = Math.round(x) + i2, Y = Math.round(y) + j2, t = v.top(X, Y); if (t > 0 && qAt(X, Y) < 0.97) v.put(X, Y, t, VIOL, s < L * 0.4 ? -1.4 : -2.4); } } }
+  // 관과 집게: 관은 땅을 따라 오르내리고, 골은 받침을 세워 건넘
+  armA.forEach((a, i) => { const ca = Math.cos(a), sa = Math.sin(a), e = rf(a), n = Math.round(e - 14 - 26), tz = []; for (let s = 0; s <= n; s++) { const x = Math.round(c + ca * (26 + s)), y = Math.round(c + sa * (26 + s)); let m = 0; for (const d of [-2, 0, 2]) m = Math.max(m, v.top(Math.round(x - sa * d), Math.round(y + ca * d))); tz.push(m); }
+    const mx = tz.map((_, s) => Math.max(...tz.slice(Math.max(0, s - 5), s + 6))), zs = mx.map((_, s) => { const q = mx.slice(Math.max(0, s - 4), s + 5); return Math.round(q.reduce((p, b) => p + b, 0) / q.length) + 1; });
+    for (let s = 0; s <= n; s += 0.5) for (let t = -3.6; t <= 3.6; t += 0.5) { const x = Math.round(c + ca * (26 + s) - sa * t), y = Math.round(c + sa * (26 + s) + ca * t), b = Math.abs(t), band = s % 15 < 3.4, z = zs[Math.floor(s)]; if (b > 2.6 && !band) continue; const top = z + (band ? 4 : b < 1.5 ? 2 : 1), g0 = v.top(x, y), lo = band && g0 > 0 ? g0 : z - 2; for (let q = lo; q <= top; q++) v.put(x, y, q, HULL, band ? 0.9 : -0.3); if (!band && b < 0.8) v.put(x, y, top + 1, VIOL, 0); }
+    clamp(v, c, a, e - 1, zs[n], 30 + Math.round(10 * h(i, k, 61)) + Math.max(0, zs[n] - z0)); { const s = 40, x = c + ca * (26 + s), y = c + sa * (26 + s), z = zs[s]; disc(v, x, y, 7, z - 6, z + 5, HULL, 0.2); disc(v, x, y, 5, z + 6, z + 8, HULL, 0.6); disc(v, x, y, 2.6, z + 9, z + 10, VIOL); }
+    for (const d of [50, 66, 84, e - 6]) used.push([c + ca * d, c + sa * d, 12]); });
+  for (const f of flats.slice(1, 1 + pads)) { pad(v, f[0], f[1], z0 + f[3]); used.push([f[0], f[1], 19]); }
   // 심장부
-  hexPad(v, c, c, 32, z0 - 5, z0 + 3, HULL, -0.7); hexPad(v, c, c, 30, z0 + 4, z0 + 4, HULL, 0.3); used.push([c, c, 40]);
-  for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6, x = c + Math.cos(a) * 27, y = c + Math.sin(a) * 27; disc(v, x, y, 2.6, z0 + 4, z0 + 8, HULL, 0.8); disc(v, x, y, 1.4, z0 + 9, z0 + 9, VIOL); }
+  const zc = z0 + 9; hexPad(v, c, c, 34, zc - 12, zc + 3, HULL, -0.7); hexPad(v, c, c, 31, zc + 4, zc + 4, HULL, 0.3); used.push([c, c, 42]);
+  for (let i = 0; i < 6; i++) { const a = (i * TAU) / 6, x = c + Math.cos(a) * 28, y = c + Math.sin(a) * 28; disc(v, x, y, 2.6, zc + 4, zc + 8, HULL, 0.8); disc(v, x, y, 1.4, zc + 9, zc + 9, VIOL); }
   if (k === 0) {   // 반응로: 네 집게발이 자홍빛 결정을 감싸 쥠
-    hexPad(v, c, c, 21, z0 + 5, z0 + 9, HULL, 0); disc(v, c, c, 14, z0 + 10, z0 + 10, VIOL, -0.8); disc(v, c, c, 11, z0 + 10, z0 + 11, HULL, -1);
-    for (let q = 0; q <= 26; q++) { const r = q < 9 ? 3 + q * 0.6 : 8.4 * (1 - (q - 9) / 18); for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) if (Math.max(Math.abs(i) * 0.94 + Math.abs(j) * 0.4, Math.abs(j) * 1.02) <= r) v.put(c + i, c + j, z0 + 12 + q, VIOL, i < 0 ? 0.8 : -0.6); }
-    for (let n = 0; n < 4; n++) { const a = 0.785 + n * 1.571; for (let s = 0; s <= 1; s += 0.02) { const r = 18 - 8 * s * s + 4 * Math.sin(s * 3.1), z = z0 + 8 + Math.round(26 * s); disc(v, c + Math.cos(a) * r, c + Math.sin(a) * r, 2.9 - 1.6 * s, z, z + 1, HULL, 0.7); } }
+    hexPad(v, c, c, 21, zc + 5, zc + 9, HULL, 0); disc(v, c, c, 14, zc + 10, zc + 10, VIOL, -0.8); disc(v, c, c, 11, zc + 10, zc + 11, HULL, -1);
+    for (let q = 0; q <= 26; q++) { const r = q < 9 ? 3 + q * 0.6 : 8.4 * (1 - (q - 9) / 18); for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) if (Math.max(Math.abs(i) * 0.94 + Math.abs(j) * 0.4, Math.abs(j) * 1.02) <= r) v.put(c + i, c + j, zc + 12 + q, VIOL, i < 0 ? 0.8 : -0.6); }
+    for (let n = 0; n < 4; n++) { const a = 0.785 + n * 1.571; for (let s = 0; s <= 1; s += 0.02) { const r = 18 - 8 * s * s + 4 * Math.sin(s * 3.1), z = zc + 8 + Math.round(26 * s); disc(v, c + Math.cos(a) * r, c + Math.sin(a) * r, 2.9 - 1.6 * s, z, z + 1, HULL, 0.7); } }
   } else if (k === 1) {   // 송신탑: 높은 가시탑 하나와 낮은 탑 셋
-    hexPad(v, c, c, 17, z0 + 5, z0 + 10, HULL, 0); hexPad(v, c, c, 14, z0 + 11, z0 + 11, VIOL, -0.8); hexPad(v, c, c, 12, z0 + 11, z0 + 13, HULL, 0.3);
-    for (let q = 0; q < 32; q++) { const r = 7.5 * (1 - q / 34); disc(v, c, c, r, z0 + 14 + q, z0 + 14 + q, q % 8 === 6 ? VIOL : HULL, q % 8 === 7 ? 1.4 : 0.2); }
-    for (let n = 0; n < 3; n++) { const a = 1.57 + (n * TAU) / 3, x = c + Math.cos(a) * 21, y = c + Math.sin(a) * 21; for (let q = 0; q < 16; q++) disc(v, x, y, 4 * (1 - q / 20), z0 + 5 + q, z0 + 5 + q, q > 12 ? VIOL : HULL, 0.4); }
+    hexPad(v, c, c, 17, zc + 5, zc + 10, HULL, 0); hexPad(v, c, c, 14, zc + 11, zc + 11, VIOL, -0.8); hexPad(v, c, c, 12, zc + 11, zc + 13, HULL, 0.3);
+    for (let q = 0; q < 32; q++) { const r = 7.5 * (1 - q / 34); disc(v, c, c, r, zc + 14 + q, zc + 14 + q, q % 8 === 6 ? VIOL : HULL, q % 8 === 7 ? 1.4 : 0.2); }
+    for (let n = 0; n < 3; n++) { const a = 1.57 + (n * TAU) / 3, x = c + Math.cos(a) * 21, y = c + Math.sin(a) * 21; for (let q = 0; q < 16; q++) disc(v, x, y, 4 * (1 - q / 20), zc + 5 + q, zc + 5 + q, q > 12 ? VIOL : HULL, 0.4); }
   } else {   // 격납구: 여섯 장 덮개가 벌어진 깊은 구멍, 바닥에서 빛이 올라옴
-    for (let j = -23; j <= 23; j++) for (let i = -23; i <= 23; i++) { if (!inHex(i, j, 23)) continue; const x = c + i, y = c + j, d = inHex(i, j, 13) ? 0 : inHex(i, j, 16) ? 1 : 2, spoke = Math.abs(((Math.atan2(j, i) + TAU) % (TAU / 6)) - TAU / 12) > TAU / 12 - 0.07; if (d === 0) { for (let z = z0 - 7; z <= z0 + 12; z++) v.del(x, y, z); const r = Math.hypot(i, j); v.put(x, y, z0 - 7, r % 5 < 3.2 ? VIOL : HULL, 0.3); } else if (!spoke) for (let z = z0 + 5; z <= z0 + (d === 1 ? 7 : 12) - Math.round(Math.hypot(i, j) * 0.1); z++) v.put(x, y, z, HULL, 0.5); else v.put(x, y, z0 + 5, VIOL, -0.6); }
+    for (let j = -23; j <= 23; j++) for (let i = -23; i <= 23; i++) { if (!inHex(i, j, 23)) continue; const x = c + i, y = c + j, d = inHex(i, j, 13) ? 0 : inHex(i, j, 16) ? 1 : 2, spoke = Math.abs(((Math.atan2(j, i) + TAU) % (TAU / 6)) - TAU / 12) > TAU / 12 - 0.07; if (d === 0) { for (let z = zc - 7; z <= zc + 12; z++) v.del(x, y, z); const r = Math.hypot(i, j); v.put(x, y, zc - 7, r % 5 < 3.2 ? VIOL : HULL, 0.3); } else if (!spoke) for (let z = zc + 5; z <= zc + (d === 1 ? 7 : 12) - Math.round(Math.hypot(i, j) * 0.1); z++) v.put(x, y, z, HULL, 0.5); else v.put(x, y, zc + 5, VIOL, -0.6); }
   }
+  const free = (x, y) => used.every((q) => Math.hypot(x - q[0], y - q[1]) > q[2]) && qAt(x, y) < 0.95;
+  // 오염 결정 무더기: 비스듬히 자란 자홍 가시
+  for (let i = 0, got = 0; i < 400 && got < 6; i++) { const x = c + (h(i, k, 231) - 0.5) * 230, y = c + (h(i, k, 232) - 0.5) * 230; if (!free(x, y) || taint(x, y) < 0.5) continue; got++; used.push([x, y, 26]); for (let n = 0; n < 4; n++) { const a = h(i, n, 233) * TAU, r = n ? 4 : 0, L = (n ? 9 : 17) + 5 * h(i, n, 234), X = x + Math.cos(a) * r, Y = y + Math.sin(a) * r, zt = v.top(Math.round(X), Math.round(Y)); if (zt < 1) continue; for (let q = 0; q <= L; q++) disc(v, X + Math.cos(a) * q * 0.32, Y + Math.sin(a) * q * 0.32, 3.1 * (1 - q / (L + 1)), zt + q, zt + q, q < 4 ? OBS : VIOL, q > L * 0.7 ? 0.2 : -1.6); } }
+  // 바위 이빨: 판이 부딪혀 솟은 뾰족한 바위
+  for (let i = 0, got = 0; i < 400 && got < 6; i++) { const x = c + (h(i, k, 241) - 0.5) * 240, y = c + (h(i, k, 242) - 0.5) * 240; if (!free(x, y) || surf(x, y)[0] < 5) continue; got++; used.push([x, y, 22]); for (let n = 0; n < 3; n++) { const X = x + (h(i, n, 243) - 0.5) * 11, Y = y + (h(i, n, 244) - 0.5) * 8, zt = v.top(Math.round(X), Math.round(Y)), L = 7 + 12 * h(i, n, 245), r = 2.6 + 1.8 * h(i, n, 246), dk = taint(x, y) > 0.42; if (zt < 1) continue; for (let q = 0; q <= L; q++) disc(v, X + q * 0.12, Y, r * (1 - (q / (L + 2)) ** 1.6), zt + q, zt + q, dk ? BLIGHT : ROCK, 0.4); } }
+  // 숲: 오염이 옅은 가장자리에만 살아 있고, 번진 자리는 말라 죽어 줄기만 남음
+  for (let i = 0; i < 260; i++) { const a = h(i >> 3, k, 31) * TAU + (h(i, k, 32) - 0.5) * 0.5, d = rf(a) * (0.62 + 0.31 * h(i, k, 33)), x = c + Math.cos(a) * d, y = c + Math.sin(a) * d, t = taint(x, y), s = h(i, k, 34); if (!free(x, y)) continue; const zt = v.top(Math.round(x), Math.round(y)); if (zt < z0 - 12) continue;
+    if (t < 0.36) v.crown(x, y, 3.4 + 2.4 * s, 8 + 6 * s, h(i >> 3, k, 35) < 0.2 ? MAPLE : PINE, k * 50 + i);
+    else if (t < 0.62 && i % 2) { const L = 7 + Math.round(6 * s); for (let q = 0; q <= L; q++) { v.put(Math.round(x), Math.round(y), zt + q, OBS, 1); if (q < 3) v.put(Math.round(x) + 1, Math.round(y), zt + q, OBS, 0); if (q > 3 && q % 3 === 0) { const g = q % 2 ? 1 : -1; for (let e = 1; e < 4; e++) v.put(Math.round(x) + g * e, Math.round(y), zt + q + (e >> 1), OBS, 1); } } } }
+  // 진액: 앞쪽 벼랑을 타고 흘러내림
+  for (let i = 0; i < 15; i++) { const x = Math.round(c + (h(i, k, 251) - 0.5) * 220); let y = w - 1; while (y > c && v.top(x, y) < 0) y--; if (y <= c || taint(x, y - 6) < 0.3) continue; const t0 = v.top(x, y - 2), L = 10 + Math.round(34 * h(i, k, 252) ** 2), wd = h(i, k, 253) < 0.55 ? 3 : 2; for (let q = 0; q < L; q++) for (let e = 0; e < wd; e++) { const f = v.front(x + e, t0 - q); if (f > c) v.put(x + e, f + 1, t0 - q, VIOL, q > L - 4 ? -0.6 : -2); } }
   // 밑면의 부양 엔진 (앞쪽에 보이는 것만)
   for (const [a, d, r, len] of [[[0.9, 66, 9, 18], [2.25, 66, 9, 18], [1.57, 58, 12, 20]], [[1.57, 60, 13, 20], [0.6, 76, 8, 16], [2.5, 76, 8, 16]], [[1.05, 62, 10, 18], [2.1, 62, 10, 18], [0.35, 84, 7, 14], [2.8, 84, 7, 14]]][k]) { const x = Math.round(c + Math.cos(a) * d), y = Math.round(c + Math.sin(a) * d); let zb = 0; while (zb < z0 && !v.get(x, y, zb)) zb++; thruster(v, x, y, r, zb + 8, len); }
-  grove(v, c, z0, R, k, 170, rf, (x, y) => used.every((q) => Math.hypot(x - q[0], y - q[1]) > q[2]) && v.top(Math.round(x), Math.round(y)) >= z0 - 5);
   console.log('섬', k, '포대 자리', JSON.stringify(P));
   return press(v, z0, BW, BH, ROW, 7 + k);
 });

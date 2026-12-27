@@ -687,7 +687,7 @@ window.CFG = {
   //   bump 충돌: dmg 평소 속도로 정면충돌할 때 피해(속도에 비례, 0.6~1.8배) · soft 이보다 느리게 닿으면 피해 없이 미끄러짐 · cd 연속 피해 간격 · bounce 튕기는 정도 · minV 최소 튕김 속도
   //   fall 붕괴: r 낙석 반경(기둥 가장자리에서) · dmg 공중 적 피해 · gems·xp 남기는 보석
   karst: { sink: 0.05, r: [26, 36, 48, 60], tall: [60, 74, 88, 92], peak: { r: 60, n: 6, minH: 0.6, shore: 70, gap: 1000, keep: 130 }, isles: [[2160, 3400, 244], [3640, 1680, 244], [160, 2600, 244]], gap: 120, shore: 70, clear: 520, groups: 22, groupN: [4, 8], groupR: 420, singles: 26, crackRate: 0.25, crackHp: [110, 170],
-    reach: 1150, shipR: 13, pushMaxR: 44, slide: 140, bump: { dmg: 12, soft: 130, cd: 0.6, bounce: 0.5, minV: 110 }, fall: { r: 120, dmg: 70, gems: 6, xp: 12 } },
+    reach: 1150, shipR: 13, pushMaxR: 44, slide: 140, bump: { dmg: 12, soft: 130, cd: 0.6, bounce: 0.5, minV: 110 }, fall: { r: 120, dmg: 70, gems: 6, xp: [12, 20], chip: 2, heal: [8, 14], dying: 0.42 } },
   // 스테이지. leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
     { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, noBoss: true, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
@@ -699,7 +699,7 @@ window.CFG = {
     { name: '검은 유전', desc: '둥지 5개 · 사막 구성 전부 · 유정 진드기 4 · 적 체력 +130% · 피해 +60%', seed: 6630219, theme: 'desert', noBoss: true, hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.3, groundHp: 2, hiveHp: 1.8, dmg: 1.6, spawn: 0.6, boss: 1.85, time: 600 },
     { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 모체 (사막 보스가 생기기 전까지 임시) · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 },
     // 석림 1 (천공 석림): 운해 위 뜬 섬에 둥지가 있고, 그 사이를 돌기둥 숲이 메움. 순간이동 적과 보스는 다음 단계에서 들어옴
-    { name: '천공 석림', desc: '둥지 4개 · 돌기둥 숲 협곡 · 청록 결정이 자란 오염 광석과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 오염 광석은 부술 수 있음 · 적이 땅을 뜯어 띄운 섬 3개 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
+    { name: '천공 석림', desc: '둥지 4개 · 돌기둥 숲 협곡 · 청록 결정이 자란 오염 광석과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 오염 광석을 부수면 수리 결정과 보석 · 적이 땅을 뜯어 띄운 섬 3개 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -4487,12 +4487,21 @@ window.CFG = {
       const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy);
       if (d < 18) {
         g.dead = true;
+        if (g.core) {   // 수리 결정 (오염 광석)
+          G.sfx('corePick'); G.fx.push({ k: 'pick', x: g.x, y: g.y, t: 0, T: 0.32 });
+          if (p.crash == null && p.hp > 0) {
+            if (p.hp < p.maxHp) { const v = Math.min(g.core, p.maxHp - p.hp); p.hp += v; text(p.x, p.y - 36, '수리 +' + Math.ceil(v), '#8dffb0'); }
+            else if (p.shield < p.maxShield) { const v = Math.min(g.core * 2, p.maxShield - p.shield); p.shield += v; text(p.x, p.y - 36, '쉴드 +' + Math.ceil(v), '#8fe8ff'); }
+            else { p.gems = (p.gems || 0) + g.core; text(p.x, p.y - 36, '보석 +' + g.core, '#ffe08a'); }
+          }
+          continue;
+        }
         p.gems = (p.gems || 0) + g.v;   // 보석 = 돈 (경험치는 처치할 때 이미 받음)
         G.sfx('pick');
         G.fx.push({ k: 'pick', x: g.x, y: g.y, t: 0, T: 0.32 });
         continue;
       }
-      if (d < mr || g.pull) {
+      if (d < (g.core ? Math.max(mr, 220) : mr) || g.pull) {
         g.pull = true;
         g.x += (dx / d) * 560 * dt; g.y += (dy / d) * 560 * dt;
       } else {
@@ -4525,9 +4534,9 @@ window.CFG = {
   //   rock  랜드마크 산꼭대기 (peak). 몇 개뿐이고 부서지지 않음
   //   crack 적에게 오염된 광석 기둥: 아군 무기로 체력을 다 깎으면 무너지며 둘레의 공중 적에게 낙석 피해, 보석을 남김. 무너진 자리는 지나갈 수 있음
   // 기둥은 뜬 섬(땅)에서 떨어진 운해 자리에만, 무리 지어 서고 사이는 기체가 지나갈 만큼 벌어짐. 좌표는 다른 물체처럼 늘 플레이어 반 바퀴 안으로 감김.
-  G.pillars = []; G.pillarNear = [];
+  G.pillars = []; G.pillarNear = []; G.oreBits = [];
   function placePillars() {
-    G.pillars = []; G.pillarNear = [];
+    G.pillars = []; G.pillarNear = []; G.oreBits = [];
     if (W.theme !== 'karst') return;
     const K = C.karst, S = C.world.size, rnd = U.rng(C.world.seed + 555), cx = S / 2, cy = S / 2, out = G.pillars;
     const free = (x, y, r) => {
@@ -4589,31 +4598,59 @@ window.CFG = {
     }
     return best;
   }
+  // 튀는 조각: k 0 돌 / 1 빛나는 결정 / 2 육각기둥 토막. x·y 는 게임 좌표, z 는 화면 높이 px. 규칙에는 영향 없는 연출
+  function oreBit(k, x, y, z, a, v, vz, s) {
+    if (G.oreBits.length > 170) G.oreBits.shift();
+    G.oreBits.push({ k, x, y, z, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz, a: U.rand(TAU), w: U.rand(-9, 9), s, t: 0, T: U.rand(0.9, 1.7), dead: false });
+  }
+  const oreTop = (pl) => C.karst.tall[pl.size] - 8;
+  // 단계가 넘어갈 때(남은 체력 66%·33%): 큰 토막이 떨어져 나가고 틈에서 빛이 터짐
+  function oreCrack(pl, st) {
+    pl.stage = st; pl.crackT = G.t; pl.flash = 0.16; G.sfx('oreCrack', pl.x, pl.y); G.shake = Math.max(G.shake, 3); G.rumble(0.35, 0.3, 120);
+    const H = oreTop(pl), n = 4 + pl.size * 2 + st * 2;
+    for (let i = 0; i < n; i++) { const a = U.rand(TAU), r = pl.r * 0.9; oreBit(i % 3 === 0 ? 2 : 0, pl.x + Math.cos(a) * r, pl.y + Math.sin(a) * r, H * U.rand(0.35, 1), a, U.rand(50, 150), U.rand(20, 75), U.rand(0.6, 1)); }
+    for (let i = 0; i < 9 + st * 4; i++) { const a = U.rand(TAU); oreBit(1, pl.x + Math.cos(a) * pl.r, pl.y + Math.sin(a) * pl.r, H * U.rand(0.3, 1), a, U.rand(90, 260), U.rand(20, 90), U.rand(0.5, 0.95)); }
+    if (G.gems.length < 400) { const a = U.rand(TAU); G.gems.push({ x: pl.x + Math.cos(a) * pl.r, y: pl.y + Math.sin(a) * pl.r, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, v: C.karst.fall.chip, life: 40 }); }
+  }
   function pillarFall(pl) {
     const F = C.karst.fall, R = F.r + pl.r;
     pl.dead = true; pl.fallT = G.t; pl.hp = 0;
+    { const H = oreTop(pl), n = 9 + pl.size * 5;   // 산산이 부서짐: 기둥 토막과 결정이 사방으로
+      for (let i = 0; i < n; i++) { const a = U.rand(TAU); oreBit(i % 5 < 3 ? 2 : 0, pl.x + Math.cos(a) * pl.r * 0.6, pl.y + Math.sin(a) * pl.r * 0.6, H * U.rand(0.2, 1), a, U.rand(50, 210), U.rand(30, 110), U.rand(0.8, 1.35)); }
+      for (let i = 0; i < 24 + pl.size * 8; i++) { const a = U.rand(TAU); oreBit(1, pl.x + Math.cos(a) * pl.r * 0.5, pl.y + Math.sin(a) * pl.r * 0.5, H * U.rand(0.3, 1), a, U.rand(120, 420), U.rand(10, 120), U.rand(0.6, 1.3)); } }
+    // 속에 갇혀 있던 수리 결정: 다가가면 멀리서도 끌려옴. 기체를 고치고, 다 차 있으면 쉴드를, 그마저 차 있으면 보석으로 셈함
+    { const a = U.rand(TAU); G.gems.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, v: 0, life: 40, core: F.heal[pl.size] }); }
     boom(pl.x, pl.y, pl.r * 2.4, '#cfc6b6'); G.sfx('rockFall', pl.x, pl.y); G.shake = Math.min(12, G.shake + 5); G.rumble(0.7, 0.5, 280);
     for (const e of G.enemies) { if (e.dead || e.ground || e.low || e.type === 'worm') continue; if (Math.hypot(e.x - pl.x, e.y - pl.y) < R + e.r * 0.5) damage(e, F.dmg, false, '낙석'); }
     for (const m of G.emissiles) if (!m.dead && Math.hypot(m.x - pl.x, m.y - pl.y) < R) { m.dead = true; boom(m.x, m.y, 20, '#c8b8a8'); }
-    for (let i = 0; i < F.gems && G.gems.length < 400; i++) { const a = U.rand(TAU), s = U.rand(40, 120); G.gems.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: F.xp / F.gems, life: 40 }); }
+    for (let i = 0; i < F.gems && G.gems.length < 400; i++) { const a = U.rand(TAU), s = U.rand(40, 120); G.gems.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: F.xp[pl.size] / F.gems, life: 40 }); }
     text(pl.x, pl.y - 40, '붕괴!', '#f0e6d2');
   }
   function pillarHit(pl, dmg, x, y) {
-    if (pl.dead) return;
+    if (pl.dead || pl.dying) return;
     const tick = G.t - (pl.tinkT ?? -9) > 0.11; if (tick) pl.tinkT = G.t;
     pl.hitT = G.t; pl.hx = x; pl.hy = y;
     if (pl.kind !== 'crack') { if (tick) G.sfx('rockTink', x, y); return; }
     pl.hp -= dmg; pl.flash = 0.1; if (tick) G.sfx('rockHit', x, y);
     if (G.test && G.test.hits) G.test.hits.push({ t: G.t, d: dmg, src: '기둥' });
-    if (pl.hp <= 0) pillarFall(pl);
+    if (G.t - (pl.chipT ?? -9) > 0.05) {   // 맞은 자리에서 조각이 튐: 센 한 방일수록 많이
+      pl.chipT = G.t; const a0 = Math.atan2(y - pl.y, x - pl.x), n = U.clamp(Math.round(dmg / 5), 1, 7), ex = pl.x + Math.cos(a0) * pl.r, ey = pl.y + Math.sin(a0) * pl.r;
+      for (let i = 0; i < n; i++) oreBit(i % 4 === 3 ? 2 : 0, ex, ey, 34 + U.rand(-8, 10), a0 + U.rand(-0.9, 0.9), U.rand(50, 150), U.rand(10, 60), U.rand(0.4, 0.75));
+      for (let i = 0; i < n + 1; i++) oreBit(1, ex, ey, 34 + U.rand(-8, 10), a0 + U.rand(-1, 1), U.rand(90, 260), U.rand(0, 60), U.rand(0.4, 0.8));
+    }
+    if (pl.hp <= 0) { pl.hp = 0; pl.dying = G.t; pl.flash = 0; G.sfx('oreCrack', pl.x, pl.y); return; }   // 빛이 차오르며 떨다가 (dying 초 뒤) 터짐
+    const k = pl.hp / pl.maxHp, st = k > 0.66 ? 0 : k > 0.33 ? 1 : 2; if (st > (pl.stage || 0)) oreCrack(pl, st);
   }
   G.pillarAt = pillarAt; G.pillarRay = pillarRay; G.pillarHit = pillarHit;
   G.pillarBlast = function (x, y, r, dmg) { for (const pl of G.pillarNear) if (!pl.dead && pl.kind === 'crack' && Math.hypot(pl.x - x, pl.y - y) < r + pl.r) pillarHit(pl, dmg, x, y); };
   function updatePillars(dt) {
     const L = G.pillars; if (!L.length) return;
+    for (const b of G.oreBits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.vz -= (b.k === 1 ? 110 : 190) * dt; b.a += b.w * dt; if (b.k === 1) { b.vx *= 1 - 1.6 * dt; b.vy *= 1 - 1.6 * dt; } if (b.t > b.T) b.dead = true; }
+    G.oreBits = G.oreBits.filter((b) => !b.dead);
     const p = G.player, K = C.karst, near = G.pillarNear; near.length = 0;
-    for (const pl of L) { if (pl.flash > 0) pl.flash -= dt; if (!pl.dead && Math.abs(pl.x - p.x) < K.reach && Math.abs(pl.y - p.y) < K.reach) near.push(pl); }
+    for (const pl of L) { if (pl.flash > 0) pl.flash -= dt; if (pl.dying && !pl.dead && G.t - pl.dying >= K.fall.dying) pillarFall(pl); if (!pl.dead && Math.abs(pl.x - p.x) < K.reach && Math.abs(pl.y - p.y) < K.reach) near.push(pl); }
     if (!near.length) return;
+    for (const pl of near) if (pl.stage && Math.random() < dt * (pl.dying ? 60 : pl.stage === 2 ? 9 : 2.5)) { const a = U.rand(TAU), H = oreTop(pl); oreBit(Math.random() < 0.6 ? 1 : 0, pl.x + Math.cos(a) * pl.r, pl.y + Math.sin(a) * pl.r, H * U.rand(0.3, 0.95), a, U.rand(10, pl.dying ? 160 : 50), U.rand(0, 25), U.rand(0.35, 0.6)); }   // 금 간 틈에서 부스러기가 샘
     // 기체: 밀려나며 튕김. 정면으로 세게 박았을 때만 피해 (스치면 미끄러짐). 피해는 박은 속도에 비례하고 스테이지 난이도와 무관
     if (p.crash == null && p.outro == null) for (const pl of near) {
       const dx = p.x - pl.x, dy = p.y - pl.y, R = pl.r + K.shipR, d2 = dx * dx + dy * dy; if (d2 >= R * R) continue;
@@ -4685,7 +4722,7 @@ window.CFG = {
       if (o.snapX !== undefined) { o.snapX += dx; o.snapY += dy; }
       for (const k of ['tip', 'miss', 'burst', 'fk']) { const q = o[k]; if (q && q.x !== undefined) { q.x += dx; q.y += dy; if (q.sx !== undefined) { q.sx += dx; q.sy += dy; } } }
     };
-    for (const L of [G.pillars, G.enemies, G.ebullets, G.pbullets, G.bombs, G.gmsls, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.bholes, G.flames, G.embers, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds, G.k2coils, G.gusts, G.wrecks, G.cfalls, G.wbleed]) if (L) for (const o of L) fix(o);
+    for (const L of [G.pillars, G.oreBits, G.enemies, G.ebullets, G.pbullets, G.bombs, G.gmsls, G.missiles, G.emissiles, G.gems, G.fx, G.creeps, G.flares, G.bholes, G.flames, G.embers, G.buried, G.wakes, G.barnRest, G.barns, G.barnRings, G.rigs, G.oilTicks, G.rigShells, G.rigFires, G.gasClouds, G.k2coils, G.gusts, G.wrecks, G.cfalls, G.wbleed]) if (L) for (const o of L) fix(o);
     if (G.worms) for (const w of G.worms) {
       const dx = w.x - p.x > H ? -S : w.x - p.x < -H ? S : 0, dy = w.y - p.y > H ? -S : w.y - p.y < -H ? S : 0;
       if (!dx && !dy) continue;
@@ -5582,6 +5619,12 @@ window.CFG = {
       os({ type: 'sine', f0: 90, f1: 34, dur: 0.9, vol: 0.5, att: 0.02, delay: 0.05 });
       nz({ type: 'bandpass', f0: 1300, f1: 300, dur: 0.7, vol: 0.25, att: 0.05, q: 0.8, delay: 0.15 });
     } },
+    oreCrack: { gap: 0.08, play() {   // 유리 같은 결정이 쩍 갈라짐
+      nz({ type: 'bandpass', f0: vary(3800, 0.15), f1: 1600, dur: 0.09, vol: 0.34, att: 0.001, q: 2.2 });
+      os({ type: 'triangle', f0: vary(1900, 0.1), f1: 700, dur: 0.16, vol: 0.13, att: 0.001, rv: 0.3 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 500, f1: 120, dur: 0.3, vol: 0.45, att: 0.004, delay: 0.02 });
+    } },
+    corePick: { gap: 0.05, play() { [660, 880, 1320].forEach((f, i) => os({ type: 'sine', f0: f, f1: f * 1.01, dur: 0.22, vol: 0.15, att: 0.004, delay: i * 0.06, rv: 0.35 })); } },
     bhCast: { gap: 0.1, play() {
       os({ type: 'sine', f0: 520, f1: 130, dur: 0.35, vol: 0.2, att: 0.004, rv: 0.4 });
       nz({ type: 'bandpass', f0: 1800, f1: 500, dur: 0.3, vol: 0.14, att: 0.01, q: 2 });
