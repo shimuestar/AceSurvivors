@@ -686,7 +686,7 @@ window.CFG = {
   //   reach 기체에서 이 거리 안의 기둥만 판정 · shipR 기체 충돌 반경 · pushMaxR 이보다 큰 적은 기둥에 안 걸림 · slide 적이 옆으로 돌아가는 속도
   //   bump 충돌: dmg 평소 속도로 정면충돌할 때 피해(속도에 비례, 0.6~1.8배) · soft 이보다 느리게 닿으면 피해 없이 미끄러짐 · cd 연속 피해 간격 · bounce 튕기는 정도 · minV 최소 튕김 속도
   //   fall 붕괴: r 낙석 반경(기둥 가장자리에서) · dmg 공중 적 피해 · gems·xp 남기는 보석
-  karst: { sink: 0.05, r: [26, 36, 48, 60], tall: [60, 74, 88, 92], peak: { r: 60, at: [[950.59, 12.95], [2533.3, 1403.26], [4462.38, 606.95], [4639.94, 2743.7], [1457.97, 2153.55], [2879.91, 4999.05]] }, isles: [[2160, 3400, 244], [3640, 1680, 244], [160, 2600, 244]], gap: 940, peakGap: 240, shore: 70, clear: 520, ores: 14, crackHp: [110, 170],
+  karst: { sink: 0.05, r: [26, 36, 48, 60], tall: [60, 74, 88, 92], peak: { r: 60, at: [[950.59, 12.95], [2533.3, 1403.26], [4462.38, 606.95], [4639.94, 2743.7], [1457.97, 2153.55], [2879.91, 4999.05]] }, isles: [[2160, 3400, 244], [3640, 1680, 244], [160, 2600, 244]], gap: 940, peakGap: 240, shore: 70, clear: 520, ores: 14, crackHp: [110, 170], flame: 3,
     reach: 1150, shipR: 13, pushMaxR: 44, slide: 140, bump: { dmg: 12, soft: 130, cd: 0.6, bounce: 0.5, minV: 110 }, fall: { r: 120, dmg: 70, gems: 6, xp: [12, 20], chip: 2, heal: [8, 14], dying: 0.42 } },
   // 스테이지. leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
@@ -4594,25 +4594,25 @@ window.CFG = {
       for (let i = 0; i < 24 + pl.size * 8; i++) { const a = U.rand(TAU); oreBit(1, pl.x + Math.cos(a) * pl.r * 0.5, pl.y + Math.sin(a) * pl.r * 0.5, H * U.rand(0.3, 1), a, U.rand(120, 420), U.rand(10, 120), U.rand(0.6, 1.3)); } }
     // 속에 갇혀 있던 수리 결정: 다가가면 멀리서도 끌려옴. 기체를 고치고, 다 차 있으면 쉴드를, 그마저 차 있으면 보석으로 셈함
     { const a = U.rand(TAU); G.gems.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, v: 0, life: 40, core: F.heal[pl.size] }); }
-    boom(pl.x, pl.y, pl.r * 2.4, '#cfc6b6'); G.sfx('rockFall', pl.x, pl.y); G.shake = Math.min(12, G.shake + 5); G.rumble(0.7, 0.5, 280);
+    boom(pl.x, pl.y, pl.r * 2.4, '#cfc6b6'); G._oreS = pl.size; G.sfx('rockFall', pl.x, pl.y); G.shake = Math.min(12, G.shake + 5); G.rumble(0.7, 0.5, 280);
     for (const e of G.enemies) { if (e.dead || e.ground || e.low || e.type === 'worm') continue; if (Math.hypot(e.x - pl.x, e.y - pl.y) < R + e.r * 0.5) damage(e, F.dmg, false, '낙석'); }
     for (const m of G.emissiles) if (!m.dead && Math.hypot(m.x - pl.x, m.y - pl.y) < R) { m.dead = true; boom(m.x, m.y, 20, '#c8b8a8'); }
     for (let i = 0; i < F.gems && G.gems.length < 400; i++) { const a = U.rand(TAU), s = U.rand(40, 120); G.gems.push({ x: pl.x, y: pl.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: F.xp[pl.size] / F.gems, life: 40 }); }
     text(pl.x, pl.y - 40, '붕괴!', '#f0e6d2');
   }
-  function pillarHit(pl, dmg, x, y) {
+  function pillarHit(pl, dmg, x, y, fire) {   // fire: 불에 달궈지는 피해 (번쩍임·조각이 잔잔하고 소리가 다름)
     if (pl.dead || pl.dying) return;
     const tick = G.t - (pl.tinkT ?? -9) > 0.11; if (tick) pl.tinkT = G.t;
-    pl.hitT = G.t; pl.hx = x; pl.hy = y;
+    if (!fire) pl.hitT = G.t; pl.hx = x; pl.hy = y;
     if (pl.kind !== 'crack') { if (tick) G.sfx('rockTink', x, y); return; }
-    pl.hp -= dmg; pl.flash = 0.1; if (tick) { G._oreK = U.clamp(1 - pl.hp / pl.maxHp, 0, 1); G.sfx('rockHit', x, y); }
-    if (G.test && G.test.hits) G.test.hits.push({ t: G.t, d: dmg, src: '기둥' });
-    if (G.t - (pl.chipT ?? -9) > 0.05) {   // 맞은 자리에서 조각이 튐: 센 한 방일수록 많이
+    pl.hp -= dmg; if (!fire) pl.flash = 0.1; if (tick) { G._oreK = U.clamp(1 - pl.hp / pl.maxHp, 0, 1); G.sfx(fire ? 'oreBurn' : 'rockHit', x, y); }
+    if (G.test && G.test.hits) G.test.hits.push({ t: G.t, d: dmg, src: fire ? '화염 (광석)' : '기둥' });
+    if (G.t - (pl.chipT ?? -9) > (fire ? 0.16 : 0.05)) {   // 맞은 자리에서 조각이 튐: 센 한 방일수록 많이
       pl.chipT = G.t; const a0 = Math.atan2(y - pl.y, x - pl.x), n = U.clamp(Math.round(dmg / 5), 1, 7), ex = pl.x + Math.cos(a0) * pl.r, ey = pl.y + Math.sin(a0) * pl.r;
       for (let i = 0; i < n; i++) oreBit(i % 4 === 3 ? 2 : 0, ex, ey, 34 + U.rand(-8, 10), a0 + U.rand(-0.9, 0.9), U.rand(50, 150), U.rand(10, 60), U.rand(0.4, 0.75));
       for (let i = 0; i < n + 1; i++) oreBit(1, ex, ey, 34 + U.rand(-8, 10), a0 + U.rand(-1, 1), U.rand(90, 260), U.rand(0, 60), U.rand(0.4, 0.8));
     }
-    if (pl.hp <= 0) { pl.hp = 0; pl.dying = G.t; pl.flash = 0; G.sfx('oreCrack', pl.x, pl.y); return; }   // 빛이 차오르며 떨다가 (dying 초 뒤) 터짐
+    if (pl.hp <= 0) { pl.hp = 0; pl.dying = G.t; pl.flash = 0; G.sfx('oreDoom', pl.x, pl.y); return; }   // 빛이 차오르며 떨다가 (dying 초 뒤) 터짐
     const k = pl.hp / pl.maxHp, st = k > 0.66 ? 0 : k > 0.33 ? 1 : 2; if (st > (pl.stage || 0)) oreCrack(pl, st);
   }
   G.pillarAt = pillarAt; G.pillarRay = pillarRay; G.pillarHit = pillarHit;
@@ -4657,7 +4657,12 @@ window.CFG = {
     for (const m of G.emissiles) { if (m.dead || (m.rise && G.t - m.born < m.rise)) continue; if (pillarAt(m.x, m.y, 4)) { m.dead = true; boom(m.x, m.y, 22, '#d8c8b8'); G.sfx('pop', m.x, m.y); } }
     for (const m of G.missiles) { if (m.dead) continue; const pl = pillarAt(m.x, m.y, 4); if (pl) { m.dead = true; boom(m.x, m.y, m.mini ? 12 : 30, m.mini ? '#9ff0ff' : '#ffe066'); G.sfx('pop', m.x, m.y); pillarHit(pl, m.dmg, m.x, m.y); } }
     for (const m of G.gmsls) { if (m.dead) continue; const pl = pillarAt(m.x, m.y, 4); if (pl) { m.dead = true; boom(m.x, m.y, 30, '#ffb060'); G.sfx('pop', m.x, m.y); pillarHit(pl, m.dmg, m.x, m.y); } }
-    if (G.flames) for (const q of G.flames) if (!q.dead && pillarAt(q.x, q.y, 0)) q.dead = true;
+    // 화염 방사기: 불줄기는 기둥에 막히고, 광석은 적과 같은 방식(지질수록 커짐, 노즐마다 0.1초에 한 번)으로 달궈지며 깎임. 잔불의 불회오리도 닿으면 깎음
+    const FL = C.flame, fd = FL.tick * p.mods.flDmg * K.flame;   // K.flame: 광석은 덩치가 커서 불줄기가 비껴가는 때가 많으므로 그만큼 더 줌
+    const burn = (pl, k, dmg, x, y) => { if (pl.kind !== 'crack' || pl.dying || G.t - (pl[k] ?? -9) < FL.tick - 1e-4) return; pl[k] = pl.flC = G.t; spark(x, y, '#ff9a3a'); pillarHit(pl, dmg * G.flMul(pl), x, y, true); };
+    for (const pl of near) if (pl.flC != null) { pl.flH = U.clamp((pl.flH || 0) + (G.t - pl.flC < FL.hold ? dt / FL.heatT : -dt / FL.coolT), 0, 1); if (!pl.flH) pl.flC = null; }
+    for (const q of G.flames) if (!q.dead) { const pl = pillarAt(q.x, q.y, 0); if (pl) { q.dead = true; if (q.off == null) burn(pl, q.n ? '_flB' : '_flA', FL.dps * fd, q.x, q.y); } }
+    for (const q of G.embers) if (!q.dead && q.t >= FL.emberFly) { const pl = pillarAt(q.x, q.y, q.r); if (pl) burn(pl, '_flE', FL.emberDps * fd, q.x + (pl.x - q.x) * 0.4, q.y + (pl.y - q.y) * 0.4); }
   }
 
   function sweep() {
@@ -5586,24 +5591,51 @@ window.CFG = {
       nz({ type: 'bandpass', f0: vary(2600, 0.15), f1: 1200, dur: 0.16, vol: 0.2, att: 0.004, q: 2.5, delay: 0.02 });
     } },
     rockTink: { gap: 0.09, play() { nz({ type: 'bandpass', f0: vary(3400, 0.2), f1: 2200, dur: 0.05, vol: 0.3, att: 0.001, q: 2.4 }); os({ type: 'triangle', f0: vary(300, 0.1), f1: 150, dur: 0.05, vol: 0.14, att: 0.001 }); } },
-    rockHit: { gap: 0.09, play() {   // 결정이 맞는 소리: 딱 하고 깨지는 돌 + 챙 울리는 유리. 많이 깎일수록(_oreK 0~1) 음이 올라가 곧 부서질 것을 귀로 알림
-      const f = vary(1250, 0.05) * (1 + 0.5 * (G._oreK || 0));
-      nz({ type: 'bandpass', f0: vary(2600, 0.15), f1: 1100, dur: 0.07, vol: 0.75, att: 0.0008, q: 1.1 });
-      nz({ buf: 'brown', type: 'lowpass', f0: 900, f1: 180, dur: 0.1, vol: 0.6, att: 0.001 });
-      os({ type: 'triangle', f0: f, f1: f * 0.985, dur: 0.16, vol: 0.2, att: 0.001, rv: 0.3 });
-      os({ type: 'sine', f0: f * 1.52, f1: f * 1.5, dur: 0.12, vol: 0.13, att: 0.001, rv: 0.3 });
-      os({ type: 'sine', f0: f * 2.63, f1: f * 2.6, dur: 0.07, vol: 0.07, att: 0.001 });
+    // 오염 광석: 거대한 바위 봉우리답게 저음과 돌 깨지는 잡음이 중심. 결정 울림은 낮고 작게만 섞음
+    rockHit: { gap: 0.09, play() {   // 탄이 박힘: '퍽' 하고 파고드는 무거운 돌 + 부스러기. 많이 깎일수록(_oreK 0~1) 울림이 조금씩 올라가 곧 무너질 것을 알림
+      const f = vary(410, 0.04) * (1 + 0.35 * (G._oreK || 0));
+      nz({ type: 'bandpass', f0: vary(1500, 0.15), f1: 420, dur: 0.045, vol: 0.9, att: 0.0008, q: 0.8, dist: true });
+      nz({ buf: 'brown', type: 'lowpass', f0: vary(640, 0.1), f1: 90, dur: 0.2, vol: 1.3, att: 0.0012, dist: true });
+      os({ type: 'sine', f0: vary(120, 0.06), f1: 52, dur: 0.15, vol: 0.55, att: 0.001 });
+      nz({ type: 'bandpass', f0: vary(900, 0.2), f1: 300, dur: 0.16, vol: 0.2, att: 0.004, q: 0.7, delay: 0.03, rv: 0.25 });
+      os({ type: 'triangle', f0: f, f1: f * 0.97, dur: 0.14, vol: 0.06, att: 0.001, rv: 0.3 });
+      if (Math.random() < 0.35) crackle(2, 0.04, 0.14, 0.07);
     } },
-    rockFall: { gap: 0.3, play() {   // 갈라지는 소리에 이어 길게 무너져 내림
-      nz({ type: 'bandpass', f0: 2400, f1: 900, dur: 0.12, vol: 0.4, att: 0.001, q: 1.2 });
-      nz({ buf: 'brown', type: 'lowpass', f0: 700, f1: 90, dur: 1.1, vol: 0.9, att: 0.03, delay: 0.05 });
-      os({ type: 'sine', f0: 90, f1: 34, dur: 0.9, vol: 0.5, att: 0.02, delay: 0.05 });
-      nz({ type: 'bandpass', f0: 1300, f1: 300, dur: 0.7, vol: 0.25, att: 0.05, q: 0.8, delay: 0.15 });
+    oreBurn: { gap: 0.17, play() {   // 불에 달궈지며 '지글… 투둑'
+      nz({ type: 'bandpass', f0: vary(1000, 0.2), f1: 420, dur: 0.2, vol: 0.24, att: 0.02, q: 0.7 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 260, f1: 80, dur: 0.24, vol: 0.6, att: 0.02, dist: true });
+      crackle(2, 0, 0.16, 0.12);
     } },
-    oreCrack: { gap: 0.08, play() {   // 유리 같은 결정이 쩍 갈라짐
-      nz({ type: 'bandpass', f0: vary(3800, 0.15), f1: 1600, dur: 0.09, vol: 0.34, att: 0.001, q: 2.2 });
-      os({ type: 'triangle', f0: vary(1900, 0.1), f1: 700, dur: 0.16, vol: 0.13, att: 0.001, rv: 0.3 });
-      nz({ buf: 'brown', type: 'lowpass', f0: 500, f1: 120, dur: 0.3, vol: 0.45, att: 0.004, delay: 0.02 });
+    oreDoom: { gap: 0.1, play() {   // 무너지기 직전 0.42초: 땅이 부풀듯 저음이 차오르고 금 가는 소리가 점점 빨라짐
+      nz({ buf: 'brown', type: 'lowpass', f0: 130, f1: 560, dur: 0.46, vol: 1.3, att: 0.34, dist: true });
+      os({ type: 'sine', f0: 42, f1: 76, dur: 0.46, vol: 0.5, att: 0.3 });
+      [0, 0.15, 0.25, 0.32, 0.37, 0.41].forEach((d, i) => nz({ type: 'bandpass', f0: vary(1500 + i * 120, 0.15), f1: 380, dur: 0.05, vol: 0.4 + i * 0.1, att: 0.0008, q: 0.8, delay: d, dist: true }));
+    } },
+    rockFall: { gap: 0.3, far: 2600, play() {   // 붕괴: 갈라지는 폭음 → 땅을 치는 저음 → 큰 덩이들이 차례로 '쿵… 쿵' → 자갈이 쏟아지며 길게 잦아듦. 큰 광석(_oreS)일수록 길고 무거움
+      const S = G._oreS || 0, K = 1 + 0.12 * S;
+      nz({ type: 'bandpass', f0: 1900, f1: 480, dur: 0.07, vol: 1.2, att: 0.0006, q: 0.7, dist: true });
+      nz({ type: 'lowpass', f0: vary(2600, 0.1), f1: 140, dur: 0.55, vol: 0.9 * K, att: 0.0015, q: 0.5, dist: true, rv: 0.5 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 300, f1: 36, dur: 1.3, vol: 1.9 * K, att: 0.003, dist: true });
+      os({ type: 'sine', f0: 82, f1: 28, dur: 0.9, vol: 1.0, att: 0.002 });
+      os({ type: 'sine', f0: 47, f1: 24, dur: 1.7, vol: 0.55, att: 0.02, delay: 0.05 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 700, f1: 110, dur: 4.6 + 0.6 * S, vol: 1.7, att: 0.5, delay: 0.12, rv: 0.6 });
+      nz({ type: 'bandpass', f0: 620, f1: 220, dur: 3.4, vol: 0.34, att: 0.35, q: 0.7, delay: 0.14, dist: true });
+      for (let i = 0; i < 5 + S; i++) {
+        const d = 0.3 + i * 0.3 + Math.random() * 0.12, g = Math.max(0.35, 1 - i * 0.12);
+        nz({ type: 'bandpass', f0: vary(1300, 0.25), f1: 380, dur: 0.05, vol: 0.45 * g, att: 0.001, q: 0.8, delay: d, dist: true });
+        nz({ buf: 'brown', type: 'lowpass', f0: vary(540, 0.2), f1: 70, dur: 0.28, vol: 1.4 * g, att: 0.002, delay: d, dist: true, rv: 0.3 });
+        os({ type: 'sine', f0: vary(108, 0.18), f1: 42, dur: 0.2, vol: 0.6 * g, att: 0.002, delay: d });
+      }
+      crackle(30, 0.15, 2.6, 0.17);
+      [392, 311, 233].forEach((f, i) => os({ type: 'triangle', f0: f, f1: f * 0.94, dur: 0.7, vol: 0.05, att: 0.002, delay: i * 0.05, rv: 0.6 }));
+    } },
+    oreCrack: { gap: 0.08, far: 1800, play() {   // 큰 금이 감: '쩌적—' 세 번 갈라지고 봉우리가 낮게 신음, 토막이 떨어져 나감
+      [[0, 2300, 1.0], [0.05, 1700, 0.8], [0.12, 1250, 0.7]].forEach(([d, f, v]) => nz({ type: 'bandpass', f0: vary(f, 0.12), f1: 380, dur: 0.07, vol: v, att: 0.0007, q: 0.8, delay: d ? d + Math.random() * 0.02 : 0, dist: true }));
+      nz({ buf: 'brown', type: 'lowpass', f0: 900, f1: 70, dur: 0.55, vol: 1.6, att: 0.0015, dist: true, rv: 0.4 });
+      os({ type: 'sine', f0: 94, f1: 36, dur: 0.42, vol: 0.8, att: 0.0015 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 420, f1: 60, dur: 0.95, vol: 0.55, att: 0.05, delay: 0.08, rv: 0.6 });
+      os({ type: 'triangle', f0: 300, f1: 185, dur: 0.5, vol: 0.09, att: 0.003, rv: 0.5 });
+      crackle(9, 0.08, 0.6, 0.16);
     } },
     corePick: { gap: 0.05, play() { [660, 880, 1320].forEach((f, i) => os({ type: 'sine', f0: f, f1: f * 1.01, dur: 0.22, vol: 0.15, att: 0.004, delay: i * 0.06, rv: 0.35 })); } },
     bhCast: { gap: 0.1, play() {
@@ -6229,8 +6261,8 @@ window.CFG = {
     const p = G.player;
     if (x !== undefined && p) {
       const d = Math.hypot(x - p.x, y - p.y);
-      if (d > 1400) return;
-      vol = Math.max(0.12, 1 - d / 1100);
+      const far = s.far || 1100; if (d > far + 300) return;
+      vol = Math.max(0.12, 1 - d / far);
     }
     last[name] = now;
     out = ac.createGain(); out.gain.value = vol; out.connect(master);

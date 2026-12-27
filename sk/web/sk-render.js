@@ -377,6 +377,10 @@
         // 결정: 늘 은은하게 숨 쉬듯 빛나고, 기체가 다가오면 면이 기체 쪽부터 비치며 둘레까지 반짝임
         const P = G.player, ddx = (P.x - pl.x) / S, ddy = (P.y - pl.y) / S, dd = Math.hypot(ddx, ddy), nr = Math.max(0, Math.min(1, (150 - dd) / 95)), br = 0.5 + 0.5 * Math.sin(G.t * 1.7 + ph), top = pl.size ? 84 : 64;
         spr(F.glowdot, x, y, top, { col: [255, 178, 56], a: 0.2 + 0.12 * br + 0.12 * nr, scale: (pl.size ? 1.7 : 1.35) + 0.12 * br, layer: 2 }); spr(F.glowdot, x, y, H * 0.45, { col: [240, 140, 30], a: 0.1 + 0.05 * br, scale: pl.size ? 1.9 : 1.5, layer: 2 });
+        if (pl.flH > 0) {   // 화염에 달궈짐: 속이 주황으로 달아오르고 불티가 기둥을 타고 오름
+          const h = pl.flH; for (const f of [0.2, 0.5, 0.8]) spr(F.glowdot, x, y, Math.round(H * f), { col: [255, 104, 26], a: 0.5 * h, scale: pl.size ? 1.9 : 1.5, layer: 2 });
+          for (let i = 0; i < 12; i++) { const life = 0.5 + 0.4 * h3(i, 1, 461), u0 = G.t / life + h3(i, 2, 462), c = Math.floor(u0), u = u0 - c, a = h3(i, c, 463) * TAU; spr(F.glowS, x + Math.cos(a) * rp * 0.95, y + Math.sin(a) * rp * 0.4, Math.round(H * (0.1 + 0.95 * u)), { col: u < 0.4 ? [255, 226, 130] : [255, 128, 36], a: h * Math.sin(Math.PI * u), scale: 0.42 * (1 - 0.4 * u), layer: 3, bias: 40 }); }
+        }
         // 둘레를 천천히 떠도는 결정 조각: 부술 수 있다는 표시. 부딪히는 둘레에 바짝 붙어 돌고, 무너질 때는 안으로 빨려 듦
         for (let i = 0, n = pl.size ? 3 : 2; i < n; i++) { const a = G.t * (0.5 + 0.9 * (1 - k)) + ph + (i * TAU) / n, r = (rp * 1.3 + 5) * (1 - 0.8 * dy), z = H * (0.52 + 0.13 * i) + 3 * Math.sin(G.t * 1.1 + i * 2.1 + ph); const zi = Math.round(z), oy = y + Math.sin(a) * r; obj(D.korb, 0, Math.round(x + Math.cos(a) * r), (Math.round(oy * SQ - z) + zi) / SQ, a * 1.4, zi, 0, 1, 0, null); }   // 자리와 높이를 한 번에 반올림: 따로 하면 1점씩 떨림
         for (let i = 0; i < 2 + Math.round(9 * nr); i++) {   // 반짝임: 앞의 둘은 늘 드문드문, 나머지는 기체가 가까울 때만
@@ -387,7 +391,7 @@
         if (nr > 0) {   // 비침: 기체가 있는 쪽 면에 맺힌 빛줄기. 기체가 지나가면 따라 미끄러지고
           const sx = ddx / (dd || 1), z = H * 0.52 - (ddy / (dd || 1)) * 9; spr(F.kstreak, x + sx * rp * 0.62, y + 2, Math.round(z), { col: [255, 252, 240], a: 0.8 * nr, layer: 3, bias: 40 }); spr(F.kstreak, x + sx * rp * 0.62 - sx * 7, y + 2, Math.round(z - 7), { col: [255, 226, 160], a: 0.45 * nr, layer: 3, bias: 40 });
         }
-        lamps.push(x, y, 2, Math.max(gl, 0.35 * nr));
+        lamps.push(x, y, 2, Math.max(gl, 0.35 * nr, 0.8 * (pl.flH || 0)));
       } else {
         const t = G.t - pl.fallT, f = t < 0.14 ? 0 : t < 0.32 ? 1 : 2;
         kobj(D['pilc' + pl.size + '_f' + f], 0, x + (t < 0.4 ? Math.round(Math.sin(t * 80) * 1.5) : 0), y, 0, 0, t < 0.08 ? 0.7 : 0, 1, 0, null);
