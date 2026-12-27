@@ -114,7 +114,7 @@
     objs[o + 6] = flash || 0; objs[o + 7] = scale || 1; objs[o + 8] = phase || 0; objs[o + 9] = sway == null ? -1 : sway;
   }
   // 석림의 모형: 명암까지 칠해 온 그림이라, 엔진이 명암을 다시 입히지 않게 표시(4/255)를 달아 넘김
-  const PAINTED = 4 / 255, kobj = (def, paint, x, y, turn, alt, flash, scale, phase) => obj(def, paint, x, y, turn, alt, flash || PAINTED, scale, phase, null);
+  const PAINTED = 4 / 255, SCENERY = 5 / 255, kobj = (def, paint, x, y, turn, alt, flash, scale, phase) => obj(def, paint, x, y, turn, alt, flash || PAINTED, scale, phase, null);
   // layer: 0 단단함(조명·외곽선·그림자) / 1 겹쳐 그림 / 2 더해 그림 / 3 더해 그리고 빛남 / 4 겹쳐 그리고 빛남
   function spr(sheet, x, y, alt, o) {
     if (sheet == null || sheet < 0) return;
@@ -291,12 +291,12 @@
   function karstThings() {
     KT.sites.forEach((q, i) => {
       const [y0, z] = onKarst(q.y, q.z), x = wrapX(q.x), y = wrapY(y0); if (!seen(x, y, 60)) return;
-      kobj(q.kind === 'pav' ? D.kpav : D.kpagoda, 0, x, y - 2, 0, z, 0, 1, 0, null); lamps.push(x, y, 1, D.kpagoda);
-      { const k = i % 2 ? 1 : -1, lx = x + k * (q.r - 3), ly = y + q.r - 2; kobj(D.klantern, 0, lx, ly, 0, z, 0, 1, 0); lamps.push(lx, ly, 1, D.klantern); }
+      kobj(q.kind === 'pav' ? D.kpav : D.kpagoda, 0, x, y - 2, 0, z, SCENERY, 1, 0, null); lamps.push(x, y, 1, D.kpagoda);
+      { const k = i % 2 ? 1 : -1, lx = x + k * (q.r - 3), ly = y + q.r - 2; kobj(D.klantern, 0, lx, ly, 0, z, SCENERY, 1, 0); lamps.push(lx, ly, 1, D.klantern); }
     });
     if (!floats) { floats = []; const W = window.W;
       for (let i = 0; i < 4000 && floats.length < 46; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) if (Math.hypot(U.wrapD(q.x / S - x, WPX), U.wrapD(q.y / S - y, WPX)) < q.r / S + 34) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
-    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 60)) kobj([D.kfloatS, D.kfloatL, D.kfloatX][i % 3], 0, x, y, 0, 4 + Math.floor(h3(i, 4, 404) * 8), 0, 1, i * 0.7, null); }
+    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 60)) kobj([D.kfloatS, D.kfloatL, D.kfloatX][i % 3], 0, x, y, 0, 4 + Math.floor(h3(i, 4, 404) * 8), SCENERY, 1, i * 0.7, null); }
   }
 
   const lamps = [];   // 이번 프레임에 화면에 든 등불·결정 (x, y, 종류, 모형) — 끝에서 화면 가운데에 가까운 것부터 빛으로 넘김

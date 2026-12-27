@@ -6,6 +6,12 @@ import { Vox, Img, hex, hash3 } from './vox.mjs';
 
 const KB = JSON.parse(fs.readFileSync(new URL('./karst-ground.json', import.meta.url))), css = (n) => '#' + n.toString(16).padStart(6, '0');
 const R = Object.fromEntries(KB.ramps.map((k, i) => [k, KB.pal.slice(i * 8, i * 8 + 8).map((c) => hex(css(c)))]));
+// 땅의 색표는 배경으로 물러나 있음(푸른 회색). 부딪히는 것만 볕 받은 따뜻한 바위와 밝은 청록빛을 씀 → "밝은 바위는 피한다"
+const COOL = R.rock0;
+for (const [k, v] of Object.entries({
+  rock0: '#251d38 #46304a #744a52 #ab6c50 #dc9a5e #f6c07c #ffdfa6 #fff5d6', maple: '#2a1226 #551a2c #8a2430 #c03a30 #e8602f #fa8e3e #ffbe62 #ffe6a0',
+  glow: '#0a4a4c #0f6a68 #169088 #25b8a6 #4ddcc2 #8af4da #c4fff0 #f0fffb', red: '#22101e #4a1424 #7c1f28 #b0332c #d9553a #f08455 #ffb884 #ffe4c0',
+})) R[k] = v.split(' ').map(hex);
 R.tile = ['#0b1220', '#152236', '#22364c', '#345066', '#4d6e80', '#719299', '#a2bcb6', '#dce8d8'].map(hex);   // 기와
 const LAMP = hex('#ffd27a'), GOLD = hex('#ffcc55'), VEIN = R.glow[3], VEINH = R.glow[6];
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), h = hash3;
@@ -37,7 +43,7 @@ class Mass {
     for (let dy = -Q; dy <= Q; dy++) for (let dx = -Q; dx <= Q; dx++) { const lob = 0.82 + 0.18 * Math.sin(Math.atan2(dy, dx) * 5 + seed), q = Math.hypot(dx, dy) / r / lob; if (q > 1) continue; const z = Math.round(z0 + up * (m === PINE ? (q < 0.42 ? 1 - q * 0.9 : 0.6 - (q - 0.42) * 0.95) : 0.3 + 0.7 * Math.sqrt(1 - q * q))); for (let k = z0 + 1; k <= z; k++) if (!this.get(x0 + dx, y0 + dy, k)) this.put(x0 + dx, y0 + dy, k, m, tone); }
   }
   // 재질 → 색. 해는 서쪽에서 조금 앞쪽 (karst-bake 의 SUN), 하늘빛은 둘레가 트인 만큼
-  paint(seed = 0) {
+  paint(seed = 0, cool = false) {
     const SUN = [-0.8, 0.3, 0.72], SL = Math.hypot(...SUN), s2 = Math.hypot(SUN[0], SUN[1]), dx = SUN[0] / s2, dy = SUN[1] / s2, rise = SUN[2] / s2, v = new Vox(this.w, this.h, this.d), D8 = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.cos(k * 0.785 + 0.2), Math.sin(k * 0.785 + 0.2)]);
     const T = new Int16Array(this.w * this.h); for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) T[y * this.w + x] = this.top(x, y);
     const th = (x, y, z) => { const q = x < 0 || y < 0 || x >= this.w || y >= this.h ? -99 : T[y * this.w + x]; return Math.abs(q - z) < 7 ? q : z; };
@@ -47,6 +53,7 @@ class Mass {
       const i = this.ix(x, y, z); let m = this.m[i]; if (!m) continue;
       const up = !this.get(x, y, z + 1), so = !this.get(x, y + 1, z); if (!up && !so && this.get(x - 1, y, z) && this.get(x + 1, y, z) && this.get(x, y - 1, z)) continue;   // 속은 비움
       if (m === RAW) { v.put(x, y, z, this.raw.get(i)); continue; }
+      if (cool && m === MAPLE) m = PINE;
       let nx, ny, nz; const wall = !up;
       if (wall) { nx = -(cl(face(x + 2, y, z), -5, 5) - cl(face(x - 2, y, z), -5, 5)) / 4; ny = 1; nz = 0.12; } else if (m === OBS || m === PAVE) { nx = ny = 0; nz = 1; } else { nx = -(th(x + 1, y, z) - th(x - 1, y, z)) * 0.5; ny = -(th(x, y + 1, z) - th(x, y - 1, z)) * 0.5; nz = 1; }
       const l = Math.hypot(nx, ny, nz), nl = Math.max(0, (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / (l * SL)), y0 = wall ? y + 1 : y; let lit = 1;
@@ -55,9 +62,9 @@ class Mass {
       let L = 0.16 + 0.62 * sky * (0.62 + 0.38 * nz / l) + 1.12 * nl * lit, st = this.t[i], ramp;
       if (m === SLAB && wall) m = ROCK;
       if (m === ROCK) {
-        const bed = z + Math.round(vn(x / 40, y / 40, seed, 80) * 9), b1 = bed % 23, b2 = bed % 9; ramp = R.rock0;
+        const bed = z + Math.round(vn(x / 40, y / 40, seed, 80) * 9), b1 = bed % 23, b2 = bed % 9; ramp = cool ? COOL : R.rock0;
         if (wall) { if (b1 === 0) st -= 1.6; else if (b1 === 22) st += 0.9; else if (b2 === 0 && h(x >> 4, Math.floor(bed / 9), 81 + seed) < 0.6) st -= 0.8; if (h(x >> 1, Math.floor(bed / 23), 82 + seed) < 0.1) st -= 0.9; if (h((x + (y >> 3)) >> 4, Math.floor(bed / 23), 83 + seed) < 0.24) st += 0.6; if (vn(x / 6, y / 6, z / 2.6, 85 + seed) > 0.8) { ramp = R.pine0; st += 0.4; } }
-      } else if (m === SLAB) { ramp = R.rock0; if (vn(x / 7, y / 7, 3, 86 + seed) > 0.66) { ramp = R.pine0; st -= 1.2; } } else if (m === PINE || m === MOSS) { ramp = R.pine0; st += 0.8; } else if (m === MAPLE) ramp = R.maple; else if (m === TILE) { ramp = R.tile; L *= 0.62; } else if (m === RED) { ramp = R.red; st += 0.6; } else if (m === PAVE) ramp = R.pave;
+      } else if (m === SLAB) { ramp = cool ? COOL : R.rock0; if (vn(x / 7, y / 7, 3, 86 + seed) > 0.66) { ramp = R.pine0; st -= 1.2; } } else if (m === PINE || m === MOSS) { ramp = R.pine0; st += 0.8; } else if (m === MAPLE) ramp = R.maple; else if (m === TILE) { ramp = R.tile; L *= 0.62; } else if (m === RED) { ramp = R.red; st += 0.6; } else if (m === PAVE) ramp = R.pave;
       else if (m === OBS) { ramp = R.obs; L *= wall ? 0.92 : 0.66; if (!wall && lit && (this.get(x - 1, y, z) === 0)) st += 1.6; }
       else { const e = this.top(x, y) - z; v.put(x, y, z, R.glow[wall ? cl((e < 6 ? 4 : e < 16 ? 3 : 2) - (h(x >> 1, 1, 47) < 0.45 ? 2 : 0), 0, 7) : 4]); continue; }
       v.put(x, y, z, ramp[cl(Math.round(0.3 + L * 3.75 + st), 0, 7)]);
@@ -153,7 +160,7 @@ export default function karstModels(B) {
       const z0 = Math.round(hg * Math.min(1, q ** 1.7 * (0.8 + 0.3 * h(Math.floor(s), seed, 4)))), z1 = hg - (q > 0.8 ? 2 : 0); for (let z = z0; z <= z1; z++) v.put(x, y, z, z === z1 ? SLAB : ROCK, -1.2 * (1 - z / hg)); }
     for (let i = 0; i < w * 0.45; i++) { const a = h(i, seed, 5) * 6.283, d = r * 0.7 * h(i, seed, 6) ** 0.5; v.crown(c + Math.cos(a) * d, c + Math.sin(a) * d, 2.4 + 1.8 * h(i, seed, 7), 5 + 5 * h(i, seed, 8), h(i, seed, 9) < 0.14 ? MAPLE : PINE, seed * 9 + i); }
     for (let i = 0; i < w * 0.5; i++) { const x = Math.round(c + (h(i, seed, 10) - 0.5) * 2 * r * 0.9), y = v.front(x, hg - 3), L = 3 + Math.floor(h(i, seed, 11) * hg * 0.35); if (y > c) for (let k = 0; k < L; k++) v.put(x, y + 1, hg - 2 - k, MOSS, 0.4); }
-    B.obj({ id, body: v.paint(seed), shadow: 0, light: 2, loop: 6, bob: (t) => Math.round(Math.sin((t / 6) * Math.PI * 2) * 1.6) });
+    B.obj({ id, body: v.paint(seed, true), shadow: 0, light: 2, loop: 6, bob: (t) => Math.round(Math.sin((t / 6) * Math.PI * 2) * 1.6) });
   });
 
   // ---- 납작 그림: 흙먼지·물보라(밝기만 그려 두고 색은 쓸 때 곱함), 적 둘레의 오염(육각판으로 굳은 땅), 구워 둔 땅

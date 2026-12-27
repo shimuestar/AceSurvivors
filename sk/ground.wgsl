@@ -178,10 +178,11 @@ fn grass_world(w: vec2<f32>) -> vec3<f32> {
 var<private> KPAL: array<u32, /*KN*/> = array<u32, /*KN*/>(/*KPAL*/);
 const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /*KGLOW*/;
 const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 (수평 거리 1 마다 높이 0.843)
-// 명암까지 칠해 온 모형 (karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
-fn is_painted(i: vec2<u32>) -> bool { return g.ground.x > 1.5 && (i.g & OBJECT) != 0u && (i.g >> 8u) == 4u; }
+// 명암까지 칠해 온 모형 (4 부딪히는 것 / 5 배경. karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
+fn is_painted(i: vec2<u32>) -> bool { return g.ground.x > 1.5 && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
+fn is_scenery(i: vec2<u32>) -> bool { return (i.g >> 8u) == 5u; }   // 부딪히지 않는 것(탑·석등·뜬 바위): 테두리 없이 땅과 함께 물러남
 fn is_land(i: vec2<u32>) -> bool { return (i.g & OBJECT) != 0u && (i.g >> 8u) == 3u && i.r < 2u; }
-fn is_body(p: vec2<i32>) -> bool { let i = info_at(p); return (i.g & OBJECT) != 0u && !is_land(i); }
+fn is_body(p: vec2<i32>) -> bool { let i = info_at(p); return (i.g & OBJECT) != 0u && !is_land(i) && !is_scenery(i); }
 fn kpal(n: i32) -> vec3<f32> { return hexc(KPAL[clamp(n, 0, /*KN*/ - 1)]); }
 // 화면의 점 → 땅 그림의 점 (정수. 카메라가 움직여도 무늬가 떨리지 않게 스프라이트와 똑같이 반올림)
 fn kpos(p: vec2<i32>) -> vec2<f32> {
@@ -229,7 +230,7 @@ fn karst_px(p: vec2<i32>) -> vec3<f32> {
     st = clamp(st, 0, 7);
   } else if (ramp == KGLOW) { st = clamp(st + i32(floor(0.5 + 1.5 * sin(t * 1.5 + f32(aux) * 0.41))), 0, 6); glow = 1.0; }
   // 둥지의 군락: 둘레 땅이 검은 육각기둥으로 굳고 틈에서 빛이 샘
-  if (z > -14.0 && z < 12.0 && ramp != KWATER) {
+  if (z > -14.0 && z < 17.0 && ramp != KWATER) {
     let kc = creep(w);
     if (kc > 0.0) {
       let hx = khex(w);
@@ -491,7 +492,7 @@ fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
 }
 fn shade(p: vec2<f32>, colour0: vec3<f32>, info0: vec2<u32>) -> vec3<f32> {
   var q = p; var c = colour0; var info = info0; let on = g.water.w > 0.0; var ship = false;
-  let karst = g.ground.x > 1.5; if (karst && is_land(info0)) { c = hole_floor; } else if (is_painted(info0) && (info0.g & LAMP) == 0u) { c = halo_on(p, textureLoad(colour_tex, vec2<i32>(p), 0).rgb * 255.0); }
+  let karst = g.ground.x > 1.5; if (karst && is_land(info0)) { c = hole_floor; } else if (is_painted(info0) && (info0.g & LAMP) == 0u) { c = textureLoad(colour_tex, vec2<i32>(p), 0).rgb * 255.0; if (is_scenery(info0)) { c = c * 0.74 + vec3<f32>(3.0, 5.0, 10.0); } c = halo_on(p, c); }
   if (on) {
     let s = hole_offset(p, vec2<f32>(ex(62), ex(63))); ship = (info0.g & OBJECT) != 0u && i32(info0.r) > 22 && dot(s, s) < 576.0;   // 기체는 휘지 않음
     let b = hole_q - (floor(p) + 0.5);

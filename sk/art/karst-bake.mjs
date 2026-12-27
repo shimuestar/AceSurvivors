@@ -55,13 +55,13 @@ function column(cx, cy, r, top, seed, o = {}) {
 }
 const landish = (x, y, m) => { for (let k = 0; k < 8; k++) if (h[at(Math.round(x + Math.cos(k * 0.785) * m), Math.round(y + Math.sin(k * 0.785) * m))] >= LAND) return true; return h[at(Math.round(x), Math.round(y))] >= LAND; };
 const sites = [], trees = [];   // 꼭대기에 솔을 심을 자리: x, y, 반지름, 높이
-for (const [cells, p, r0, r1, z0, z1, s] of [[N / 250, 0.8, 38, 56, -3, -22, 19], [N / 80, 0.62, 17, 31, -4, -40, 20], [N / 46, 0.6, 9, 16, -16, -78, 21], [N / 26, 0.42, 4.5, 8, -40, -100, 22]]) {
+for (const [cells, p, r0, r1, z0, z1, s] of [[N / 250, 0.8, 38, 56, -44, -62, 19], [N / 80, 0.62, 17, 31, -48, -84, 20], [N / 46, 0.6, 9, 16, -58, -100, 21], [N / 26, 0.42, 4.5, 8, -74, -112, 22]]) {
   const cs = N / cells, nc = Math.floor(cells);
   for (let cj = 0; cj < nc; cj++) for (let ci = 0; ci < nc; ci++) {
     const x = (ci + 0.2 + 0.6 * hash(ci, cj, s)) * (N / nc), y = (cj + 0.2 + 0.6 * hash(ci, cj, s + 1)) * (N / nc), i = at(Math.floor(x), Math.floor(y)), dens = ss(0.32, 0.62, clump[i] * 0.6 + clump2[i] * 0.4);
     if (hash(ci, cj, s + 2) > p * (0.25 + 1.05 * dens)) continue;
     const r = mix(r0, r1, hash(ci, cj, s + 3) ** 1.3); if (river(i) < 0.024 + r * 0.00045) continue; if (r > 36 && (landish(x, y, r + 26) || trees.some((q) => Math.hypot(wd(x - q[0]), wd(y - q[1])) < 230))) continue; if (r < 36 && trees.some((q) => q[2] > 36 && Math.hypot(wd(x - q[0]), wd(y - q[1])) < q[2] * 0.8 + r * 0.4)) continue;
-    if (pil.some((q) => Math.hypot(wd(x - q.x), wd(y - q.y)) < q.r + r * 0.75)) continue;
+    if (pil.some((q) => { const dx = Math.abs(wd(x - q.x)), dy = wd(y - q.y); return dx < q.r + r + 16 && dy > -q.r - r - 34 && dy < q.r + r + 14; })) continue;   // 부딪히는 기둥의 둘레와 등 뒤를 비워 윤곽이 어두운 골짜기를 등지게 함
     const top = Math.round(mix(z1, z0, hash(ci, cj, s + 4) * 0.6 + dens * 0.4)); column(x, y, r, top, ci * 131 + cj * 7919 + s, {}); trees.push([x, y, r, top]);
   }
 }
@@ -117,7 +117,7 @@ for (let k = 0, got = 0; k < 6000 && got < 34; k++) { const x = hash(k, 1, 50) *
 log(`폭포 ${falls.length} (봉우리 ${np}/${peaks.length})`);
 
 // 절터: 포석을 깐 네모 마당에 탑이나 정자 (건물은 게임의 입체 모형). 섬의 빈 자리와 큰 바위산 꼭대기
-const flatAt = (x, y, R) => { let a = 1e9, b = -1e9; for (let k = 0; k < 16; k++) for (const q of [0.5, 1]) { const i = at(Math.round(x + Math.cos(k * 0.393) * R * q), Math.round(y + Math.sin(k * 0.393) * R * q)), z = H[i]; if (M[i] === WATER || M[i] === FLOW) return false; a = Math.min(a, z); b = Math.max(b, z); } return b - a < 12 && a > -40; };
+const flatAt = (x, y, R) => { let a = 1e9, b = -1e9; for (let k = 0; k < 16; k++) for (const q of [0.5, 1]) { const i = at(Math.round(x + Math.cos(k * 0.393) * R * q), Math.round(y + Math.sin(k * 0.393) * R * q)), z = H[i]; if (M[i] === WATER || M[i] === FLOW) return false; a = Math.min(a, z); b = Math.max(b, z); } return b - a < 12 && a > -72; };
 const yard = (x, y, R, kind) => { const z0 = H[at(Math.round(x), Math.round(y))], R1 = Math.round(R); for (let dy = -R1; dy <= R1; dy++) for (let dx = -R1; dx <= R1; dx++) { const m = Math.max(Math.abs(dx), Math.abs(dy)); if (Math.abs(dx) + Math.abs(dy) > R1 * 1.75) continue; const i = at(Math.round(x) + dx, Math.round(y) + dy); M[i] = PAVE; H[i] = z0 + (m > R1 - 2 ? 0 : 2); V[i] = (dx % 6 === 0 || dy % 6 === 0) ? -2 : hash((dx + 99) / 6, (dy + 99) / 6, 41) < 0.3 ? 1 : 0; } sites.push({ x: Math.round(x), y: Math.round(y), z: z0 + 2, r: R1, kind }); };
 for (const q of trees) if (q[2] > 40 && sites.length < 9 && bl[at(Math.round(q[0]), Math.round(q[1]))] < 0.62 && flatAt(q[0], q[1], 15)) yard(q[0], q[1], 14, sites.length % 2 ? 'pav' : 'pagoda');
 for (let k = 0, got = 0; k < 9000 && got < 12; k++) { const x = hash(k, 1, 42) * N, y = hash(k, 2, 42) * N, i = at(Math.floor(x), Math.floor(y)); if (h[i] < 0.575 || bl[i] > 0.6 || busy(x, y, 40) || !flatAt(x, y, 24) || sites.some((q) => Math.hypot(wd(x - q.x), wd(y - q.y)) < 170)) continue; yard(x, y, 18, got % 3 === 1 ? 'pav' : 'pagoda'); got++; }
@@ -166,7 +166,7 @@ for (let x = 0; x < N; x++) for (let yy = -260; yy < N + 260; yy++) {
 // 다리: 큰 바위기둥 사이에 걸린 붉은 난간의 나무다리. 아래가 비어 있으므로 겉면 위에 점으로 얹음
 const over = new Map(), spans = [];
 const vox = (x, y, z, m, v) => { x = wr(x); y = wr(y); z = Math.round(z); const r = ((Math.floor(y * SQ) - z) % R0 + R0) % R0, p = r * N + x; if (wd(y - sY[p]) < 0 || (sY[p] === y && sZ[p] > z)) return; sY[p] = y; sZ[p] = z; sF[p] = 0; over.set(p, [m, v]); };
-{ const T = trees.filter((q) => q[2] > 13 && q[3] > -60).map((q) => [...q]), used = new Set();
+{ const T = trees.filter((q) => q[2] > 13 && q[3] > -96).map((q) => [...q]), used = new Set();
   const nodes = T.concat(sites.map((q) => [q.x, q.y, q.r, q.z]));
   for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) {
     const p = nodes[a], q = nodes[b], dx = wd(q[0] - p[0]), dy = wd(q[1] - p[1]), d = Math.hypot(dx, dy); if (d > 118 || d < 34 || Math.abs(p[3] - q[3]) > 13 || used.has(a) || used.has(b)) continue;
@@ -193,21 +193,21 @@ const DIRS = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [Math.cos(k * 0.7854 + 0.2), Ma
 const out = Buffer.alloc(N * R0 * 4), hist = {}, D0 = [-34, -82];
 // 색 계단(8단계) 번호. 바위와 솔숲은 깊이에 따라 세 벌: 가까울수록 따뜻하고 대비가 크고, 깊을수록 푸르고 톤이 좁음
 const RAMPS = {
-  rock0: ['#1a1e33', '#33304a', '#5a4456', '#8a5f5c', '#b9805f', '#dba570', '#f2ca90', '#fff0c8'],
-  rock1: ['#13203a', '#22304c', '#3d4259', '#5f5866', '#84736f', '#a8927c', '#c8b290', '#e2cfa8'],
+  rock0: ['#141c30', '#252c44', '#393f57', '#50556a', '#6a6d7c', '#868890', '#a3a4a4', '#c0c0b8'],
+  rock1: ['#101b30', '#1b2a42', '#2b3c54', '#3f5164', '#566877', '#70828b', '#8b9b9d', '#a8b4b0'],
   rock2: ['#0b1c30', '#112a42', '#1a3a53', '#284d64', '#3c6374', '#547a84', '#709194', '#8fa9a4'],
-  slab: ['#1f2440', '#373a58', '#565268', '#7c7278', '#a09088', '#c0ae9c', '#dbcab2', '#f1e4cc'],
+  slab: ['#1c2138', '#31334c', '#494a60', '#626171', '#7c7983', '#969293', '#aea9a2', '#c6c0b3'],
   pine0: ['#0a1a2e', '#0d2b40', '#123f4e', '#1a5558', '#2a6f62', '#47896a', '#74a878', '#aecb92'],
   pine1: ['#0a1b30', '#0e2b3f', '#154050', '#20565c', '#326e66', '#4b866e', '#6c9f78', '#94b88a'],
   pine2: ['#08182b', '#0c2439', '#113347', '#184354', '#23555f', '#33676a', '#477a74', '#5e8d80'],
   water: ['#08304a', '#0c4a62', '#146878', '#1f8a90', '#3aada6', '#6ccdbc', '#aee8d6', '#f2fff6'],
   obs: ['#04060c', '#090d18', '#111828', '#1c273c', '#2c3c56', '#445a78', '#6d8aa8', '#a8c6dc'],
-  glow: ['#0a4a4c', '#0f6a68', '#169088', '#25b8a6', '#4ddcc2', '#8af4da', '#c4fff0', '#f0fffb'],
-  maple: ['#2a1226', '#551a2c', '#8a2430', '#c03a30', '#e8602f', '#fa8e3e', '#ffbe62', '#ffe6a0'],
-  gink: ['#2c2030', '#5a3a2c', '#8c6028', '#bf8a28', '#e6b434', '#f8d458', '#ffec94', '#fffbd0'],
+  glow: ['#082c32', '#0b3c42', '#0f4e52', '#166462', '#217c76', '#37958a', '#64b2a2', '#98d0c0'],
+  maple: ['#221024', '#43182c', '#641f2c', '#842b2e', '#a14234', '#ba6040', '#d08a5c', '#e4bc90'],
+  gink: ['#24202c', '#44342e', '#66492e', '#886634', '#a58340', '#bd9e55', '#d2ba7c', '#e6d6aa'],
   pave: ['#262a3c', '#3e4456', '#5e6472', '#828690', '#a6a8aa', '#c6c6c0', '#e0ded2', '#f6f4e8'],
-  wood: ['#1c1420', '#38242c', '#5a3a36', '#80563f', '#a8784e', '#cf9f66', '#ecc88c', '#fff0c0'],
-  red: ['#22101e', '#4a1424', '#7c1f28', '#b0332c', '#d9553a', '#f08455', '#ffb884', '#ffe4c0'],
+  wood: ['#1c1420', '#30242c', '#4a3638', '#674c44', '#866652', '#a48468', '#bfa384', '#dac6a8'],
+  red: ['#1e1020', '#3a1626', '#5c1e2a', '#7f2c2e', '#9f463a', '#b9664f', '#d08f74', '#e6bda2'],
   grav: ['#0e2236', '#193448', '#2a4a5a', '#42626c', '#607c7e', '#829892', '#a6b4a6', '#c8d0bc'],
 };
 const RN = Object.keys(RAMPS), RI = Object.fromEntries(RN.map((k, i) => [k, i]));
