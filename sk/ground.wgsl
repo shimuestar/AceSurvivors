@@ -182,7 +182,7 @@ const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 
 fn is_painted(i: vec2<u32>) -> bool { return g.ground.x > 1.5 && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
 fn is_scenery(i: vec2<u32>) -> bool { return (i.g >> 8u) == 5u; }   // 부딪히지 않는 것(탑·석등·뜬 바위): 테두리 없이 땅과 함께 물러남
 fn is_land(i: vec2<u32>) -> bool { return (i.g & OBJECT) != 0u && (i.g >> 8u) == 3u && i.r < 2u; }
-fn is_body(p: vec2<i32>) -> bool { let i = info_at(p); return (i.g & OBJECT) != 0u && !is_land(i) && !is_scenery(i); }
+fn is_body(p: vec2<i32>) -> bool { let i = info_at(p); return (i.g & OBJECT) != 0u && !is_land(i) && !is_scenery(i) && !((i.g >> 8u) == 4u && i.r < 19u); }
 fn kpal(n: i32) -> vec3<f32> { return hexc(KPAL[clamp(n, 0, /*KN*/ - 1)]); }
 // 화면의 점 → 땅 그림의 점 (정수. 카메라가 움직여도 무늬가 떨리지 않게 스프라이트와 똑같이 반올림)
 fn kpos(p: vec2<i32>) -> vec2<f32> {

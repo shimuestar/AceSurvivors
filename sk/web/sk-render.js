@@ -46,8 +46,8 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
-    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'pilstone', 'kshard', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat');
+    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
+    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -114,7 +114,8 @@
     objs[o + 6] = flash || 0; objs[o + 7] = scale || 1; objs[o + 8] = phase || 0; objs[o + 9] = sway == null ? -1 : sway;
   }
   // 석림의 모형: 명암까지 칠해 온 그림이라, 엔진이 명암을 다시 입히지 않게 표시(4/255)를 달아 넘김
-  const PAINTED = 4 / 255, SCENERY = 5 / 255, kobj = (def, paint, x, y, turn, alt, flash, scale, phase) => obj(def, paint, x, y, turn, alt, flash || PAINTED, scale, phase, null);
+  // 자리는 여기서 화면 점에 맞춤: 세로 자리가 딱 반 점에 걸린 것은 엔진의 반올림이 화면이 움직일 때마다 갈려 1점씩 덜덜 떨렸음
+  const PAINTED = 4 / 255, SCENERY = 5 / 255, snapY = (y) => Math.round(y * SQ) / SQ, kobj = (def, paint, x, y, turn, alt, flash, scale, phase) => obj(def, paint, Math.round(x), snapY(y), turn, alt, flash || PAINTED, scale, phase, null);
   // layer: 0 단단함(조명·외곽선·그림자) / 1 겹쳐 그림 / 2 더해 그림 / 3 더해 그리고 빛남 / 4 겹쳐 그리고 빛남
   function spr(sheet, x, y, alt, o) {
     if (sheet == null || sheet < 0) return;
@@ -291,20 +292,20 @@
   function karstThings() {
     const t = window.G.t;
     KT.sites.forEach((q, i) => {
-      const [y0, z] = onKarst(q.y, q.z), x = wrapX(q.x), y = wrapY(y0); if (!seen(x, y, 60)) return;
+      const [y0, z] = onKarst(q.y, q.z), x = wrapX(q.x), y = wrapY(y0); if (!seen(x, y, 90)) return;
       kobj(q.kind === 'pav' ? D.kpav : D.kpagoda, 0, x, y - 2, 0, z, SCENERY, 1, 0, null); lamps.push(x, y, 1, D.kpagoda);
       { const k = i % 2 ? 1 : -1, lx = x + k * (q.r - 3), ly = y + q.r - 2; kobj(D.klantern, 0, lx, ly, 0, z, SCENERY, 1, 0); lamps.push(lx, ly, 1, D.klantern); }
     });
     if (!floats) { floats = []; const W = window.W;
-      for (let i = 0; i < 4000 && floats.length < 40; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) if (Math.hypot(U.wrapD(q.x / S - x, WPX), U.wrapD(q.y / S - y, WPX)) < q.r / S + 34) ok = false; for (const [ix, iy, ir] of window.CFG.karst.isles) if (Math.hypot(U.wrapD(ix / S - x, WPX), U.wrapD(iy / S + 56 - y, WPX)) < ir / S + 116) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
-    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 60)) { const big = i % 3, m = 1 - big * 0.18, p = i * 2.399, dy = (3.6 * Math.sin(t * 0.62 * m + p) + 1.3 * Math.sin(t * 1.13 * m + p * 1.7)) * m, dx = (2.4 * Math.sin(t * 0.37 * m + p * 2.3) + 0.9 * Math.sin(t * 0.81 * m + p)) * m;   // 길이가 다른 느린 물결을 겹침: 끝에서 천천히 멈췄다 돌아오고, 큰 바위일수록 굼뜸
-      for (let j = 0; j < 2 + big; j++) { const lag = 0.7 + j * 0.45, q = p + j * 2.1, ey = (3.6 * Math.sin((t - lag) * 0.62 * m + p) + 1.3 * Math.sin((t - lag) * 1.13 * m + p * 1.7)) * m; kobj(D.pilstone, 0, x + dx * 0.6 + Math.cos(q + t * 0.16) * (7 + 4 * big + 2 * j), y + (ey + 24 + 11 * big + 4 * j) / SQ, q + t * 0.3, 0, SCENERY, 0.42 + 0.2 * h3(i, j, 441), 0, null); }   // 아래에 딸려 떠도는 잔돌: 한 박자 늦게 따라 움직임
-      spr(F.kfloat, x + dx, y + dy / SQ, 0, { t: (i % 3) + 0.5, flash: 3 / 255, layer: 0, bias: -0.25 }); } }
+      for (let i = 0; i < 4000 && floats.length < 40; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) { const qx = Math.abs(U.wrapD(q.x / S - x, WPX)), qy = U.wrapD(q.y / S - y, WPX); if (Math.hypot(qx, qy) < q.r / S + 34 || (qx < q.r / S + 52 && qy > -90 && qy < 200)) ok = false; }   // 부딪히는 것의 앞뒤에 겹쳐 보이지 않게
+        for (const [ix, iy, ir] of window.CFG.karst.isles) if (Math.hypot(U.wrapD(ix / S - x, WPX), U.wrapD(iy / S + 56 - y, WPX)) < ir / S + 116) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
+    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 76)) { const big = i % 3, m = 1 - big * 0.18, p = i * 2.399, dy = (3.6 * Math.sin(t * 0.62 * m + p) + 1.3 * Math.sin(t * 1.13 * m + p * 1.7)) * m, dx = (2.4 * Math.sin(t * 0.37 * m + p * 2.3) + 0.9 * Math.sin(t * 0.81 * m + p)) * m;   // 길이가 다른 느린 물결을 겹침: 끝에서 천천히 멈췄다 돌아오고, 큰 바위일수록 굼뜸
+      spr(F.kfloat, Math.round(x + dx), snapY(y + dy / SQ), 0, { t: (i % 3) + 0.5, flash: 3 / 255, layer: 0, bias: -0.25 }); } }
     // 큰 뜬 섬 셋: 적이 땅을 통째로 뜯어 올려 기지로 삼음. 땅과 같은 층(기체보다 늘 아래)에 깔리고 아주 천천히 오르내림. 심장부는 자홍빛으로 둘레를 비춤
     window.CFG.karst.isles.forEach(([ix, iy, ir], k) => {
       const x = wrapX(ix / S), y = wrapY(iy / S); if (!seen(x, y, 220)) return;
       const bob = 2.6 * Math.sin(t * 0.42 + k * 2.1) + 0.9 * Math.sin(t * 0.79 + k), sway = 1.4 * Math.sin(t * 0.27 + k * 1.3);
-      spr(F.kisle, x + sway, y + bob / SQ, 0, { t: k + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 }); lamps.push(x, y, 3, 0);
+      spr(F.kisle, Math.round(x + sway), snapY(y + bob / SQ), 0, { t: k + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 }); lamps.push(x, y, 3, 0);
       for (let j = 0; j < 14; j++) { const life = 2.2 + 1.6 * h3(j, k, 421), u0 = t / life + h3(j, k, 422), c = Math.floor(u0), u = u0 - c, px = (h3(j, c, 423 + k) - 0.5) * 1.3 * (ir / S), r0 = 134 + 14 * h3(j, c, 426);   // 구덩이의 기기에서 섬 밑의 엔진으로 빨려 올라가는 빛 알갱이
         spr(F.kspray, x + px * (1 - 0.25 * u), y + (r0 - 34 * u) / SQ, 0, { col: [236, 110, 220], a: 0.75 * Math.sin(Math.PI * u), scale: 0.12 + 0.1 * h3(j, c, 427), t: 0, layer: 2 }); }
     });
@@ -346,19 +347,31 @@
     if (!L || !L.length) return;
     for (const pl of L) {
       const x = pl.x / S, y = pl.y / S, rp = pl.r / S;
-      if (!seen(x, y, rp + 60)) continue;
+      if (!seen(x, y, 124)) continue;   // 꼭대기까지 화면 밖일 때부터 그림: 여유가 모자라면 화면 끝에서 툭 나타남
       const ph = pl.turn * 7 + pl.size;
       if (pl.peak) {   // 산꼭대기와, 그 벼랑을 타고 떨어지는 폭포 (움직이는 그림 4장)
-        if (!seen(x, y, 110)) continue;
+        if (!seen(x, y, 124)) continue;
         const nm = pl.v ? 'kpeakB' : 'kpeakA'; kobj(D[nm], 0, x, y, 0, 0, 0, 1, 0, null); kobj(D[nm + '_w'], 0, x, y, 0, 0, 0, 1, 0, null);
         if (pl.v) lamps.push(x + 15, y + 10, 1, D.kpav);
       } else if (!pl.dead) {
-        // 맞으면 번쩍이며 떨리고, 금이 깊어지면 가만히 있어도 이따금 흔들림. 마지막에는 빛이 차오르며 심하게 떨다가 터짐
-        const k = pl.hp / pl.maxHp, hit = G.t - pl.hitT, H = pl.size ? 66 : 52, dy = pl.dying ? Math.min(1, (G.t - pl.dying) / window.CFG.karst.fall.dying) : 0, cr = pl.crackT != null ? Math.max(0, 1 - (G.t - pl.crackT) / 0.45) : 0;
-        const amp = dy ? 1 + dy * 1.6 : hit < 0.12 || cr > 0.4 ? 1 : k <= 0.33 && Math.sin(G.t * 2.3 + ph) > 0.72 ? 0.8 : 0, sh = Math.round(Math.sin(G.t * 90) * amp);
+        // 맞는 동안만 떨림. 마지막에는 빛이 차오르며 심하게 떨다가 터짐
+        const k = pl.hp / pl.maxHp, hit = G.t - pl.hitT, H = pl.size ? 68 : 54, dy = pl.dying ? Math.min(1, (G.t - pl.dying) / window.CFG.karst.fall.dying) : 0, cr = pl.crackT != null ? Math.max(0, 1 - (G.t - pl.crackT) / 0.45) : 0;
+        const amp = dy ? 1 + dy * 1.6 : hit < 0.12 || cr > 0.4 ? 1 : 0, sh = Math.round(Math.sin(G.t * 90) * amp);
         kobj(D['pilc' + pl.size], k > 0.66 ? 0 : k > 0.33 ? 1 : 2, x + sh, y, 0, 0, dy ? 0.15 + 0.7 * dy * (0.6 + 0.4 * Math.sin(G.t * 70)) : cr > 0.7 ? 0.5 : pl.flash > 0 ? 0.16 : 0, 1, 0, null);   // 맞을 때는 옅게만 번쩍임: 금 가는 모습이 가려지지 않게
         const gl = Math.max(cr, dy); if (gl > 0) for (const f of [0.35, 0.75]) spr(F.glowdot, x, y, Math.round(H * f), { col: [96, 255, 226], a: 0.75 * gl, scale: (pl.size ? 1.7 : 1.3) * (0.8 + 0.5 * gl), layer: 2 });
-        lamps.push(x, y, 2, gl);
+        // 결정: 늘 은은하게 숨 쉬듯 빛나고, 기체가 다가오면 면이 기체 쪽부터 비치며 둘레까지 반짝임
+        const P = G.player, ddx = (P.x - pl.x) / S, ddy = (P.y - pl.y) / S, dd = Math.hypot(ddx, ddy), nr = Math.max(0, Math.min(1, (150 - dd) / 95)), br = 0.5 + 0.5 * Math.sin(G.t * 1.7 + ph), top = pl.size ? 80 : 66;
+        spr(F.glowdot, x, y, top, { col: [90, 246, 220], a: 0.26 + 0.16 * br + 0.2 * nr, scale: (pl.size ? 1.15 : 0.95) + 0.12 * br, layer: 2 }); spr(F.glowdot, x, y, H * 0.45, { col: [60, 210, 196], a: 0.13 + 0.07 * br, scale: pl.size ? 1.7 : 1.35, layer: 2 });
+        for (let i = 0; i < 2 + Math.round(9 * nr); i++) {   // 반짝임: 앞의 둘은 늘 드문드문, 나머지는 기체가 가까울 때만
+          const life = (i < 2 ? 2.6 : 0.8) + 0.7 * h3(i, 1, 451), u0 = G.t / life + h3(i, pl.size + 3, 452) + ph, c = Math.floor(u0), u = u0 - c, w = i < 2 ? 0.22 : 0.6; if (u > w) continue;
+          const v = u / w, gnd = i >= 7, a = h3(i, c, 453) * TAU, r = gnd ? rp * (1.3 + 1.7 * h3(i, c, 454)) : rp * 0.75 * h3(i, c, 454), z = gnd ? 2 : top * (0.35 + 0.68 * h3(i, c, 455));
+          spr(F.kglint, x + Math.cos(a) * r, y + Math.sin(a) * r * (gnd ? 1 : 0.4), Math.round(z), { col: gnd ? [120, 240, 220] : [226, 255, 250], a: (gnd ? 0.6 : 0.95) * Math.sin(Math.PI * v), t: Math.min(2, Math.floor(3 * Math.sin(Math.PI * v))) + 0.5, layer: 3, bias: 40 });
+        }
+        if (nr > 0) {   // 비침: 기체가 있는 쪽 면에 맺힌 빛줄기. 기체가 지나가면 따라 미끄러지고, 꼬리 불꽃의 주황빛이 아래에 어림
+          const sx = ddx / (dd || 1), z = H * 0.52 - (ddy / (dd || 1)) * 9; spr(F.kstreak, x + sx * rp * 0.62, y + 2, Math.round(z), { col: [220, 252, 255], a: 0.75 * nr, layer: 3, bias: 40 }); spr(F.kstreak, x + sx * rp * 0.62 - sx * 7, y + 2, Math.round(z - 7), { col: [150, 230, 240], a: 0.4 * nr, layer: 3, bias: 40 });
+          spr(F.glowS, x + sx * rp * 0.5, y + 3, Math.round(z - 12), { col: [255, 150, 70], a: (P.boosting ? 0.8 : 0.45) * nr, scale: 0.9, layer: 2 });
+        }
+        lamps.push(x, y, 2, Math.max(gl, 0.35 * nr));
       } else {
         const t = G.t - pl.fallT, f = t < 0.14 ? 0 : t < 0.32 ? 1 : 2;
         kobj(D['pilc' + pl.size + '_f' + f], 0, x + (t < 0.4 ? Math.round(Math.sin(t * 80) * 1.5) : 0), y, 0, 0, t < 0.08 ? 0.7 : 0, 1, 0, null);
@@ -1014,6 +1027,7 @@
   }
 
   // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
+  SK.floats = () => floats;
   SK.falls = () => KT.falls;   // 폭포 자리 (검사용)
   SK.end = function () {
     const G = window.G, W = window.W;

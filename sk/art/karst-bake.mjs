@@ -28,7 +28,7 @@ const field = (cells, s) => { const o = new Float32Array(N * N); for (let y = 0;
 const jobs = isMainThread ? [1, 2, 3].map((part) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { dirs: [SRC, OUT], part } }); w.on('message', ok); w.on('error', no); })) : [];
 
 // ---------------------------------------------------------------- 재질
-const ROCK = 0, SLAB = 1, PINE = 2, MOSS = 3, WATER = 4, FLOW = 5, OBS = 6, GLOW = 7, MAPLE = 8, GINK = 9, PAVE = 10, FOAM = 11, GRAV = 12, PLUM = 13, WOOD = 14, RAIL = 15, HULL = 16, VIOL = 17;
+const ROCK = 0, SLAB = 1, PINE = 2, MOSS = 3, WATER = 4, FLOW = 5, OBS = 6, GLOW = 7, MAPLE = 8, GINK = 9, PAVE = 10, FOAM = 11, GRAV = 12, PLUM = 13, WOOD = 14, RAIL = 15, HULL = 16, VIOL = 17, BLI = 18;
 const H = new Float32Array(N * N).fill(-999), M = new Uint8Array(N * N), A = new Uint8Array(N * N), V = new Int8Array(N * N);   // 높이, 재질, 물 차례, 덩어리마다 다른 톤(-1..1)
 const isles = meta.isles.map((q) => ({ x: q.x / 2, y: q.y / 2 + PIT_DY, r: q.r / 2 }));   // 큰 섬이 뜯겨 나온 자리
 const near = meta.ground.map((g) => [g.x / 2, g.y / 2, g.r / 2 + (g.t === 'hive' ? 40 : 18)]).concat(isles.flatMap((q) => [[q.x, q.y, q.r + 14], [q.x, q.y - PIT_DY, q.r]])), pil = meta.pillars.map((q) => ({ ...q, x: q.x / 2, y: q.y / 2, r: q.r / 2 })), peaks = pil.filter((q) => q.peak);
@@ -91,25 +91,43 @@ for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
   if (z > H[i]) { H[i] = z; M[i] = m; V[i] = slabT != null ? slabT : r1 > 0.72 ? 1 : r1 < 0.2 ? -1 : 0; A[i] = 0; }
 }
 // 큰 뜬 섬이 뜯겨 나온 구덩이: 섬과 같은 윤곽. 가장자리는 층층이 부서지고, 바닥에는 땅을 들어 올린 적의 기기가 박혀 있음
-isles.forEach((q, k) => { const Q = Math.ceil(q.r * 1.7), F = -88;
+const pit = new Uint8Array(N * N);   // 구덩이 안쪽일수록 어둡게
+isles.forEach((q, k) => { const Q = Math.ceil(q.r * 1.75), F = -98;
   for (let dy = -Q; dy <= Q; dy++) for (let dx = -Q; dx <= Q; dx++) {
     const i = at(Math.round(q.x) + dx, Math.round(q.y) + dy), a = Math.atan2(dy, dx), rr = rim(k, a, q.r), d = Math.hypot(dx, dy), u = d / rr, sec = Math.floor(((a / 6.283185 + 2) % 1) * 46), e = hash(sec, k, 911), e2 = hash(dx >> 2, dy >> 2, 912 + k);
     if (u > 1.03) {   // 둘레 땅에 뻗은 금
-      const cr = Math.abs((((a / 6.283185 + 2) % 1) * 17 + (noise(q.x + dx, q.y + dy, 110, 913) - 0.5) * 1.6) % 1 - 0.5); if (H[i] > -12 && cr * u * 5 < 0.13 && u < 1.16 + 0.42 * hash(Math.floor(((a / 6.283185 + 2) % 1) * 17), k, 914)) { H[i] -= 5; M[i] = ROCK; V[i] = -1; } continue; }
-    const step = u > 0.955 ? -9 - 16 * e : u > 0.9 ? -26 - 26 * e : u > 0.83 ? -52 - 22 * e : F + (e2 < 0.16 ? 5 + 9 * hash(dx >> 2, dy >> 2, 915) : 0) + (n90[i] - 0.5) * 7;
-    H[i] = Math.min(H[i], Math.round(step)); M[i] = u > 0.83 ? (e < 0.5 ? SLAB : ROCK) : e2 < 0.16 ? SLAB : GRAV; V[i] = e < 0.3 ? -1 : 0; A[i] = 0;
+      const cr = Math.abs((((a / 6.283185 + 2) % 1) * 17 + (noise(q.x + dx, q.y + dy, 110, 913) - 0.5) * 1.6) % 1 - 0.5); if (H[i] > -12 && cr * u * 5 < 0.13 && u < 1.16 + 0.42 * hash(Math.floor(((a / 6.283185 + 2) % 1) * 17), k, 914)) { H[i] -= 5; M[i] = u < 1.32 ? VIOL : ROCK; V[i] = -1; A[i] = Math.round(d) & 255; }
+      // 섬에 가까운 땅일수록 섬과 같은 검자주로 물들고, 검은 육각기둥이 돋음 (뒤의 6번이 bl 을 보고 기둥을 세움)
+      else if (H[i] > -30 && (1.62 - u) / 0.6 + (n40[i] - 0.5) * 1.3 + (n90[i] - 0.5) * 0.3 > 0.55 && M[i] !== HULL) M[i] = BLI;
+      if (u < 1.5) bl[i] = Math.max(bl[i], 0.6 + 0.2 * (1.5 - u) / 0.47 + (n40[(i + 77777) % (N * N)] - 0.5) * 0.42); continue; }
+    pit[i] = Math.round(255 * cl((1.0 - u) / 0.34));
+    const step = u > 0.97 ? 2 + 7 * e : u > 0.915 ? -14 - 9 * e : u > 0.85 ? -34 - 12 * e : u > 0.77 ? -58 - 12 * e : u > 0.68 ? -80 - 8 * e : F + (e2 < 0.1 ? 4 + 7 * hash(dx >> 2, dy >> 2, 915) : 0) + (n90[i] - 0.5) * 5;   // 테두리는 들떠 솟은 밝은 판, 안쪽은 다섯 단으로 꺼짐
+    H[i] = u > 0.97 ? (H[i] > -14 ? Math.round(step) : H[i]) : Math.min(H[i], Math.round(step)); M[i] = u > 0.915 ? SLAB : u > 0.68 ? (e < 0.5 ? ROCK : BLI) : BLI; V[i] = u > 0.97 ? 1 : e < 0.3 ? -1 : 0; A[i] = 0;
+    if (u < 0.74) { const vv = Math.abs(noise(q.x + dx, q.y + dy, 60, 921) * 0.7 + noise(q.x + dx, q.y + dy, 150, 922) * 0.3 - 0.5); if (vv < 0.011) { M[i] = VIOL; H[i] -= 2; A[i] = Math.round(d) & 255; } }   // 바닥에 남은 자홍빛 핏줄
     // 부양 기기: 구덩이 바닥에서 섬 아래로 보이는 자리에 놓인 고리 셋과 그것을 잇는 관
     if (u > 0.8) continue; const px = [-0.42, 0, 0.42]; let dev = 0; px.forEach((p, n) => { const D = Math.hypot(dx - p * q.r, dy + q.r * (n === 1 ? 0.5 : 0.58)), R1 = n === 1 ? 17 : 13; if (D < R1) { M[i] = D > R1 - 3 ? HULL : D > R1 - 6.5 ? VIOL : D < 3 ? VIOL : HULL; H[i] = F + (D > R1 - 3 ? 7 : 4); V[i] = 0; A[i] = (n * 40 + Math.round(D)) & 255; dev = 1; } });
     if (!dev && Math.abs(dx) < q.r * 0.44 && Math.abs(dy + q.r * 0.54) < 3) { M[i] = HULL; H[i] = F + 4; V[i] = 0; }
   } });
+// 구덩이의 기기에서 둘레 땅으로 뻗은 관: 섬과 땅이 한 몸이던 흔적. 끝은 땅에 박힌 말뚝
+isles.forEach((q, k) => { for (let n = 0; n < 7; n++) { const a = 0.25 + n * 0.898 + k * 0.4, ca = Math.cos(a), sa = Math.sin(a), r0 = rim(k, a, q.r) * 0.98, L = 34 + 30 * hash(n, k, 931); const zs = []; let ok = true;
+  for (let s = -4; s <= L; s++) { const z = H[at(Math.round(q.x + ca * (r0 + s)), Math.round(q.y + sa * (r0 + s)))]; if (s > 3 && z < -22) { ok = s > 22; if (!ok) break; } zs.push(z); } if (!ok) continue;
+  let zz = 4; for (let s = -4; s <= Math.min(L, zs.length - 5); s += 0.5) { const z = zs[Math.floor(s + 4)]; if (z < -22) break; zz = mix(zz, Math.max(z, -8) + 3, 0.2); const head = s < 4 || s > L - 8, band = Math.round(s + 40) % 14 < 3, hw = head ? 6 : band ? 4 : 2.8; for (let t = -hw; t <= hw; t += 0.5) { const i = at(Math.round(q.x + ca * (r0 + s) - sa * t), Math.round(q.y + sa * (r0 + s) + ca * t)), v = Math.abs(t) < 0.8 && !band; M[i] = v ? VIOL : HULL; H[i] = Math.round(zz + (head ? 5 : band ? 2 : Math.abs(t) < 1.6 ? 1 : 0)); V[i] = 0; A[i] = Math.round(200 - s * 3) & 255; bl[i] = 0; } } } });
+// 산꼭대기 둘레: 땅이 층층이 들려 올라가 봉우리로 이어짐 (물길이 지나는 앞쪽은 비움)
+for (const q of peaks) { const Q = 74; for (let dy = -Q; dy <= Q; dy++) for (let dx = -Q; dx <= Q; dx++) { const x = Math.round(q.x) + dx, y = Math.round(q.y) + dy, i = at(x, y), a = Math.atan2(dy, dx), sec = Math.floor(((a / 6.283185 + 2) % 1) * 15), d = Math.hypot(dx, dy) / (0.8 + 0.42 * hash(sec, Math.round(q.x), 941)) + (n90[i] - 0.5) * 9; if (d > 62 || H[i] < -4 || (Math.abs(dx + 4) < 17 && dy > 6)) continue; const lv = d < 40 ? 3 : d < 51 ? 2 : 1, e = hash(sec, lv, Math.round(q.y)); H[i] += lv * 5 + Math.round(3 * e); M[i] = lv === 1 || e < 0.6 ? SLAB : ROCK; V[i] = e < 0.3 ? -1 : e > 0.7 ? 1 : 0; } }
 log('섬');
 
+const disc = (x, y, r, fn) => { const Rr = Math.ceil(r); for (let dy = -Rr; dy <= Rr; dy++) for (let dx = -Rr; dx <= Rr; dx++) { const d = Math.hypot(dx, dy); if (d <= r) fn(at(Math.round(x) + dx, Math.round(y) + dy), d / r, dx, dy); } };
 // 부딪히는 기둥이 서는 자리: 협곡 바닥에서 비행 높이 바로 아래까지 받쳐 올린 기둥 (그 위는 게임의 입체 모형)
-for (const q of pil) if (!q.peak) column(q.x, q.y, q.r + 3, 0, Math.round(q.x * 7 + q.y), { solid: true });
+const nat = new Uint8Array(N * N);   // 광석의 언덕: 이 자리의 기둥은 아래로 내려가면 자연 바위로 돌아감
+// 밑동은 자연의 바위 언덕이고, 위로 갈수록 오염이 짙어져 광석과 같은 검은 육각기둥으로 굳음 (bl 을 올려 두면 6번이 기둥을 세움)
+for (const q of pil) if (!q.peak) { const sd = Math.round(q.x * 7 + q.y), Rb = q.r * 2.9 + 22;
+  column(q.x, q.y, q.r * 1.7 + 5, -2, sd, {});
+  for (let n = 0; n < 8; n++) { const a = n * 0.785 + hash(sd, n, 951) * 0.7, d = q.r * 1.55 + 7 + 11 * hash(sd, n, 952); column(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, 8 + 7 * hash(sd, n, 953), Math.round(-9 - 44 * hash(sd, n, 954)), sd + n * 31, {}); }
+  disc(q.x, q.y, Rb * 1.12, (i) => { nat[i] = 1; });
+  disc(q.x, q.y, Rb, (i, d) => { bl[i] = Math.max(bl[i], 0.565 + 0.36 * (1 - d) ** 0.75 + (n40[i] - 0.5) * 0.1 + (n90[i] - 0.5) * 0.08); }); }
 
 // ---------------------------------------------------------------- 4) 물: 산꼭대기의 소와 섬의 샘에서 흘러 벼랑으로 떨어짐
 const falls = [], grad = (x, y, f) => [f(x + 3, y) - f(x - 3, y), f(x, y + 3) - f(x, y - 3)];
-const disc = (x, y, r, fn) => { const Rr = Math.ceil(r); for (let dy = -Rr; dy <= Rr; dy++) for (let dx = -Rr; dx <= Rr; dx++) { const d = Math.hypot(dx, dy); if (d <= r) fn(at(Math.round(x) + dx, Math.round(y) + dy), d / r, dx, dy); } };
 function stream(sx, sy, w0, pool) {
   const hs = (x, y) => h[at(Math.round(x), Math.round(y))]; let x = sx, y = sy, vx = 0, vy = 1; const pts = []; let n = 0;
   for (; n < 420; n++) { const [gx, gy] = grad(x, y, hs), l = Math.hypot(gx, gy) || 1; let dx = -gx / l, dy = -gy / l + 0.75; dx += Math.sin(n * 0.045 + sx) * 0.55; const m = Math.hypot(dx, dy) || 1; vx = mix(vx, dx / m, 0.12); vy = mix(vy, dy / m, 0.12); const q = Math.hypot(vx, vy) || 1; x += vx / q; y += vy / q; pts.push([x, y]); if (H[at(Math.round(x), Math.round(y))] < -8) break; if (busy(x, y, w0 + 5) && n > 24) return false; }
@@ -142,7 +160,7 @@ const grove = (i) => clump2[i] * 0.5 + n40[i] * 0.5, season = field(13, 60), H1 
 const crown = (x, y, r, up, mat, tone, zmin) => { const cz = H1[at(Math.round(x), Math.round(y))]; disc(x, y, r, (i, d, dx, dy) => { if (H1[i] < zmin || M1[i] === WATER || M1[i] === FLOW || M1[i] === OBS) return; const lob = 0.82 + 0.18 * Math.sin(Math.atan2(dy, dx) * 5 + x); if (d > lob) return; const q = d / lob, z = Math.round(cz + up * (mat === PINE ? (q < 0.42 ? 1 - q * 0.9 : 0.6 - (q - 0.42) * 0.95) : 0.3 + 0.7 * Math.sqrt(1 - q * q))); if (z > H[i]) { H[i] = z; M[i] = mat; V[i] = tone; } }); };
 let nt = 0;
 for (let cj = 0, nc = Math.floor(N / 8), cs = N / nc; cj < nc; cj++) for (let ci = 0; ci < nc; ci++) {
-  const x = (ci + 0.15 + 0.7 * hash(ci, cj, 61)) * cs, y = (cj + 0.15 + 0.7 * hash(ci, cj, 62)) * cs, i = at(Math.floor(x), Math.floor(y)), z = H1[i], m = M1[i], u = hash(ci, cj, 63), g = grove(i); if (m === WATER || m === FLOW || m === GRAV || m === PAVE || m === HULL || m === VIOL || isles.some((q) => Math.hypot(wd(x - q.x), wd(y - q.y)) < q.r * 1.06)) continue; if (sites.some((q) => Math.abs(wd(x - q.x)) < q.r + 5 && wd(y - q.y) > -q.r - 4 && wd(y - q.y) < q.r + 13)) continue;
+  const x = (ci + 0.15 + 0.7 * hash(ci, cj, 61)) * cs, y = (cj + 0.15 + 0.7 * hash(ci, cj, 62)) * cs, i = at(Math.floor(x), Math.floor(y)), z = H1[i], m = M1[i], u = hash(ci, cj, 63), g = grove(i); if (m === WATER || m === FLOW || m === GRAV || m === PAVE || m === HULL || m === VIOL || m === BLI || isles.some((q) => Math.hypot(wd(x - q.x), wd(y - q.y)) < q.r * 1.06)) continue; if (sites.some((q) => Math.abs(wd(x - q.x)) < q.r + 5 && wd(y - q.y) > -q.r - 4 && wd(y - q.y) < q.r + 13)) continue;
   const lone = hash(ci, cj, 64), tone = lone < 0.25 ? -1 : lone > 0.8 ? 1 : 0; let p = 0, r = 4, up = 6, mat = PINE;
   if (z > -3) {   // 섬 윗면: 숲은 무리로만. 나머지는 맨바위
     p = g > 0.53 ? 0.92 : g > 0.49 ? 0.45 : h[i] < LAND + 0.02 ? 0.12 : 0.012; r = 4.6 + 3 * hash(ci, cj, 65); up = 9 + 7 * hash(ci, cj, 66); const s = season[i]; if (s > 0.66 && hash(ci, cj, 67) < 0.6) mat = MAPLE; else if (s < 0.27 && hash(ci, cj, 67) < 0.5) mat = GINK; else if (hash(ci, cj, 67) < 0.015) mat = MAPLE;
@@ -160,7 +178,7 @@ const cell = (a, b) => { const k = (((b % ncy) + ncy) % ncy) * ncx + (((a % ncx)
     if (t > 0 && u > 0.12 - t * 0.3) { const base = Math.max(H1[i], Hb[at(Math.floor(x) + 3, Math.floor(y))] - 9); c = { z: Math.round(base / 5) * 5 + 2 + Math.round((n40[i] * 1.6 - 0.4) * (1 + 2.2 * Math.min(1, t)) + (hash(k, 2, 70) - 0.5) * 1.7) * 3 + (hash(k, 3, 70) < 0.06 * Math.min(1.4, t) ? 9 + Math.round(9 * hash(k, 4, 70)) : 0), t, k, w: M1[i] === WATER || M1[i] === FLOW }; if (c.w && t < 0.5) c = null; if (c && busy(x, y, 4)) c.z = Math.min(c.z, Math.round(base + 2)); }
     hexes.set(k, c); } return c; };
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-  const i = y * N + x; if (bl[i] < 0.6) continue; if (M[i] === FLOW || inPit(x, y, 1.04)) continue;
+  const i = y * N + x; if (bl[i] < 0.6) continue; if (M[i] === FLOW || M[i] === HULL || inPit(x, y, 1.0)) continue;
   const b0 = Math.floor(y / sy); let d0 = 1e9, d1 = 1e9, c0 = null, c1 = null;
   for (let b = b0 - 1; b <= b0 + 1; b++) { const a0 = Math.floor(x / sx - (b & 1) * 0.5); for (let a = a0 - 1; a <= a0 + 1; a++) { const d = Math.hypot((a + (b & 1) * 0.5 + 0.5) * sx - x - 0.5, (b + 0.5) * sy - y - 0.5); if (d < d0) { d1 = d0; c1 = c0; d0 = d; c0 = [a, b]; } else if (d < d1) { d1 = d; c1 = [a, b]; } } }
   const c = cell(c0[0], c0[1]); if (!c) continue; const o = cell(c1[0], c1[1]), seam = d1 - d0;
@@ -246,6 +264,8 @@ for (let r = Math.floor((R0 * ME) / PARTS); r < Math.floor((R0 * (ME + 1)) / PAR
   sky /= 8;
   let L = 0.16 + 0.62 * sky * (0.62 + 0.38 * nz / l) + 1.12 * nl * lit;                                  // 하늘빛 + 햇빛
   if (m === GLOW && wall && (M[at(x - 1, y)] === GLOW && H[at(x - 1, y)] >= z || down > 26 + (A[i] & 31))) m = OBS;
+  if (wall && nat[i] && (m === OBS || m === GLOW) && z < -16 - 34 * noise(x, y, 190, 961) - (hash(x >> 2, z >> 2, 962) * 7)) m = ROCK;
+  if (wall && ((m === VIOL && down > 7 && !pit[i]) || (m === BLI && !pit[i] && down > 12 + 14 * noise(x, y, 160, 963)))) m = ROCK;   // 벼랑 아래로는 물들지 않은 바위
   // 재질의 무늬: 벽은 가로 층리와 턱, 세로 절리. 넓은 면은 덩어리 단위로만 톤이 갈림
   let st = 0, ramp;
   if (m === ROCK) {
@@ -262,9 +282,11 @@ for (let r = Math.floor((R0 * ME) / PARTS); r < Math.floor((R0 * (ME + 1)) / PAR
   else if (m === MAPLE) { ramp = 'maple'; st += V[i] * 0.5 + (z < -40 ? -1 : 0); } else if (m === GINK) { ramp = 'gink'; st += V[i] * 0.5; }
   else if (m === GRAV) { ramp = 'grav'; if (hash(x >> 1, y >> 1, 86) < 0.2) st += 1; } else if (m === PAVE) { ramp = 'pave'; st += wall ? -0.6 : V[i] * 0.6; } else if (m === WOOD || m === RAIL) { ramp = m === WOOD ? 'wood' : 'red'; st += V2 * 0.6; }
   else if (m === OBS) { ramp = 'obs'; if (wall) { L *= 0.92; st += V[i] * 0.5 - 0.4; } else { L *= 0.6; st += V[i] * 0.5; const wz = H[at(x - 2, y)], ez = H[at(x + 2, y)]; if (lit && wz < z) st += 2; else if (ez < z) st -= 1; } }   // 납작한 윗면: 볕 쪽 모서리만 밝게
+  else if (m === BLI) { ramp = 'blight'; L *= wall ? 0.9 : 0.84; st += V[i] * 0.4; if (n90[i] * 0.6 + n220[i] * 0.4 > 0.6) st -= 0.7; if (wall && (((z + Math.round(noise(x, y, 60, 80) * 9)) % 23) + 23) % 23 === 0) st -= 1.2; }
   else if (m === GLOW) ramp = 'glow'; else if (m === HULL) { ramp = 'hull'; st += wall ? 0.4 : 1; } else if (m === VIOL) ramp = 'viol'; else ramp = 'water';
   // 깊을수록 햇빛이 약해지고 밝기 차이가 좁아짐
   const deep = cl(-z / 130); L = mix(L, 0.42 + (L - 0.42) * 0.72, deep) * (1 - 0.18 * deep);
+  if (pit[i] && m !== VIOL) { const pd = cl(-z / 98); L *= 1 - 0.52 * pd; st -= 0.5 * pd; }   // 구덩이: 깊을수록 어두움
   let step = Math.round(0.3 + L * 3.75 + st); let aux = nl > 0.05 && lit ? 1 : 0;
   if (ramp === 'water') { aux = m === FLOW ? (wall ? 255 : 1 + (A[i] % 250)) : 0; step = Math.round(1.2 + L * 1.9 - (m === FLOW ? 0 : 0.3)); if (wall) step = cl(Math.round(3.9 + L * 2.1), 4, 7); }
   if (ramp === 'glow') { step = wall ? (down < 12 ? 2 : 1) : 3; aux = A[i]; }

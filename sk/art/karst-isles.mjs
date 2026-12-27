@@ -13,6 +13,8 @@ function press(v, z0, w, hh, row0, seed) {
   const code = v.paint(seed, false, true), W = v.w, px = Buffer.alloc(w * hh * 4), ox = (w - W) >> 1, c = (v.h - 1) / 2;
   for (let y = 0; y < v.h; y++) { const r0 = row0 + Math.floor((y - c) * 0.75);
     for (let z = 0; z < v.d; z++) for (let x = 0; x < W; x++) { const q = code[v.ix(x, y, z)]; if (!q) continue; const r = r0 - (z - z0), X = x + ox; if (r < 0 || r >= hh || X < 0 || X >= w) continue; const p = (r * w + X) * 4; px[p] = (q - 1) & 255; px[p + 1] = Math.max(0, Math.min(255, z - z0 + 160)); px[p + 2] = (q - 1) >> 8; px[p + 3] = 255; } }
+  // 움직이는 것의 그림자(B = 1 인 자리에만 짐)는 큰 섬의 윗면에만: 매달린 옆면·작은 뜬 바위에 지면 기체가 다가올 때 아래쪽에 얼룩이 갑자기 생긴 것처럼 보임
+  const VION = KB.ramps.indexOf('viol'); for (let p = 0; p < px.length; p += 4) if (px[p + 2] === 1 && px[p] >> 3 !== VION && (hh < 200 || px[p + 1] < 160 - 20)) px[p + 2] = 0;
   // 윤곽: 섬이 뒤의 땅에서 떨어져 보이게 가장자리 한 점을 가장 어둡게
   const edge = []; for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= w || Y >= hh || !px[(Y * w + X) * 4 + 3]) { edge.push((y * w + x) * 4); break; } }
   for (const p of edge) { px[p] = OBSN; px[p + 2] = 0; }
@@ -118,6 +120,7 @@ const BW = 288, BH = 320, ROW = 160, big = [0, 1, 2].map((k) => {
   // 밑면의 부양 엔진 (앞쪽에 보이는 것만)
   for (const [a, d, r, len] of [[[0.9, 66, 9, 18], [2.25, 66, 9, 18], [1.57, 58, 12, 20]], [[1.57, 60, 13, 20], [0.6, 76, 8, 16], [2.5, 76, 8, 16]], [[1.05, 62, 10, 18], [2.1, 62, 10, 18], [0.35, 84, 7, 14], [2.8, 84, 7, 14]]][k]) { const x = Math.round(c + Math.cos(a) * d), y = Math.round(c + Math.sin(a) * d); let zb = 0; while (zb < z0 && !v.get(x, y, zb)) zb++; thruster(v, x, y, r, zb + 8, len); }
   console.log('섬', k, '포대 자리', JSON.stringify(P));
+  v.dim = [z0 - 8, 62];   // 윗면 아래로 내려갈수록 어두워져 밑동은 그늘에 잠김
   return press(v, z0, BW, BH, ROW, 7 + k);
 });
 fs.writeFileSync(new URL('./karst-isles.png', import.meta.url), sheet(big, BW, BH));
