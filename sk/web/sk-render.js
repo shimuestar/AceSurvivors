@@ -46,7 +46,7 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
-    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
+    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
     F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
@@ -347,7 +347,7 @@
     if (!L || !L.length) return;
     for (const pl of L) {
       const x = pl.x / S, y = pl.y / S, rp = pl.r / S;
-      if (!seen(x, y, 124)) continue;   // 꼭대기까지 화면 밖일 때부터 그림: 여유가 모자라면 화면 끝에서 툭 나타남
+      if (!seen(x, y, 146)) continue;   // 꼭대기까지 화면 밖일 때부터 그림: 여유가 모자라면 화면 끝에서 툭 나타남
       const ph = pl.turn * 7 + pl.size;
       if (pl.peak) {   // 산꼭대기와, 그 벼랑을 타고 떨어지는 폭포 (움직이는 그림 4장)
         if (!seen(x, y, 124)) continue;
@@ -355,28 +355,29 @@
         if (pl.v) lamps.push(x + 15, y + 10, 1, D.kpav);
       } else if (!pl.dead) {
         // 맞는 동안만 떨림. 마지막에는 빛이 차오르며 심하게 떨다가 터짐
-        const k = pl.hp / pl.maxHp, hit = G.t - pl.hitT, H = pl.size ? 68 : 54, dy = pl.dying ? Math.min(1, (G.t - pl.dying) / window.CFG.karst.fall.dying) : 0, cr = pl.crackT != null ? Math.max(0, 1 - (G.t - pl.crackT) / 0.45) : 0;
+        const k = pl.hp / pl.maxHp, hit = G.t - pl.hitT, H = pl.size ? 82 : 64, dy = pl.dying ? Math.min(1, (G.t - pl.dying) / window.CFG.karst.fall.dying) : 0, cr = pl.crackT != null ? Math.max(0, 1 - (G.t - pl.crackT) / 0.45) : 0;
         const amp = dy ? 1 + dy * 1.6 : hit < 0.12 || cr > 0.4 ? 1 : 0, sh = Math.round(Math.sin(G.t * 90) * amp);
         kobj(D['pilc' + pl.size], k > 0.66 ? 0 : k > 0.33 ? 1 : 2, x + sh, y, 0, 0, dy ? 0.15 + 0.7 * dy * (0.6 + 0.4 * Math.sin(G.t * 70)) : cr > 0.7 ? 0.5 : pl.flash > 0 ? 0.16 : 0, 1, 0, null);   // 맞을 때는 옅게만 번쩍임: 금 가는 모습이 가려지지 않게
-        const gl = Math.max(cr, dy); if (gl > 0) for (const f of [0.35, 0.75]) spr(F.glowdot, x, y, Math.round(H * f), { col: [96, 255, 226], a: 0.75 * gl, scale: (pl.size ? 1.7 : 1.3) * (0.8 + 0.5 * gl), layer: 2 });
+        const gl = Math.max(cr, dy); if (gl > 0) for (const f of [0.35, 0.75]) spr(F.glowdot, x, y, Math.round(H * f), { col: [255, 196, 84], a: 0.75 * gl, scale: (pl.size ? 1.7 : 1.3) * (0.8 + 0.5 * gl), layer: 2 });
         // 결정: 늘 은은하게 숨 쉬듯 빛나고, 기체가 다가오면 면이 기체 쪽부터 비치며 둘레까지 반짝임
-        const P = G.player, ddx = (P.x - pl.x) / S, ddy = (P.y - pl.y) / S, dd = Math.hypot(ddx, ddy), nr = Math.max(0, Math.min(1, (150 - dd) / 95)), br = 0.5 + 0.5 * Math.sin(G.t * 1.7 + ph), top = pl.size ? 80 : 66;
-        spr(F.glowdot, x, y, top, { col: [90, 246, 220], a: 0.26 + 0.16 * br + 0.2 * nr, scale: (pl.size ? 1.15 : 0.95) + 0.12 * br, layer: 2 }); spr(F.glowdot, x, y, H * 0.45, { col: [60, 210, 196], a: 0.13 + 0.07 * br, scale: pl.size ? 1.7 : 1.35, layer: 2 });
+        const P = G.player, ddx = (P.x - pl.x) / S, ddy = (P.y - pl.y) / S, dd = Math.hypot(ddx, ddy), nr = Math.max(0, Math.min(1, (150 - dd) / 95)), br = 0.5 + 0.5 * Math.sin(G.t * 1.7 + ph), top = pl.size ? 84 : 64;
+        spr(F.glowdot, x, y, top, { col: [255, 178, 56], a: 0.2 + 0.12 * br + 0.12 * nr, scale: (pl.size ? 1.7 : 1.35) + 0.12 * br, layer: 2 }); spr(F.glowdot, x, y, H * 0.45, { col: [240, 140, 30], a: 0.1 + 0.05 * br, scale: pl.size ? 1.9 : 1.5, layer: 2 });
+        // 둘레를 천천히 떠도는 결정 조각: 부술 수 있다는 표시. 부딪히는 둘레에 바짝 붙어 돌고, 무너질 때는 안으로 빨려 듦
+        for (let i = 0, n = pl.size ? 3 : 2; i < n; i++) { const a = G.t * (0.5 + 0.9 * (1 - k)) + ph + (i * TAU) / n, r = (rp * 1.3 + 5) * (1 - 0.8 * dy), z = H * (0.52 + 0.13 * i) + 3 * Math.sin(G.t * 1.1 + i * 2.1 + ph); const zi = Math.round(z), oy = y + Math.sin(a) * r; obj(D.korb, 0, Math.round(x + Math.cos(a) * r), (Math.round(oy * SQ - z) + zi) / SQ, a * 1.4, zi, 0, 1, 0, null); }   // 자리와 높이를 한 번에 반올림: 따로 하면 1점씩 떨림
         for (let i = 0; i < 2 + Math.round(9 * nr); i++) {   // 반짝임: 앞의 둘은 늘 드문드문, 나머지는 기체가 가까울 때만
           const life = (i < 2 ? 2.6 : 0.8) + 0.7 * h3(i, 1, 451), u0 = G.t / life + h3(i, pl.size + 3, 452) + ph, c = Math.floor(u0), u = u0 - c, w = i < 2 ? 0.22 : 0.6; if (u > w) continue;
           const v = u / w, gnd = i >= 7, a = h3(i, c, 453) * TAU, r = gnd ? rp * (1.3 + 1.7 * h3(i, c, 454)) : rp * 0.75 * h3(i, c, 454), z = gnd ? 2 : top * (0.35 + 0.68 * h3(i, c, 455));
-          spr(F.kglint, x + Math.cos(a) * r, y + Math.sin(a) * r * (gnd ? 1 : 0.4), Math.round(z), { col: gnd ? [120, 240, 220] : [226, 255, 250], a: (gnd ? 0.6 : 0.95) * Math.sin(Math.PI * v), t: Math.min(2, Math.floor(3 * Math.sin(Math.PI * v))) + 0.5, layer: 3, bias: 40 });
+          spr(F.kglint, x + Math.cos(a) * r, y + Math.sin(a) * r * (gnd ? 1 : 0.4), Math.round(z), { col: gnd ? [255, 206, 110] : [255, 252, 236], a: (gnd ? 0.6 : 0.95) * Math.sin(Math.PI * v), t: Math.min(2, Math.floor(3 * Math.sin(Math.PI * v))) + 0.5, layer: 3, bias: 40 });
         }
-        if (nr > 0) {   // 비침: 기체가 있는 쪽 면에 맺힌 빛줄기. 기체가 지나가면 따라 미끄러지고, 꼬리 불꽃의 주황빛이 아래에 어림
-          const sx = ddx / (dd || 1), z = H * 0.52 - (ddy / (dd || 1)) * 9; spr(F.kstreak, x + sx * rp * 0.62, y + 2, Math.round(z), { col: [220, 252, 255], a: 0.75 * nr, layer: 3, bias: 40 }); spr(F.kstreak, x + sx * rp * 0.62 - sx * 7, y + 2, Math.round(z - 7), { col: [150, 230, 240], a: 0.4 * nr, layer: 3, bias: 40 });
-          spr(F.glowS, x + sx * rp * 0.5, y + 3, Math.round(z - 12), { col: [255, 150, 70], a: (P.boosting ? 0.8 : 0.45) * nr, scale: 0.9, layer: 2 });
+        if (nr > 0) {   // 비침: 기체가 있는 쪽 면에 맺힌 빛줄기. 기체가 지나가면 따라 미끄러지고
+          const sx = ddx / (dd || 1), z = H * 0.52 - (ddy / (dd || 1)) * 9; spr(F.kstreak, x + sx * rp * 0.62, y + 2, Math.round(z), { col: [255, 252, 240], a: 0.8 * nr, layer: 3, bias: 40 }); spr(F.kstreak, x + sx * rp * 0.62 - sx * 7, y + 2, Math.round(z - 7), { col: [255, 226, 160], a: 0.45 * nr, layer: 3, bias: 40 });
         }
         lamps.push(x, y, 2, Math.max(gl, 0.35 * nr));
       } else {
         const t = G.t - pl.fallT, f = t < 0.14 ? 0 : t < 0.32 ? 1 : 2;
         kobj(D['pilc' + pl.size + '_f' + f], 0, x + (t < 0.4 ? Math.round(Math.sin(t * 80) * 1.5) : 0), y, 0, 0, t < 0.08 ? 0.7 : 0, 1, 0, null);
-        if (t < 0.3) { const u = t / 0.3, H0 = pl.size ? 40 : 32; spr(F.glowdot, x, y, H0, { col: [150, 255, 236], a: (1 - u) * 0.95, scale: 2 + 4.5 * u, layer: 2 }); spr(F.glowdot, x, y, H0, { col: [255, 255, 255], a: (1 - u) ** 2, scale: 1.2 + 1.2 * u, layer: 2 }); lamps.push(x, y, 2, 2 * (1 - u)); }   // 터지는 빛
-        for (let i = 0; i < 5; i++) { const life = 1.6 + h3(i, 1, 431), u = ((t / life + h3(i, 2, 432)) % 1), a0 = Math.min(1, t / 0.6) * Math.max(0, 1 - t / 14); if (a0 > 0) spr(F.glowS, x + (h3(i, Math.floor(t / life), 433) - 0.5) * rp * 1.6, y, Math.round(6 + 26 * u), { col: [90, 240, 214], a: a0 * Math.sin(Math.PI * u) * 0.8, scale: 0.35, layer: 2 }); }   // 밑동에 한동안 남는 잔광
+        if (t < 0.3) { const u = t / 0.3, H0 = pl.size ? 40 : 32; spr(F.glowdot, x, y, H0, { col: [255, 214, 120], a: (1 - u) * 0.95, scale: 2 + 4.5 * u, layer: 2 }); spr(F.glowdot, x, y, H0, { col: [255, 255, 255], a: (1 - u) ** 2, scale: 1.2 + 1.2 * u, layer: 2 }); lamps.push(x, y, 2, 2 * (1 - u)); }   // 터지는 빛
+        for (let i = 0; i < 5; i++) { const life = 1.6 + h3(i, 1, 431), u = ((t / life + h3(i, 2, 432)) % 1), a0 = Math.min(1, t / 0.6) * Math.max(0, 1 - t / 14); if (a0 > 0) spr(F.glowS, x + (h3(i, Math.floor(t / life), 433) - 0.5) * rp * 1.6, y, Math.round(6 + 26 * u), { col: [255, 180, 70], a: a0 * Math.sin(Math.PI * u) * 0.8, scale: 0.35, layer: 2 }); }   // 밑동에 한동안 남는 잔광
         if (t < 1.6) {
           const H = pl.size ? 64 : 52;
           for (let i = 0; i < 16; i++) {   // 먼지: 기둥 높이를 따라 피어올라 옆으로 퍼지며 가라앉음
@@ -395,7 +396,7 @@
     for (const b of L) {
       const x = b.x / S, y0 = b.y / S; if (!seen(x, y0, 60)) continue;
       const [y, z] = onKarst(y0, Math.round(b.z)), u = b.t / b.T, fade = u > 0.7 ? 1 - (u - 0.7) / 0.3 : 1;
-      if (b.k === 1) { spr(F.glowS, x, y, z, { col: [84, 246, 220], a: 0.7 * fade, scale: 0.6 * b.s, layer: 2 }); if (fade > 0.25) obj(D.kshard, 0, x, y, b.a, z, 0, b.s * (0.5 + 0.5 * fade), 0, null); }
+      if (b.k === 1) { spr(F.glowS, x, y, z, { col: [255, 184, 70], a: 0.7 * fade, scale: 0.6 * b.s, layer: 2 }); if (fade > 0.25) obj(D.kshard, 0, x, y, b.a, z, 0, b.s * (0.5 + 0.5 * fade), 0, null); }
       else kobj(b.k === 2 ? D.kslab : D.pilchunk, 0, x, y, b.a, z, 0, b.s * (0.45 + 0.55 * fade), 0, null);
     }
   }
@@ -1076,7 +1077,7 @@
       for (const [, i] of L.slice(0, 16 - nl)) {
         const big = lamps[i + 3] === D.kpagoda || lamps[i + 3] === D.kpav, fl = 0.92 + 0.08 * Math.sin(now * 5 + lamps[i] * 0.7);
         if (lamps[i + 2] === 3) light(lamps[i], lamps[i + 1], 74 + 5 * Math.sin(now * 1.6), 0.8, [1.15, 0.5, 1.2]); else if (lamps[i + 2] === 1) light(lamps[i], lamps[i + 1], (big ? 44 : 24) * fl, big ? 0.9 : 0.8, [1.3, 1.0, 0.62]);
-        else light(lamps[i], lamps[i + 1], 30 + 2 * Math.sin(now * 2.2 + lamps[i]) + 34 * lamps[i + 3], 0.75 + 0.5 * lamps[i + 3], [0.45, 1.25, 1.15]);
+        else light(lamps[i], lamps[i + 1], 30 + 2 * Math.sin(now * 2.2 + lamps[i]) + 34 * lamps[i + 3], 0.75 + 0.5 * lamps[i + 3], [1.35, 0.92, 0.4]);
       }
     }
     const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;

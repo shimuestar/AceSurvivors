@@ -246,7 +246,7 @@ fn karst_px(p: vec2<i32>) -> vec3<f32> {
   // 빛나는 틈의 번짐
   if (glow < 0.5 && ramp == KOBS) {
     var n = 0.0; for (var k = 0; k < 4; k++) { let o = vec2<i32>(select(0, 1, k == 0) - select(0, 1, k == 1), select(0, 1, k == 2) - select(0, 1, k == 3)); if (is_land(info_at(p + o)) && (i32(textureLoad(colour_tex, p + o, 0).r * 255.0 + 0.5) >> 3u) == KGLOW) { n += 1.0; } }
-    c += vec3<f32>(6.0, 34.0, 32.0) * min(n, 2.0);
+    c += vec3<f32>(2.0, 7.0, 9.0) * min(n, 2.0);
   }
   if (glow < 0.5 && ramp == KHULL) {
     var n = 0.0; for (var k = 0; k < 4; k++) { let o = vec2<i32>(select(0, 1, k == 0) - select(0, 1, k == 1), select(0, 1, k == 2) - select(0, 1, k == 3)); if (is_land(info_at(p + o)) && (i32(textureLoad(colour_tex, p + o, 0).r * 255.0 + 0.5) >> 3u) == KVIOL) { n += 1.0; } }
