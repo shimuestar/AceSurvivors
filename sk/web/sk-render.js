@@ -47,7 +47,7 @@
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
     for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh');
+    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -300,13 +300,26 @@
       for (let i = 0; i < 4000 && floats.length < 40; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) { const qx = Math.abs(U.wrapD(q.x / S - x, WPX)), qy = U.wrapD(q.y / S - y, WPX); if (Math.hypot(qx, qy) < q.r / S + 34 || (qx < q.r / S + 52 && qy > -90 && qy < 200)) ok = false; }   // 부딪히는 것의 앞뒤에 겹쳐 보이지 않게
         for (const [ix, iy, ir] of window.CFG.karst.isles) if (Math.hypot(U.wrapD(ix / S - x, WPX), U.wrapD(iy / S + 56 - y, WPX)) < ir / S + 116) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
     for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 76)) { const big = i % 3, m = 1 - big * 0.18, p = i * 2.399, dy = (3.6 * Math.sin(t * 0.62 * m + p) + 1.3 * Math.sin(t * 1.13 * m + p * 1.7)) * m, dx = (2.4 * Math.sin(t * 0.37 * m + p * 2.3) + 0.9 * Math.sin(t * 0.81 * m + p)) * m;   // 길이가 다른 느린 물결을 겹침: 끝에서 천천히 멈췄다 돌아오고, 큰 바위일수록 굼뜸
-      spr(F.kfsh, x + 12, y + (46 + 11 * big) / SQ, 0, { scale: 0.62 + 0.2 * big, layer: 1 });   // 땅에 떨어진 그림자: 늘 같은 자리에 있어 떠 있는 높이를 알려 줌
-      spr(F.kfloat, Math.round(x + dx), snapY(y + dy / SQ), 0, { t: (i % 3) + 0.5, flash: 3 / 255, layer: 0, bias: -0.25 }); } }
+      const tip = [29, 33, 50][big], gy = [57, 64, 84][big]; spr(F.kfsh, x + 12, y + gy / SQ, 0, { scale: 0.62 + 0.2 * big, layer: 1 });   // 땅에 떨어진 그림자: 늘 같은 자리에 있어 떠 있는 높이를 알려 줌
+      spr(F.kfloat, Math.round(x + dx), snapY(y + dy / SQ), 0, { t: (i % 3) + 0.5, flash: 3 / 255, layer: 0, bias: -0.25 });
+      const fx = x + dx, fy = y + dy / SQ, W0 = [10, 14, 20][big]; spr(F.kbeam, fx, fy + (tip - 8) / SQ, 0, { col: [120, 206, 222], a: 0.34 + 0.08 * Math.sin(t * 1.3 + p), scale: [0.4, 0.5, 0.64][big], layer: 1 });   // 아래쪽: 뿌리에서 부스러지는 흙먼지, 함께 떠 있는 돌조각, 땅 쪽으로 퍼지는 옅은 힘의 고리
+      for (let j = 0; j < 3; j++) { const u = (t / 4.2 + j / 3 + i * 0.37) % 1; spr(F.kring, fx + 3 * u, fy + (tip - 6 + (gy - tip + 8) * u) / SQ, 0, { col: [150, 214, 226], a: 0.6 * Math.sin(Math.PI * u), scale: (0.14 + 0.34 * u) * (0.8 + 0.2 * big), layer: 1 }); }
+      for (let j = 0; j < 7; j++) { const life = 2.4 + 1.8 * h3(j, i, 431), u0 = t / life + h3(j, i, 432), c = Math.floor(u0), u = u0 - c, px = (h3(j, c, 433 + i) - 0.5) * 2 * W0;
+        spr(F.kspray, fx + px + 2.5 * Math.sin(u * 5 + j), fy + (tip - 10 - Math.abs(px) * 0.7 + 30 * u * u) / SQ, 0, { col: [168, 196, 204], a: 0.62 * Math.sin(Math.PI * Math.min(1, u * 1.1)), scale: 0.11 + 0.12 * h3(j, c, 434), t: h3(j, c, 435) * 4, layer: 1 }); }
+      for (let j = 0; j < 5; j++) { const a = t * (0.16 + 0.05 * h3(j, i, 436)) + j * 1.257 + p, rr = W0 * (0.55 + 0.75 * h3(j, i, 437)), pz = tip + 4 + W0 * 0.2 + 14 * h3(j, i, 438) + 1.8 * Math.sin(t * 0.7 + j * 2.1 + p);
+        spr(F.kpebA, Math.round(fx + rr * Math.cos(a)), snapY(fy + (pz + rr * 0.3 * Math.sin(a)) / SQ), 0, { t: Math.floor(h3(j, i, 439) * 3.99) + 0.5, col: [196, 214, 222], a: 0.92, layer: 1 }); } } }
     // 큰 뜬 섬 셋: 적이 땅을 통째로 뜯어 올려 기지로 삼음. 땅과 같은 층(기체보다 늘 아래)에 깔리고 아주 천천히 오르내림. 심장부는 자홍빛으로 둘레를 비춤
     window.CFG.karst.isles.forEach(([ix, iy, ir], k) => {
       const x = wrapX(ix / S), y = wrapY(iy / S); if (!seen(x, y, 220)) return;
       const bob = 2.6 * Math.sin(t * 0.42 + k * 2.1) + 0.9 * Math.sin(t * 0.79 + k), sway = 1.4 * Math.sin(t * 0.27 + k * 1.3);
       spr(F.kisle, Math.round(x + sway), snapY(y + bob / SQ), 0, { t: k + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 }); lamps.push(x, y, 3, 0);
+      const RR = ir / S, by = y + (bob + 92) / SQ;   // 아래쪽: 엔진에서 구덩이로 내려가는 빛기둥, 내려가며 퍼지는 힘의 고리, 빨려 올라와 떠도는 바위 조각, 가장자리에서 흘러내리는 흙
+      spr(F.kbeam, x + sway, by, 0, { col: [226, 96, 214], a: 0.5 + 0.12 * Math.sin(t * 2.1 + k), scale: RR / 62, layer: 1 });
+      for (let j = 0; j < 3; j++) { const u = (t / 3.6 + j / 3) % 1; spr(F.kring, x + sway * (1 - u), by + 50 * u / SQ, 0, { col: [240, 120, 226], a: 0.62 * Math.sin(Math.PI * u), scale: RR / 62 * (0.34 + 0.62 * u), layer: 1 }); }
+      for (let j = 0; j < 16; j++) { const life = 3 + 2 * h3(j, k, 441), u0 = t / life + h3(j, k, 442), c = Math.floor(u0), u = u0 - c, q = (h3(j, c, 443 + k) - 0.5) * 2;
+        spr(F.kspray, x + sway + q * RR * 0.92, by + (-26 * Math.abs(q) + 46 * u * u) / SQ, 0, { col: [150, 160, 178], a: 0.6 * Math.sin(Math.PI * Math.min(1, u * 1.1)), scale: 0.16 + 0.2 * h3(j, c, 444), t: h3(j, c, 445) * 4, layer: 1 }); }
+      for (let j = 0; j < 12; j++) { const a = t * (0.1 + 0.05 * h3(j, k, 446)) + j * 0.5236 + k, rr = RR * (0.42 + 0.6 * h3(j, k, 447)), pz = 8 + 34 * h3(j, k, 448) + 2.6 * Math.sin(t * 0.6 + j * 1.9);
+        spr(F.kpebB, Math.round(x + rr * Math.cos(a)), snapY(by + (pz + rr * 0.26 * Math.sin(a)) / SQ), 0, { t: Math.floor(h3(j, k, 449) * 5.99) + 0.5, layer: 1 }); }
       for (let j = 0; j < 14; j++) { const life = 2.2 + 1.6 * h3(j, k, 421), u0 = t / life + h3(j, k, 422), c = Math.floor(u0), u = u0 - c, px = (h3(j, c, 423 + k) - 0.5) * 1.3 * (ir / S), r0 = 134 + 14 * h3(j, c, 426);   // 구덩이의 기기에서 섬 밑의 엔진으로 빨려 올라가는 빛 알갱이
         spr(F.kspray, x + px * (1 - 0.25 * u), y + (r0 - 34 * u) / SQ, 0, { col: [236, 110, 220], a: 0.75 * Math.sin(Math.PI * u), scale: 0.12 + 0.1 * h3(j, c, 427), t: 0, layer: 2 }); }
     });

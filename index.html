@@ -4605,7 +4605,7 @@ window.CFG = {
     const tick = G.t - (pl.tinkT ?? -9) > 0.11; if (tick) pl.tinkT = G.t;
     pl.hitT = G.t; pl.hx = x; pl.hy = y;
     if (pl.kind !== 'crack') { if (tick) G.sfx('rockTink', x, y); return; }
-    pl.hp -= dmg; pl.flash = 0.1; if (tick) G.sfx('rockHit', x, y);
+    pl.hp -= dmg; pl.flash = 0.1; if (tick) { G._oreK = U.clamp(1 - pl.hp / pl.maxHp, 0, 1); G.sfx('rockHit', x, y); }
     if (G.test && G.test.hits) G.test.hits.push({ t: G.t, d: dmg, src: '기둥' });
     if (G.t - (pl.chipT ?? -9) > 0.05) {   // 맞은 자리에서 조각이 튐: 센 한 방일수록 많이
       pl.chipT = G.t; const a0 = Math.atan2(y - pl.y, x - pl.x), n = U.clamp(Math.round(dmg / 5), 1, 7), ex = pl.x + Math.cos(a0) * pl.r, ey = pl.y + Math.sin(a0) * pl.r;
@@ -5585,8 +5585,15 @@ window.CFG = {
       nz({ buf: 'brown', type: 'lowpass', f0: 900, f1: 160, dur: 0.25, vol: 0.6, att: 0.002 });
       nz({ type: 'bandpass', f0: vary(2600, 0.15), f1: 1200, dur: 0.16, vol: 0.2, att: 0.004, q: 2.5, delay: 0.02 });
     } },
-    rockTink: { gap: 0.09, play() { nz({ type: 'bandpass', f0: vary(3400, 0.2), f1: 2200, dur: 0.04, vol: 0.1, att: 0.001, q: 3 }); } },
-    rockHit: { gap: 0.09, play() { nz({ type: 'bandpass', f0: vary(1500, 0.2), f1: 700, dur: 0.07, vol: 0.2, att: 0.001, q: 1.6 }); os({ type: 'triangle', f0: vary(240, 0.1), f1: 120, dur: 0.06, vol: 0.12, att: 0.001 }); } },
+    rockTink: { gap: 0.09, play() { nz({ type: 'bandpass', f0: vary(3400, 0.2), f1: 2200, dur: 0.05, vol: 0.3, att: 0.001, q: 2.4 }); os({ type: 'triangle', f0: vary(300, 0.1), f1: 150, dur: 0.05, vol: 0.14, att: 0.001 }); } },
+    rockHit: { gap: 0.09, play() {   // 결정이 맞는 소리: 딱 하고 깨지는 돌 + 챙 울리는 유리. 많이 깎일수록(_oreK 0~1) 음이 올라가 곧 부서질 것을 귀로 알림
+      const f = vary(1250, 0.05) * (1 + 0.5 * (G._oreK || 0));
+      nz({ type: 'bandpass', f0: vary(2600, 0.15), f1: 1100, dur: 0.07, vol: 0.75, att: 0.0008, q: 1.1 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 900, f1: 180, dur: 0.1, vol: 0.6, att: 0.001 });
+      os({ type: 'triangle', f0: f, f1: f * 0.985, dur: 0.16, vol: 0.2, att: 0.001, rv: 0.3 });
+      os({ type: 'sine', f0: f * 1.52, f1: f * 1.5, dur: 0.12, vol: 0.13, att: 0.001, rv: 0.3 });
+      os({ type: 'sine', f0: f * 2.63, f1: f * 2.6, dur: 0.07, vol: 0.07, att: 0.001 });
+    } },
     rockFall: { gap: 0.3, play() {   // 갈라지는 소리에 이어 길게 무너져 내림
       nz({ type: 'bandpass', f0: 2400, f1: 900, dur: 0.12, vol: 0.4, att: 0.001, q: 1.2 });
       nz({ buf: 'brown', type: 'lowpass', f0: 700, f1: 90, dur: 1.1, vol: 0.9, att: 0.03, delay: 0.05 });

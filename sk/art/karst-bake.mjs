@@ -36,9 +36,16 @@ const busy = (x, y, m) => near.some((g) => Math.hypot(wd(x - g[0]), wd(y - g[1])
 
 // ---------------------------------------------------------------- 1) 협곡 바닥과 강
 const FLOOR = -128, clump = field(7, 1), clump2 = field(19, 2), rv = field(5, 3), rv2 = field(16, 4), n40 = field(40, 5), n90 = field(90, 6), n220 = field(220, 7), n512 = field(512, 8);
-const river = (i) => Math.abs(rv[i] * 0.86 + rv2[i] * 0.14 - 0.5);
-for (let i = 0; i < N * N; i++) { const q = river(i) + (n220[i] - 0.5) * 0.006; H[i] = FLOOR + (n40[i] - 0.5) * 16 + (n90[i] - 0.5) * 6 + ss(0.02, 0.1, q) * 10; M[i] = MOSS;
-  if (q < 0.0125) { H[i] = FLOOR - 6; M[i] = WATER; } else if (q < 0.021) { H[i] = FLOOR - 4 + (n220[i] > 0.5 ? 1 : 0); M[i] = GRAV; } }
+// 물가까지의 거리(점). 0보다 작으면 물. 강은 노이즈의 등고선을 따라가되 폭을 거리로 재어 어디서도 끊기지 않고, 물이 없는 골짜기에는 호수를 둠
+const WET = new Float32Array(N * N).fill(1e4), lakes = [];
+for (const [f, g, wide, w] of [[rv, rv2, 0.0125, 7], [field(4, 31), field(13, 32), 0, 6.5]]) { const v = (i) => f[i] * 0.86 + g[i] * 0.14 - 0.5;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, q = Math.abs(v(i)), k = Math.max(4e-5, Math.hypot(v(at(x + 2, y)) - v(at(x - 2, y)), v(at(x, y + 2)) - v(at(x, y - 2))) / 4); WET[i] = Math.min(WET[i], (q - wide) / k, q / k - w - 7 * n40[i]); } }
+{ const dry = (x, y, r) => { for (let k = 0; k < 12; k++) for (const e of [0.6, 1.1]) { const a = k * 0.5236, i = at(Math.round(x + Math.cos(a) * r * e), Math.round(y + Math.sin(a) * r * e)); if (h[i] >= LAND || WET[i] < 50) return false; } for (let q = 0; q < 130; q += 12) for (const s of [-0.6, 0, 0.6]) if (h[at(Math.round(x + s * r), Math.round(y + r * 0.6 + q))] >= LAND) return false; return !busy(x, y, r + 26); };
+  for (const [r0, n, gap] of [[78, 5, 420], [54, 11, 270], [36, 18, 210]]) for (let k = 0, m = 0; k < 6000 && m < n; k++) { const x = hash(k, r0, 33) * N, y = hash(k, r0, 34) * N, r = r0 * (0.9 + 0.35 * hash(k, r0, 35)); if (lakes.some((q) => Math.hypot(wd(x - q[0]), wd(y - q[1])) < gap) || !dry(x, y, r)) continue; lakes.push([x, y, r]); m++; }
+  for (const [x, y, r] of lakes) { const R = Math.ceil(r * 1.6), s = x * 0.37; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const a = Math.atan2(dy, dx), i = at(Math.round(x) + dx, Math.round(y) + dy); WET[i] = Math.min(WET[i], Math.hypot(dx, dy * 1.12) - r * (0.86 + 0.16 * Math.sin(a * 2 + s) + 0.09 * Math.sin(a * 3 + s * 2.3)) - (n40[i] - 0.5) * 16); } } }
+log('호수 ' + lakes.length);
+for (let i = 0; i < N * N; i++) { const q = WET[i] + (n220[i] - 0.5) * 4; H[i] = FLOOR + (n40[i] - 0.5) * 16 + (n90[i] - 0.5) * 6 + ss(6, 60, q) * 10; M[i] = MOSS;
+  if (q < 0) { H[i] = FLOOR - 6; M[i] = WATER; } else if (q < 6) { H[i] = FLOOR - 4 + (n220[i] > 0.5 ? 1 : 0); M[i] = GRAV; } }
 log('바닥');
 
 // ---------------------------------------------------------------- 2) 돌기둥 숲: 세로로 골이 팬 사암 기둥. 턱이 두셋 지고, 꼭대기는 솔숲이나 맨바위
@@ -60,9 +67,10 @@ const sites = [], trees = [];   // 꼭대기에 솔을 심을 자리: x, y, 반�
 for (const [cells, p, r0, r1, z0, z1, s] of [[N / 250, 0.8, 38, 56, -44, -62, 19], [N / 80, 0.62, 17, 31, -48, -84, 20], [N / 46, 0.6, 9, 16, -58, -100, 21], [N / 26, 0.42, 4.5, 8, -74, -112, 22]]) {
   const cs = N / cells, nc = Math.floor(cells);
   for (let cj = 0; cj < nc; cj++) for (let ci = 0; ci < nc; ci++) {
-    const x = (ci + 0.2 + 0.6 * hash(ci, cj, s)) * (N / nc), y = (cj + 0.2 + 0.6 * hash(ci, cj, s + 1)) * (N / nc), i = at(Math.floor(x), Math.floor(y)), dens = ss(0.32, 0.62, clump[i] * 0.6 + clump2[i] * 0.4);
+    let x = (ci + 0.2 + 0.6 * hash(ci, cj, s)) * (N / nc), y = (cj + 0.2 + 0.6 * hash(ci, cj, s + 1)) * (N / nc); const i = at(Math.floor(x), Math.floor(y)), dens = ss(0.32, 0.62, clump[i] * 0.6 + clump2[i] * 0.4);
     if (hash(ci, cj, s + 2) > p * (0.25 + 1.05 * dens)) continue;
-    const r = mix(r0, r1, hash(ci, cj, s + 3) ** 1.3); if (river(i) < 0.024 + r * 0.00045) continue; if (r > 36 && (landish(x, y, r + 26) || trees.some((q) => Math.hypot(wd(x - q[0]), wd(y - q[1])) < 230))) continue; if (r < 36 && trees.some((q) => q[2] > 36 && Math.hypot(wd(x - q[0]), wd(y - q[1])) < q[2] * 0.8 + r * 0.4)) continue;
+    const r = mix(r0, r1, hash(ci, cj, s + 3) ** 1.3); const wet = () => WET[at(Math.floor(x), Math.floor(y))] < r * 1.05 + 4 || (hash(ci, cj, s + 6) < 0.95 && [16, 34, 52, 70].some((q) => [-0.6, 0.6].some((e) => WET[at(Math.floor(x + e * r), Math.floor(y - r - q))] < (q > 40 ? -5 : 0)))); for (let k = 0; k < 14 && wet(); k++) { x = (ci + 0.5 + (hash(ci + k * 57, cj, s + 9) - 0.5) * (1 + k * 0.07)) * (N / nc); y = (cj + 0.5 + (hash(ci + k * 57, cj, s + 10) - 0.5) * (1 + k * 0.07)) * (N / nc); } if (wet()) continue;   // 물에 걸리면 옆으로 옮겨 세움
+    if (r > 36 && (landish(x, y, r + 26) || trees.some((q) => Math.hypot(wd(x - q[0]), wd(y - q[1])) < 230))) continue; if (r < 36 && trees.some((q) => q[2] > 36 && Math.hypot(wd(x - q[0]), wd(y - q[1])) < q[2] * 0.8 + r * 0.4)) continue;
     if (pil.some((q) => { const dx = Math.abs(wd(x - q.x)), dy = wd(y - q.y); return dx < q.r + r + 16 && dy > -q.r - r - 34 && dy < q.r + r + 14; })) continue;   // 부딪히는 기둥의 둘레와 등 뒤를 비워 윤곽이 어두운 골짜기를 등지게 함
     const top = Math.round(mix(z1, z0, hash(ci, cj, s + 4) * 0.6 + dens * 0.4)); column(x, y, r, top, ci * 131 + cj * 7919 + s, {}); trees.push([x, y, r, top]);
   }
@@ -141,7 +149,7 @@ function stream(sx, sy, w0, pool) {
   else disc(sx, sy, 8, (i, d) => { if (d < 0.8) { M[i] = WATER; H[i] = -2; } });
   // 벼랑 끝 줄: 모두 물이 되게 (떨어지는 물의 너비)
   const bx = ex[0], by = ex[1] + 10; disc(bx, by + 4, 17, (i, d) => { if (H[i] < FLOOR + 30) { M[i] = d > 0.86 ? GRAV : WATER; H[i] = d > 0.86 ? FLOOR - 4 : FLOOR - 6; } });
-  let gx = bx, gy = by + 10; for (let k = 0; k < 260; k++) { const i = at(Math.round(gx), Math.round(gy)); if (river(i) < 0.012) break; const [ax, ay] = grad(gx, gy, (a, b) => river(at(Math.round(a), Math.round(b)))), l = Math.hypot(ax, ay) || 1; gx -= (ax / l) + Math.sin(k * 0.12) * 0.3; gy -= ay / l; disc(gx, gy, 5.2, (j, d) => { if (H[j] < FLOOR + 34 && M[j] !== WATER) { if (d < 0.66) { M[j] = FLOW; H[j] = FLOOR - 5; A[j] = k & 255; } else if (M[j] !== FLOW) { M[j] = GRAV; H[j] = FLOOR - 3; } } }); }
+  let gx = bx, gy = by + 10; for (let k = 0; k < 260; k++) { const i = at(Math.round(gx), Math.round(gy)); if (WET[i] < -2) break; const [ax, ay] = grad(gx, gy, (a, b) => WET[at(Math.round(a), Math.round(b))]), l = Math.hypot(ax, ay) || 1; gx -= (ax / l) + Math.sin(k * 0.12) * 0.3; gy -= ay / l; disc(gx, gy, 5.2, (j, d) => { if (H[j] < FLOOR + 34 && M[j] !== WATER) { if (d < 0.66) { M[j] = FLOW; H[j] = FLOOR - 5; A[j] = k & 255; } else if (M[j] !== FLOW) { M[j] = GRAV; H[j] = FLOOR - 3; } } }); }
   falls.push({ x: Math.round(ex[0]), y: Math.round(ex[1]), w: w0, z: FLOOR - 6, by: Math.round(by + 4) }); return true;
 }
 let np = 0; for (const q of peaks) { const x = q.x - 4, y = q.y + 40; if (stream(x, y, 6.5, true)) np++; else disc(x, y, 15, (i, d) => { M[i] = d < 0.86 ? WATER : ROCK; H[i] = d < 0.86 ? -2 : 1; }); }
