@@ -20,8 +20,12 @@ function rep(a, b, why) {
 
 // ---- 어댑터와 셰이더를 그리기 모듈 앞에 넣음
 const adapter = fs.readFileSync(path.join(here, 'web/sk-render.js'), 'utf8') + '\n' + fs.readFileSync(path.join(here, 'web/sk-perf.js'), 'utf8');
-const wgsl = fs.readFileSync(path.join(here, 'ground.wgsl'), 'utf8');
-rep(`\nwindow.PXSPRITES = {`, `\n</script>\n<script type="text/plain" id="sk-wgsl">\n${wgsl}</script>\n<script>\n${adapter}</script>\n<script>\nwindow.PXSPRITES = {`, '어댑터 삽입');
+// 석림의 땅 그림(sk/art/karst-bake.mjs)이 쓰는 색표를 셰이더에, 폭포·절터 자리를 어댑터에 넣어 줌
+const KB = JSON.parse(fs.readFileSync(path.join(here, 'art/karst-ground.json'), 'utf8')), kr = (n) => KB.ramps.indexOf(n);
+// 땅은 부딪히는 기둥·적·탄보다 한 걸음 물러나 보이게, 색표 전체를 남색 쪽으로 조금 가라앉힘
+const sink = (c) => [16, 8, 0].reduce((o, b) => o | (Math.round(((c >> b) & 255) * 0.84 + ((0x101c34 >> b) & 255) * 0.13) << b), 0);
+const wgsl = fs.readFileSync(path.join(here, 'ground.wgsl'), 'utf8').replaceAll('/*KN*/', KB.pal.length).replace('/*KPAL*/', KB.pal.map((c) => '0x' + sink(c).toString(16) + 'u').join(', ')).replace('/*KWATER*/', kr('water')).replace('/*KOBS*/', kr('obs')).replace('/*KGLOW*/', kr('glow'));
+rep(`\nwindow.PXSPRITES = {`, `\n</script>\n<script type="text/plain" id="sk-wgsl">\n${wgsl}</script>\n<script>\nwindow.SK_KARST = ${JSON.stringify({ seed: KB.seed, falls: KB.falls, sites: KB.sites })};\n${adapter}</script>\n<script>\nwindow.PXSPRITES = {`, '어댑터 삽입');
 
 // ---- 사막 폐허: 터 목록과 함께, 건물 자리의 모래가 터 바닥보다 얼마나 높은지(묻힌 깊이)와 소품을 세우면 안 되는 자리를 내보냄
 rep(`  W.ruinSites = ruinSites;\n`, `  W.ruinSites = ruinSites;\n  W.ruinBlocked = ruinBlocked;\n  W.ruinBury = function (S0, u, v) {\n    const gx = Math.round(S0.x + u * S0.ca - v * S0.sa), gy = Math.round(S0.y + u * S0.sa + v * S0.ca), nr = DES_NOROCK;\n    DES_NOROCK = true; const h = desertH(gx, gy, RU_EMPTY, RU_EMPTY, [{ cx0: S0.x, cy0: S0.y, S: S0 }]) - S0.base; DES_NOROCK = nr;\n    return h;\n  };\n`, '폐허 내보내기');

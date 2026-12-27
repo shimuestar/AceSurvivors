@@ -46,8 +46,8 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
-    for (const id of ['pil0a', 'pil0b', 'pil0c', 'pil1a', 'pil1b', 'pil1c', 'pil2a', 'pil2b', 'pil2c', 'pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w', 'kfloatS', 'kfloatL']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray');
+    for (const id of ['pil0a', 'pil0b', 'pil0c', 'pil1a', 'pil1b', 'pil1c', 'pil2a', 'pil2b', 'pil2c', 'pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w', 'kfloatS', 'kfloatL', 'kfloatX']) D[id] = ace.object_id(id);
+    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -113,6 +113,8 @@
     objs[o] = def; objs[o + 1] = paint || 0; objs[o + 2] = x; objs[o + 3] = y; objs[o + 4] = turn || 0; objs[o + 5] = alt || 0;
     objs[o + 6] = flash || 0; objs[o + 7] = scale || 1; objs[o + 8] = phase || 0; objs[o + 9] = sway == null ? -1 : sway;
   }
+  // 석림의 모형: 명암까지 칠해 온 그림이라, 엔진이 명암을 다시 입히지 않게 표시(4/255)를 달아 넘김
+  const PAINTED = 4 / 255, kobj = (def, paint, x, y, turn, alt, flash, scale, phase) => obj(def, paint, x, y, turn, alt, flash || PAINTED, scale, phase, null);
   // layer: 0 단단함(조명·외곽선·그림자) / 1 겹쳐 그림 / 2 더해 그림 / 3 더해 그리고 빛남 / 4 겹쳐 그리고 빛남
   function spr(sheet, x, y, alt, o) {
     if (sheet == null || sheet < 0) return;
@@ -170,44 +172,7 @@
     v = null;
     const r = h3(ci, cj, 1), px = ci * CELL + 2 + h3(ci, cj, 2) * 6, py = cj * CELL + 2 + h3(ci, cj, 3) * 6, h = W.height(px * S, py * S), tn = h3(ci, cj, 4) * TAU;
     if (W.theme === 'karst') {
-      // 석림: 이 테마만의 소품 (바닥 셰이더의 grove·blight·연못과 같은 값을 써서 숲 그늘·오염 자리와 맞춤)
-      //   v = [모형, 칠, x, y, 방향, 고도, 빛(0 없음 / 1 등불 / 2 결정)]
-      const Z = 5120, x = px * S, y = py * S, r5 = h3(ci, cj, 5), r6 = h3(ci, cj, 6);
-      for (const pl of window.G.pillars) if (pl.peak) { const dx = U.wrapD(x - pl.x, Z), dy = U.wrapD(y - pl.y, Z); if (dx * dx + dy * dy < (pl.r + 34) * (pl.r + 34)) return null; }   // 산꼭대기 자리는 비움
-      if (h > 0.535 && onStream(px, py, 5)) return null;   // 물길에는 아무것도 두지 않음
-      if (h > 0.535) {
-        const gv = U.noiseP((x / Z + 0.13) * 20, (y / Z + 0.71) * 20, W.seed + 11, 20) * 0.6 + U.noiseP((x / Z + 0.47) * 57, (y / Z + 0.33) * 57, W.seed + 23, 57) * 0.4;
-        const pond = U.noiseP((x / Z + 0.83) * 20, (y / Z + 0.29) * 20, W.seed + 11, 20);
-        const season = U.noiseP((x / Z + 0.31) * 8, (y / Z + 0.57) * 8, W.seed + 37, 8);   // 넓게 무리 지는 단풍·벚꽃 밭
-        const bl = W.blight(x, y) + (h3(ci, cj, 8) - 0.5) * 0.03, sick = bl > 0.7 ? 2 : bl > 0.64 ? 1 : 0;
-        const pine = () => [r6 < 0.4 ? D.kpineA : r6 < 0.75 ? D.kpineB : D.kpineC, sick ? 2 : r5 < 0.3 ? 1 : 0, px, py, tn];
-        const maple = () => [D.kmaple, sick ? 3 : season > 0.62 ? 2 : season < 0.4 ? (r6 < 0.7 ? 0 : 1) : Math.floor(r6 * 3), px, py, tn];
-        if (h >= 0.72) {   // 꼭대기 너럭바위: 작은 돌기둥과 사암 덩이, 굽은 소나무, 드물게 삼층탑
-          const up = h - 0.72;
-          if (r > 0.994) v = [D.kpagoda, 0, px, py, 0, 0, 1];
-          else if (r < 0.035) v = [D.kspireL, 0, px, py, 0];
-          else if (r < 0.08) v = [D.kspire, 0, px, py, 0];
-          else if (r < 0.14) v = [r < 0.1 ? D.kstoneL : D.kstone, 0, px, py, tn];
-          else if (r > 0.86) v = pine(); else if (r > 0.82) v = maple();
-        } else if (h < 0.549) {   // 가장자리 사암 턱: 벼랑 끝에 매달린 소나무
-          if (r < 0.03) v = [D.kstone, 0, px, py, tn]; else if (r < 0.06) v = [D.kbush, sick ? 3 : Math.floor(r6 * 3), px, py, tn]; else if (r > 0.9) v = pine(); else if (r > 0.893) v = [D.klantern, 0, px, py, 0, 0, 1];
-        } else if (h < 0.66 && h > 0.565 && pond < 0.2) { /* 연못 */ }
-        else if (h < 0.66 && h > 0.565 && pond < 0.23) {   // 연못가: 대숲과 석등, 드물게 정자
-          if (r < 0.5) v = [D.kbamboo, sick ? 1 : 0, px, py, tn]; else if (r > 0.975) v = [D.kpav, 0, px, py, 0, 0, 1]; else if (r > 0.93) v = [D.klantern, 0, px, py, 0, 0, 1];
-        } else {
-          const dens = gv > 0.545 ? 0.8 : gv > 0.5 ? 0.36 : 0.035;
-          if (sick === 2) { if (r < 0.3) v = [r5 < 0.5 ? D.ktreeD : r5 < 0.88 ? D.kcrysS : D.kcrysL, 0, px, py, tn, 0, r5 >= 0.88 ? 2 : 0]; }
-          else if (r < dens) {
-            const mp = season > 0.62 || season < 0.4 ? 0.62 : 0.14;   // 단풍·벚꽃 밭에서는 그 나무가 많고, 나머지는 솔숲
-            if (r5 < mp) v = maple(); else if (r5 < 0.93) v = pine(); else v = [D.kbamboo, sick ? 1 : 0, px, py, tn];
-          } else if (r < dens + 0.05) v = [D.kbush, sick ? 3 : Math.floor(r6 * 3), px, py, tn];
-          else if (r > 0.993) v = [D.kstone, 0, px, py, tn];
-          else if (r > 0.9905) v = [D.klantern, 0, px, py, 0, 0, 1];
-        }
-      } else if (h > 0.5 && r < 0.022) {
-        // 섬 둘레의 허공에 둥실 뜬 작은 바위 (엔진의 움직이는 그림: 천천히 오르내림)
-        v = [r5 < 0.3 ? D.kfloatL : D.kfloatS, 0, px, py, tn, 8 + Math.floor(r6 * 14)];
-      }
+      // 석림: 숲·바위·다리는 구워 둔 땅 그림 속에 있음. 따로 서는 것은 karstThings 가 놓음
     } else if (W.theme === 'desert') {
       if (h > 0.8) {
         const up = h - 0.8;
@@ -295,69 +260,43 @@
     }
   }
   let VEG = null;
-  // ---- 폭포와 개울의 자리 (바닥 셰이더의 cascade·karst_stream 과 짝). px 단위. 맵마다 한 번만 정함
-  //   봉우리 발치의 소 → 개울 → 벼랑을 넘는 폭포로 이어지는 것을 먼저 놓고, 나머지는 샘에서 시작하는 개울로 채움
-  const FALL_L = 128, PEAKPOOL = [-4, 40];   // 봉우리 그림의 폭포가 닿는 자리 (봉우리 중심에서, models.mjs 의 물길과 같은 값)
-  let fallKey = null; const falls = [];
-  function streamX(f, s) {
-    const n = Math.floor(f.w), sd = f.w - n, win = Math.max(0, Math.min(1, Math.min(s, n - s) / 18));
-    return (Math.sin(s * 0.07 + sd * 40) * (3 + n * 0.02) + Math.sin(s * 0.031 + sd * 17) * n * 0.05) * win;
-  }
-  function fallList() {
-    const W = window.W, G = window.G; if (W.theme !== 'karst') return falls.length ? (falls.length = 0, fallKey = null, falls) : falls;
-    const key = W.seed + ':' + (G.pillars ? G.pillars.length : 0); if (key === fallKey) return falls;
-    fallKey = key; falls.length = 0;
-    const H = (x, y) => W.height(x * S, y * S), LAND = 0.535, wd = (a, b) => U.wrapD(a - b, WPX), peaks = (G.pillars || []).filter((q) => q.peak);
-    const ground = G.enemies.filter((e) => e.ground).map((e) => [e.x / S, e.y / S, (e.r || 30) / S]);
-    const lipOf = (x, y, max) => { for (let i = 0; i <= max; i += 2) if (H(x, y + i) < LAND) return y + i; return null; };
-    const tryAt = (x, lip, hw, len, sd, own) => {
-      const f = { x, y: lip, hw, w: Math.floor(len) + sd };
-      for (const q of falls) if (!q.pool && Math.hypot(wd(q.x, x), wd(q.y, lip)) < 170) return false;
-      if (H(x, lip - 24) < LAND + 0.018 || H(x, lip - 44) < LAND + 0.02) return false;                       // 섬이 얇은 자리에서는 물이 나올 데가 없음
-      for (const dx of [-hw, hw]) { const l2 = lipOf(x + dx, lip - 16, 34); if (l2 == null || Math.abs(l2 - lip) > 12) return false; }   // 턱이 너무 비스듬하지 않은 곳
-      for (let d = 10; d <= FALL_L + 26; d += 6) for (const dx of [-hw - 10, 0, hw + 10]) if (H(x + dx, lip + 6 + d) >= LAND) return false;   // 아래가 트인 골짜기
-      for (let s = 6; s < len; s += 8) if (H(x + streamX(f, s), lip - s) < LAND + 0.004) return false;
-      for (const e of ground) if (Math.abs(wd(e[0], x)) < e[2] + 26 && wd(e[1], lip) < e[2] + 10 && wd(e[1], lip) > -len - e[2] - 14) return false;
-      for (const q of peaks) if (q !== own && Math.abs(wd(q.x / S, x)) < q.r / S + 16 && wd(q.y / S, lip) < 30 && wd(q.y / S, lip) > -len - q.r / S - 14) return false;
-      for (const q of G.pillars) if (!q.peak && Math.hypot(wd(q.x / S, x), wd(q.y / S, lip + FALL_L)) < q.r / S + hw + 14) return false;
-      falls.push(f); return true;
-    };
-    peaks.forEach((q, i) => {
-      const x = q.x / S + PEAKPOOL[0], y = q.y / S + PEAKPOOL[1], sd = 0.03 + 0.94 * h3(i, 7, 301), lip = lipOf(x, y + 14, 230);
-      falls.push({ x, y, hw: -14, w: sd, pool: true });
-      if (lip != null) tryAt(x, lip, 8 + 5 * h3(i, 8, 302), lip - y, sd, q);
-    });
-    for (let i = 0, n = 0; i < 9000 && n < 46; i++) {
-      const x = h3(i, 1, 303) * WPX, y = h3(i, 2, 304) * WPX; if (H(x, y) < LAND) continue;
-      const lip = lipOf(x, y, 60); if (lip == null) continue;
-      const u = h3(i, 3, 305); if (tryAt(x, lip, u < 0.45 ? 4 + 3 * h3(i, 4, 306) : u < 0.85 ? 7 + 4 * h3(i, 4, 306) : 12 + 4 * h3(i, 4, 306), 46 + (u < 0.85 ? 40 : 60) * h3(i, 5, 307) + (u < 0.85 ? 0 : 20), 0.03 + 0.94 * h3(i, 6, 308), null)) n++;
+  // ---- 석림의 땅: 미리 구운 그림(sk/art/karst-bake.mjs) 80장을 이어 가장 뒤에 깖. 색이 아니라 정보이고, 바닥 셰이더(karst_px)가 색으로 바꿈
+  const KT = window.SK_KARST, KW = 256, KH = 240, KNY = 8;
+  const wrapX = (x) => x + Math.round((camx - x) / WPX) * WPX, wrapY = (y) => y + Math.round((K / SQ - y) / WPX) * WPX;
+  function karstGround() {
+    const x0 = Math.floor((camx - bw / 2 - 2) / KW), x1 = Math.floor((camx + bw / 2 + 2) / KW), y0 = Math.floor((K - bh / 2 - 2) / KH), y1 = Math.floor((K + bh / 2 + 2) / KH);
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+      const q = ns; spr(F.kground, i * KW, (j * KH) / SQ, 0, { t: (((i % 10) + 10) % 10) + 0.5, flash: 3 / 255, layer: 0, bias: -0.4 });
+      if (ns > q) sprs[q * 16 + 1] = ((j % KNY) + KNY) % KNY;
     }
-    return falls;
   }
-  function onStream(px, py, m) {
-    for (const f of fallList()) {
-      const dx = U.wrapD(px - f.x, WPX), dy = U.wrapD(py - f.y, WPX);
-      if (f.pool) { if (dx * dx + dy * dy * 1.5 < (14 + m) * (14 + m)) return true; continue; }
-      const n = Math.floor(f.w), s = -dy; if (s < -30 || s > n + 10 + m || Math.abs(dx) > 60) continue;
-      if (Math.abs(dx - streamX(f, Math.max(0, Math.min(n, s)))) < f.hw + m || (s > n - 8 && Math.abs(dx) < 9 + m)) return true;
-    }
-    return false;
-  }
-  // 떨어진 자리에서 피어오르는 물보라 (폭포 둘레에만)
+  // 높이가 z 인 땅 위에 세움. 엔진은 고도가 0 아래일 수 없으므로, 낮은 자리는 화면에서 같은 점이 되는 남쪽으로 옮겨 놓음
+  const onKarst = (y, z) => (z >= 0 ? [y, z] : [y - z / SQ, 0]);
+  // 떨어진 자리에서 피어오르는 물보라: 봉우리 폭포의 소와, 벼랑 폭포가 닿는 협곡 바닥
   function spray() {
     const G = window.G, t = G.t;
     const puffs = (x, y, wid, n, hgt, k0) => { for (let i = 0; i < n; i++) {
       const life = 1.5 + 0.9 * h3(i, k0, 311), u = ((t / life + h3(i, k0, 312)) % 1 + 1) % 1, c = Math.floor(t / life + h3(i, k0, 312)), ox = (h3(i, k0 + c, 313) - 0.5) * 2 * wid;
-      spr(F.kspray, x + ox * (1 + 0.6 * u) + 3 * u, y + (h3(i, k0 + c, 314) - 0.4) * 6, Math.round(1 + hgt * u), { col: [226, 242, 248], a: 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.06)) * (1 - u * 0.4), scale: 0.45 + 0.75 * u, t: h3(i, c, 315) * 4, layer: 1 });
+      spr(F.kspray, x + ox * (1 + 0.6 * u) + 3 * u, y + (h3(i, k0 + c, 314) - 0.4) * 6, Math.round(1 + hgt * u), { col: [214, 244, 240], a: 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.06)) * (1 - u * 0.4), scale: 0.45 + 0.75 * u, t: h3(i, c, 315) * 4, layer: 1 });
     } };
-    fallList().forEach((f, i) => {
-      const x = f.x + Math.round((camx - f.x) / WPX) * WPX, cyw = K / SQ, y = f.y + Math.round((cyw - f.y) / WPX) * WPX;
-      if (f.pool) { if (seen(x, y, 30)) {   // 봉우리 폭포의 발치: 물거품이 끓고 그 위로 물보라
-          for (let j = 0; j < 6; j++) { const c = Math.floor(t * 9 + j * 1.7); spr(F.kspray, x - 6 + j * 2.4 + (h3(j, c, 316) - 0.5) * 2, y - 4.5 + (h3(j, c, 317) - 0.5) * 2, 0, { col: [214, 240, 250], a: 0.95, scale: 0.26 + 0.12 * h3(j, c, 318), t: h3(j, c, 319) * 4, layer: 1 }); }
-          puffs(x, y - 6, 7, 6, 14, i * 37 + 5);
-        } }
-      else if (seen(x, y + FALL_L, 50)) puffs(x, y + FALL_L + 1, f.hw + 4, 5 + Math.round(f.hw * 0.7), 26, i * 37 + 5);
+    for (const pl of G.pillars) if (pl.peak) {
+      const x = pl.x / S - 4, y = pl.y / S + 40; if (!seen(x, y, 30)) continue;
+      for (let j = 0; j < 6; j++) { const c = Math.floor(t * 9 + j * 1.7); spr(F.kspray, x - 6 + j * 2.4 + (h3(j, c, 316) - 0.5) * 2, y - 4.5 + (h3(j, c, 317) - 0.5) * 2, 0, { col: [214, 244, 240], a: 0.95, scale: 0.26 + 0.12 * h3(j, c, 318), t: h3(j, c, 319) * 4, layer: 1 }); }
+      puffs(x, y - 6, 7, 6, 14, 5);
+    }
+    KT.falls.forEach((f, i) => { const x = wrapX(f.x), y = wrapY(onKarst(f.by, f.z)[0]); if (seen(x, y, 40)) puffs(x, y - 6, f.w + 5, 5 + Math.round(f.w * 0.7), 24, i * 37 + 5); });
+  }
+  // 따로 서는 것: 절터의 탑·정자와 석등, 협곡에 둥실 뜬 바위섬
+  let floats = null;
+  function karstThings() {
+    KT.sites.forEach((q, i) => {
+      const [y0, z] = onKarst(q.y, q.z), x = wrapX(q.x), y = wrapY(y0); if (!seen(x, y, 60)) return;
+      kobj(q.kind === 'pav' ? D.kpav : D.kpagoda, 0, x, y - 2, 0, z, 0, 1, 0, null); lamps.push(x, y, 1, D.kpagoda);
+      { const k = i % 2 ? 1 : -1, lx = x + k * (q.r - 3), ly = y + q.r - 2; kobj(D.klantern, 0, lx, ly, 0, z, 0, 1, 0); lamps.push(lx, ly, 1, D.klantern); }
     });
+    if (!floats) { floats = []; const W = window.W;
+      for (let i = 0; i < 4000 && floats.length < 46; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) if (Math.hypot(U.wrapD(q.x / S - x, WPX), U.wrapD(q.y / S - y, WPX)) < q.r / S + 34) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
+    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 60)) kobj([D.kfloatS, D.kfloatL, D.kfloatX][i % 3], 0, x, y, 0, 4 + Math.floor(h3(i, 4, 404) * 8), 0, 1, i * 0.7, null); }
   }
 
   const lamps = [];   // 이번 프레임에 화면에 든 등불·결정 (x, y, 종류, 모형) — 끝에서 화면 가운데에 가까운 것부터 빛으로 넘김
@@ -400,21 +339,21 @@
       const ph = pl.turn * 7 + pl.size;
       if (pl.peak) {   // 산꼭대기와, 그 벼랑을 타고 떨어지는 폭포 (움직이는 그림 4장)
         if (!seen(x, y, 110)) continue;
-        const nm = pl.v ? 'kpeakB' : 'kpeakA'; obj(D[nm], 0, x, y, 0, 0, 0, 1, 0, null); obj(D[nm + '_w'], 0, x, y, 0, 0, 0, 1, 0, null);
+        const nm = pl.v ? 'kpeakB' : 'kpeakA'; kobj(D[nm], 0, x, y, 0, 0, 0, 1, 0, null); kobj(D[nm + '_w'], 0, x, y, 0, 0, 0, 1, 0, null);
         if (pl.v) lamps.push(x + 15, y + 10, 1, D.kpav);
-      } else if (pl.kind === 'rock') { obj(D['pil' + pl.size + 'abc'[pl.v]], 0, x, y, 0, 0, 0, 1, 0, null); }   // 볕 드는 면을 그림에 칠해 두었으므로 돌리지 않음
+      } else if (pl.kind === 'rock') { kobj(D['pil' + pl.size + 'abc'[pl.v]], 0, x, y, 0, 0, 0, 1, 0, null); }   // 볕 드는 면을 그림에 칠해 두었으므로 돌리지 않음
       else if (!pl.dead) {
         const k = pl.hp / pl.maxHp, hit = G.t - pl.hitT, sh = hit < 0.12 ? Math.round(Math.sin(G.t * 90)) : 0;
-        obj(D['pilc' + pl.size], k > 0.66 ? 0 : k > 0.33 ? 1 : 2, x + sh, y, 0, 0, pl.flash > 0 ? 0.55 : 0, 1, 0, null);
+        kobj(D['pilc' + pl.size], k > 0.66 ? 0 : k > 0.33 ? 1 : 2, x + sh, y, 0, 0, pl.flash > 0 ? 0.55 : 0, 1, 0, null);
         lamps.push(x, y, 2, 0);
       } else {
         const t = G.t - pl.fallT, f = t < 0.14 ? 0 : t < 0.32 ? 1 : 2;
-        obj(D['pilc' + pl.size + '_f' + f], 0, x + (t < 0.4 ? Math.round(Math.sin(t * 80) * 1.5) : 0), y, 0, 0, t < 0.08 ? 0.7 : 0, 1, 0, null);
+        kobj(D['pilc' + pl.size + '_f' + f], 0, x + (t < 0.4 ? Math.round(Math.sin(t * 80) * 1.5) : 0), y, 0, 0, t < 0.08 ? 0.7 : 0, 1, 0, null);
         if (t < 1.6) {
           const H = pl.size ? 64 : 52;
           for (let i = 0; i < 9; i++) {   // 돌덩이: 꼭대기 높이에서 사방으로 튀어 떨어짐
             const a = h3(i, pl.size, 71) * TAU + pl.turn, v0 = 26 + 46 * h3(i, 3, 72), z0 = H * (0.35 + 0.6 * h3(i, 5, 73)), vz = 20 + 50 * h3(i, 7, 74), z = z0 + vz * t - 150 * t * t;
-            if (z > 0) obj(D.pilchunk, 0, x + Math.cos(a) * (rp * 0.6 + v0 * t), y + Math.sin(a) * (rp * 0.6 + v0 * t), a + t * (3 + 5 * h3(i, 9, 75)), Math.round(z), 0, 0.7 + 0.7 * h3(i, 11, 76), 0, null);
+            if (z > 0) kobj(D.pilchunk, 0, x + Math.cos(a) * (rp * 0.6 + v0 * t), y + Math.sin(a) * (rp * 0.6 + v0 * t), a + t * (3 + 5 * h3(i, 9, 75)), Math.round(z), 0, 0.7 + 0.7 * h3(i, 11, 76), 0, null);
           }
           for (let i = 0; i < 16; i++) {   // 먼지: 기둥 높이를 따라 피어올라 옆으로 퍼지며 가라앉음
             const a = h3(i, 2, 77) * TAU, u = t / (1.1 + 0.5 * h3(i, 4, 78)); if (u >= 1) continue;
@@ -454,7 +393,7 @@
       const x = q.x + Math.round((camx - q.x) / WPX) * WPX, y = q.y + Math.round((cyw - q.y) / WPX) * WPX;
       if (!seen(x, y, 90)) continue;
       const a = Math.min(1, (G.t - q.t0) / 1.6), sc = q.k * (0.5 + 0.5 * a), fh = q.sea ? 60 : 72;
-      spr(q.sea ? F.taintS : F.taint, x, y + 4 - ((fh / 2) * sc) / SQ, 0, { scale: sc, t: (q.v % (q.sea ? 2 : 3)) + 0.5, a: q.sea ? a * 0.9 : a, layer: 1 });
+      spr(W.theme === 'karst' ? F.taintK : q.sea ? F.taintS : F.taint, x, y + 4 - ((fh / 2) * sc) / SQ, 0, { scale: sc, t: (q.v % (q.sea ? 2 : 3)) + 0.5, a: q.sea ? a * 0.9 : a, layer: 1 });
     }
   }
   function enemies() {
@@ -1049,13 +988,13 @@
   }
 
   // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
-  SK.falls = fallList;   // 폭포 자리 (검사용)
+  SK.falls = () => KT.falls;   // 폭포 자리 (검사용)
   SK.end = function () {
     const G = window.G, W = window.W;
     SK.fx = false; SK.beam = false;
     const pf0 = performance.now();
     hashParams(W.seed);
-    scenery(); pillars(); if (window.W.theme === 'karst') spray(); enemies();
+    if (window.W.theme === 'karst') karstGround(); scenery(); pillars(); if (window.W.theme === 'karst') { karstThings(); spray(); } enemies();
     ticks();
     gems(); shots(); player();
     const pf1 = performance.now();
@@ -1077,17 +1016,6 @@
       if (nCreep >= 5 || (hole && e > 48) || c.k <= 0 || !seen(c.x / S, c.y / S, c.r / S * 1.3)) continue;
       extra[e++] = c.x / S; extra[e++] = c.y / S; extra[e++] = c.r / S; extra[e++] = Math.min(1, c.k); nCreep++;
     }
-    let fall0 = 0, nFall = 0;
-    if (W.theme === 'karst') {   // 화면에 걸치는 폭포와 소 (ground.wgsl 의 kfall). 블랙홀이 있으면 그 칸 앞까지만
-      while (e % 4) extra[e++] = 0;
-      fall0 = e / 4; const cap = Math.floor(((hole ? 52 : 64) - e) / 4), cyw = K / SQ, L = [];
-      for (const f of fallList()) {
-        const dx = U.wrapD(f.x - camx, WPX), dy = U.wrapD(f.y - cyw, WPX), up = f.pool ? 24 : Math.floor(f.w) + 16, dn = f.pool ? 24 : FALL_L + 100;
-        if (Math.abs(dx) < bw / 2 + 60 && dy - up < bh / 2 / SQ + 8 && dy + dn > -bh / 2 / SQ - 8) L.push([Math.hypot(dx, dy), f]);
-      }
-      L.sort((a, b) => a[0] - b[0]);
-      for (const [, f] of L.slice(0, cap)) { extra[e++] = f.x; extra[e++] = f.y; extra[e++] = f.hw; extra[e++] = f.w; nFall++; }
-    }
     if (hole) {   // 블랙홀 (ground.wgsl 의 hole): 화면의 점마다 셰이더가 그림
       const b = hole, B = window.CFG.bhole, up = G.aimUp || 0, pl = G.player, ez = (q) => 1 - Math.pow(1 - Math.max(0, Math.min(1, q)), 3);
       let rs = 13, lens = 1, da = 1, ds = 1, bk = -1; const late = b.st === 'open' ? Math.max(0, (b.t / b.life - 0.65) / 0.35) : 1, eat = b.eatT ? Math.max(0, 1 - (G.t - b.eatT) / 0.25) : 0;
@@ -1108,7 +1036,7 @@
       for (const [, i] of L.slice(0, 16 - nl)) {
         const big = lamps[i + 3] === D.kpagoda || lamps[i + 3] === D.kpav, fl = 0.92 + 0.08 * Math.sin(now * 5 + lamps[i] * 0.7);
         if (lamps[i + 2] === 1) light(lamps[i], lamps[i + 1], (big ? 44 : 24) * fl, big ? 0.9 : 0.8, [1.3, 1.0, 0.62]);
-        else light(lamps[i], lamps[i + 1], 30 + 2 * Math.sin(now * 2.2 + lamps[i]), 0.75, [1.05, 0.72, 1.4]);
+        else light(lamps[i], lamps[i + 1], 30 + 2 * Math.sin(now * 2.2 + lamps[i]), 0.75, [0.45, 1.25, 1.15]);
       }
     }
     const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;
@@ -1118,8 +1046,7 @@
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
     buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : 0; buf[25] = W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
     if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 0; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
-    if (W.theme === 'karst') { buf[14] = 1.02; buf[15] = 0.96; buf[16] = 0.9; buf[17] = 5; buf[18] = 2; buf[19] = 7; buf[20] = 0.35; }   // 엔진의 시간대: 해 질 녘의 금빛 (등불과 결정 둘레는 제 빛으로 밝음)
-    if (W.theme === 'karst') { buf[32] = fall0; buf[33] = nFall; }   // 폭포 칸의 시작과 개수
+    if (W.theme === 'karst') { buf[14] = 1; buf[15] = 0.99; buf[16] = 0.98; buf[17] = 2; buf[18] = 2; buf[19] = 4; buf[20] = 0.2; }   // 등불이 물체도 비추게 엔진의 시간대를 켬 (빛깔은 거의 그대로)
     if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;
     buf.set(objs.subarray(0, no * 10), at); at += no * 10;

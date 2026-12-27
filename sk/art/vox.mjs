@@ -203,6 +203,8 @@ export class Book {
     this.files['sprites/' + o.id + '.png'] = png(grid(o.cells, o.fw, o.fh));
     this.sheets.push({ id: o.id, file: 'sprites/' + o.id + '.png', frameW: o.fw, frameH: o.fh, pivot: o.pivot || [o.fw / 2, o.fh / 2], height: o.height || 0, additive: !!o.additive, glow: !!o.glow, shadow: o.shadow || 0, anims: o.anims });
   }
+  // 이미 만들어 둔 PNG 를 시트로 그대로 넣음
+  sheetFile(id, data, o) { this.files['sprites/' + id + '.png'] = data; this.sheets.push({ id, file: 'sprites/' + id + '.png', additive: false, glow: false, shadow: 0, height: 0, ...o }); }
   // 엔진이 읽는 에셋 묶음 (src/files.rs 의 pack 형식): 파일 수, 그리고 파일마다 이름 길이·이름·내용 길이·내용
   pack() {
     const files = { ...this.files };
