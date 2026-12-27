@@ -176,7 +176,7 @@ fn grass_world(w: vec2<f32>) -> vec3<f32> {
 // 여기서 하는 일: 물을 움직이고, 움직이는 것(기체·적·미사일)의 그림자를 높이만큼 떨어뜨리고, 등불을 비추고, 물체 둘레에 테두리를 두름
 // 밝기를 바꿀 때는 색을 곱하지 않고 색 계단을 오르내림 (팔레트에 없는 색이 생기지 않게)
 var<private> KPAL: array<u32, /*KN*/> = array<u32, /*KN*/>(/*KPAL*/);
-const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /*KGLOW*/;
+const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /*KGLOW*/; const KHULL: i32 = /*KHULL*/; const KVIOL: i32 = /*KVIOL*/;
 const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 (수평 거리 1 마다 높이 0.843)
 // 명암까지 칠해 온 모형 (4 부딪히는 것 / 5 배경. karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
 fn is_painted(i: vec2<u32>) -> bool { return g.ground.x > 1.5 && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
@@ -229,6 +229,7 @@ fn karst_px(p: vec2<i32>) -> vec3<f32> {
     }
     st = clamp(st, 0, 7);
   } else if (ramp == KGLOW) { st = clamp(st + i32(floor(0.5 + 1.5 * sin(t * 1.5 + f32(aux) * 0.41))), 0, 6); glow = 1.0; }
+  else if (ramp == KVIOL) { st = clamp(st + i32(floor(0.5 + 1.2 * sin(t * 2.1 + f32(aux) * 0.2))), 1, 7); glow = 1.0; }   // 적의 기기: 자홍빛 맥동
   // 둥지의 군락: 둘레 땅이 검은 육각기둥으로 굳고 틈에서 빛이 샘
   if (z > -14.0 && z < 17.0 && ramp != KWATER) {
     let kc = creep(w);
@@ -240,12 +241,16 @@ fn karst_px(p: vec2<i32>) -> vec3<f32> {
       }
     }
   }
-  if ((ramp == KWATER || aux == 1) && ramp != KGLOW && shade_cast(p, z)) { st = max(st - 2, 0); }
+  if ((ramp == KWATER || aux == 1) && ramp != KGLOW && ramp != KVIOL && shade_cast(p, z)) { st = max(st - 2, 0); }
   var c = kpal(ramp * 8 + st);
   // 빛나는 틈의 번짐
   if (glow < 0.5 && ramp == KOBS) {
     var n = 0.0; for (var k = 0; k < 4; k++) { let o = vec2<i32>(select(0, 1, k == 0) - select(0, 1, k == 1), select(0, 1, k == 2) - select(0, 1, k == 3)); if (is_land(info_at(p + o)) && (i32(textureLoad(colour_tex, p + o, 0).r * 255.0 + 0.5) >> 3u) == KGLOW) { n += 1.0; } }
     c += vec3<f32>(6.0, 34.0, 32.0) * min(n, 2.0);
+  }
+  if (glow < 0.5 && ramp == KHULL) {
+    var n = 0.0; for (var k = 0; k < 4; k++) { let o = vec2<i32>(select(0, 1, k == 0) - select(0, 1, k == 1), select(0, 1, k == 2) - select(0, 1, k == 3)); if (is_land(info_at(p + o)) && (i32(textureLoad(colour_tex, p + o, 0).r * 255.0 + 0.5) >> 3u) == KVIOL) { n += 1.0; } }
+    c += vec3<f32>(44.0, 10.0, 40.0) * min(n, 2.0);
   }
   // 물체 둘레의 테두리와 빛 번짐
   if (g.light.z > 0.5 && (is_body(p + vec2<i32>(-1, 0)) || is_body(p + vec2<i32>(1, 0)) || is_body(p + vec2<i32>(0, -1)) || is_body(p + vec2<i32>(0, 1)))) { c = vec3<f32>(4.0, 6.0, 12.0); }

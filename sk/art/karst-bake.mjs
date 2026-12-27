@@ -10,6 +10,7 @@
 // 결과 그림은 색이 아니라 정보임: R = 색 번호(색 계단 × 8 + 밝기), G = 높이 + 160, B = 물이 흐르는 자리의 차례. 바닥 셰이더(sk/ground.wgsl 의 karst_*)가 색으로 바꾸고 물을 움직임.
 //
 // 빛을 칠하지 않고 계산하는 것, 색 계단, 깊이마다 톤을 묶는 방법은 pixelcore (https://github.com/xikhar/pixelcore, MIT, © 2026 Shikhar) 의 그림 원칙을 따름.
+import { rim, LIFT, PIT_DY } from './karst-isle-shape.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'; import { fileURLToPath } from 'node:url';
 const [SRC, OUT] = workerData ? workerData.dirs : process.argv.slice(2), PARTS = 4, ME = workerData ? workerData.part : 0, N = 2560, R0 = 1920, SQ = 0.75, LAND = 0.535, W = N - 1, T0 = Date.now();
 const f32 = (n) => { const b = fs.readFileSync(path.join(SRC, n)); return new Float32Array(b.buffer, b.byteOffset, N * N); };
@@ -27,9 +28,10 @@ const field = (cells, s) => { const o = new Float32Array(N * N); for (let y = 0;
 const jobs = isMainThread ? [1, 2, 3].map((part) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: { dirs: [SRC, OUT], part } }); w.on('message', ok); w.on('error', no); })) : [];
 
 // ---------------------------------------------------------------- 재질
-const ROCK = 0, SLAB = 1, PINE = 2, MOSS = 3, WATER = 4, FLOW = 5, OBS = 6, GLOW = 7, MAPLE = 8, GINK = 9, PAVE = 10, FOAM = 11, GRAV = 12, PLUM = 13, WOOD = 14, RAIL = 15;
+const ROCK = 0, SLAB = 1, PINE = 2, MOSS = 3, WATER = 4, FLOW = 5, OBS = 6, GLOW = 7, MAPLE = 8, GINK = 9, PAVE = 10, FOAM = 11, GRAV = 12, PLUM = 13, WOOD = 14, RAIL = 15, HULL = 16, VIOL = 17;
 const H = new Float32Array(N * N).fill(-999), M = new Uint8Array(N * N), A = new Uint8Array(N * N), V = new Int8Array(N * N);   // 높이, 재질, 물 차례, 덩어리마다 다른 톤(-1..1)
-const near = meta.ground.map((g) => [g.x / 2, g.y / 2, g.r / 2 + (g.t === 'hive' ? 40 : 18)]), pil = meta.pillars.map((q) => ({ ...q, x: q.x / 2, y: q.y / 2, r: q.r / 2 })), peaks = pil.filter((q) => q.peak);
+const isles = meta.isles.map((q) => ({ x: q.x / 2, y: q.y / 2 + PIT_DY, r: q.r / 2 }));   // 큰 섬이 뜯겨 나온 자리
+const near = meta.ground.map((g) => [g.x / 2, g.y / 2, g.r / 2 + (g.t === 'hive' ? 40 : 18)]).concat(isles.flatMap((q) => [[q.x, q.y, q.r + 14], [q.x, q.y - PIT_DY, q.r]])), pil = meta.pillars.map((q) => ({ ...q, x: q.x / 2, y: q.y / 2, r: q.r / 2 })), peaks = pil.filter((q) => q.peak);
 const busy = (x, y, m) => near.some((g) => Math.hypot(wd(x - g[0]), wd(y - g[1])) < g[2] + m) || pil.some((q) => Math.hypot(wd(x - q.x), wd(y - q.y)) < q.r + m);
 
 // ---------------------------------------------------------------- 1) 협곡 바닥과 강
@@ -88,6 +90,18 @@ for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
   } else if (hc > LAND - 0.075) { const u = (LAND - hc) / 0.075; if (r1 > u * 0.75) { z = -Math.round(6 + u * 70 + r2 * 34); if (seam < 1.6) z -= 5; m = r2 > 0.5 ? SLAB : ROCK; if (r1 > 0.55) m = MOSS; } }
   if (z > H[i]) { H[i] = z; M[i] = m; V[i] = slabT != null ? slabT : r1 > 0.72 ? 1 : r1 < 0.2 ? -1 : 0; A[i] = 0; }
 }
+// 큰 뜬 섬이 뜯겨 나온 구덩이: 섬과 같은 윤곽. 가장자리는 층층이 부서지고, 바닥에는 땅을 들어 올린 적의 기기가 박혀 있음
+isles.forEach((q, k) => { const Q = Math.ceil(q.r * 1.7), F = -88;
+  for (let dy = -Q; dy <= Q; dy++) for (let dx = -Q; dx <= Q; dx++) {
+    const i = at(Math.round(q.x) + dx, Math.round(q.y) + dy), a = Math.atan2(dy, dx), rr = rim(k, a, q.r), d = Math.hypot(dx, dy), u = d / rr, sec = Math.floor(((a / 6.283185 + 2) % 1) * 46), e = hash(sec, k, 911), e2 = hash(dx >> 2, dy >> 2, 912 + k);
+    if (u > 1.03) {   // 둘레 땅에 뻗은 금
+      const cr = Math.abs((((a / 6.283185 + 2) % 1) * 17 + (noise(q.x + dx, q.y + dy, 110, 913) - 0.5) * 1.6) % 1 - 0.5); if (H[i] > -12 && cr * u * 5 < 0.13 && u < 1.16 + 0.42 * hash(Math.floor(((a / 6.283185 + 2) % 1) * 17), k, 914)) { H[i] -= 5; M[i] = ROCK; V[i] = -1; } continue; }
+    const step = u > 0.955 ? -9 - 16 * e : u > 0.9 ? -26 - 26 * e : u > 0.83 ? -52 - 22 * e : F + (e2 < 0.16 ? 5 + 9 * hash(dx >> 2, dy >> 2, 915) : 0) + (n90[i] - 0.5) * 7;
+    H[i] = Math.min(H[i], Math.round(step)); M[i] = u > 0.83 ? (e < 0.5 ? SLAB : ROCK) : e2 < 0.16 ? SLAB : GRAV; V[i] = e < 0.3 ? -1 : 0; A[i] = 0;
+    // 부양 기기: 구덩이 바닥에서 섬 아래로 보이는 자리에 놓인 고리 셋과 그것을 잇는 관
+    if (u > 0.8) continue; const px = [-0.42, 0, 0.42]; let dev = 0; px.forEach((p, n) => { const D = Math.hypot(dx - p * q.r, dy + q.r * (n === 1 ? 0.5 : 0.58)), R1 = n === 1 ? 17 : 13; if (D < R1) { M[i] = D > R1 - 3 ? HULL : D > R1 - 6.5 ? VIOL : D < 3 ? VIOL : HULL; H[i] = F + (D > R1 - 3 ? 7 : 4); V[i] = 0; A[i] = (n * 40 + Math.round(D)) & 255; dev = 1; } });
+    if (!dev && Math.abs(dx) < q.r * 0.44 && Math.abs(dy + q.r * 0.54) < 3) { M[i] = HULL; H[i] = F + 4; V[i] = 0; }
+  } });
 log('섬');
 
 // 부딪히는 기둥이 서는 자리: 협곡 바닥에서 비행 높이 바로 아래까지 받쳐 올린 기둥 (그 위는 게임의 입체 모형)
@@ -128,7 +142,7 @@ const grove = (i) => clump2[i] * 0.5 + n40[i] * 0.5, season = field(13, 60), H1 
 const crown = (x, y, r, up, mat, tone, zmin) => { const cz = H1[at(Math.round(x), Math.round(y))]; disc(x, y, r, (i, d, dx, dy) => { if (H1[i] < zmin || M1[i] === WATER || M1[i] === FLOW || M1[i] === OBS) return; const lob = 0.82 + 0.18 * Math.sin(Math.atan2(dy, dx) * 5 + x); if (d > lob) return; const q = d / lob, z = Math.round(cz + up * (mat === PINE ? (q < 0.42 ? 1 - q * 0.9 : 0.6 - (q - 0.42) * 0.95) : 0.3 + 0.7 * Math.sqrt(1 - q * q))); if (z > H[i]) { H[i] = z; M[i] = mat; V[i] = tone; } }); };
 let nt = 0;
 for (let cj = 0, nc = Math.floor(N / 8), cs = N / nc; cj < nc; cj++) for (let ci = 0; ci < nc; ci++) {
-  const x = (ci + 0.15 + 0.7 * hash(ci, cj, 61)) * cs, y = (cj + 0.15 + 0.7 * hash(ci, cj, 62)) * cs, i = at(Math.floor(x), Math.floor(y)), z = H1[i], m = M1[i], u = hash(ci, cj, 63), g = grove(i); if (m === WATER || m === FLOW || m === GRAV || m === PAVE) continue; if (sites.some((q) => Math.abs(wd(x - q.x)) < q.r + 5 && wd(y - q.y) > -q.r - 4 && wd(y - q.y) < q.r + 13)) continue;
+  const x = (ci + 0.15 + 0.7 * hash(ci, cj, 61)) * cs, y = (cj + 0.15 + 0.7 * hash(ci, cj, 62)) * cs, i = at(Math.floor(x), Math.floor(y)), z = H1[i], m = M1[i], u = hash(ci, cj, 63), g = grove(i); if (m === WATER || m === FLOW || m === GRAV || m === PAVE || m === HULL || m === VIOL || isles.some((q) => Math.hypot(wd(x - q.x), wd(y - q.y)) < q.r * 1.06)) continue; if (sites.some((q) => Math.abs(wd(x - q.x)) < q.r + 5 && wd(y - q.y) > -q.r - 4 && wd(y - q.y) < q.r + 13)) continue;
   const lone = hash(ci, cj, 64), tone = lone < 0.25 ? -1 : lone > 0.8 ? 1 : 0; let p = 0, r = 4, up = 6, mat = PINE;
   if (z > -3) {   // 섬 윗면: 숲은 무리로만. 나머지는 맨바위
     p = g > 0.53 ? 0.92 : g > 0.49 ? 0.45 : h[i] < LAND + 0.02 ? 0.12 : 0.012; r = 4.6 + 3 * hash(ci, cj, 65); up = 9 + 7 * hash(ci, cj, 66); const s = season[i]; if (s > 0.66 && hash(ci, cj, 67) < 0.6) mat = MAPLE; else if (s < 0.27 && hash(ci, cj, 67) < 0.5) mat = GINK; else if (hash(ci, cj, 67) < 0.015) mat = MAPLE;
@@ -139,13 +153,14 @@ for (let cj = 0, nc = Math.floor(N / 8), cs = N / nc; cj < nc; cj++) for (let ci
 }
 log('나무 ' + nt);
 
+const inPit = (x, y, m) => isles.some((q, k) => { const dx = wd(x - q.x), dy = wd(y - q.y), d = Math.hypot(dx, dy); return d < q.r * 1.3 && d < rim(k, Math.atan2(dy, dx), q.r) * m; });
 // ---------------------------------------------------------------- 6) 오염: 땅을 뚫고 자란 검은 육각기둥. 벼랑과 바닥까지 통째로 기둥이 되고, 틈에서 빛이 샘
 const HX = 13.0, HY = HX * 0.866, ncx = Math.round(N / HX), ncy = Math.round(N / HY / 2) * 2, sx = N / ncx, sy = N / ncy, Hb = H.slice(), hexes = new Map();
 const cell = (a, b) => { const k = (((b % ncy) + ncy) % ncy) * ncx + (((a % ncx) + ncx) % ncx); let c = hexes.get(k); if (c === undefined) { const x = (a + (b & 1) * 0.5 + 0.5) * sx, y = (b + 0.5) * sy, i = at(Math.floor(x), Math.floor(y)), u = hash(k, 1, 70), t = (bl[i] + (n90[i] - 0.5) * 0.09 - 0.68) / 0.1; c = null;
     if (t > 0 && u > 0.12 - t * 0.3) { const base = Math.max(H1[i], Hb[at(Math.floor(x) + 3, Math.floor(y))] - 9); c = { z: Math.round(base / 5) * 5 + 2 + Math.round((n40[i] * 1.6 - 0.4) * (1 + 2.2 * Math.min(1, t)) + (hash(k, 2, 70) - 0.5) * 1.7) * 3 + (hash(k, 3, 70) < 0.06 * Math.min(1.4, t) ? 9 + Math.round(9 * hash(k, 4, 70)) : 0), t, k, w: M1[i] === WATER || M1[i] === FLOW }; if (c.w && t < 0.5) c = null; if (c && busy(x, y, 4)) c.z = Math.min(c.z, Math.round(base + 2)); }
     hexes.set(k, c); } return c; };
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-  const i = y * N + x; if (bl[i] < 0.6) continue; if (M[i] === FLOW) continue;
+  const i = y * N + x; if (bl[i] < 0.6) continue; if (M[i] === FLOW || inPit(x, y, 1.04)) continue;
   const b0 = Math.floor(y / sy); let d0 = 1e9, d1 = 1e9, c0 = null, c1 = null;
   for (let b = b0 - 1; b <= b0 + 1; b++) { const a0 = Math.floor(x / sx - (b & 1) * 0.5); for (let a = a0 - 1; a <= a0 + 1; a++) { const d = Math.hypot((a + (b & 1) * 0.5 + 0.5) * sx - x - 0.5, (b + 0.5) * sy - y - 0.5); if (d < d0) { d1 = d0; c1 = c0; d0 = d; c0 = [a, b]; } else if (d < d1) { d1 = d; c1 = [a, b]; } } }
   const c = cell(c0[0], c0[1]); if (!c) continue; const o = cell(c1[0], c1[1]), seam = d1 - d0;
@@ -166,7 +181,7 @@ for (let x = 0; x < N; x++) for (let yy = -260; yy < N + 260; yy++) {
 // 다리: 큰 바위기둥 사이에 걸린 붉은 난간의 나무다리. 아래가 비어 있으므로 겉면 위에 점으로 얹음
 const over = new Map(), spans = [];
 const vox = (x, y, z, m, v) => { x = wr(x); y = wr(y); z = Math.round(z); const r = ((Math.floor(y * SQ) - z) % R0 + R0) % R0, p = r * N + x; if (wd(y - sY[p]) < 0 || (sY[p] === y && sZ[p] > z)) return; sY[p] = y; sZ[p] = z; sF[p] = 0; over.set(p, [m, v]); };
-{ const T = trees.filter((q) => q[2] > 13 && q[3] > -96).map((q) => [...q]), used = new Set();
+{ const T = trees.filter((q) => q[2] > 13 && q[3] > -96 && !isles.some((e) => Math.hypot(wd(q[0] - e.x), wd(q[1] - e.y)) < e.r + 50)).map((q) => [...q]), used = new Set();
   const nodes = T.concat(sites.map((q) => [q.x, q.y, q.r, q.z]));
   for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) {
     const p = nodes[a], q = nodes[b], dx = wd(q[0] - p[0]), dy = wd(q[1] - p[1]), d = Math.hypot(dx, dy); if (d > 118 || d < 34 || Math.abs(p[3] - q[3]) > 13 || used.has(a) || used.has(b)) continue;
@@ -184,6 +199,7 @@ log('겉면, 빈 점 ' + miss);
 // 해는 왼쪽(서쪽)에서 조금 앞쪽으로 비스듬히. 그림자를 드리우는 높이에는 부서지지 않는 기둥과 산꼭대기(입체 모형)도 넣음
 const SUN = [-0.8, 0.3, 0.72], SL = Math.hypot(...SUN), sh2 = Math.hypot(SUN[0], SUN[1]), dirx = SUN[0] / sh2, diry = SUN[1] / sh2, rise = SUN[2] / sh2, C = H.slice();
 const TALL = [60, 74, 88, 92]; for (const q of pil) if (q.kind === 'rock') disc(q.x, q.y, q.r, (i, d) => { const t = TALL[q.size], z = t * (d < 0.35 ? 1 - d * 0.6 : 0.9 - (d - 0.35) * 0.85); if (z > C[i]) C[i] = z; });
+for (const q of isles) disc(q.x, q.y, q.r * 0.94, (i) => { if (LIFT > C[i]) C[i] = LIFT; });   // 떠 있는 섬의 그림자
 const blur = new Float32Array(N * N);   // 윗면의 기울기용으로 살짝 고른 높이
 for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, z = H[y * N + x], n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = H[at(x + dx, y + dy)]; s += Math.abs(q - z) < 7 ? q : z; n++; } blur[y * N + x] = s / n; }
 const front = (x, y, z) => { for (let k = 0; k < 7; k++) if (H[at(x, y + 1 + k)] < z) { let j = k; return j; } return 7; };   // 옆 줄에서 벽이 앞으로 나온 만큼
@@ -206,6 +222,8 @@ const RAMPS = {
   maple: ['#221024', '#43182c', '#641f2c', '#842b2e', '#a14234', '#ba6040', '#d08a5c', '#e4bc90'],
   gink: ['#24202c', '#44342e', '#66492e', '#886634', '#a58340', '#bd9e55', '#d2ba7c', '#e6d6aa'],
   pave: ['#262a3c', '#3e4456', '#5e6472', '#828690', '#a6a8aa', '#c6c6c0', '#e0ded2', '#f6f4e8'],
+  hull: ['#0c0918', '#181328', '#271f3c', '#3a2f54', '#514572', '#6f6292', '#988cb8', '#cfc6e4'],
+  viol: ['#2c0c38', '#4e145c', '#7a2084', '#a832a4', '#d24cc0', '#ee7cd6', '#ffb2ea', '#ffe4fa'],
   wood: ['#1c1420', '#30242c', '#4a3638', '#674c44', '#866652', '#a48468', '#bfa384', '#dac6a8'],
   red: ['#1e1020', '#3a1626', '#5c1e2a', '#7f2c2e', '#9f463a', '#b9664f', '#d08f74', '#e6bda2'],
   grav: ['#0e2236', '#193448', '#2a4a5a', '#42626c', '#607c7e', '#829892', '#a6b4a6', '#c8d0bc'],
@@ -243,12 +261,13 @@ for (let r = Math.floor((R0 * ME) / PARTS); r < Math.floor((R0 * (ME + 1)) / PAR
   else if (m === MAPLE) { ramp = 'maple'; st += V[i] * 0.5 + (z < -40 ? -1 : 0); } else if (m === GINK) { ramp = 'gink'; st += V[i] * 0.5; }
   else if (m === GRAV) { ramp = 'grav'; if (hash(x >> 1, y >> 1, 86) < 0.2) st += 1; } else if (m === PAVE) { ramp = 'pave'; st += wall ? -0.6 : V[i] * 0.6; } else if (m === WOOD || m === RAIL) { ramp = m === WOOD ? 'wood' : 'red'; st += V2 * 0.6; }
   else if (m === OBS) { ramp = 'obs'; if (wall) { L *= 0.92; st += V[i] * 0.5 - 0.4; } else { L *= 0.6; st += V[i] * 0.5; const wz = H[at(x - 2, y)], ez = H[at(x + 2, y)]; if (lit && wz < z) st += 2; else if (ez < z) st -= 1; } }   // 납작한 윗면: 볕 쪽 모서리만 밝게
-  else if (m === GLOW) ramp = 'glow'; else ramp = 'water';
+  else if (m === GLOW) ramp = 'glow'; else if (m === HULL) { ramp = 'hull'; st += wall ? 0.4 : 1; } else if (m === VIOL) ramp = 'viol'; else ramp = 'water';
   // 깊을수록 햇빛이 약해지고 밝기 차이가 좁아짐
   const deep = cl(-z / 130); L = mix(L, 0.42 + (L - 0.42) * 0.72, deep) * (1 - 0.18 * deep);
   let step = Math.round(0.3 + L * 3.75 + st); let aux = nl > 0.05 && lit ? 1 : 0;
   if (ramp === 'water') { aux = m === FLOW ? (wall ? 255 : 1 + (A[i] % 250)) : 0; step = Math.round(1.2 + L * 1.9 - (m === FLOW ? 0 : 0.3)); if (wall) step = cl(Math.round(3.9 + L * 2.1), 4, 7); }
   if (ramp === 'glow') { step = wall ? (down < 12 ? 2 : 1) : 3; aux = A[i]; }
+  if (ramp === 'viol') { step = wall ? 3 : 4; aux = A[i]; }
   step = cl(step, 0, 7); const o = p * 4; out[o] = RI[ramp] * 8 + step; out[o + 1] = cl(z + 160, 0, 255); out[o + 2] = aux; out[o + 3] = 255; hist[ramp] = (hist[ramp] || 0) + 1;
 }
 if (!isMainThread) { const a = Math.floor((R0 * ME) / PARTS) * N * 4, b = Math.floor((R0 * (ME + 1)) / PARTS) * N * 4; parentPort.postMessage({ a, px: new Uint8Array(out.subarray(a, b)) }); process.exitCode = 0; } else {

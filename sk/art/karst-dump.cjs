@@ -6,7 +6,7 @@ const OUT = process.argv[2], path = require('path');
   await p.route('**/cdn.jsdelivr.net/**', (r) => r.abort()); await p.route('**/fonts.g*/**', (r) => r.abort());
   await p.goto('file://' + path.resolve(__dirname, '../../index.html') ); await p.waitForTimeout(800);
   await p.evaluate(() => { G.setStage(7); G.start(); }); await p.waitForTimeout(300);
-  const meta = await p.evaluate(() => ({ seed: CFG.world.seed, wseed: W.seed, theme: W.theme, pillars: G.pillars.map((q) => ({ x: q.x, y: q.y, r: q.r, size: q.size, kind: q.kind, peak: !!q.peak, v: q.v, turn: q.turn })), ground: G.enemies.filter((e) => e.ground).map((e) => ({ t: e.type, x: e.x, y: e.y, r: e.r })) }));
+  const meta = await p.evaluate(() => ({ seed: CFG.world.seed, wseed: W.seed, theme: W.theme, pillars: G.pillars.map((q) => ({ x: q.x, y: q.y, r: q.r, size: q.size, kind: q.kind, peak: !!q.peak, v: q.v, turn: q.turn })), isles: CFG.karst.isles.map(([x, y, r]) => ({ x, y, r })), ground: G.enemies.filter((e) => e.ground).map((e) => ({ t: e.type, x: e.x, y: e.y, r: e.r })) }));
   fs.writeFileSync(path.join(OUT, 'meta.json'), JSON.stringify(meta)); console.log(meta.seed, meta.wseed, meta.theme, meta.pillars.length, meta.ground.length);
   const N = 2560, out = [Buffer.alloc(N * N * 4), Buffer.alloc(N * N * 4)];
   for (let y0 = 0; y0 < N; y0 += 256) { const s = await p.evaluate(({ y0, N }) => { const a = new Float32Array(N * 256 * 2); for (let y = 0; y < 256; y++) for (let x = 0; x < N; x++) { const wx = (x + 0.5) * 2, wy = (y0 + y + 0.5) * 2; a[y * N + x] = W.height(wx, wy); a[N * 256 + y * N + x] = W.blight(wx, wy); }

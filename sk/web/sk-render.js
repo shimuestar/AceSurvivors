@@ -46,8 +46,8 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
-    for (const id of ['pil0a', 'pil0b', 'pil0c', 'pil1a', 'pil1b', 'pil1c', 'pil2a', 'pil2b', 'pil2c', 'pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w', 'kfloatS', 'kfloatL', 'kfloatX']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK');
+    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
+    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -289,14 +289,23 @@
   // 따로 서는 것: 절터의 탑·정자와 석등, 협곡에 둥실 뜬 바위섬
   let floats = null;
   function karstThings() {
+    const t = window.G.t;
     KT.sites.forEach((q, i) => {
       const [y0, z] = onKarst(q.y, q.z), x = wrapX(q.x), y = wrapY(y0); if (!seen(x, y, 60)) return;
       kobj(q.kind === 'pav' ? D.kpav : D.kpagoda, 0, x, y - 2, 0, z, SCENERY, 1, 0, null); lamps.push(x, y, 1, D.kpagoda);
       { const k = i % 2 ? 1 : -1, lx = x + k * (q.r - 3), ly = y + q.r - 2; kobj(D.klantern, 0, lx, ly, 0, z, SCENERY, 1, 0); lamps.push(lx, ly, 1, D.klantern); }
     });
     if (!floats) { floats = []; const W = window.W;
-      for (let i = 0; i < 4000 && floats.length < 46; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) if (Math.hypot(U.wrapD(q.x / S - x, WPX), U.wrapD(q.y / S - y, WPX)) < q.r / S + 34) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
-    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 60)) kobj([D.kfloatS, D.kfloatL, D.kfloatX][i % 3], 0, x, y, 0, 4 + Math.floor(h3(i, 4, 404) * 8), SCENERY, 1, i * 0.7, null); }
+      for (let i = 0; i < 4000 && floats.length < 40; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) if (Math.hypot(U.wrapD(q.x / S - x, WPX), U.wrapD(q.y / S - y, WPX)) < q.r / S + 34) ok = false; for (const [ix, iy, ir] of window.CFG.karst.isles) if (Math.hypot(U.wrapD(ix / S - x, WPX), U.wrapD(iy / S + 56 - y, WPX)) < ir / S + 116) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
+    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 60)) spr(F.kfloat, x, y + Math.round(Math.sin(t * 1.05 + i * 0.7) * 1.6) / SQ, 0, { t: (i % 3) + 0.5, flash: 3 / 255, layer: 0, bias: -0.25 }); }
+    // 큰 뜬 섬 셋: 적이 땅을 통째로 뜯어 올려 기지로 삼음. 땅과 같은 층(기체보다 늘 아래)에 깔리고 아주 천천히 오르내림. 심장부는 자홍빛으로 둘레를 비춤
+    window.CFG.karst.isles.forEach(([ix, iy, ir], k) => {
+      const x = wrapX(ix / S), y = wrapY(iy / S); if (!seen(x, y, 220)) return;
+      const bob = Math.round(Math.sin(t * 0.55 + k * 2.1) * 2);
+      spr(F.kisle, x, y + bob / SQ, 0, { t: k + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 }); lamps.push(x, y, 3, 0);
+      for (let j = 0; j < 14; j++) { const life = 2.2 + 1.6 * h3(j, k, 421), u0 = t / life + h3(j, k, 422), c = Math.floor(u0), u = u0 - c, px = (h3(j, c, 423 + k) - 0.5) * 1.3 * (ir / S), r0 = 134 + 14 * h3(j, c, 426);   // 구덩이의 기기에서 섬 밑의 엔진으로 빨려 올라가는 빛 알갱이
+        spr(F.kspray, x + px * (1 - 0.25 * u), y + (r0 - 34 * u) / SQ, 0, { col: [236, 110, 220], a: 0.75 * Math.sin(Math.PI * u), scale: 0.12 + 0.1 * h3(j, c, 427), t: 0, layer: 2 }); }
+    });
   }
 
   const lamps = [];   // 이번 프레임에 화면에 든 등불·결정 (x, y, 종류, 모형) — 끝에서 화면 가운데에 가까운 것부터 빛으로 넘김
@@ -341,8 +350,7 @@
         if (!seen(x, y, 110)) continue;
         const nm = pl.v ? 'kpeakB' : 'kpeakA'; kobj(D[nm], 0, x, y, 0, 0, 0, 1, 0, null); kobj(D[nm + '_w'], 0, x, y, 0, 0, 0, 1, 0, null);
         if (pl.v) lamps.push(x + 15, y + 10, 1, D.kpav);
-      } else if (pl.kind === 'rock') { kobj(D['pil' + pl.size + 'abc'[pl.v]], 0, x, y, 0, 0, 0, 1, 0, null); }   // 볕 드는 면을 그림에 칠해 두었으므로 돌리지 않음
-      else if (!pl.dead) {
+      } else if (!pl.dead) {
         const k = pl.hp / pl.maxHp, hit = G.t - pl.hitT, sh = hit < 0.12 ? Math.round(Math.sin(G.t * 90)) : 0;
         kobj(D['pilc' + pl.size], k > 0.66 ? 0 : k > 0.33 ? 1 : 2, x + sh, y, 0, 0, pl.flash > 0 ? 0.55 : 0, 1, 0, null);
         lamps.push(x, y, 2, 0);
@@ -1035,7 +1043,7 @@
       L.sort((a, b) => a[0] - b[0]);
       for (const [, i] of L.slice(0, 16 - nl)) {
         const big = lamps[i + 3] === D.kpagoda || lamps[i + 3] === D.kpav, fl = 0.92 + 0.08 * Math.sin(now * 5 + lamps[i] * 0.7);
-        if (lamps[i + 2] === 1) light(lamps[i], lamps[i + 1], (big ? 44 : 24) * fl, big ? 0.9 : 0.8, [1.3, 1.0, 0.62]);
+        if (lamps[i + 2] === 3) light(lamps[i], lamps[i + 1], 74 + 5 * Math.sin(now * 1.6), 0.8, [1.15, 0.5, 1.2]); else if (lamps[i + 2] === 1) light(lamps[i], lamps[i + 1], (big ? 44 : 24) * fl, big ? 0.9 : 0.8, [1.3, 1.0, 0.62]);
         else light(lamps[i], lamps[i + 1], 30 + 2 * Math.sin(now * 2.2 + lamps[i]), 0.75, [0.45, 1.25, 1.15]);
       }
     }

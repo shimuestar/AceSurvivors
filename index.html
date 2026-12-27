@@ -686,7 +686,7 @@ window.CFG = {
   //   reach 기체에서 이 거리 안의 기둥만 판정 · shipR 기체 충돌 반경 · pushMaxR 이보다 큰 적은 기둥에 안 걸림 · slide 적이 옆으로 돌아가는 속도
   //   bump 충돌: dmg 평소 속도로 정면충돌할 때 피해(속도에 비례, 0.6~1.8배) · soft 이보다 느리게 닿으면 피해 없이 미끄러짐 · cd 연속 피해 간격 · bounce 튕기는 정도 · minV 최소 튕김 속도
   //   fall 붕괴: r 낙석 반경(기둥 가장자리에서) · dmg 공중 적 피해 · gems·xp 남기는 보석
-  karst: { sink: 0.05, r: [26, 36, 48, 60], tall: [60, 74, 88, 92], peak: { r: 60, n: 16, minH: 0.6, shore: 70, gap: 620, keep: 130 }, gap: 120, shore: 70, clear: 520, groups: 22, groupN: [4, 8], groupR: 420, singles: 26, crackRate: 0.4, crackHp: [110, 170],
+  karst: { sink: 0.05, r: [26, 36, 48, 60], tall: [60, 74, 88, 92], peak: { r: 60, n: 6, minH: 0.6, shore: 70, gap: 1000, keep: 130 }, isles: [[2160, 3400, 244], [3640, 1680, 244], [160, 2600, 244]], gap: 120, shore: 70, clear: 520, groups: 22, groupN: [4, 8], groupR: 420, singles: 26, crackRate: 0.25, crackHp: [110, 170],
     reach: 1150, shipR: 13, pushMaxR: 44, slide: 140, bump: { dmg: 12, soft: 130, cd: 0.6, bounce: 0.5, minV: 110 }, fall: { r: 120, dmg: 70, gems: 6, xp: 12 } },
   // 스테이지. leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
@@ -699,7 +699,7 @@ window.CFG = {
     { name: '검은 유전', desc: '둥지 5개 · 사막 구성 전부 · 유정 진드기 4 · 적 체력 +130% · 피해 +60%', seed: 6630219, theme: 'desert', noBoss: true, hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.3, groundHp: 2, hiveHp: 1.8, dmg: 1.6, spawn: 0.6, boss: 1.85, time: 600 },
     { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 모체 (사막 보스가 생기기 전까지 임시) · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 },
     // 석림 1 (천공 석림): 운해 위 뜬 섬에 둥지가 있고, 그 사이를 돌기둥 숲이 메움. 순간이동 적과 보스는 다음 단계에서 들어옴
-    { name: '천공 석림', desc: '둥지 4개 · 숲 골짜기 위 뜬 섬과 뾰족한 돌기둥 · 기둥과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 결정이 박힌 기둥은 부술 수 있음 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
+    { name: '천공 석림', desc: '둥지 4개 · 돌기둥 숲 협곡 · 청록 결정이 자란 오염 광석과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 오염 광석은 부술 수 있음 · 적이 땅을 뜯어 띄운 섬 3개 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -4521,9 +4521,9 @@ window.CFG = {
 
   // ---------------------------------------------------------------- 메인 업데이트
   // ---------------------------------------------------------------- 천공 석림: 돌기둥
-  // 운해 위로 솟은 돌기둥. 꼭대기가 비행 고도보다 높아 기체·작은 공중 적·탄·미사일이 모두 부딪침 (엄폐로 쓸 수 있음).
-  //   rock  부서지지 않음
-  //   crack 금이 간 기둥: 아군 무기로 체력을 다 깎으면 무너지며 둘레의 공중 적에게 낙석 피해, 보석을 남김. 무너진 자리는 지나갈 수 있음
+  // 비행 고도보다 높이 솟아 기체·작은 공중 적·탄·미사일이 모두 부딪히는 것 (엄폐로 쓸 수 있음). 나머지 자연 돌기둥은 모두 낮은 배경이고, 부딪히는 것은 둘뿐
+  //   rock  랜드마크 산꼭대기 (peak). 몇 개뿐이고 부서지지 않음
+  //   crack 적에게 오염된 광석 기둥: 아군 무기로 체력을 다 깎으면 무너지며 둘레의 공중 적에게 낙석 피해, 보석을 남김. 무너진 자리는 지나갈 수 있음
   // 기둥은 뜬 섬(땅)에서 떨어진 운해 자리에만, 무리 지어 서고 사이는 기체가 지나갈 만큼 벌어짐. 좌표는 다른 물체처럼 늘 플레이어 반 바퀴 안으로 감김.
   G.pillars = []; G.pillarNear = [];
   function placePillars() {
@@ -4533,6 +4533,7 @@ window.CFG = {
     const free = (x, y, r) => {
       if (Math.hypot(U.wrapD(x - cx, S), U.wrapD(y - cy, S)) < K.clear + r) return false;
       if (W.isLand(x, y)) return false;
+      for (const [ix, iy, ir] of K.isles) for (const dy of [0, 224]) if (Math.hypot(U.wrapD(x - ix, S), U.wrapD(y - iy - dy, S)) < ir * 1.15 + r + 50) return false;
       for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; if (W.isLand(x + Math.cos(a) * (r + K.shore), y + Math.sin(a) * (r + K.shore))) return false; }
       for (const dx of [-r, 0, r]) for (const d of [50, 100, 150, 200, 250]) if (W.isLand(x + dx, y - r - d)) return false;   // 섬 남쪽 아래로 뻗은 바위 몸통에 박혀 보이지 않게
       for (const q of out) if (Math.hypot(U.wrapD(x - q.x, S), U.wrapD(y - q.y, S)) < r + q.r + K.gap) return false;
@@ -4542,7 +4543,7 @@ window.CFG = {
       const u = rnd(), u2 = rnd(), u3 = rnd(), u4 = rnd(), size = u < 0.42 ? 0 : u < 0.8 ? 1 : 2, r = K.r[size];
       x = ((x % S) + S) % S; y = ((y % S) + S) % S;
       if (!free(x, y, r)) return false;
-      const crack = size < 2 && u2 < K.crackRate, hp = crack ? K.crackHp[size] : 0;
+      const crack = size < 2 && u2 < K.crackRate, hp = crack ? K.crackHp[size] : 0;   // crack 이 아닌 자리는 간격만 차지하고 끝에서 뺌
       out.push({ x, y, r, size, kind: crack ? 'crack' : 'rock', hp, maxHp: hp, turn: u3 * TAU, v: Math.floor(u4 * 3), flash: 0, hitT: -9, fallT: -9, dead: false });
       return true;
     };
@@ -4554,12 +4555,14 @@ window.CFG = {
       if (got) c++;
     }
     for (let i = 0, tries = 0; i < K.singles && tries < 3000; tries++) if (add(rnd() * S, rnd() * S)) i++;
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].kind !== 'crack') out.splice(i, 1);
     // 산꼭대기: 섬의 높은 안쪽 땅에 솟은 뾰족한 봉우리 무리. 기둥처럼 부딪히고 탄을 막지만 부서지지 않음
     const P = K.peak, pr = P.r;
     const okPeak = (x, y) => {
       if (W.height(x, y) < P.minH) return false;
       if (Math.hypot(U.wrapD(x - cx, S), U.wrapD(y - cy, S)) < K.clear + pr) return false;
       for (let i = 0; i < 8; i++) { const a = (i * TAU) / 8; if (!W.isLand(x + Math.cos(a) * (pr + P.shore), y + Math.sin(a) * (pr + P.shore))) return false; }
+      for (const [ix, iy, ir] of K.isles) for (const dy of [0, 224]) if (Math.hypot(U.wrapD(x - ix, S), U.wrapD(y - iy - dy, S)) < ir + pr * 2 + 60) return false;   // 큰 뜬 섬과 그 아래 구덩이
       for (const q of out) if (q.peak && Math.hypot(U.wrapD(x - q.x, S), U.wrapD(y - q.y, S)) < P.gap) return false;
       for (const e of G.enemies) if (e.ground && Math.hypot(U.wrapD(x - e.x, S), U.wrapD(y - e.y, S)) < pr + (e.r || 30) + P.keep) return false;
       return true;
