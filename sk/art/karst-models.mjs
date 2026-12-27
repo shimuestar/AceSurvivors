@@ -17,6 +17,8 @@ for (const [k, v] of Object.entries({
 R.tile = ['#0b1220', '#152236', '#22364c', '#345066', '#4d6e80', '#719299', '#a2bcb6', '#dce8d8'].map(hex);   // 기와
 // 부술 수 있는 광석의 결정: 호박색. 협곡(남색·청록)의 반대쪽 색이라 물·폭포·배경 기둥과 섞이지 않음. 이 색은 광석에만 씀 (단풍·폭발과 갈리게 붉은 기를 빼고 속을 희게)
 const AMB = ['#3e2208', '#744208', '#b46c0c', '#eb9f1c', '#ffc93c', '#ffe278', '#fff4bc', '#fffef2'].map(hex);
+// 광석의 육각기둥: 땅과 만나는 밑동의 검은 돌에서 위로 갈수록 결정의 빛을 머금은 황금빛 돌로 (일곱 단계). WSTEP: 색 → 밝기 단계 번호
+const WB = Array.from({ length: 7 }, (_, b) => ['#2a1810', '#4e2c14', '#7c481c', '#a86a28', '#cc8e3c', '#e6b05a', '#f4cc84', '#fde8b8'].map(hex).map((c, n) => c.map((q, e) => Math.round(R.obs[n][e] + (q - R.obs[n][e]) * (b / 6) ** 0.8)))), WSTEP = new Map(WB.flatMap((r) => r.map((c, n) => [c, n])));
 const LAMP = hex('#ffd27a'), GOLD = hex('#ffcc55'), VEIN = AMB[3], VEINH = AMB[6];
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), h = hash3;
 const vn = (x, y, z, s) => { const f = (a) => { const i = Math.floor(a), t = a - i; return [i, t * t * (3 - 2 * t)]; }, [i, u] = f(x), [j, v] = f(y), [k, w] = f(z), q = (a, b, c) => h(i + a, j + b, k + c * 57 + s * 131), m = (a, b, t) => a + (b - a) * t; return m(m(m(q(0, 0, 0), q(1, 0, 0), u), m(q(0, 1, 0), q(1, 1, 0), u), v), m(m(q(0, 0, 1), q(1, 0, 1), u), m(q(0, 1, 1), q(1, 1, 1), u), v), w); };
@@ -78,7 +80,7 @@ export class Mass {
       else { const e = this.top(x, y) - z; if (this.root && z < this.root[1] * 0.7) { v.put(x, y, z, AMB[1]); continue; } v.put(x, y, z, (this.amber ? AMB : R.glow)[wall ? cl((e < 6 ? 4 : e < 16 ? 3 : 2) - (h(x >> 1, 1, 47) < 0.45 ? 2 : 0), 0, 7) : 4]); continue; }
       if (this.dim) L *= 1 - (m === HULL ? 0.42 : m === VIOL ? 0.3 : 0.66) * cl((this.dim[0] - z) / this.dim[1], 0, 1);
       const step = cl(Math.round(0.3 + L * 3.75 + st), 0, 7);
-      if (enc) code[i] = 1 + RNO.get(ramp) * 8 + step + ((m === VIOL ? (x * 3 + y * 5 + z * 7) >> 3 & 255 : nl > 0.05 && lit ? 1 : 0) << 8); else { const c1 = ramp[step]; if (!this.root) v.put(x, y, z, c1); else { const u = cl((z - this.root[0]) / (this.root[1] - this.root[0]), 0, 1), c0 = (m === SLAB ? LAND.slab : LANDOF.get(ramp) || ramp)[step]; v.put(x, y, z, u >= 1 ? c1 : c1.map((q, n) => Math.round(c0[n] + (q - c0[n]) * u))); } }
+      if (enc) code[i] = 1 + RNO.get(ramp) * 8 + step + ((m === VIOL ? (x * 3 + y * 5 + z * 7) >> 3 & 255 : nl > 0.05 && lit ? 1 : 0) << 8); else { const c1 = this.warm && m === OBS ? WB[cl(Math.round((z / this.warm) * 6), 0, 6)][cl(step + (z > this.warm * 0.3 ? 1 : 0), 0, 7)] : ramp[step]; if (!this.root) v.put(x, y, z, c1); else { const u = cl((z - this.root[0]) / (this.root[1] - this.root[0]), 0, 1), c0 = (m === SLAB ? LAND.slab : LANDOF.get(ramp) || ramp)[step]; v.put(x, y, z, u >= 1 ? c1 : c1.map((q, n) => Math.round(c0[n] + (q - c0[n]) * u))); } }
     }
     return enc ? code : v;
   }
@@ -108,14 +110,15 @@ export default function karstModels(B) {
     const g = sz ? 1.25 : 1; spike(c, c - 1, 1.2, 0.08, 29 * g, 5.4 * g);
     [[2.75, 0.5, 21, 4], [0.35, 0.52, 19, 3.8], [4.5, 0.42, 17, 3.4], [1.9, 0.5, 13, 3.2], [5.5, 0.62, 13, 3]].forEach(([a, lean, L, R1]) => spike(c + Math.cos(a) * r * 0.42, c + Math.sin(a) * r * 0.42, a, lean, L * g, R1 * g));
     for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.5 + sz, R1 = i % 2 ? r * 0.75 : r * 1.35; spike(c + Math.cos(a) * R1, c + Math.sin(a) * R1, a, 0.45, i % 2 ? 12 : 10, 2.6); }
-    v.root = [0, 26]; v.amber = true;
+    v.root = [0, 14]; v.amber = true; v.warm = H * 0.66;
+    // 부서지는 부분의 시작(땅과 만나는 밑동)부터 위로 갈수록 서서히 밝아짐: 검은 기둥이 결정의 빛을 머금어 구릿빛 → 황금빛 돌로 바뀜. 어디부터 부딪히는 물체인지 한눈에 갈림
     const src = v.paint(), glow = AMB.slice(5), OB = R.obs;
-    const worn = (st) => (q) => (st ? q.skin((x, y, z, col) => { const n = OB.indexOf(col); if (n < 0) return null; const e = Math.abs(((x * 0.9 + z * 0.55 + 6 * h(z >> 4, 1, 45)) % 13) - 6.5), e2 = Math.abs(((x * 0.8 - z * 0.7 + 90 + 5 * h(z >> 3, 2, 46)) % 17) - 8.5); return e < 0.55 * st || (st > 1 && e2 < 0.7) ? (h(x, y, z) < 0.35 ? VEINH : VEIN) : n > 1 && h(x >> 1, y, z >> 1) < 0.07 * st ? OB[n - 2] : null; }) : q);
+    const worn = (st) => (q) => (st ? q.skin((x, y, z, col) => { const n = WSTEP.get(col) ?? -1; if (n < 0) return null; const e = Math.abs(((x * 0.9 + z * 0.55 + 6 * h(z >> 4, 1, 45)) % 13) - 6.5), e2 = Math.abs(((x * 0.8 - z * 0.7 + 90 + 5 * h(z >> 3, 2, 46)) % 17) - 8.5); return e < 0.55 * st || (st > 1 && e2 < 0.7) ? (h(x, y, z) < 0.35 ? VEINH : VEIN) : n > 1 && h(x >> 1, y, z >> 1) < 0.07 * st ? WB[0][n - 2] : null; }) : q);
     B.obj({ id: `pilc${sz}`, body: src, paints: [worn(0), worn(1), worn(2)], glow, shadow: 0, light: 2, sway: 0 });
     const w2 = worn(2)(src.clone());
-    [0.68, 0.38, 0.13].forEach((k, i) => {   // 무너지는 중간·밑동: 비스듬히 잘리고, 잘린 면은 갓 깨진 밝은 돌
+    [0.68, 0.38, 0.13].forEach((k, i) => {   // 무너지는 중간·밑동: 비스듬히 잘리고, 잘린 면은 갓 깨진 밝은 돌, 마지막에 남는 밑동은 빛이 꺼진 검은 돌 (더는 부딪히지 않음)
       const keep = Math.round(H * k), m2 = new Vox(w, w, keep + 6), seed = 300 + sz * 7 + i, lim = (x, y) => Math.round(keep + (x - c) * 0.2 + (h(x >> 1, y >> 1, seed) - 0.5) * 6);
-      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const t = v.top(x, y), l = Math.min(t, lim(x, y), keep + 5); for (let z = 0; z <= l; z++) { const q = w2.get(x, y, z); if (q) m2.put(x, y, z, q); } if (t > l && l >= 0) m2.put(x, y, l, h(x >> 1, y >> 1, seed + 2) < 0.07 ? VEIN : OB[4 + Math.floor(h(x >> 1, y >> 1, seed + 3) * 2.99)]); }
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const t = v.top(x, y), l = Math.min(t, lim(x, y), keep + 5); for (let z = 0; z <= l; z++) { const q = w2.get(x, y, z); if (q) m2.put(x, y, z, q); } if (t > l && l >= 0) m2.put(x, y, l, h(x >> 1, y >> 1, seed + 2) < [0.07, 0.05, 0][i] ? VEIN : WB[[4, 3, 0][i]][(i === 2 ? 1 : 3) + Math.floor(h(x >> 1, y >> 1, seed + 3) * 2.99)]); }
       B.obj({ id: `pilc${sz}_f${i}`, body: m2, glow, shadow: 0, light: 2, sway: 0 }); });
   }
   { const ch = new Mass(9, 9, 8); for (let z = 0; z < 7; z++) for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) if (Math.hypot((x - 4) / 3.7, (y - 4) / 3.3, (z - 3) / 3.2) + (h(x >> 1, y >> 1, z >> 1) - 0.5) * 0.3 < 1) ch.put(x, y, z, OBS, h(x, y, z) < 0.3 ? 1 : 0); B.obj({ id: 'pilchunk', body: ch.paint(), shadow: 0 }); }

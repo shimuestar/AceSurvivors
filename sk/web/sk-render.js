@@ -1078,7 +1078,7 @@
       for (const [, i] of L.slice(0, 16 - nl)) {
         const big = lamps[i + 3] === D.kpagoda || lamps[i + 3] === D.kpav, fl = 0.92 + 0.08 * Math.sin(now * 5 + lamps[i] * 0.7);
         if (lamps[i + 2] === 3) light(lamps[i], lamps[i + 1], 74 + 5 * Math.sin(now * 1.6), 0.8, [1.15, 0.5, 1.2]); else if (lamps[i + 2] === 1) light(lamps[i], lamps[i + 1], (big ? 44 : 24) * fl, big ? 0.9 : 0.8, [1.3, 1.0, 0.62]);
-        else light(lamps[i], lamps[i + 1], 30 + 2 * Math.sin(now * 2.2 + lamps[i]) + 34 * lamps[i + 3], 0.75 + 0.5 * lamps[i + 3], [1.35, 0.92, 0.4]);
+        else light(lamps[i], lamps[i + 1], 62 + 2 * Math.sin(now * 2.2 + lamps[i]) + 34 * lamps[i + 3], 0.95 + 0.5 * lamps[i + 3], [1.35, 0.92, 0.4]);
       }
     }
     const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;

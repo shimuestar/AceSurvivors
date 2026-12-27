@@ -128,8 +128,8 @@ fs.writeFileSync(new URL('./karst-isles.png', import.meta.url), sheet(big, BW, B
 // ---- 작은 뜬 바위: 위는 솔숲, 아래는 바위기둥이 매달림
 const small = [[10, 20], [15, 30], [21, 42]].map(([R, D], n) => { const k = 11 + n * 5, w = R * 2 + 11, c = (w - 1) / 2, z0 = D + 12, v = new Mass(w, w, z0 + 20), rf = (a) => rim(k, a, R); land(v, c, z0, R, D, k, 6, rf);
   for (let i = 0; i < R * 1.5; i++) { const a = h(i, k, 71) * TAU, d = R * 0.78 * h(i, k, 72) ** 0.5; v.crown(c + Math.cos(a) * d, c + Math.sin(a) * d, 2.6 + 1.8 * h(i, k, 73), 6 + 5 * h(i, k, 74), h(i, k, 75) < 0.1 ? MAPLE : PINE, k * 9 + i); }
-  // 배경과 갈리게 전용 색으로: 바위 → 밝은 푸른 돌, 솔숲 → 연둣빛
-  const px = press(v, z0, 56, 96, 36, k), N = (n) => KB.ramps.indexOf(n), to = { rock0: 'fstone', rock1: 'fstone', rock2: 'fstone', slab: 'fstone', pine0: 'fleaf', pine1: 'fleaf', pine2: 'fleaf' };
+  // 부딪히는 것으로 보이지 않게 전용 색으로 누름: 바위 → 안개 낀 돌, 나무 → 바랜 초록. 가장자리(obs)도 검은 테두리 대신 돌의 그늘색
+  const px = press(v, z0, 56, 96, 36, k), N = (n) => KB.ramps.indexOf(n), to = { rock0: 'fstone', rock1: 'fstone', rock2: 'fstone', slab: 'fstone', pine0: 'fleaf', pine1: 'fleaf', pine2: 'fleaf', maple: 'fleaf', gink: 'fleaf', obs: 'fstone' };
   for (let p = 0; p < px.length; p += 4) { const t = to[KB.ramps[px[p] >> 3]]; if (px[p + 3] && t) px[p] = N(t) * 8 + (px[p] & 7); }
   return px; });
 fs.writeFileSync(new URL('./karst-floats.png', import.meta.url), sheet(small, 56, 96));

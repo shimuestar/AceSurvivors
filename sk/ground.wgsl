@@ -277,7 +277,8 @@ fn karst_px(p: vec2<i32>) -> vec3<f32> {
     var n = 0.0; for (var k = 0; k < 4; k++) { let o = vec2<i32>(select(0, 1, k == 0) - select(0, 1, k == 1), select(0, 1, k == 2) - select(0, 1, k == 3)); if (is_land(info_at(p + o)) && (i32(textureLoad(colour_tex, p + o, 0).r * 255.0 + 0.5) >> 3u) == KVIOL) { n += 1.0; } }
     c += vec3<f32>(44.0, 10.0, 40.0) * min(n, 2.0);
   }
-  var fog = vec4<f32>(0.0); if (ramp != KFST && ramp != KFLF) { fog = karst_fog(u, z); c = mix(c, fog.rgb, fog.a); }   // 작은 뜬 섬은 안개에 묻히지 않음
+  // 작은 뜬 섬(부딪히지 않음)은 안개 가까이 떠 있음: 아래쪽일수록 안개에 잠기고 전체가 옅은 물안개 빛을 띠어, 기체보다 한참 아래로 물러나 보임
+  var fog = vec4<f32>(0.0); let low = ramp == KFST || ramp == KFLF; fog = karst_fog(u, select(z, z * 1.5 - 52.0, low)); c = mix(c, fog.rgb, fog.a * select(1.0, 0.7, low));
   // 물체 둘레의 테두리와 빛 번짐
   if (g.light.z > 0.5 && (is_body(p + vec2<i32>(-1, 0)) || is_body(p + vec2<i32>(1, 0)) || is_body(p + vec2<i32>(0, -1)) || is_body(p + vec2<i32>(0, 1)))) { c = vec3<f32>(4.0, 6.0, 12.0); }
   c = halo_on(vec2<f32>(p), c);
