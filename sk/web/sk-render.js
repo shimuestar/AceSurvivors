@@ -47,7 +47,7 @@
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
     for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam');
+    F.kdust = ace.sheet_id('kdust'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -313,9 +313,10 @@
       const x = wrapX(ix / S), y = wrapY(iy / S); if (!seen(x, y, 220)) return;
       const bob = 2.6 * Math.sin(t * 0.42 + k * 2.1) + 0.9 * Math.sin(t * 0.79 + k), sway = 1.4 * Math.sin(t * 0.27 + k * 1.3);
       spr(F.kisle, Math.round(x + sway), snapY(y + bob / SQ), 0, { t: k + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 }); lamps.push(x, y, 3, 0);
-      const RR = ir / S, by = y + (bob + 92) / SQ;   // 아래쪽: 엔진에서 구덩이로 내려가는 빛기둥, 내려가며 퍼지는 힘의 고리, 빨려 올라와 떠도는 바위 조각, 가장자리에서 흘러내리는 흙
-      spr(F.kbeam, x + sway, by, 0, { col: [226, 96, 214], a: 0.5 + 0.12 * Math.sin(t * 2.1 + k), scale: RR / 62, layer: 1 });
-      for (let j = 0; j < 3; j++) { const u = (t / 3.6 + j / 3) % 1; spr(F.kring, x + sway * (1 - u), by + 50 * u / SQ, 0, { col: [240, 120, 226], a: 0.62 * Math.sin(Math.PI * u), scale: RR / 62 * (0.34 + 0.62 * u), layer: 1 }); }
+      const RR = ir / S, by = y + (bob + 92) / SQ, dv = y + 146 / SQ, tp = dv - 82 / SQ, breath = 0.9 + 0.1 * Math.sin(t * 0.9 + k * 2);   // 아래쪽: 구덩이의 기기에서 섬 밑으로 이어지는 빛기둥, 떠도는 바위 조각, 가장자리에서 흘러내리는 흙
+      const fr = (((t * 5 + k * 4) % 12) + 12) % 12;
+      spr(F.kpool, x, dv, 0, { col: [200, 70, 196], a: 0.42 * breath, scale: 0.95, layer: 3 });
+      spr(F.kshaftA, x, tp, 0, { t: fr, col: [226, 92, 218], a: 0.78 * breath, layer: 3 }); spr(F.kshaftB, x, tp, 0, { t: fr, col: [255, 190, 248], a: 0.6 * breath, layer: 3 });   // 기준점이 위쪽 끝이라 늘 기체보다 아래에 깔림
       for (let j = 0; j < 16; j++) { const life = 3 + 2 * h3(j, k, 441), u0 = t / life + h3(j, k, 442), c = Math.floor(u0), u = u0 - c, q = (h3(j, c, 443 + k) - 0.5) * 2;
         spr(F.kspray, x + sway + q * RR * 0.92, by + (-26 * Math.abs(q) + 46 * u * u) / SQ, 0, { col: [150, 160, 178], a: 0.6 * Math.sin(Math.PI * Math.min(1, u * 1.1)), scale: 0.16 + 0.2 * h3(j, c, 444), t: h3(j, c, 445) * 4, layer: 1 }); }
       for (let j = 0; j < 12; j++) { const a = t * (0.1 + 0.05 * h3(j, k, 446)) + j * 0.5236 + k, rr = RR * (0.42 + 0.6 * h3(j, k, 447)), pz = 8 + 34 * h3(j, k, 448) + 2.6 * Math.sin(t * 0.6 + j * 1.9);
