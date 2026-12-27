@@ -1225,6 +1225,45 @@ function sandCrater(R, H, seed, old) {
   }
 }
 
+// ================================================================ 순간이동 적: 창백한 라벤더 껍질, 속에서 새는 자홍빛
+{
+  const PH = pal('#1d1438', '#3b2a66', '#6a54a0', '#9d86cf', '#cbb8ee', '#efe6ff'), LIT = GLOW.pink, HOT = hex('#ffe0ff');
+  // 점멸충: 앞으로 휘어 뻗은 낫 두 자루가 허공에 뜬 핵을 감싼 모양. 몸통은 뒤쪽의 작은 마디뿐
+  const blinker = (f) => {
+    const v = new Vox(27, 25, 11), c = 13, fl = [0, 1, 2, 1][f];
+    for (const s of [-1, 1]) for (let i = 0; i <= 60; i++) {
+      const t = i / 60, a = -0.35 + t * 2.75, R = 10.5 - 1.5 * t, x = c + s * Math.sin(a) * R * 1.05, y = 12.5 - Math.cos(a) * R, r = (1 - t) ** 0.7 * 2.5 + 0.45, z = 4 + Math.sin(t * 3.1) * (0.6 + fl);
+      v.ell(x, y, z, r, r, 0.6 + r * 0.42, (X, Y, Z, u) => PH[Math.max(1, Math.min(5, Math.round(1.6 + u * 2.2 + t * 1.4 + (hash3(X, Y, Z) - 0.5) * 0.5)))]);
+    }
+    v.ell(c, 4.5, 4, 3, 3.4, 2.8, ramp(PH, 0.1, 0.85, 0.4)); v.tube(c, 2, 4, c, 0, 3, 0.6, PH[2]);
+    for (const s of [-1, 1]) { v.put(c + s, 6, 7, LIT); v.put(c + s * 6, 5, 6 + (fl >> 1), LIT); }
+    v.ell(c, 13, 5, 2, 2.4, 2.4, (X, Y, Z) => (Math.hypot(X - c, Y - 13) < 1.3 ? HOT : LIT));   // 뜬 핵
+    return v;
+  };
+  B.obj({ id: 'blinker', body: [0, 1, 2, 3].map(blinker), fps: 12, paints: HURT, glow: [LIT, HOT], shadow: 4 });
+  // 위상 저격수: 창처럼 긴 몸, 등에 선 외눈, 앞이 두 갈래로 갈라진 포신, 뒤로 젖힌 지느러미 넷
+  const sniper = (f) => {
+    const v = new Vox(21, 39, 13), c = 10, w = [0, 1, 0, -1][f];
+    for (const s of [-1, 1]) {
+      v.poly([[c + s * 2, 15], [c + s * 9, 5 + w], [c + s * 8, 1 + w], [c + s * 1.5, 8]], 4, 5, (X, Y) => PH[Math.abs(X - c) > 6 ? 5 : (X + Y) % 5 === 0 ? 3 : 4]);
+      v.poly([[c + s * 2, 22], [c + s * 6, 17], [c + s * 6, 14], [c + s * 2, 17]], 3, 4, PH[3]);
+      v.tube(c + s * 1.9, 22, 5, c + s * 1.7, 37, 5, (t) => 1.25 - t * 0.6, (X, Y, Z, u) => PH[Y % 5 === 0 ? 2 : Z > 5 ? 5 : 4]);   // 갈라진 포신
+    }
+    v.ell(c, 13, 5, 3.1, 11, 3.2, ramp(PH, 0.3, 1, 0.4));
+    for (let y = 3; y <= 11; y++) v.put(c, y, 8 + (y < 8 ? 1 : 0), PH[4]);   // 등지느러미
+    v.ell(c, 17, 7.5, 2.7, 2.9, 2.5, PH[1]); v.ell(c, 17.4, 8.4, 1.9, 2.1, 2, (X, Y) => (Math.hypot(X - c, Y - 17.4) < 1.2 ? HOT : LIT));   // 외눈
+    for (let y = 23; y <= 33; y += 2) v.put(c, y, 5, LIT);
+    return v;
+  };
+  B.obj({ id: 'sniper', body: [0, 1, 2, 3].map(sniper), fps: 6, paints: HURT, glow: [LIT, HOT], shadow: 5 });
+  // 균열: 세로로 찢어지며 벌어지는 틈. 가장자리는 밝고 속은 비어 있음. 0 실금 → 7 활짝
+  B.flat({ id: 'krift', cells: [Array.from({ length: 8 }, (_, n) => {
+    const im = new Img(33, 47), k = (n + 1) / 8, H = 6 + 16 * Math.min(1, k * 1.5), W = 0.4 + 4.8 * k * k;
+    for (let y = 0; y < 47; y++) { const q = (y - 23) / H; if (Math.abs(q) >= 1) continue; const j = (1.7 * Math.sin(y * 0.34 + 0.6) + 0.9 * Math.sin(y * 0.83 + 2)) * (1 - q * q), h = W * (1 - Math.abs(q)) ** 0.85 * (0.85 + 0.25 * Math.sin(y * 0.55)) + 0.25;
+      for (let x = 0; x < 33; x++) { const d = Math.abs(x - 16 - j) - h; im.dot(x, y, [255, 255, 255], d > 0 ? Math.max(0, 0.5 - d * 0.17) : Math.max(0.1, 1 + d * 0.42)); } }
+    return im; })], fw: 33, fh: 47, pivot: [16, 23], additive: true, glow: true, anims: { a: { row: 0, frames: 8, fps: 1, loop: true } } });
+}
+
 // ================================================================ 천공 석림: 돌기둥·산꼭대기·탑·뜬 바위와 구워 둔 땅 (karst-models.mjs)
 karstModels(B);
 
