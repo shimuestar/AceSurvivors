@@ -180,6 +180,7 @@ const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /
 const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 (수평 거리 1 마다 높이 0.843)
 // 명암까지 칠해 온 모형 (4 부딪히는 것 / 5 배경. karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
 fn is_painted(i: vec2<u32>) -> bool { return g.ground.x > 1.5 && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
+const KFST: i32 = /*KFST*/; const KFLF: i32 = /*KFLF*/;   // 작은 뜬 섬의 돌·숲 색 계단
 fn is_scenery(i: vec2<u32>) -> bool { return (i.g >> 8u) == 5u; }   // 부딪히지 않는 것(탑·석등·뜬 바위): 테두리 없이 땅과 함께 물러남
 fn is_land(i: vec2<u32>) -> bool { return (i.g & OBJECT) != 0u && (i.g >> 8u) == 3u && i.r < 2u; }
 fn is_body(p: vec2<i32>) -> bool { let i = info_at(p); return (i.g & OBJECT) != 0u && !is_land(i) && !is_scenery(i) && !((i.g >> 8u) == 4u && i.r < 19u); }
@@ -209,6 +210,30 @@ fn khex(w: vec2<f32>) -> vec2<f32> {
 fn halo_on(p: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
   let acc = halo_fx(vec2<i32>(p)); let m = max(acc.r, max(acc.g, acc.b)); if (m < 3.0) { return c; }
   let a = min(170.0, m * 1.5) / 255.0; return acc / m * 255.0 * a + c * (1.0 - a);
+}
+// ---- 협곡에 고인 안개 (운해)
+// 비행 고도보다 한참 아래(높이 FOG_Z 언저리)에 안개의 면이 있고, 그 면이 구름결을 따라 솟고 꺼지며 바람에 흘러감. 땅이 그 면보다 깊을수록 짙게 잠기므로
+// 바위기둥과 대지는 안개 위로 솟고, 광석·뜬 섬·적·탄·기체는 가려지지 않음. 큰 뜬 섬이 뜯겨 나온 구덩이 둘레는 비워 둠.
+const FOG_Z: f32 = -66.0;
+const KISLES = array<vec3<f32>, 3>(/*KISLES*/);   // 큰 뜬 섬 (x, y, 반지름) px
+fn fog_n(w: vec2<f32>, t: f32) -> f32 {   // 구름결 0..1: 큰 덩이, 다른 빠르기로 흐르는 중간 덩이가 겹쳐 모양이 천천히 바뀜
+  let a = vec2<f32>(w.x - t * 7.0, w.y * 2.0 - t * 2.4); let b = vec2<f32>(w.x - t * 11.0, w.y * 2.0 + t * 3.0);
+  let k = pn(a, 256.0, 51) * 0.5 + pn(b, 128.0, 52) * 0.3;
+  return k + (1.0 - abs(pn(vec2<f32>(w.x - t * 9.0, w.y * 2.0 - t) + k * 60.0, 64.0, 53) * 2.0 - 1.0)) * 0.2;   // 뭉게뭉게한 가장자리
+}
+fn karst_fog(u: vec2<f32>, z: f32) -> vec4<f32> {   // (색, 짙기)
+  if (g.ground2.x <= 0.0 || z > FOG_Z + 30.0) { return vec4<f32>(0.0); }
+  let w = vec2<f32>(u.x, (u.y + FOG_Z) / g.view.z); var open = 1.0;   // 땅이 아니라 안개의 면에서 읽어, 울퉁불퉁한 땅 위로도 구름결이 끊기지 않음
+  for (var i = 0; i < 3; i++) { let q = KISLES[i]; let d = wd(w, q.xy); let y = d.y - clamp(d.y, 0.0, 112.0); open = min(open, smoothstep(q.z + 6.0, q.z + 90.0, length(vec2<f32>(d.x, y)))); }
+  if (open <= 0.0) { return vec4<f32>(0.0); }
+  let t = g.wind.w; let n = fog_n(w, t); let top = FOG_Z + (n - 0.5) * 84.0;
+  let deep = clamp((top - z) / 44.0, 0.0, 1.0); let bank = smoothstep(0.42, 0.68, n);
+  let a = deep * (0.14 + 0.62 * bank) * open * g.ground2.x;
+  let bx = vec2<i32>(u) & vec2<i32>(1); let dz = f32((bx.x ^ bx.y) * 2 + bx.y) * 0.25 + 0.125;   // 2×2 점 무늬로 단계 사이를 이음
+  let st = floor(a * 7.0 + dz) / 7.0; if (st <= 0.0) { return vec4<f32>(0.0); }
+  let lit = (n - fog_n(w + vec2<f32>(-7.0, 3.0), t)) * 9.0 + (n - 0.5) * 1.6;   // 해를 향한 쪽이 밝은 뭉게구름
+  let tone = clamp(floor(lit * 2.0 + dz + 1.0), 0.0, 3.0);
+  return vec4<f32>(g.ground2.yzw * (0.72 + 0.16 * tone), st);
 }
 fn karst_px(p: vec2<i32>) -> vec3<f32> {
   let tx = vec3<i32>(textureLoad(colour_tex, p, 0).rgb * 255.0 + 0.5); let t = g.wind.w;
@@ -252,6 +277,7 @@ fn karst_px(p: vec2<i32>) -> vec3<f32> {
     var n = 0.0; for (var k = 0; k < 4; k++) { let o = vec2<i32>(select(0, 1, k == 0) - select(0, 1, k == 1), select(0, 1, k == 2) - select(0, 1, k == 3)); if (is_land(info_at(p + o)) && (i32(textureLoad(colour_tex, p + o, 0).r * 255.0 + 0.5) >> 3u) == KVIOL) { n += 1.0; } }
     c += vec3<f32>(44.0, 10.0, 40.0) * min(n, 2.0);
   }
+  var fog = vec4<f32>(0.0); if (ramp != KFST && ramp != KFLF) { fog = karst_fog(u, z); c = mix(c, fog.rgb, fog.a); }   // 작은 뜬 섬은 안개에 묻히지 않음
   // 물체 둘레의 테두리와 빛 번짐
   if (g.light.z > 0.5 && (is_body(p + vec2<i32>(-1, 0)) || is_body(p + vec2<i32>(1, 0)) || is_body(p + vec2<i32>(0, -1)) || is_body(p + vec2<i32>(0, 1)))) { c = vec3<f32>(4.0, 6.0, 12.0); }
   c = halo_on(vec2<f32>(p), c);
@@ -261,7 +287,7 @@ fn karst_px(p: vec2<i32>) -> vec3<f32> {
     let l = g.lights[i]; let q = wd(w, l.xy); let d = length(vec3<f32>(q, z)) / l.z; if (d >= 1.0) { continue; }
     let a = floor((1.0 - d) * (1.0 - d) * l.w * 6.0 + 0.5) / 6.0; by += g.light_col[i].rgb * a; share += a;
   }
-  if (share > 0.0) { c = mix(c, kpal(ramp * 8 + min(st + 2, 7)) * (by / share), min(share, 1.0) * 0.8); }
+  if (share > 0.0) { c = mix(c, mix(kpal(ramp * 8 + min(st + 2, 7)), fog.rgb * 1.25, fog.a) * (by / share), min(share, 1.0) * 0.8); }
   return min(c, vec3<f32>(255.0));
 }
 
@@ -381,7 +407,7 @@ fn haze(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let is_obj = (info.g & OBJECT) != 0u;
   if (is_obj) { return colour; }
   if (g.light.z > 0.5 && outline_at(vec2<i32>(p))) { return vec3<f32>(0.0); }
-  if (g.ground2.x <= 0.0) { return colour; }
+  if (g.ground2.x <= 0.0 || g.ground.x > 1.5) { return colour; }   // 석림의 안개는 karst_fog
   let w = world_at(p);
   let t = g.wind.w;
   let m = pn(w + vec2<f32>(t * 9.0, t * 3.0), 128.0, 31) * 0.6 + pn(w + vec2<f32>(t * 5.0, -t * 4.0), 64.0, 32) * 0.4;
