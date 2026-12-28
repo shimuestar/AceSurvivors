@@ -12755,16 +12755,16 @@ window.PXSTYLE = {
     const at = (v, c) => rect(x + Math.floor(v / 1024) - 512, y + v % 1024 - 512, 1, 1, c), edge = new Set(); for (const v of px) for (const o of [-1024, -1, 1, 1024]) if (!px.has(v + o)) edge.add(v + o);
     ctx.globalAlpha = 0.6 * al; for (const v of edge) at(v, '#000000'); ctx.globalAlpha = al; for (const v of px) at(v, col); ctx.globalAlpha = 1;
   }
-  const triR = (e) => Math.round((e.r + 10) / S);
-  function lockTri(x, y, r, t, col) {   // t: 락온한 뒤 지난 시간 (0 보다 작으면 아직 그리지 않음)
+  const triR = (e) => e.r / S * 1.6 + 5;   // 다 조였을 때 가운데에서 꼭짓점까지: 적의 몸 크기에 비례 (작은 적은 작게, 큰 적은 크게)
+  function lockTri(x, y, R, t, col) {   // t: 락온한 뒤 지난 시간 (0 보다 작으면 아직 그리지 않음)
     if (t < 0) return; const k = Math.min(1, t / LTRI), q = (1 - k) * (1 - k);
-    triDraw(x, y, r * 1.85 * (1 + 0.6 * q), -Math.PI / 2 - q * Math.PI * 1.1, 0.36, t >= LTRI && t < LTRI + 0.1 ? '#ffffff' : col, 1, r * 0.25 * k, 0);
+    triDraw(x, y, R * (1 + 0.6 * q), -Math.PI / 2 - q * Math.PI * 1.1, 0.36, t >= LTRI && t < LTRI + 0.1 ? '#ffffff' : col, 1, 0, 0);
   }
   const lockPop = (e, col) => { LPOP.push({ x: e.x, y: e.y, r: triR(e), t: G.t, col }); if (LPOP.length > 12) LPOP.shift(); };
   function lockPops() {
     for (let i = LPOP.length - 1; i >= 0; i--) {
       const o = LPOP[i], t = G.t - o.t, k = t / LPOP_T; if (k < 0 || k >= 1) { LPOP.splice(i, 1); continue; }
-      const q = 1 - (1 - k) * (1 - k); triDraw(X(o.x), Y(o.y), o.r * 1.85, -Math.PI / 2 + q * 0.9, 0.36 * (1 - 0.7 * q), t < 0.08 ? '#ffffff' : o.col, k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6, o.r * 0.25, o.r * 1.1 * q);
+      const q = 1 - (1 - k) * (1 - k); triDraw(X(o.x), Y(o.y), o.r, -Math.PI / 2 + q * 0.9, 0.36 * (1 - 0.7 * q), t < 0.08 ? '#ffffff' : o.col, k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6, 0, (o.r * 0.5 + 4) * q);
     }
   }
   // 적중 감시: 겨눈 적이 그 무기(src)에 맞았거나 부서졌으면 한 번만 true
