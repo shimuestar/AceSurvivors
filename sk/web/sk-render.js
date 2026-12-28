@@ -528,8 +528,8 @@
     const G = window.G, d = window.CFG.enemy[e.type], fx = Math.cos(e.a), fy = Math.sin(e.a), al = AIR - 4 + Math.round(Math.sin(now * 2 + (e.sd || 0) * 20) * 1.2);
     let sc = 1;
     // 떠날 때: 뒤에 열린 문으로 천천히 끌려가다 끝에 훅 빨려 듦 / 도착: 문 안쪽 깊은 곳에서 작게 달아오른 채 미끄러져 나와 식음
-    if (e.tp) { const u = Math.min(1, e.tp.t / e.tp.T), v = Math.max(0, (u - 0.45) / 0.55), s3 = v * v * v; sc *= 1 - 0.86 * s3; fl = Math.max(fl, 0.25 * u + 0.7 * s3); x -= fx * 5 * v; y -= fy * 5 * v; }
-    const l = e.landT != null ? G.t - e.landT : 9; if (l < 0.5) { const v = 1 - Math.min(1, l / 0.36), q = v * v * v; sc *= 1 - 0.8 * q; x -= fx * 9 * q; y -= fy * 9 * q; fl = Math.max(fl, 0.95 * (1 - l / 0.5) ** 1.4); }
+    if (e.tp) { const u = Math.min(1, e.tp.t / e.tp.T), v = Math.max(0, (u - 0.25) / 0.75), s3 = v * v * v; sc *= 1 - 0.86 * s3; fl = Math.max(fl, 0.25 * u + 0.7 * s3); x -= fx * 5 * v; y -= fy * 5 * v; }
+    const l = e.landT != null ? G.t - e.landT : 9; if (l < 0.34) { const v = 1 - Math.min(1, l / 0.2), q = v * v * v; sc *= 1 - 0.8 * q; x -= fx * 9 * q; y -= fy * 9 * q; fl = Math.max(fl, 0.95 * (1 - l / 0.34) ** 1.4); }
     if (e.bhT > 0) sc *= 1 - 0.6 * (e.bhK || 0);
     const aim = e.wst === 'aim', k = aim ? 1 - Math.max(0, e.st) / d.aim : 0, lk = aim && e.st <= d.lock, sh = e.shotT != null ? G.t - e.shotT : 9;
     if (aim && e.len > 0) {   // 조준선: 따라다니는 동안은 옅고 가늘게, 방향이 굳으면 또렷하게
@@ -538,7 +538,7 @@
     }
     const kick = sh < 0.25 ? 4 * (1 - sh / 0.25) : 0;
     const wing = aim ? (k > 0.35 ? 0 : 1) : sh < 0.12 ? 0 : sh < 0.3 ? 1 : e.wst === 'land' || e.tp ? 1 : 2;   // 날개: 겨눌 때 접히고, 쏜 뒤 활짝 열림
-    const up = e.tp || l < 0.6 ? 20 : 0;   // 문을 드나드는 동안은 화면 자리는 그대로 두고 높이만 올려 문 앞에 보이게 함
+    const up = e.tp || l < 0.42 ? 20 : 0;   // 문을 드나드는 동안은 화면 자리는 그대로 두고 높이만 올려 문 앞에 보이게 함
     obj(D['warden' + wing], dmg(e), x - fx * kick, y - fy * kick + up / SQ, e.a - Math.PI / 2, al + up, fl, sc, (e.sd || 0) * 3);
     if (aim || sh < 0.12) spr(F.glowdot, x + fx * 22, y + fy * 22, al + 1, { col: sh < 0.12 ? [255, 244, 214] : [255, 150, 50], a: sh < 0.12 ? 1 : 0.25 + 0.7 * k, scale: sh < 0.12 ? 1.3 : 0.3 + 0.45 * k, layer: 2, bias: 6 });
   }
@@ -550,8 +550,8 @@
       spr(F.kgateV, x, y, AIR - 6, { t: n + 0.5, a: 0.94 * a, scale: sc, layer: 1 }); spr(F.kgateR, x, y, AIR - 6, { t: n + 0.5, a, scale: sc, layer: 1, bias: 0.5 });   // bias 를 음수로 주면 문 아래쪽이 땅 밑으로 셈해져 잘림
       light(x, y, 58 * sc, 1.3 * u * a, [1.4, 0.8, 0.3]);
     };
-    const pull = (x, y, t, k, n, R) => { for (let i = 0; i < n; i++) { const c = t / 0.42 + i * 0.27, v = c % 1, a = i * 2.4 + Math.floor(c) * 1.9 + v * 1.5, r = R * (1 - v) ** 1.3 + 2; spr(F.glowS, x + Math.cos(a) * r, y + Math.sin(a) * r, AIR - 4, { col: [255, 206, 126], a: k * Math.sin(Math.PI * v), scale: 0.3 + 0.35 * v, layer: 3 }); } };   // 둘레의 빛 알갱이가 감겨 듦
-    const ease = (t, T) => Math.min(1, t / (T * 0.82));
+    const pull = (x, y, t, k, n, R) => { for (let i = 0; i < n; i++) { const c = t / 0.26 + i * 0.27, v = c % 1, a = i * 2.4 + Math.floor(c) * 1.9 + v * 1.5, r = R * (1 - v) ** 1.3 + 2; spr(F.glowS, x + Math.cos(a) * r, y + Math.sin(a) * r, AIR - 4, { col: [255, 206, 126], a: k * Math.sin(Math.PI * v), scale: 0.3 + 0.35 * v, layer: 3 }); } };   // 둘레의 빛 알갱이가 감겨 듦
+    const ease = (t, T) => Math.min(1, t / (T * 0.75));
     for (const e of G.enemies) {
       if (e.dead || !e.tp) continue; const w = e.tp, u = ease(w.t, w.T), x0 = e.x / S - Math.cos(e.a) * 6, y0 = e.y / S - Math.sin(e.a) * 6, x = (e.x + w.dx) / S, y = (e.y + w.dy) / S;
       if (seen(x0, y0, 60)) { gate(x0, y0, u, 0.8, 1); pull(x0, y0, w.t, 0.9 * u, 9, 24); }
@@ -560,7 +560,7 @@
     for (const w of G.wardUp || []) {   // 광석에서 나오는 중: 광석의 빛이 문으로 흘러 들어감
       const px = w.pl.x / S, py = w.pl.y / S, x = px + w.dx / S, y = py + w.dy / S, u = ease(w.t, w.T); if (!seen(x, y, 90)) continue;
       gate(x, y, u, 1, 1); pull(x, y, w.t, 0.95 * u, 12, 38);
-      for (let i = 0; i < 14; i++) { const v = (w.t / 0.5 + i / 14) % 1, b = Math.sin(v * Math.PI) * Math.sin(i * 2.1) * 12; spr(i % 4 ? F.glowS : F.kglint, px + (x - px) * v - (w.dy / S) * 0.012 * b, py + (y - py) * v + (w.dx / S) * 0.012 * b, AIR + 14 * (1 - v), { col: [255, 200, 96], t: 1.5, a: Math.min(1, u * 2.5) * Math.sin(Math.PI * v), scale: i % 4 ? 0.55 : 0.8, layer: 3 }); }
+      for (let i = 0; i < 14; i++) { const v = (w.t / 0.3 + i / 14) % 1, b = Math.sin(v * Math.PI) * Math.sin(i * 2.1) * 12; spr(i % 4 ? F.glowS : F.kglint, px + (x - px) * v - (w.dy / S) * 0.012 * b, py + (y - py) * v + (w.dx / S) * 0.012 * b, AIR + 14 * (1 - v), { col: [255, 200, 96], t: 1.5, a: Math.min(1, u * 2.5) * Math.sin(Math.PI * v), scale: i % 4 ? 0.55 : 0.8, layer: 3 }); }
     }
     for (const w of G.warps || []) {
       const x = w.x / S, y = w.y / S, t = w.t / w.T; if (!seen(x, y, 90)) continue;
