@@ -205,6 +205,19 @@ export default function karstModels(B) {
     const at = (x, y) => (x < 0 || y < 0 || x >= TW || y >= TH ? -1 : id[y * TW + x]);
     for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const k = at(x, y); if (k < 0) continue; const seam = sm[y * TW + x] < 1.7, u = h(k, n, 96), d = Math.hypot((x - TW / 2) / 48, (y - TH / 2) / 36); im.dot(x, y, seam ? (d < 0.62 && h(k >> 1, n, 97) < 0.6 ? R.glow[d < 0.35 ? 4 : 2] : R.obs[0]) : at(x - 2, y) !== k ? R.obs[4] : at(x + 2, y) !== k ? R.obs[1] : R.obs[2 + (u < 0.35 ? 1 : 0)]); }
     return im; })], fw: TW, fh: TH, pivot: [TW / 2, 0], anims: { a: { row: 0, frames: 3, fps: 1, loop: true } } });
+  // 철갑 둥지를 두르는 장갑판 여섯 장 (방향마다 따로 칠함: 볕의 방향이 맞게). 위 모서리를 깎은 두꺼운 검은 판이 둥지 쪽으로 기대어 서고, 테두리는 적의 껍데기, 판 가운데에 자홍빛 육각 눈. 남쪽은 낮아 둥지가 들여다보임
+  // kplateK = 온전함 / c = 금 감 / x = 부서진 밑동 / _0·_1 = 솟는 중
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + (k * Math.PI) / 3, w = 55, c = 27, R0 = 33, H = [21, 17, 21, 28, 31, 28][k], bx = c - Math.cos(a) * R0, by = c - Math.sin(a) * R0;
+    const make = (st, cut) => { const v = new Mass(w, w, 40), top = Math.round(H * cut), sink = Math.round(H * (1 - cut));
+      for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const d = Math.hypot(x - bx, y - by), g = Math.atan2(y - by, x - bx); let u = g - a; u = Math.atan2(Math.sin(u), Math.cos(u)); const U1 = u * R0, au = Math.abs(U1); if (au > 16.6) continue;
+        for (let z = 0; z <= top; z++) { const Z = z + sink, m = R0 + 2 - Z * 0.3, th = Z < 4 ? 6.5 : Z < 7 ? 5 : 3.6, o = d - m; if (Math.abs(o) > th) continue;
+          const lim = 16.6 - Math.max(0, Z - H * 0.6) * 1.05; if (au > lim) continue;   // 위 모서리를 비스듬히 깎음
+          if (st === 'x') { if (z > 3 + 5 * h(x >> 2, y >> 2, 621 + k)) continue; } else if (st === 'c' && (Z > H * 0.62 && U1 > 1 + 5 * h(Z >> 1, k, 623) || h(x >> 1, y >> 1, 627 + (Z >> 2)) < 0.05 && Math.abs(o) > th - 1.5)) continue;   // 한쪽 어깨가 떨어져 나감
+          const edge = au > lim - 2.2 || Z >= H - 1, foot = Z < 4, eye = Math.max(Math.abs(U1) * 0.866 + Math.abs(Z - H * 0.5) * 0.5, Math.abs(Z - H * 0.5)), face = Math.abs(o) > th - 1.7, groove = Math.abs(Math.abs(U1) - 8.6) < 0.6;
+          const crack = st === 'c' && face && Math.abs(U1 + (Z - H * 0.4) * 0.5 + (h(Z >> 1, k, 625) - 0.5) * 3) < 0.8;
+          if (st !== 'x' && face && !foot && (crack || eye < 5.3 && eye > 3.7)) v.put(x, y, z, VIOL, st === 'c' ? (crack ? 1 : -1.6) : 0.8); else v.put(x, y, z, edge && st !== 'x' ? HULL : OBS, edge ? 0.3 : face && (groove || eye <= 3.7) ? -1.4 : foot ? -0.5 : 0.7); } }
+      return v.paint(40 + k); };
+    for (const [id, st, cut] of [['', 'n', 1], ['c', 'c', 1], ['x', 'x', 1], ['_0', 'n', 0.34], ['_1', 'n', 0.68]]) B.obj({ id: 'kplate' + k + id, body: make(st, cut), glow: st === 'x' ? [] : R.viol.slice(3), shadow: 0, sway: 0 }); }
   // 부양기: 큰 뜬 섬의 가장자리에 박혀 섬을 띄우는 적의 기기 (지상 적 lifter). 세 갈래 집게가 자홍빛 심을 감싸고, 그 둘레를 끊긴 고리가 돎. klift = 켜짐(8장) / kliftX = 부서져 꺼짐
   { const w = 35, c = 17, disc = (v, x, y, r, z0, z1, m, t = 0, r0 = -1) => { const Q = Math.ceil(r); for (let j = -Q; j <= Q; j++) for (let i = -Q; i <= Q; i++) { const d = Math.hypot(i, j); if (d <= r && d > r0) for (let z = z0; z <= z1; z++) v.put(Math.round(x) + i, Math.round(y) + j, z, m, t); } };
     const make = (f, off) => { const v = new Mass(w, w, 30), rot = 0.52;

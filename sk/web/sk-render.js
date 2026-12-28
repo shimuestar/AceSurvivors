@@ -46,7 +46,7 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
-    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klift', 'kliftX', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
+    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klift', 'kliftX', ...[0, 1, 2, 3, 4, 5].flatMap((k) => ['', 'c', 'x', '_0', '_1'].map((q) => 'kplate' + k + q)), 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
     F.kdust = ace.sheet_id('kdust'); F.kislef = [0, 1, 2].map((k) => ace.sheet_id('kislef' + k)); F.kislesh = ace.sheet_id('kislesh'); F.kisled = ace.sheet_id('kisled'); F.kgateV = ace.sheet_id('kgateV'); F.kgateR = ace.sheet_id('kgateR'); F.kwave = ace.sheet_id('kwave'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
@@ -488,6 +488,16 @@
 
   // ---------------------------------------------------------------- 적
   const dmg = (e) => { if (!e.maxHp) return 0; const k = e.hp / e.maxHp; return k > 0.66 ? 0 : k > 0.33 ? 1 : k > 0.15 ? 2 : 3; };
+  // 철갑: 다가가면 기둥이 한 장씩 솟고, 맞는 장은 번쩍이고 금이 가며, 깨지면 밑동만 남음
+  function plates(e, x, y) {
+    const t = window.G.t, P = e.plate, hp0 = window.CFG.isle.plate.hp; if (P.upT == null) return;
+    P.a.forEach((q, i) => {
+      const u = (t - P.upT - 0.08 - i * 0.11) / 0.32; if (u <= 0) return; const px = x + Math.cos(q.a) * 33, py = y + Math.sin(q.a) * 33, off = q.offT != null, hit = t - q.hitT;
+      kobj(D['kplate' + i + (off ? 'x' : u < 0.4 ? '_0' : u < 0.8 ? '_1' : q.hp < hp0 * 0.5 ? 'c' : '')], 0, px, py, 0, 0, !off && hit < 0.06 ? 0.28 : 0, 1, 0);
+      const w = off ? (t - q.offT) / 0.9 : (u - 0.2) / 2.4; if (w > 0 && w < 1) for (let j = 0; j < 9; j++) { const a = h3(j, i, 611) * TAU, r = (off ? 26 : 13) * (1 - (1 - w) ** 2) * (0.5 + h3(j, i, 612)), b = 96 + 60 * h3(j, i, 613); spr(F.kdust, px + Math.cos(a) * r, py + Math.sin(a) * r, Math.round(3 + (off ? 22 : 8) * w), { col: [b, b * 0.96, b * 1.04], a: 0.75 * (1 - w), scale: 0.6 + 0.9 * w, t: h3(j, i, 614) * 4, layer: 1, bias: 8 }); }
+      if (off && t - q.offT < 0.25) spr(F.glowdot, px, py, 12, { col: [214, 150, 255], a: 1 - (t - q.offT) / 0.25, scale: 3, layer: 2, bias: 8 });
+    });
+  }
   function hiveOpen(e) {   // 꽃잎이 벌어진 정도 0..3 (예전 그림의 hiveBloom 과 같은 박자)
     const b = e.bloom;
     if (b == null) return 0;
@@ -568,7 +578,7 @@
           break;
         }
         case 'leech': leech(e, x, y, fl); break;
-        case 'hive': obj(D['hive' + hiveOpen(e)], 0, x, y, 0, 0, fl * 0.5, 1, 0); break;
+        case 'hive': obj(D['hive' + hiveOpen(e)], 0, x, y, 0, 0, fl * 0.5, 1, 0); if (e.plate) plates(e, x, y); break;
         case 'boss': {
           const bob = Math.round(Math.sin(now * 0.9) * 3);
           obj(D.boss, e.hp < e.maxHp * 0.5 ? 1 : 0, x, y, 0, AIR - 16 + bob, fl, 1, 0);
