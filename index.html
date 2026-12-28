@@ -698,8 +698,8 @@ window.CFG = {
     { name: '묻힌 도시', desc: '둥지 4개 · 사막 구성 전부 · 매복·따개비 증가 · 적 체력 +110% · 피해 +50%', seed: 5120733, theme: 'desert', noBoss: true, hives: 4, ambush: 18, worm: 3, manta: true, barnacle: 9, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.1, groundHp: 2, hiveHp: 1.7, dmg: 1.5, spawn: 0.62, boss: 1.75, time: 600 },
     { name: '검은 유전', desc: '둥지 5개 · 사막 구성 전부 · 유정 진드기 4 · 적 체력 +130% · 피해 +60%', seed: 6630219, theme: 'desert', noBoss: true, hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.3, groundHp: 2, hiveHp: 1.8, dmg: 1.6, spawn: 0.6, boss: 1.85, time: 600 },
     { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 모체 (사막 보스가 생기기 전까지 임시) · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 },
-    // 석림 1 (천공 석림): 운해 위 뜬 섬에 둥지가 있고, 그 사이를 돌기둥 숲이 메움. 순간이동 적 두 종이 나옴. 정예와 보스는 다음 단계
-    { name: '천공 석림', desc: '둥지 4개 · 돌기둥 숲 협곡 · 순간이동하는 점멸충과 위상 저격수 · 호박색 결정이 자란 오염 광석과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 오염 광석을 부수면 수리 결정과 보석 · 적이 땅을 뜯어 띄운 섬 3개 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, phase: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
+    // 석림 1 (천공 석림): 운해 위 뜬 섬에 둥지가 있고, 그 사이를 돌기둥 숲이 메움. 광석에 숨은 순간이동 적이 나옴. 정예와 보스는 다음 단계
+    { name: '천공 석림', desc: '둥지 4개 · 돌기둥 숲 협곡 · 광석을 지키는 순간이동 적 · 호박색 결정이 자란 오염 광석과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 오염 광석을 부수면 수리 결정과 보석 · 적이 땅을 뜯어 띄운 섬 3개 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
   ],
 
   // 레벨업 필요 경험치 = base + perLevel * 레벨^pow
@@ -1021,7 +1021,7 @@ window.CFG = {
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = []; G.gmsls = []; G.lshots = [];
     G.gusts = []; G.gustT = null; G.wakes = [];
-    G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.warps = []; G.bholes = []; G.flames = []; G.embers = []; G.flArcs = []; G.wrecks = []; G.cfalls = []; G.pillars = []; G.pillarNear = [];
+    G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.warps = []; G.wardUp = []; G.bholes = []; G.flames = []; G.embers = []; G.flArcs = []; G.wrecks = []; G.cfalls = []; G.pillars = []; G.pillarNear = [];
     G.choices = [];
     G.player = {
       x: S / 2, y: S / 2, a: -Math.PI / 2,
@@ -2046,8 +2046,7 @@ window.CFG = {
     const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]) * G.spawnK();
     const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
     const n = Math.min(6, 2 + Math.floor(G.t / 90));
-    const phased = G.stage().phase && phaseSpawn(x, y);
-    for (let i = 0; i < (phased ? Math.ceil(n / 2) : n); i++) mk('swarm', x + U.rand(-50, 50), y + U.rand(-50, 50));
+    for (let i = 0; i < n; i++) mk('swarm', x + U.rand(-50, 50), y + U.rand(-50, 50));
     if (Math.random() < Math.min(0.55, 0.15 + G.t / 600)) mk('shooter', x, y);
     { const W = C.enemy.wasp; if (G.stage().wasp !== false && G.t >= W.first && G.enemies.filter(e => e.type === 'wasp' && !e.dead).length < W.max && Math.random() < Math.min(0.4, 0.12 + (G.t - W.first) / 900)) mk('wasp', x + U.rand(-80, 80), y + U.rand(-80, 80)); }
     { const M = C.enemy.manta; if (G.stage().manta && G.t >= M.first && G.enemies.filter(e => e.type === 'manta' && !e.dead).length < M.max && Math.random() < 0.3) mk('manta', x + U.rand(-90, 90), y + U.rand(-90, 90)); }
@@ -2238,82 +2237,92 @@ window.CFG = {
   G.updateWakes = updateWakes;
   function waspTail(e) { return { x: e.x + Math.cos(e.face) * 30, y: e.y + Math.sin(e.face) * 30 }; }
   G.waspTail = waspTail;
-  // ---------------------------------------------------------------- 순간이동 적 (천공 석림)
-  // 도착할 자리에 균열이 먼저 열리고(warp 초), 그동안 본체는 떠난 자리에서 멈춰 있어 쏠 수 있음. 죽으면 균열도 사라짐. 도착하면 land 초 동안 무방비
-  //   점멸충: 떠다니다 측면·뒤쪽으로 점멸 → 무방비 → 돌진. 물면 다시 점멸해 물러남
-  //   위상 저격수: 광석·산꼭대기 뒤로 점멸 → 옆으로 빠져나와 조준(마지막 lock 초는 방향 고정) → 한 발 → 다른 곳으로. 숨은 광석이 부서지면 daze 초 동안 기절
-  C.enemy.blinker = { hp: 9, r: 15, speed: 150, turn: 2.6, touch: 9, xp: 3, detect: 640, warp: 0.5, land: 0.4, lunge: 430, lungeT: 0.5, lungeTurn: 1.3, rest: [1.3, 2.4], gap: [150, 200], flee: 400, first: 6, max: 9, pack: [2, 3], together: 3 };
-  C.enemy.sniper = { hp: 26, r: 17, speed: 120, touch: 10, xp: 8, warp: 0.6, land: 0.45, peek: 1.3, aim: 1.15, lock: 0.3, turn: 3.2, shot: 560, dmg: 12, range: 1100, rest: 0.8, view: [580, 300], daze: 2.5, first: 30, max: 2 };
-  G.warps = [];   // 닫히는 균열 (연출)
+  // ---------------------------------------------------------------- 광석 파수꾼 (천공 석림): 오염 광석에 숨어 있는 순간이동 적
+  // 광석이 wake 만큼 깎이면 옆에 균열이 열리고 튀어나옴 → 무방비(land) → 조준(aim, 마지막 lock 초는 방향 고정) → 한 발 → stay 초 동안 떠서 따라옴(쏠 기회) → 사라져 기체 둘레의 새 자리로. 돌진은 하지 않음
+  //   따돌림: 화면 밖에 lose 초 있으면 원래 광석으로 돌아가 다시 숨음. 숨으면 모두 회복하고, 그 광석을 또 쏘면 바로 나옴
+  //   격추: again 초 뒤부터 같은 광석을 쏘면 새로 나옴. 광석이 부서지면 그 광석에서는 더 나오지 않음 (이미 나온 것은 남아 싸우고, 따돌리면 떠남)
+  //   따라잡기: 순항하는 기체가 reach 보다 멀어지면 하던 일을 멈추고 날아가는 앞쪽에 다시 나타나 놓치지 않음. 부스터를 쓰는 동안과 끈 뒤 slip 초는 순간이동으로 쫓지 못해, 그 사이 화면 밖으로 벌려 놓으면 따돌려짐
+  // 도착할 자리에 균열이 먼저 열리고(warp 초), 그동안 본체는 떠난 자리에 멈춰 있어 쏠 수 있음. 죽으면 균열도 사라짐
+  C.enemy.warden = { hp: 30, r: 18, speed: 215, touch: 10, xp: 8, wake: 0.25, again: 10, lose: 1.2, warp: 0.55, land: 0.4, aim: 1.15, lock: 0.3, turn: 3.2, shot: 560, dmg: 12, range: 1100, stay: 3, near: [250, 340], keep: 270, reach: 480, slip: 1.5, far: 900 };
+  G.warps = []; G.wardUp = [];   // 닫히는 균열(연출) · 광석에서 나오는 중인 것 { pl, dx, dy, t, T } (광석 기준 좌표)
   // 도착할 자리 다듬기: 가까이 열린 블랙홀이 있으면 그 안쪽으로 끌려가고, 기둥 속이면 밖으로 밀려남
   function phaseSpot(x, y, r) {
     for (const b of G.bholes) if (b.st === 'open') { const d = Math.hypot(x - b.x, y - b.y); if (d < b.R * 1.4) { const k = Math.min(1, b.R * 0.4 / (d || 1)); x = b.x + (x - b.x) * k; y = b.y + (y - b.y) * k; } }
     for (const pl of G.pillarNear) { if (pl.dead) continue; const dx = x - pl.x, dy = y - pl.y, d = Math.hypot(dx, dy) || 1, R = pl.r + r + 6; if (d < R) { x = pl.x + dx / d * R; y = pl.y + dy / d * R; } }
     return { x, y };
   }
-  function phaseOut(e, x, y, T) { const q = phaseSpot(x, y, e.r); e.tp = { dx: q.x - e.x, dy: q.y - e.y, t: 0, T }; e.vx = e.vy = 0; G.sfx('phaseOut', q.x, q.y); }
-  function phaseStep(e, dt) {   // 도착했으면 true
-    const w = e.tp; w.t += dt; if (w.t < w.T) return false;
-    const q = phaseSpot(e.x + w.dx, e.y + w.dy, e.r); G.warps.push({ x: e.x, y: e.y, t: 0, T: 0.3, out: 1 }, { x: q.x, y: q.y, t: 0, T: 0.35 });
-    e.x = q.x; e.y = q.y; e.tp = null; e.landT = G.t; G.sfx('phaseIn', e.x, e.y); return true;
+  const wardenClear = (x, y, a, len, w) => { const h = pillarRay(x, y, Math.cos(a), Math.sin(a), len, w || 5); return h ? h.d : len; };
+  const wardenView = (m) => { const v = G.view || {}, z = v.zoom || 1; return [(v.w || 1280) / 2 / z + m, (v.h || 720) / 2 / z / 0.75 + m]; };
+  // 광석이 맞을 때마다 부름 (pillarHit): 깨어날 만큼 깎였고, 이미 나와 있지 않고, 재소환 대기가 끝났으면 옆에 균열을 엶
+  function wardenWake(pl) {
+    const d = C.enemy.warden, p = G.player;
+    if (pl.hp > pl.maxHp * (1 - d.wake) || (pl.ward && !pl.ward.dead) || G.t < (pl.wardT || 0) || G.wardUp.some((w) => w.pl === pl)) return;
+    // 기체 쪽 옆구리로 나옴. 화면 위쪽(광석 뒤)은 키 큰 광석에 가려지므로 둘 중 아래쪽을 고름
+    const a0 = Math.atan2(p.y - pl.y, p.x - pl.x), o = Math.sin(a0) < -0.3 ? 1.5 : 0.75, a = Math.sin(a0 + o) > Math.sin(a0 - o) ? a0 + o : a0 - o, R = pl.r + 125;
+    G.wardUp.push({ pl, dx: Math.cos(a) * R, dy: Math.sin(a) * R, t: 0, T: d.warp }); G.sfx('wardenWake', pl.x, pl.y); G.shake = Math.max(G.shake, 3);
+    for (let i = 0; i < 12; i++) { const q = a + U.rand(-0.7, 0.7); oreBit(1, pl.x + Math.cos(q) * pl.r, pl.y + Math.sin(q) * pl.r, 30 + U.rand(-10, 20), q, U.rand(90, 240), U.rand(10, 60), U.rand(0.5, 0.9)); }
   }
-  function blinkerAI(e, d, dt, dist, ang) {
+  function updateWardens(dt) {
+    for (const pl of G.pillars) if (pl.ward && pl.ward.dead) { if (!pl.ward.gone) pl.wardT = G.t + C.enemy.warden.again; pl.ward = null; }
+    if (!G.wardUp.length) return;
+    for (const w of G.wardUp) {
+      const pl = w.pl; if (pl.dead || pl.dying) { w.t = 99; w.off = 1; continue; }
+      w.t += dt; if (w.t < w.T) continue;
+      const d = C.enemy.warden, q = phaseSpot(pl.x + w.dx, pl.y + w.dy, d.r), p = G.player;
+      const e = mk('warden', q.x, q.y, { home: pl, wst: 'land', st: d.land, landT: G.t, a: Math.atan2(p.y - q.y, p.x - q.x) }) || G.enemies[G.enemies.length - 1];
+      pl.ward = e; G.warps.push({ x: q.x, y: q.y, t: 0, T: 0.35 }); G.sfx('phaseIn', q.x, q.y);
+    }
+    G.wardUp = G.wardUp.filter((w) => w.t < w.T);
+  }
+  // 다음 자리: 날고 있으면 가는 쪽 앞, 멈춰 있으면 기수 쪽. 기둥에 막히거나 키 큰 광석 뒤에 가려지는 곳은 피함
+  function wardenBlink(e, d) {
+    const p = G.player, sp = Math.hypot(p.vx || 0, p.vy || 0), L0 = d.warp * 0.9 * Math.min(1, C.player.speed / (sp || 1)), px = p.x + (p.vx || 0) * L0, py = p.y + (p.vy || 0) * L0, [hw, hh] = wardenView(-60), a1 = Math.atan2(e.y - p.y, e.x - p.x); let best = null;
+    for (let i = 0; i < 14; i++) {
+      const a = sp > 100 ? Math.atan2(p.vy, p.vx) + U.rand(-1.1, 1.1) : p.a + U.rand(-2, 2), g = U.rand(d.near[0], d.near[1]), x = px + U.clamp(Math.cos(a) * g, -hw, hw), y = py + U.clamp(Math.sin(a) * g, -hh, hh), D = Math.hypot(p.x - x, p.y - y);
+      let s = Math.random() * 0.8; if (wardenClear(x, y, Math.atan2(p.y - y, p.x - x), D, 16) < D) s += 3;
+      if (Math.abs(Math.atan2(Math.sin(a - a1), Math.cos(a - a1))) < 0.8) s += 1;
+      for (const pl of G.pillarNear) if (!pl.dead && Math.abs(pl.x - x) < pl.r + 24 && pl.y > y && pl.y - y < pl.r + 170) s += 2;
+      if (!best || s < best.s) best = { x, y, s };
+    }
+    const q = phaseSpot(best.x, best.y, e.r); e.tp = { dx: q.x - e.x, dy: q.y - e.y, t: 0, T: d.warp }; G.sfx('phaseOut', q.x, q.y);
+  }
+  function wardenAI(e, d, dt, dist, ang) {
     const p = G.player, live = G.state === 'playing' && p.crash == null && p.outro == null;
-    if (e.bst == null) { e.bst = 'fly'; e.bt = U.rand(0.6, 1.8); e.side = Math.random() < 0.5 ? 1 : -1; e.sd = Math.random(); }
-    if (e.tp) { if (phaseStep(e, dt)) { e.a = Math.atan2(p.y - e.y, p.x - e.x); e.bst = e.flee ? 'fly' : 'land'; e.bt = e.flee ? U.rand(d.rest[0], d.rest[1]) : d.land; e.flee = false; } return; }
-    e.bt -= dt; e.ph += dt * 2.4;
-    if (e.bst === 'land') { if (e.bt <= 0) { e.bst = 'lunge'; e.bt = d.lungeT; e.a = ang; G.sfx('blinkLunge', e.x, e.y); } return; }
-    let v = d.speed;
-    if (e.bst === 'lunge') { e.a = U.turnToward(e.a, ang, d.lungeTurn * dt); v = d.lunge * (0.4 + 0.6 * Math.max(0, e.bt / d.lungeT)); if (e.bt <= 0) { e.bst = 'fly'; e.bt = U.rand(d.rest[0], d.rest[1]); } }
-    else e.a = U.turnToward(e.a, dist > 330 ? ang + Math.sin(e.ph) * 0.5 : ang + e.side * (Math.PI / 2 + 0.3), d.turn * dt);
-    e.x += Math.cos(e.a) * v * dt; e.y += Math.sin(e.a) * v * dt;
-    if (dist < e.r + C.player.hitR + 3 && G.t - (e.bitT ?? -9) > 0.8 && hurt(d.touch, 'touch', e.x, e.y)) { e.bitT = G.t; const a = U.rand(TAU); e.flee = true; e.bst = 'fly'; phaseOut(e, p.x + Math.cos(a) * d.flee, p.y + Math.sin(a) * d.flee, d.warp); return; }
-    if (e.bst !== 'fly' || e.bt > 0 || !live || dist > d.detect) return;
-    let n = 0; for (const o of G.enemies) if (o.type === 'blinker' && !o.dead && (o.tp || o.bst === 'land') && !o.flee) n++;
-    if (n >= d.together) { e.bt = 0.3; return; }
-    // 기수의 옆이나 뒤. 도착할 즈음 기체가 있을 자리를 기준으로 하므로, 균열을 보고 방향을 틀면 벗어남
-    G._blS = -(G._blS || 1); const a = p.a + G._blS * U.rand(1.7, 2.9), g = U.rand(d.gap[0], d.gap[1]), L0 = d.warp * 0.9;
-    phaseOut(e, p.x + (p.vx || 0) * L0 + Math.cos(a) * g, p.y + (p.vy || 0) * L0 + Math.sin(a) * g, d.warp);
-  }
-  // 저격수가 다음에 숨을 곳: 화면 안의 광석·산꼭대기 뒤(기체 반대쪽). 없으면 기수 쪽 빈 하늘
-  function sniperPerch(e, d) {
-    const p = G.player, L = G.pillarNear.filter((pl) => !pl.dead && !pl.dying && pl !== e.cov && Math.abs(pl.x - p.x) < d.view[0] && Math.abs(pl.y - p.y) < d.view[1] && Math.hypot(pl.x - p.x, pl.y - p.y) > pl.r + 150 && !G.enemies.some((o) => o !== e && !o.dead && o.cov === pl));
-    if (L.length) { const pl = L[Math.floor(Math.random() * L.length)], a = Math.atan2(pl.y - p.y, pl.x - p.x), R = pl.r + e.r + 6; e.cov = pl; phaseOut(e, pl.x + Math.cos(a) * R, pl.y + Math.sin(a) * R, d.warp); return; }
-    const a = p.a + U.rand(-1.6, 1.6); e.cov = null; phaseOut(e, p.x + Math.cos(a) * d.view[0] * 0.8, p.y + Math.sin(a) * d.view[1] * 0.9, d.warp);
-  }
-  const sniperClear = (e, a, len, w) => { const h = pillarRay(e.x, e.y, Math.cos(a), Math.sin(a), len, w || 5); return h ? h.d : len; };
-  function sniperAI(e, d, dt, dist, ang) {
-    const p = G.player, live = G.state === 'playing' && p.crash == null && p.outro == null;
-    if (e.sst == null) { e.sst = 'rest'; e.st = U.rand(0.2, 1); e.la = e.a; e.sd = Math.random(); }
-    if (e.cov && e.cov.dead) { e.cov = null; e.tp = null; e.lk = false; e.sst = 'daze'; e.st = d.daze; G.sfx('sniperDaze', e.x, e.y); text(e.x, e.y - 26, '노출!', '#ffd6f4'); }
-    // 도착하면 화면 앞쪽(아래)으로 돌아 나올 방향을 정함: 위쪽으로 나오면 키 큰 광석에 가려 안 보임
-    if (e.tp) { if (phaseStep(e, dt)) { e.sst = 'land'; e.st = d.land; e.a = e.la = Math.atan2(p.y - e.y, p.x - e.x); const c = e.cov, a = c ? Math.atan2(e.y - c.y, e.x - c.x) : 0; e.side = Math.sin(a + 1.2) > Math.sin(a - 1.2) ? 1 : -1; } return; }
-    e.st -= dt;
+    if (e.wst == null) { e.wst = 'stay'; e.st = 0.5; } if (e.sd == null) { e.sd = Math.random(); e.side = Math.random() < 0.5 ? 1 : -1; e.la = e.a; e.off = 0; }
+    if (e.tp) {
+      const w = e.tp; w.t += dt; if (w.t < w.T) return; e.tp = null;
+      G.warps.push({ x: e.x, y: e.y, t: 0, T: 0.3, out: 1 });
+      if (e.ret) { e.dead = e.gone = true; return; }   // 숨음: 다음에 나올 때는 온전한 몸
+      const q = phaseSpot(e.x + w.dx, e.y + w.dy, e.r); e.x = q.x; e.y = q.y; G.warps.push({ x: q.x, y: q.y, t: 0, T: 0.35 });
+      e.landT = G.t; e.wst = 'land'; e.st = d.land; e.a = e.la = Math.atan2(p.y - e.y, p.x - e.x); e.side = -e.side; G.sfx('phaseIn', e.x, e.y); return;
+    }
+    if (live) {   // 따돌림: 화면 밖에 lose 초
+      const [hw, hh] = wardenView(20), c = G.cam; e.off = Math.abs(e.x - c.x) > hw || Math.abs(e.y - c.y) > hh ? e.off + dt : 0;
+      if (p.boosting) e.boT = G.t;
+      const slip = G.t - (e.boT ?? -9) < d.slip;
+      if (e.off >= d.lose && (slip || dist > d.far)) {
+        e.lk = false; e.off = 0;
+        if (e.home) { const pl = e.home, k = pl.dead ? 0 : 1; e.wst = 'stay'; e.st = 1; e.ret = true; e.tp = { dx: (pl.x - e.x) * k, dy: (pl.y - e.y) * k, t: 0, T: d.warp }; } else wardenBlink(e, d);   // 시험 비행장에서 부른 것은 광석이 없으므로 다시 따라옴
+        return;
+      }
+      if (!slip && dist > d.reach && dist <= d.far && !e.lk) { wardenBlink(e, d); return; }
+      e.slip = slip;
+    }
     if (dist < e.r + C.player.hitR + 3 && G.t - (e.bitT ?? -9) > 0.8 && hurt(d.touch, 'touch', e.x, e.y)) e.bitT = G.t;
-    if (e.sst === 'daze') { e.a += dt * 1.6; if (e.st <= 0) { e.sst = 'rest'; e.st = 0; } return; }
-    if (e.sst === 'land') { if (e.st <= 0) { e.sst = e.cov ? 'peek' : 'aim'; e.st = e.cov ? d.peek : d.aim; if (!e.cov) G.sfx('sniperAim', e.x, e.y); } return; }
-    if (e.sst === 'peek') {   // 엄폐물을 끼고 옆으로 돌아 나옴. 기체가 보이면 멈추고 겨눔
-      const c = e.cov, R = c ? c.r + e.r + 6 : 0; e.a = e.la = U.turnToward(e.a, ang, 6 * dt);
-      if (c && sniperClear(e, ang, dist, 18) < dist && e.st > 0) { const a = Math.atan2(e.y - c.y, e.x - c.x) + e.side * d.speed / R * dt; e.x = c.x + Math.cos(a) * R; e.y = c.y + Math.sin(a) * R; }
-      else { e.sst = 'aim'; e.st = d.aim; G.sfx('sniperAim', e.x, e.y); }
-      return;
-    }
-    if (e.sst === 'aim') {
-      if (!live) { e.sst = 'rest'; e.st = 1; return; }
+    e.st -= dt;
+    if (e.wst === 'land') { e.a = e.la = U.turnToward(e.a, ang, 3 * dt); if (e.st <= 0) { e.wst = 'aim'; e.st = d.aim; G.sfx('wardenAim', e.x, e.y); } return; }
+    if (e.wst === 'aim') {
+      if (!live) { e.wst = 'stay'; e.st = 1; e.lk = false; return; }
       if (e.st > d.lock) { const f = dist / d.shot * 0.7; e.la = U.turnToward(e.la, Math.atan2(p.y + (p.vy || 0) * f - e.y, p.x + (p.vx || 0) * f - e.x), d.turn * dt); }
-      else if (!e.lk) { e.lk = true; G.sfx('sniperLock', e.x, e.y); }
-      e.a = e.la; e.len = sniperClear(e, e.la, d.range);
-      if (e.st <= 0) { const ca = Math.cos(e.la), sa = Math.sin(e.la), b = ebullet(e.x + ca * 24, e.y + sa * 24, e.la, d.shot, d.dmg, 5, d.range); if (b) b.bolt = 1; e.lk = false; e.shotT = G.t; e.sst = 'rest'; e.st = d.rest; G.sfx('sniperFire', e.x, e.y); }
+      else if (!e.lk) { e.lk = true; G.sfx('wardenLock', e.x, e.y); }
+      e.a = e.la; e.len = wardenClear(e.x, e.y, e.la, d.range);
+      if (e.st <= 0) { const ca = Math.cos(e.la), sa = Math.sin(e.la), b = ebullet(e.x + ca * 36, e.y + sa * 36, e.la, d.shot, d.dmg, 5, d.range); if (b) b.bolt = 1; e.lk = false; e.shotT = G.t; e.wst = 'stay'; e.st = d.stay; e.v = 0; G.sfx('wardenFire', e.x, e.y); }
       return;
     }
-    if (e.st <= 0 && live && dist < 1500) sniperPerch(e, d);   // rest: 숨 고른 뒤 다른 곳으로
-  }
-  // 몰려오는 적에 섞여 나옴 (stage.phase 인 곳만). 점멸충 무리가 나올 때는 돌진형을 절반만
-  function phaseSpawn(x, y) {
-    const B = C.enemy.blinker, N = C.enemy.sniper, cnt = (t) => G.enemies.reduce((n, e) => n + (e.type === t && !e.dead ? 1 : 0), 0); let pack = false;
-    if (G.t >= B.first && Math.random() < 0.35 && cnt('blinker') + B.pack[0] <= B.max) { pack = true; const n = G.t < 90 ? B.pack[0] : B.pack[1]; for (let i = 0; i < n; i++) mk('blinker', x + U.rand(-70, 70), y + U.rand(-70, 70)); }
-    if (G.t >= N.first && Math.random() < 0.3 && cnt('sniper') < N.max) mk('sniper', x, y);
-    return pack;
+    // stay: 쏜 뒤 stay 초. 멀어지면 따라오고, 가까우면 옆으로 천천히 돎. 순항 속도까지는 따라붙고 부스터에는 뒤처짐
+    e.a = e.la = U.turnToward(e.a, ang, 2.6 * dt);
+    if (live) { const far = U.clamp((dist - d.keep) / 90, 0, 1), m = far > 0 ? ang : ang + e.side * Math.PI / 2, v = far > 0 ? d.speed * far * (e.slip ? 0.65 : 1) : 38; e.v = (e.v || 0) + (v - (e.v || 0)) * Math.min(1, dt * 3); e.x += Math.cos(m) * e.v * dt; e.y += Math.sin(m) * e.v * dt; }
+    if (e.st <= 0 && live && !e.slip) wardenBlink(e, d);
   }
   function waspAI(e, d, dt, dist, ang) {
     const p = G.player;
@@ -2888,8 +2897,7 @@ window.CFG = {
           break;
         }
         case 'wasp': { waspAI(e, d, dt, dist, ang); break; }
-        case 'blinker': { blinkerAI(e, d, dt, dist, ang); break; }
-        case 'sniper': { sniperAI(e, d, dt, dist, ang); break; }
+        case 'warden': { wardenAI(e, d, dt, dist, ang); break; }
         case 'manta': { mantaAI(e, d, dt, dist, ang); break; }
         case 'kraken': { krakenAI(e, d, dt, dist, ang); break; }
         case 'kraken2': { kraken2AI(e, d, dt, dist, ang); break; }
@@ -4227,7 +4235,7 @@ window.CFG = {
   //   blast 붕괴 피해(반경 blastR), 삼킨 탄 1발마다 +1 (최대 eatMax) · nova 초신성: 삼킨 탄 중 되쏘는 비율
   C.bhole = { ahead: 320, orb: 900, radius: [220, 270, 320, 370], dur: 3, durPer: 0.7, cd: 14, cdPer: 0.12, openT: 0.35, shrink: 0.4, blastT: 1.0, pull: [90, 300], swirl: 7, hold: 0.45, elite: 0.15, swallow: 24,
     core: 0.4, dps: 15, corePer: 0.6, blast: 40, blastPer: 0.4, blastR: 120, blastRPer: 20, eatMax: 40, nova: [0.3, 0.6, 1], novaMax: 60, novaV: 620, novaLife: 0.75, novaDmg: 5, novaTier: { color: '#d6c0ff', width: 4, glow: '#8a5cff' },
-    small: { swarm: 1, shooter: 1, gnat: 1, larva: 1, blinker: 1, sniper: 1 } };
+    small: { swarm: 1, shooter: 1, gnat: 1, larva: 1, warden: 1 } };
   // 화염 방사기 (배열은 강화 0~3단계): fuel 뿜는 시간(연료 탱크) · refill 다 찰 때까지 · delay 멈추고 다시 차기까지 · min 켜는 데 필요한 연료 · len 닿는 거리(고압 노즐) · v 불 속도
   //   amp 좌우로 휩쓰는 각도 · period 왕복 시간(광역 휩쓸기) · twin 노즐이 2개가 되는 단계 · warm 누르고 불이 붙기까지 · quench 떼면 날아가던 불이 꺼지는 시간 · rate 초당 불 덩이 · nose/side 노즐 자리 · w0/spread 굵기 · dps/tick 피해(다 달궈졌을 때) · heatT/coolT 달궈지고 식는 시간 · hold 불이 안 닿아도 식지 않는 시간(좌우로 휩쓰는 사이) · heatMin 스쳤을 때의 피해 배율 · burnT/burnDps 화상 · mslHp 적 미사일이 불에 버티는 체력(종류별) · chain 화상이 옮는 거리 · ember 잔불이 남는 시간 · emberGap 간격 · emberAt 불줄기의 어디에서 떨어져 나오는지(0 노즐 ~ 1 끝) · emberOut 거기서 더 날아가는 거리 · emberEvery 최소 시간 간격 · emberMax 한 번에 있는 수 · emberFly/emberGrow 불씨가 날아가는 시간 / 회오리로 피어나는 시간
   C.flame = { fuel: [3, 3.7, 4.4, 5], refill: 6, delay: 0.5, min: 0.3, warm: 0.6, quench: 0.08, twin: 2, len: [230, 270, 310, 350], v: 620, amp: [35, 45, 55, 65], period: [0.8, 0.7, 0.6, 0.5], rate: [80, 90, 100, 110], nose: 34, side: 13, w0: 6, spread: 0.1,
@@ -4694,6 +4702,7 @@ window.CFG = {
       for (let i = 0; i < n + 1; i++) oreBit(1, ex, ey, 34 + U.rand(-8, 10), a0 + U.rand(-1, 1), U.rand(90, 260), U.rand(0, 60), U.rand(0.4, 0.8));
     }
     if (pl.hp <= 0) { pl.hp = 0; pl.dying = G.t; pl.flash = 0; G.sfx('oreDoom', pl.x, pl.y); return; }   // 빛이 차오르며 떨다가 (dying 초 뒤) 터짐
+    wardenWake(pl);
     const k = pl.hp / pl.maxHp, st = k > 0.66 ? 0 : k > 0.33 ? 1 : 2; if (st > (pl.stage || 0)) oreCrack(pl, st);
   }
   G.pillarAt = pillarAt; G.pillarRay = pillarRay; G.pillarHit = pillarHit;
@@ -4843,7 +4852,7 @@ window.CFG = {
     updateEnemies(dt);
     updateWrecks(dt); updateCFalls(dt);
     updateShots(dt);
-    updatePillars(dt);
+    updatePillars(dt); updateWardens(dt);
     if (G.warps.length) { for (const w of G.warps) w.t += dt; G.warps = G.warps.filter((w) => w.t < w.T); }
     updateGems(dt);
     for (const f of G.fx) f.t += realDt;
@@ -5730,15 +5739,17 @@ window.CFG = {
       os({ type: 'sine', f0: vary(720, 0.06), f1: 130, dur: 0.2, vol: 0.36, att: 0.001, rv: 0.4 });
       nz({ buf: 'brown', type: 'lowpass', f0: 500, f1: 80, dur: 0.16, vol: 0.6, att: 0.002 });
     } },
-    blinkLunge: { gap: 0.06, play() { nz({ type: 'bandpass', f0: 600, f1: vary(1700, 0.15), dur: 0.26, vol: 0.32, att: 0.05, q: 1.1 }); os({ type: 'triangle', f0: 210, f1: 420, dur: 0.18, vol: 0.12, att: 0.02 }); } },
-    sniperAim: { gap: 0.1, far: 1500, play() { os({ type: 'sine', f0: 300, f1: 900, dur: 0.85, vol: 0.13, att: 0.6 }); os({ type: 'triangle', f0: 303, f1: 912, dur: 0.85, vol: 0.05, att: 0.6 }); } },
-    sniperLock: { gap: 0.1, far: 1500, play() { [0, 0.1].forEach((t) => os({ type: 'triangle', f0: 1320, f1: 1320, dur: 0.06, vol: 0.2, att: 0.002, delay: t })); } },
-    sniperFire: { gap: 0.05, far: 1700, play() {   // 날카롭게 갈라지는 한 발
+    wardenWake: { gap: 0.2, far: 1500, play() {   // 광석 속에서 깨어남: 낮게 으르렁거리다 결정이 '쩡' 갈라짐
+      os({ type: 'sawtooth', f0: 58, f1: 96, dur: 0.6, vol: 0.2, att: 0.12, rv: 0.3 }); nz({ buf: 'brown', type: 'lowpass', f0: 220, f1: 520, dur: 0.55, vol: 0.7, att: 0.2 });
+      [0.1, 0.24, 0.36].forEach((t, i) => os({ type: 'triangle', f0: vary(1500 - i * 260, 0.05), f1: 700 - i * 90, dur: 0.22, vol: 0.13, att: 0.001, delay: t, rv: 0.5 }));
+    } },
+    wardenAim: { gap: 0.1, far: 1500, play() { os({ type: 'sine', f0: 300, f1: 900, dur: 0.85, vol: 0.13, att: 0.6 }); os({ type: 'triangle', f0: 303, f1: 912, dur: 0.85, vol: 0.05, att: 0.6 }); } },
+    wardenLock: { gap: 0.1, far: 1500, play() { [0, 0.1].forEach((t) => os({ type: 'triangle', f0: 1320, f1: 1320, dur: 0.06, vol: 0.2, att: 0.002, delay: t })); } },
+    wardenFire: { gap: 0.05, far: 1700, play() {   // 날카롭게 갈라지는 한 발
       nz({ type: 'bandpass', f0: 3200, f1: 700, dur: 0.07, vol: 0.9, att: 0.0008, q: 0.7, dist: true });
       os({ type: 'sine', f0: 1100, f1: 120, dur: 0.24, vol: 0.4, att: 0.001, rv: 0.5 });
       nz({ buf: 'brown', type: 'lowpass', f0: 700, f1: 70, dur: 0.3, vol: 0.9, att: 0.0015, dist: true, rv: 0.4 });
     } },
-    sniperDaze: { gap: 0.2, far: 1500, play() { [0, 0.13, 0.26].forEach((t, i) => os({ type: 'triangle', f0: 720 - i * 160, f1: 300 - i * 60, dur: 0.16, vol: 0.2, att: 0.003, delay: t, rv: 0.3 })); } },
     bhCast: { gap: 0.1, play() {
       os({ type: 'sine', f0: 520, f1: 130, dur: 0.35, vol: 0.2, att: 0.004, rv: 0.4 });
       nz({ type: 'bandpass', f0: 1800, f1: 500, dur: 0.3, vol: 0.14, att: 0.01, q: 2 });
@@ -15202,7 +15213,7 @@ window.PXSTYLE = {
     swarm: { c: ['#2a1640', '#7a4cb8'], n: 9 }, shooter: { c: ['#3a1238', '#a04a9a'], n: 12 },
     turret: { c: ['#26262c', '#7c7884'], n: 12 }, sam: { c: ['#203018', '#6a8a3a'], n: 10 },
     hive: { c: ['#2a0e3a', '#8a46c8'], n: 34 }, hivebit: { c: ['#2a0e3a', '#8a46c8'], n: 7 }, boss: { c: ['#2a0e3a', '#9a56d8'], n: 40 }, bosspod: { c: ['#2a0e3a', '#9a56d8'], n: 14 }, player: { c: ['#2a2c34', '#c8ccd4'], n: 22 },
-    wasp: { c: ['#2a1636', '#7e4e8e'], n: 10 }, blinker: { c: ['#3b2a66', '#cbb8ee'], n: 7 }, sniper: { c: ['#3b2a66', '#cbb8ee'], n: 10 }, manta: { c: ['#2a1636', '#7e4e8e'], n: 6 }, larva: { c: ['#8c2a64', '#ff9ac4'], n: 3 }, barnacle: { c: ['#54434c', '#dcc9a0'], n: 8 },
+    wasp: { c: ['#2a1636', '#7e4e8e'], n: 10 }, warden: { c: ['#4a2a10', '#c98a2c'], n: 11 }, manta: { c: ['#2a1636', '#7e4e8e'], n: 6 }, larva: { c: ['#8c2a64', '#ff9ac4'], n: 3 }, barnacle: { c: ['#54434c', '#dcc9a0'], n: 8 },
     rig: { c: ['#2a2029', '#857062'], n: 30 }, rigpipe: { c: ['#2a1220', '#8c4a58'], n: 6 }, gasbag: { c: ['#33280a', '#ecd45e'], n: 5 },
     def: { c: ['#2a2830', '#8a8490'], n: 0 }
   };
@@ -16992,8 +17003,7 @@ window.PXSTYLE = {
     { t: 'rig', n: '유정 거북', c: 'desert', fix: 1, d: '석유를 빨아올리는 거대 고정 몬스터' },
     { t: 'oiltick', n: '유정 진드기', c: 'desert', fix: 1, d: '껍질을 열고 기름을 빨다가, 맞으면 닫고 싸움' },
     { t: 'gasbag', n: '가스 풍선 기뢰', c: 'desert', m: 1, d: '따라와 터지는 풍선 (쏘면 연쇄 폭발)' },
-    { t: 'blinker', n: '점멸충', c: 'karst', m: 1, d: '균열을 열고 옆이나 뒤로 순간이동해 돌진' },
-    { t: 'sniper', n: '위상 저격수', c: 'karst', m: 1, d: '광석 뒤로 순간이동하며 한 발씩 저격 (광석을 부수면 기절)' },
+    { t: 'warden', n: '광석 파수꾼', c: 'karst', m: 1, d: '순간이동하며 한 발씩 저격 (실전에서는 광석을 쏘면 나옴)' },
     { t: 'boss', n: '모체', c: 'boss', fix: 1, d: '사막 테마 보스 (스테이지 7, 사막 보스가 생기기 전까지 임시)' },
     { t: 'kraken2', n: '대왕 광선 문어', c: 'boss', fix: 1, d: '초원 테마 보스 (스테이지 3)' }
   ];

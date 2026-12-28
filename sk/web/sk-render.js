@@ -16,7 +16,7 @@
   const SK = window.SK = {
     on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
     // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
-    ported: { shooter: 1, swarm: 1, blinker: 1, sniper: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
+    ported: { shooter: 1, swarm: 1, warden: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
     // 몸을 점·선·원으로 직접 그리던 적: 그 동안 예전 그리기의 점·선·원도 끔 (SK.prim)
     hard: { leech: 1 }, prim: false, cur: null,
     stats: null,
@@ -42,7 +42,7 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'blinker', 'sniper', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const id of ['orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'warden0', 'warden1', 'warden2', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
@@ -484,7 +484,7 @@
         case 'gnat': obj(D.gnat, 0, x, y, e.a - Math.PI / 2, AIR - 2, fl, 1, (e.sd || 0) * 3); break;
         case 'larva': obj(D.larva, 0, x, y, e.a - Math.PI / 2, AIR - 3, fl, 1, (e.sd || 0) * 3); break;
         case 'wasp': wasp(e, x, y, fl); break;
-        case 'blinker': case 'sniper': phaser(e, x, y, fl); break;
+        case 'warden': phaser(e, x, y, fl); break;
         case 'manta': manta(e, x, y, fl); break;
         case 'carrier': carrier(e, x, y, fl); break;
         case 'gasbag': {
@@ -526,34 +526,31 @@
   // 순간이동 적: 떠날 때는 안으로 오그라들고, 도착하면 하얗게 번쩍이며 펼쳐짐
   function phaser(e, x, y, fl) {
     const G = window.G, d = window.CFG.enemy[e.type], fx = Math.cos(e.a), fy = Math.sin(e.a), al = AIR - 4 + Math.round(Math.sin(now * 2 + (e.sd || 0) * 20) * 1.2);
-    let sc = e.type === 'blinker' ? 1.1 : 1;
-    if (e.tp) { const u = Math.min(1, e.tp.t / e.tp.T); sc *= 1 - 0.8 * u * u * u; fl = Math.max(fl, 0.75 * u * u); spr(F.glowdot, x, y, al, { col: [214, 110, 255], a: 0.5 * u, scale: 1.3 - 0.6 * u, layer: 2 }); }
+    let sc = 1;
+    if (e.tp) { const u = Math.min(1, e.tp.t / e.tp.T); sc *= 1 - 0.8 * u * u * u; fl = Math.max(fl, 0.75 * u * u); spr(F.glowdot, x, y, al, { col: [255, 170, 70], a: 0.5 * u, scale: 1.3 - 0.6 * u, layer: 2 }); }
     const l = e.landT != null ? G.t - e.landT : 9; if (l < 0.3) { sc *= 0.35 + 0.65 * Math.min(1, l / 0.12); fl = Math.max(fl, 0.9 * (1 - l / 0.3)); }
     if (e.bhT > 0) sc *= 1 - 0.6 * (e.bhK || 0);
-    if (e.type === 'blinker') {
-      if (e.bst === 'lunge') for (let i = 1; i <= 3; i++) spr(F.glowdot, x - fx * 5 * i, y - fy * 5 * i, al, { col: [226, 96, 240], a: 0.42 - 0.1 * i, scale: 0.8 - 0.12 * i, layer: 2 });
-      obj(D.blinker, dmg(e), x, y, e.a - Math.PI / 2, al, fl, sc, (e.sd || 0) * 3); return;
-    }
-    const aim = e.sst === 'aim', k = aim ? 1 - Math.max(0, e.st) / d.aim : 0, lk = aim && e.st <= d.lock, sh = e.shotT != null ? G.t - e.shotT : 9;
+    const aim = e.wst === 'aim', k = aim ? 1 - Math.max(0, e.st) / d.aim : 0, lk = aim && e.st <= d.lock, sh = e.shotT != null ? G.t - e.shotT : 9;
     if (aim && e.len > 0) {   // 조준선: 따라다니는 동안은 옅고 가늘게, 방향이 굳으면 또렷하게
-      const L0 = 19, L1 = e.len / S, sx = (q) => x + fx * q - camx + (bw >> 1) - shx, sy = (q) => (y + fy * q) * SQ - SK.oy - AIR, l0 = SK.lift; SK.lift = AIR;
-      if (L1 > L0) SK.cline(sx(L0), sy(L0), sx(L1), sy(L1), lk ? '#ffd0ff' : '#e060ff', lk ? 0.95 : 0.22 + 0.3 * k, 1, 3); SK.lift = l0;
+      const L0 = 22, L1 = e.len / S, sx = (q) => x + fx * q - camx + (bw >> 1) - shx, sy = (q) => (y + fy * q) * SQ - SK.oy - AIR, l0 = SK.lift; SK.lift = AIR;
+      if (L1 > L0) SK.cline(sx(L0), sy(L0), sx(L1), sy(L1), lk ? '#fff0cc' : '#ff9a30', lk ? 0.95 : 0.22 + 0.3 * k, 1, 3); SK.lift = l0;
     }
     const kick = sh < 0.25 ? 4 * (1 - sh / 0.25) : 0;
-    obj(D.sniper, dmg(e), x - fx * kick, y - fy * kick, e.a - Math.PI / 2, al, fl, sc, (e.sd || 0) * 3);
-    if (aim || sh < 0.12) spr(F.glowdot, x + fx * 19, y + fy * 19, al + 1, { col: sh < 0.12 ? [255, 236, 255] : [240, 110, 255], a: sh < 0.12 ? 1 : 0.25 + 0.7 * k, scale: sh < 0.12 ? 1.3 : 0.3 + 0.45 * k, layer: 2, bias: 6 });
-    if (e.sst === 'daze') for (let i = 0; i < 3; i++) { const a = now * 5 + (i * TAU) / 3; spr(F.kglint, x + Math.cos(a) * 11, y + Math.sin(a) * 7, al + 12, { col: [255, 226, 130], t: 1.5, a: 0.9, layer: 3 }); }
+    const wing = aim ? (k > 0.35 ? 0 : 1) : sh < 0.12 ? 0 : sh < 0.3 ? 1 : e.wst === 'land' || e.tp ? 1 : 2;   // 날개: 겨눌 때 접히고, 쏜 뒤 활짝 열림
+    obj(D['warden' + wing], dmg(e), x - fx * kick, y - fy * kick, e.a - Math.PI / 2, al, fl, sc, (e.sd || 0) * 3);
+    if (aim || sh < 0.12) spr(F.glowdot, x + fx * 22, y + fy * 22, al + 1, { col: sh < 0.12 ? [255, 244, 214] : [255, 150, 50], a: sh < 0.12 ? 1 : 0.25 + 0.7 * k, scale: sh < 0.12 ? 1.3 : 0.3 + 0.45 * k, layer: 2, bias: 6 });
   }
   // 균열: 도착할 자리에 warp 초 전부터 벌어지고, 튀어나오면 닫힘. 둘레의 빛이 틈으로 빨려 듦
   function rifts(G) {
-    const one = (x, y, u, a) => { spr(F.glowdot, x, y, AIR, { col: [190, 80, 255], a: 0.55 * a * u, scale: 0.7 + 0.8 * u, layer: 2 }); spr(F.krift, x, y, AIR, { col: [240, 170, 255], a, t: Math.min(7, Math.floor(u * 8)) + 0.5, layer: 3 }); };
-    for (const e of G.enemies) {
-      if (e.dead || !e.tp) continue;
-      const x = (e.x + e.tp.dx) / S, y = (e.y + e.tp.dy) / S, u = Math.min(1, e.tp.t / e.tp.T); if (!seen(x, y, 40)) continue;
-      one(x, y, u, Math.min(1, 0.35 + 1.3 * u)); light(x, y, 40, 0.9 * u, [1.1, 0.5, 1.3]);
-      for (let i = 0; i < 7; i++) { const v = (e.tp.t / 0.32 + i * 0.37) % 1, a = i * 2.4 + Math.floor(e.tp.t / 0.32 + i * 0.37) * 1.7, r = 22 * (1 - v); spr(F.glowS, x + Math.cos(a) * r, y + Math.sin(a) * r, AIR, { col: [255, 190, 255], a: 0.9 * v * Math.min(1, u * 3), scale: 0.4, layer: 2 }); }
-    }
-    for (const w of G.warps || []) { const x = w.x / S, y = w.y / S, u = 1 - w.t / w.T; if (!seen(x, y, 40)) continue; if (!w.out) spr(F.glowdot, x, y, AIR, { col: [255, 226, 255], a: 0.9 * u * u, scale: 1.1 + 1.1 * (1 - u), layer: 2 }); one(x, y, u * (w.out ? 0.75 : 1), u); }
+    const one = (x, y, u, a) => { spr(F.glowdot, x, y, AIR, { col: [230, 120, 30], a: 0.55 * a * u, scale: 0.7 + 0.8 * u, layer: 2 }); spr(F.krift, x, y, AIR, { col: [255, 190, 100], a, t: Math.min(7, Math.floor(u * 8)) + 0.5, layer: 3 }); };
+    const opening = (wx, wy, t, T) => {
+      const x = wx / S, y = wy / S, u = Math.min(1, t / T); if (!seen(x, y, 40)) return;
+      one(x, y, u, Math.min(1, 0.35 + 1.3 * u)); light(x, y, 40, 0.9 * u, [1.3, 0.8, 0.35]);
+      for (let i = 0; i < 7; i++) { const v = (t / 0.32 + i * 0.37) % 1, a = i * 2.4 + Math.floor(t / 0.32 + i * 0.37) * 1.7, r = 22 * (1 - v); spr(F.glowS, x + Math.cos(a) * r, y + Math.sin(a) * r, AIR, { col: [255, 214, 140], a: 0.9 * v * Math.min(1, u * 3), scale: 0.4, layer: 2 }); }
+    };
+    for (const e of G.enemies) if (!e.dead && e.tp) opening(e.x + e.tp.dx, e.y + e.tp.dy, e.tp.t, e.tp.T);
+    for (const w of G.wardUp || []) opening(w.pl.x + w.dx, w.pl.y + w.dy, w.t, w.T);   // 광석에서 나오는 중
+    for (const w of G.warps || []) { const x = w.x / S, y = w.y / S, u = 1 - w.t / w.T; if (!seen(x, y, 40)) continue; if (!w.out) spr(F.glowdot, x, y, AIR, { col: [255, 236, 200], a: 0.9 * u * u, scale: 1.1 + 1.1 * (1 - u), layer: 2 }); one(x, y, u * (w.out ? 0.75 : 1), u); }
   }
   // 모래바람 가오리: 날갯짓 6장 / 예고(V자) / 돌진(젖힘) 가운데 골라 그림. 꼬리는 끌려오는 사슬 (e._tl: 월드 좌표)
   function manta(e, x, y, fl) {
@@ -741,7 +738,7 @@
         k = Math.min(1, Math.max(b.gk || 0, k)); b.gk = k; b.gkt = G.t; if (k >= 1) b.gtop = true;
         alt = Math.round(h0 + (AIR - h0) * k); sk = 0.8 + 0.2 * k;
       }
-      if (b.bolt) {   // 위상 저격수의 탄: 긴 꼬리를 끄는 밝은 바늘
+      if (b.bolt) {   // 광석 파수꾼의 탄: 긴 꼬리를 끄는 밝은 바늘 (다른 적 탄과 같은 색 계열로 두어 피할 것임을 바로 알게 함)
         const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v, sp = Math.atan2(uy * SQ, ux);
         for (let i = 1; i <= 5; i++) spr(F.gseg3_8, x - ux * 6 * i, y - uy * 6 * i, alt, { spin: sp, col: [236, 96, 255], a: 0.75 - 0.13 * i, layer: 3 });
         spr(F.glowdot, x, y, alt, { col: [255, 120, 255], a: 0.7, scale: 0.6, layer: 2 });

@@ -1225,37 +1225,39 @@ function sandCrater(R, H, seed, old) {
   }
 }
 
-// ================================================================ 순간이동 적: 창백한 라벤더 껍질, 속에서 새는 자홍빛
+// ================================================================ 광석 파수꾼: 오염 광석에서 떨어져 나온 몸. 광석보다 어두운 구릿빛 결정
 {
-  const PH = pal('#1d1438', '#3b2a66', '#6a54a0', '#9d86cf', '#cbb8ee', '#efe6ff'), LIT = GLOW.pink, HOT = hex('#ffe0ff');
-  // 점멸충: 앞으로 휘어 뻗은 낫 두 자루가 허공에 뜬 핵을 감싼 모양. 몸통은 뒤쪽의 작은 마디뿐
-  const blinker = (f) => {
-    const v = new Vox(27, 25, 11), c = 13, fl = [0, 1, 2, 1][f];
-    for (const s of [-1, 1]) for (let i = 0; i <= 60; i++) {
-      const t = i / 60, a = -0.35 + t * 2.75, R = 10.5 - 1.5 * t, x = c + s * Math.sin(a) * R * 1.05, y = 12.5 - Math.cos(a) * R, r = (1 - t) ** 0.7 * 2.5 + 0.45, z = 4 + Math.sin(t * 3.1) * (0.6 + fl);
-      v.ell(x, y, z, r, r, 0.6 + r * 0.42, (X, Y, Z, u) => PH[Math.max(1, Math.min(5, Math.round(1.6 + u * 2.2 + t * 1.4 + (hash3(X, Y, Z) - 0.5) * 0.5)))]);
+  const BZ = pal('#160b06', '#33190a', '#5a300e', '#87500f', '#b87420', '#e3ad55'), LIT = hex('#ff7a1a'), HOT = hex('#fff0c4');
+  // 앞으로 뻗은 포신을 낫 모양 결정 칼날 둘이 감싸고, 등에는 광석처럼 결정 셋이 솟음. 면을 크게 나눠(왼쪽 밝은 면 / 오른쪽 어두운 면) 작은 크기에서도 윤곽이 읽힘
+  // k: 칼날이 벌어진 정도 (0 조준: 포신에 바싹 붙음 → 1 쏜 뒤: 활짝 열려 속의 핵이 드러남)
+  const warden = (k, f) => {
+    const v = new Vox(43, 47, 15), c = 21, br = [0, 0.5, 1, 0.5][f];
+    const shard = (bx, by, a, L, w, z0, h) => {   // 끝이 뾰족한 결정 하나: 등마루를 따라 두 면
+      const dx = Math.sin(a), dy = -Math.cos(a);
+      for (let y = 0; y < 47; y++) for (let x = 0; x < 43; x++) {
+        const px = x - bx, py = y - by, t = (px * dx + py * dy) / L, q = px * -dy + py * dx; if (t < 0 || t > 1) continue;
+        const W = t < 0.6 ? w * (0.75 + 0.42 * t) : w * (1 - t) / 0.4; if (Math.abs(q) > W) continue;
+        const top = z0 + Math.round(h * (1 - Math.abs(q) / (w + 0.6)) + t * 2); for (let z = z0; z <= top; z++) v.put(x, y, z, BZ[z < top ? 1 : Math.abs(q) < 0.5 ? 5 : q * (dy < 0 ? 1 : -1) < 0 ? 4 : 2]);
+      }
+    };
+    shard(c - 3, 14, -0.85, 11, 2.6, 4, 2); shard(c + 3, 14, 0.85, 11, 2.6, 4, 2); shard(c, 14, 0, 14, 3.2, 6, 3);
+    // 낫 칼날: 어깨에서 밖으로 돌아 앞으로 굽어 듦. 바깥 날은 밝고 안쪽은 어두움
+    const W = 5 + (9.5 + br) * k, L = 27 - 3 * k;
+    for (const s of [-1, 1]) for (let i = 0; i <= 130; i++) {
+      const t = i / 130, A = Math.PI * (0.1 + 0.82 * t), x = c + s * (2.5 + W * Math.sin(A)), y = 12 + L * t, th = 4.2 * Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.84)) ** 0.8 * (1 - 0.35 * t) + 0.3;
+      const nx = s * L, ny = -W * Math.cos(A) * Math.PI * 0.82, nl = Math.hypot(nx, ny);
+      for (let q = 0; q <= th; q += 0.4) { const X = Math.round(x - nx / nl * q), Y = Math.round(y - ny / nl * q), e = q < 0.9, C0 = e ? 5 : q < th * 0.55 ? 3 : 2; for (let z = 4; z <= (e ? 5 : 6); z++) v.put(X, Y, z, BZ[z < (e ? 5 : 6) ? 1 : C0]); }
     }
-    v.ell(c, 4.5, 4, 3, 3.4, 2.8, ramp(PH, 0.1, 0.85, 0.4)); v.tube(c, 2, 4, c, 0, 3, 0.6, PH[2]);
-    for (const s of [-1, 1]) { v.put(c + s, 6, 7, LIT); v.put(c + s * 6, 5, 6 + (fl >> 1), LIT); }
-    v.ell(c, 13, 5, 2, 2.4, 2.4, (X, Y, Z) => (Math.hypot(X - c, Y - 13) < 1.3 ? HOT : LIT));   // 뜬 핵
+    // 포신: 한 덩이로 굵게, 끝만 두 갈래
+    for (let y = 20; y <= 44; y++) { const w = y < 28 ? 3 : 2; for (let x = c - w; x <= c + w; x++) { if (y > 37 && Math.abs(x - c) < 1) continue; if (y > 42 && Math.abs(x - c) < 2) continue; for (let z = 5; z <= 8; z++) v.put(x, y, z, BZ[z < 8 ? 1 : y === 28 || y === 36 ? 0 : x < c ? 4 : x > c ? 2 : 1]); } }
+    // 몸통: 앞뒤로 긴 마름모 결정
+    for (let y = 8; y <= 26; y++) for (let x = c - 7; x <= c + 7; x++) { const m = Math.abs(x - c) / 6.4 + Math.abs(y - 16.5) / 10; if (m > 1) continue; const top = 7 + Math.round((1 - m) * 4); for (let z = 2; z <= top; z++) v.put(x, y, z, BZ[z < top ? 1 : x === c ? 5 : x < c ? (y < 16 ? 4 : 3) : y < 16 ? 2 : 3]); }
+    // 외눈: 어두운 눈구멍 속의 타는 눈
+    for (let y = 14; y <= 22; y++) for (let x = c - 4; x <= c + 4; x++) { const m = Math.hypot((x - c) / 3.7, (y - 18) / 4.3); if (m <= 1) for (let z = 10; z <= 12; z++) v.put(x, y, z, m > 0.74 ? BZ[0] : m > 0.36 ? LIT : HOT); }
+    for (let y = 25; y <= 41; y++) if (y !== 28 && y !== 36) for (let z = 7; z <= 8; z++) v.put(c, y, z, k < 0.3 || y < 33 ? LIT : BZ[0]);   // 포신에 차오르는 빛: 겨눌 때 끝까지
     return v;
   };
-  B.obj({ id: 'blinker', body: [0, 1, 2, 3].map(blinker), fps: 12, paints: HURT, glow: [LIT, HOT], shadow: 4 });
-  // 위상 저격수: 창처럼 긴 몸, 등에 선 외눈, 앞이 두 갈래로 갈라진 포신, 뒤로 젖힌 지느러미 넷
-  const sniper = (f) => {
-    const v = new Vox(21, 39, 13), c = 10, w = [0, 1, 0, -1][f];
-    for (const s of [-1, 1]) {
-      v.poly([[c + s * 2, 15], [c + s * 9, 5 + w], [c + s * 8, 1 + w], [c + s * 1.5, 8]], 4, 5, (X, Y) => PH[Math.abs(X - c) > 6 ? 5 : (X + Y) % 5 === 0 ? 3 : 4]);
-      v.poly([[c + s * 2, 22], [c + s * 6, 17], [c + s * 6, 14], [c + s * 2, 17]], 3, 4, PH[3]);
-      v.tube(c + s * 1.9, 22, 5, c + s * 1.7, 37, 5, (t) => 1.25 - t * 0.6, (X, Y, Z, u) => PH[Y % 5 === 0 ? 2 : Z > 5 ? 5 : 4]);   // 갈라진 포신
-    }
-    v.ell(c, 13, 5, 3.1, 11, 3.2, ramp(PH, 0.3, 1, 0.4));
-    for (let y = 3; y <= 11; y++) v.put(c, y, 8 + (y < 8 ? 1 : 0), PH[4]);   // 등지느러미
-    v.ell(c, 17, 7.5, 2.7, 2.9, 2.5, PH[1]); v.ell(c, 17.4, 8.4, 1.9, 2.1, 2, (X, Y) => (Math.hypot(X - c, Y - 17.4) < 1.2 ? HOT : LIT));   // 외눈
-    for (let y = 23; y <= 33; y += 2) v.put(c, y, 5, LIT);
-    return v;
-  };
-  B.obj({ id: 'sniper', body: [0, 1, 2, 3].map(sniper), fps: 6, paints: HURT, glow: [LIT, HOT], shadow: 5 });
+  [0, 0.5, 1].forEach((k, n) => B.obj({ id: 'warden' + n, body: [0, 1, 2, 3].map((f) => warden(k, f)), fps: 5, paints: HURT, glow: [LIT, HOT], shadow: 5 }));
   // 균열: 세로로 찢어지며 벌어지는 틈. 가장자리는 밝고 속은 비어 있음. 0 실금 → 7 활짝
   B.flat({ id: 'krift', cells: [Array.from({ length: 8 }, (_, n) => {
     const im = new Img(33, 47), k = (n + 1) / 8, H = 6 + 16 * Math.min(1, k * 1.5), W = 0.4 + 4.8 * k * k;
