@@ -4781,13 +4781,14 @@ window.CFG = {
 
   // ---------------------------------------------------------------- 천공 석림: 떨어뜨리는 큰 뜬 섬
   // 섬 가장자리의 부양기를 부수면 그쪽이 내려앉아 섬이 그 방향으로 미끄러지고(반대쪽과 짝이 맞으면 멈춤), 넷이 함께 꺼지면 그 자리에 떨어짐.
-  // 부양기는 restart 초 뒤 다시 켜짐. 떨어진 자리의 둥지·지상 적은 깔려 부서지고, 뜯겨 나온 구덩이에 되돌리면 땅이 돌아오며 기체를 고침.
+  // 두 섬이 부딪치면 둘 다 부서지며 함께 떨어짐 (가장 큰 폭발과 보상). 부양기는 restart 초 뒤 다시 켜짐. 떨어진 자리의 둥지·지상 적은 깔려 부서지고, 뜯겨 나온 구덩이에 되돌리면 땅이 돌아오며 기체를 고침.
   // isl.x·y 는 화면에 보이는 윗면의 가운데. 섬은 그만큼 떠 있으므로, 땅에서 섬이 놓인 자리(그림자·떨어질 곳)는 남쪽으로 lift 떨어진 (x, y + lift)
   C.enemy.lifter = { ground: true, hp: 40, r: 26, xp: 3 };
-  C.isle = { live: [0], lift: 224, n: 6, rot: [0.35, 0.9, 0.1], ring: 196, up: 18, pull: 62, tau: 1.5, restart: 14, need: 4, stall: 0.8, fall: 1.0, snap: 90, crush: 0.96, shock: 170, shockDmg: 160, assist: 150, heal: 60, gems: 24, xp: [40, 90, 60] };
+  C.isle = { live: [0, 1, 2], lift: 224, n: 6, rot: [0.35, 0.9, 0.1], ring: 196, up: 18, pull: 62, tau: 1.5, restart: 14, need: 4, stall: 0.8, fall: 1.0, snap: 90, crush: 0.96, shock: 170, shockDmg: 160, assist: 150, heal: 60, gems: 24, xp: [40, 90, 60],
+    crash: { at: 0.94, shock: 340, dmg: 420, xp: 170, gems: 40, heal: 40 } };   // 섬끼리 충돌: at = 반지름 합의 몇 배에서 맞닿나. 섬마다 넓은 충격과 보상
   G.isles = [];
   function placeIsles() {
-    G.isles = []; if (W.theme !== 'karst' || G.test) return;
+    G.isles = []; G.isleHit = null; if (W.theme !== 'karst' || G.test) return;
     const I = C.isle;
     for (const k of I.live) {
       const [x, y, r] = C.karst.isles[k], isl = { k, x, y, r, hx: x, hy: y, vx: 0, vy: 0, st: 'float', t: 0, n: 0, slots: [], dead: false };
@@ -4829,16 +4830,18 @@ window.CFG = {
         const k = Math.max(0, 1 - 1.8 * dt); q.vx *= k; q.vy *= k;
         if (q.st === 'stall' && q.t >= I.stall) { q.st = 'fall'; q.t = 0; G.sfx('isleDrop', q.x, q.y + I.lift); }
         const hx = U.wrapD(q.hx - q.x, S), hy = U.wrapD(q.hy - q.y, S), d = Math.hypot(hx, hy);
-        q.home = d < I.snap; if (q.home) { const m = Math.min(1, dt * 5); q.x += hx * m; q.y += hy * m; q.vx = q.vy = 0; }   // 구덩이 가까이면 제자리로 빨려 듦
+        q.home = !q.crash && d < I.snap; if (q.home) { const m = Math.min(1, dt * 5); q.x += hx * m; q.y += hy * m; q.vx = q.vy = 0; }   // 구덩이 가까이면 제자리로 빨려 듦
       }
       q.x += q.vx * dt; q.y += q.vy * dt;
       if (q.st === 'float') isleBump(q);
       // 지금 떨어뜨리면 깔 수 있는 둥지. 조금 빗나가도(assist) 떨어지는 동안 그쪽으로 끌려가므로, 테두리가 빛날 때 떨어뜨리면 반드시 맞음
       q.aim = null; let ad = q.r + I.assist; for (const e of G.enemies) if (!e.dead && e.type === 'hive') { const d = Math.hypot(U.wrapD(e.x - q.x, S), U.wrapD(e.y - q.y - I.lift, S)); if (d < ad) { ad = d; q.aim = e; } }
-      if (q.st !== 'float' && q.aim && !q.home && ad > q.r * 0.55) { const m = Math.min(ad - q.r * 0.55, 200 * dt); q.x += (U.wrapD(q.aim.x - q.x, S) / ad) * m; q.y += (U.wrapD(q.aim.y - q.y - I.lift, S) / ad) * m; }
+      if (q.aim && Math.hypot(U.wrapD(q.hx - q.x, S), U.wrapD(q.hy - q.y, S)) < I.snap && !q.crash) q.aim = null;   // 구덩이 위에서는 땅 되돌리기가 먼저
+      if (q.st !== 'float' && q.aim && ad > q.r * 0.55) { const m = Math.min(ad - q.r * 0.55, 200 * dt); q.x += (U.wrapD(q.aim.x - q.x, S) / ad) * m; q.y += (U.wrapD(q.aim.y - q.y - I.lift, S) / ad) * m; }
       for (const s of q.slots) lifterAt(q, s);
       if (q.st === 'fall' && q.t >= I.fall) isleLand(q);
     }
+    for (let i = 0; i < G.isles.length; i++) for (let j = i + 1; j < G.isles.length; j++) isleCrash(G.isles[i], G.isles[j]);
     // 섬에 가려진 지상 적: 보이지 않는 동안 쏘지도 맞지도 않음
     for (const e of G.enemies) {
       if (e.dead || !e.ground || e.type === 'lifter' || p.grab === e) continue;
@@ -4846,12 +4849,26 @@ window.CFG = {
       if (u && !e.under) { e.under = true; e.lowWas = !!e.low; e.low = true; } else if (!u && e.under) { e.under = false; e.low = e.lowWas; }
     }
   }
-  // 섬의 땅 자리에 걸리는 것: 광석은 깔아뭉개고, 산꼭대기와 다른 큰 섬에는 막혀 튕김
+  // 떠 있는 두 섬이 맞닿음: 양쪽의 부양기가 모두 터지고, 맞물린 채 함께 떨어짐
+  function isleCrash(a, b) {
+    const S = C.world.size, I = C.isle, dx = U.wrapD(b.x - a.x, S), dy = U.wrapD(b.y - a.y, S), d = Math.hypot(dx, dy) || 1;
+    if (a.st === 'down' || b.st === 'down' || a.crash || b.crash || G.player.outro != null || d > (a.r + b.r) * I.crash.at) return;
+    const nx = dx / d, ny = dy / d, hx = a.x + nx * a.r * 0.94, hy = a.y + ny * a.r * 0.94, vx = (a.vx + b.vx) / 2, vy = (a.vy + b.vy) / 2;
+    for (const q of [a, b]) {
+      q.crash = true; q.home = false; if (q.st === 'float') { q.st = 'stall'; q.t = 0; } q.vx = vx; q.vy = vy; q.n = I.n;
+      q.slots.forEach((s, i) => { if (!s.e) return; const e = s.e; s.e = null; s.offT = G.t; e.dead = true; G.after(0.08 + 0.09 * i, () => { boom(s.x, s.y, 46, '#f0a0e8'); G.sfx('explode', s.x, s.y); }); });
+    }
+    G.isleHit = { x: hx, y: hy, a: Math.atan2(ny, nx), t0: G.t }; G.shake = 22; G.rumble(1, 1, 900); G.sfx('isleCrash', hx, hy); boom(hx, hy, 150, '#ffb070');
+    for (let i = 0; i < 5; i++) G.after(0.1 + i * 0.13, () => { const u = U.rand(-1, 1) * a.r * 0.7; boom(hx - ny * u, hy + nx * u, U.rand(60, 100), '#ff9f5a'); });
+    for (let i = 0; i < 54; i++) { const u = U.rand(-1, 1) * a.r * 0.8; oreBit(0, hx - ny * u, hy + nx * u + I.lift * 0.5, U.rand(80, 190), U.rand(TAU), U.rand(60, 300), U.rand(40, 170), U.rand(0.9, 1.7)); }
+  }
+  // 섬의 땅 자리에 걸리는 것: 광석은 깔아뭉개고, 산꼭대기에는 막혀 튕김
   function isleBump(q) {
     const S = C.world.size, I = C.isle, gy = q.y + I.lift, hit = (x, y, r) => {
       const dx = U.wrapD(q.x - x, S), dy = U.wrapD(gy - y, S), R = q.r + r, d = Math.hypot(dx, dy) || 1; if (d >= R) return;
       const nx = dx / d, ny = dy / d, vn = q.vx * nx + q.vy * ny; q.x += nx * (R - d); q.y += ny * (R - d); if (vn >= 0) return;
       q.vx -= 1.35 * vn * nx; q.vy -= 1.35 * vn * ny;
+      { const tx = -ny, ty = nx, g = q.vx * tx + q.vy * ty >= 0 ? 1 : -1; q.vx -= tx * g * vn * 0.9; q.vy -= ty * g * vn * 0.9; }   // 막힌 힘은 옆으로 흘러, 봉우리에 걸려 서지 않고 돌아 나감
       if (-vn > 14 && G.t - (q.bumpT ?? -9) > 0.7) { q.bumpT = G.t; G.sfx('isleBump', x + nx * r, y + ny * r); G.shake = Math.max(G.shake, 7); for (let i = 0; i < 12; i++) { const a = U.rand(TAU); oreBit(0, x + nx * r, y + ny * r, U.rand(40, 90), a, U.rand(40, 150), U.rand(20, 70), U.rand(0.6, 1.1)); } }
     };
     for (const pl of G.pillars) {
@@ -4869,13 +4886,14 @@ window.CFG = {
       if (e.dead || !e.ground || e.type === 'lifter') continue;
       const d = Math.hypot(U.wrapD(e.x - cx, S), U.wrapD(e.y - cy, S));
       if (d < q.r * I.crush + e.r * 0.4) { if (e.type === 'hive') hives++; e.crushed = true; e.low = false; kill(e); }   // 껍데기를 닫았든 체력이 얼마든 깔리면 끝
-      else if (d < q.r + I.shock) { e.low = false; damage(e, I.shockDmg, false, '섬'); }
+      else if (d < q.r + (q.crash ? I.crash.shock : I.shock)) { e.low = false; damage(e, q.crash ? I.crash.dmg : I.shockDmg, false, '섬'); }
     }
     for (const pl of G.pillars) if (!pl.dead && !pl.peak && !pl.dying && Math.hypot(U.wrapD(pl.x - cx, S), U.wrapD(pl.y - cy, S)) < q.r + pl.r) { pl.hp = 0; pl.dying = G.t; }
     q.end = q.home ? 'seat' : 'wreck'; G.shake = 18; G.rumble(1, 1, 700); G.sfx('isleLand', cx, cy);
     for (let i = 0; i < 46; i++) { const a = U.rand(TAU), r = q.r * U.rand(0.8, 1.05); oreBit(0, cx + Math.cos(a) * r, cy + Math.sin(a) * r, U.rand(4, 26), a, U.rand(60, 330), U.rand(40, 130), U.rand(0.8, 1.6)); }
-    const xp = I.xp[q.home ? 1 : hives ? 2 : 0];
-    for (let i = 0; i < I.gems && G.gems.length < 400; i++) { const a = U.rand(TAU), s = U.rand(60, 260); G.gems.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: xp / I.gems, life: 40 }); }
+    const xp = q.crash ? I.crash.xp : I.xp[q.home ? 1 : hives ? 2 : 0], ng = q.crash ? I.crash.gems : I.gems;
+    for (let i = 0; i < ng && G.gems.length < 400; i++) { const a = U.rand(TAU), s = U.rand(60, 260); G.gems.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, v: xp / ng, life: 40 }); }
+    if (q.crash) { G.shake = 22; for (let i = 0; i < 6; i++) G.after(0.05 + i * 0.12, () => { const a = U.rand(TAU), r = q.r * U.rand(0.1, 0.8); boom(cx + Math.cos(a) * r, cy + Math.sin(a) * r, U.rand(60, 110), '#ff9f5a'); G.sfx('explode', cx, cy); }); for (let i = 0; i < 2; i++) G.gems.push({ x: cx, y: cy, vx: i ? 130 : -130, vy: -60, v: 0, life: 60, core: I.crash.heal / 2 }); }
     if (q.home) { for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3 - 1.57; G.gems.push({ x: cx, y: cy, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, v: 0, life: 60, core: I.heal / 3 }); } G.after(0.9, () => G.say('땅이 제자리로 돌아왔다', 3)); }
     else if (hives) text(cx, cy - 60, '압살!', '#ffe0a0');
   }
@@ -5920,6 +5938,11 @@ window.CFG = {
     isleBump: { gap: 0.4, far: 2200, play() {   // 바위와 바위가 부딪혀 갈림
       nz({ buf: 'brown', type: 'lowpass', f0: 500, f1: 50, dur: 0.9, vol: 1.7, att: 0.003, dist: true }); nz({ type: 'bandpass', f0: 1200, f1: 300, dur: 0.5, vol: 0.4, att: 0.01, q: 0.8, dist: true });
       for (let i = 0; i < 4; i++) nz({ type: 'bandpass', f0: vary(700, 0.3), f1: 240, dur: 0.12, vol: 0.4, att: 0.004, q: 1.2, delay: 0.1 + i * 0.12, dist: true });
+    } },
+    isleCrash: { gap: 0.5, far: 4000, play() {   // 두 땅덩이가 공중에서 맞부딪침: 짧고 날카로운 '쩍' → 온몸을 미는 저음 → 바위가 이를 갈듯 으깨지고 기기가 터져 나감
+      nz({ type: 'bandpass', f0: 2600, f1: 500, dur: 0.16, vol: 1.2, att: 0.0008, q: 0.5, dist: true }); nz({ type: 'lowpass', f0: 4200, f1: 140, dur: 1.3, vol: 1.5, att: 0.001, q: 0.5, dist: true, rv: 0.8 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 340, f1: 30, dur: 3.0, vol: 2.8, att: 0.002, dist: true, rv: 0.6 }); os({ type: 'sine', f0: 82, f1: 18, dur: 2.2, vol: 1.4, att: 0.002 }); os({ type: 'sawtooth', f0: 230, f1: 26, dur: 1.3, vol: 0.26, att: 0.01, dist: true });
+      for (let i = 0; i < 12; i++) { const d = 0.12 + i * 0.1 + Math.random() * 0.05; nz({ type: 'bandpass', f0: vary(820, 0.35), f1: 220, dur: 0.16, vol: 0.62, att: 0.003, q: 1.3, delay: d, dist: true }); nz({ buf: 'brown', type: 'lowpass', f0: vary(480, 0.3), f1: 60, dur: 0.24, vol: 1.2, att: 0.002, delay: d + 0.03, dist: true }); }
     } },
     isleStall: { gap: 0.5, far: 3000, play() {   // 띄우던 힘이 끊김: 남은 부양기가 한꺼번에 꺼지고, 땅덩이가 '끄으응' 울며 기우뚱
       os({ type: 'sawtooth', f0: 170, f1: 24, dur: 1.1, vol: 0.3, att: 0.004 }); os({ type: 'sine', f0: 640, f1: 50, dur: 0.8, vol: 0.24, att: 0.004 });

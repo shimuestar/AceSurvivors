@@ -52,9 +52,9 @@ const vn = (x, y, cs, sd) => { const X = x / cs, Y = y / cs, i = Math.floor(X), 
 
 // ---- 큰 섬. 뜯길 때 갈라진 판이 저마다 솟고 꺼져 턱과 골이 짐. 오염은 심장부와 관을 따라 번져 검은 육각기둥이 되고, 골에는 자홍빛 진액이 고임
 // mode: 없음 = 떠 있는 섬 / 'wreck' = 땅에 떨어져 부서진 섬 / 'seat' = 제 구덩이로 돌아가 오염이 걷힌 땅.  LIVE: 떨어뜨릴 수 있는 섬 (CFG.isle.live 와 같게). 관 끝마다 부양기 받침이 있음
-const LIVE = [0], BW = 288, BH = 320, ROW = 160, build = (k, mode) => {
+const LIVE = [0, 1, 2], BW = 288, BH = 320, ROW = 160, build = (k, mode) => {
   const seat = mode === 'seat', wreck = mode === 'wreck';
-  const w = 277, c = 138, z0 = 122, R = seat ? 130 : 122, D = 78, v = new Mass(w, w, 190), rf = (a) => rim(k, a, R), used = [], P = [], rot = [0.35, 0.9, 0.1][k], arms = [6, 5, 6][k];
+  const w = 277, c = 138, z0 = 122, R = seat ? 130 : 122, D = 78, v = new Mass(w, w, 190), rf = (a) => rim(k, a, R), used = [], P = [], rot = [0.35, 0.9, 0.1][k], arms = 6;
   const armA = Array.from({ length: arms }, (_, i) => rot + (i * TAU) / arms), qAt = (x, y) => Math.hypot(x - c, y - c) / rf(Math.atan2(y - c, x - c));
   const armD = (x, y) => { let b = 1e9; for (const a of armA) { const ca = Math.cos(a), sa = Math.sin(a), s = (x - c) * ca + (y - c) * sa; if (s > 0) b = Math.min(b, Math.abs((y - c) * ca - (x - c) * sa)); } return b; };
   // 오염도 0..1: 가운데와 관 둘레가 짙고, 바깥은 얼룩덜룩하게 남음
@@ -140,10 +140,10 @@ const flat = ([v, z0, sd]) => press(v, z0, BW, BH, ROW, sd);
 fs.writeFileSync(new URL('./karst-isles.png', import.meta.url), sheet([0, 1, 2].map((k) => flat(build(k))), BW, BH));
 // 떨어지는 섬: 14px 내려앉을 때마다 땅에 파묻힌 아래쪽을 잘라 낸 그림 6장, 그다음 부서진 섬, 되돌아온 땅. (섬마다 8장)
 export const STEP = 14, FALL = 6;
-fs.writeFileSync(new URL('./karst-isle-fall.png', import.meta.url), sheet(LIVE.flatMap((k) => {
+for (const k of LIVE) fs.writeFileSync(new URL('./karst-isle-fall' + k + '.png', import.meta.url), sheet((() => {
   const out = []; for (let j = 0; j < FALL; j++) { const b = build(k); cutBelow(b[0], b[1] - LIFT + STEP * (j + 0.5)); out.push(flat(b)); }
   for (const m of ['wreck', 'seat']) { const b = build(k, m); cutBelow(b[0], b[1] - (m === 'seat' ? 5 : 12)); out.push(flat(b)); }
-  return out; }), BW, BH));
+  return out; })(), BW, BH));
 // 땅에 지는 그림자 (떨어질 자리): 섬의 윤곽 그대로. 가장자리 몇 점은 옅게 풀림
 { const w = 276, hh = 208, d = Buffer.alloc(w * LIVE.length * hh * 4); LIVE.forEach((k, n) => { for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) { const X = x + 0.5 - w / 2, Y = (y + 0.5 - hh / 2) / 0.75, q = Math.hypot(X, Y) - rim(k, Math.atan2(Y, X), 122); if (q > 3) continue; const p = (y * w * LIVE.length + n * w + x) * 4, e = q > 0 ? 0.35 : q > -2 ? 0.8 : 0.62; d[p] = 5; d[p + 1] = 10; d[p + 2] = 24; d[p + 3] = Math.round(255 * e); } });
   fs.writeFileSync(new URL('./karst-isle-shade.png', import.meta.url), png({ data: d, width: w * LIVE.length, height: hh }));
