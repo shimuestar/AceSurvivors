@@ -2,6 +2,7 @@
 // 모든 그림은 코드입니다: 복셀을 빚어 단면 시트로 내보냅니다. 크기 단위는 화면 점(px) = 게임 월드 2.
 // 앞쪽은 +y (단면 그림의 아래). 공중 기체는 게임이 고도를 줘서 띄웁니다.
 import karstModels from './karst-models.mjs';
+import meadowModels from './meadow-models.mjs';
 import { Vox, Img, Book, pal, hex, mix, mul, ramp, hash3 } from './vox.mjs';
 
 // ---------------------------------------------------------------- 팔레트 (기존 게임의 색을 이어받음)
@@ -1298,5 +1299,7 @@ function sandCrater(R, H, seed, old) {
 
 // ================================================================ 천공 석림: 돌기둥·산꼭대기·탑·뜬 바위와 구워 둔 땅 (karst-models.mjs)
 karstModels(B);
+// ================================================================ 초원 새 그림: 나무·바위·풍차·돌집 (meadow-models.mjs)
+meadowModels(B);
 
 export default B;

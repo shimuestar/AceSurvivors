@@ -943,7 +943,7 @@ window.CFG = {
     device: 'kbm',             // 마지막으로 만진 입력 장치: 'kbm' (키보드·마우스) | 'pad' (게임패드)
     rumble: () => {},          // 패드 진동 (pad.js 가 채움)
     sfx: () => {},             // 효과음 (audio.js 가 채움)
-    opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn }   // 플레이 옵션 (켜고 끄는 시험용 기능)
+    opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn, meadowNew: true }   // 플레이 옵션 (켜고 끄는 시험용 기능)
   };
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
@@ -1157,7 +1157,7 @@ window.CFG = {
   function boom(x, y, r, col) { G.fx.push({ k: 'boom', x, y, r, t: 0, T: 0.35, col: col || '#ffd27a' }); }
   function spark(x, y, col) { G.fx.push({ k: 'spark', x, y, t: 0, T: 0.18, col: col || '#fff' }); }
   // 켜고 끄는 시험용 옵션: 기관포 자동 조준(G 키), 폭탄 자동 조준(B 키). 고른 값은 저장됨
-  const OPTS = { gunAssist: ['ace.gunAssist', '기관포 자동 조준'], bombAssist: ['ace.bombAssist', '폭탄 자동 조준'] };
+  const OPTS = { gunAssist: ['ace.gunAssist', '기관포 자동 조준'], bombAssist: ['ace.bombAssist', '폭탄 자동 조준'], meadowNew: ['ace.meadowNew', '초원 그림'] };
   for (const k in OPTS) {
     try { const v = localStorage.getItem(OPTS[k][0]); if (v !== null) G.opt[k] = v === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
   }
@@ -1209,10 +1209,11 @@ window.CFG = {
     try { localStorage.setItem(OPTS[k][0], G.opt[k] ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
     if (G.player) {
       if (k === 'gunAssist') G.player.assist = null;
-      text(G.player.x, G.player.y - 34, OPTS[k][1] + ' ' + (G.opt[k] ? '켬' : '끔'), G.opt[k] ? '#fff3b0' : '#9fb3d9');
+      text(G.player.x, G.player.y - 34, OPTS[k][1] + (k === 'meadowNew' ? (G.opt[k] ? ': 새 그림' : ': 기존 그림') : G.opt[k] ? ' 켬' : ' 끔'), G.opt[k] ? '#fff3b0' : '#9fb3d9');
       G.sfx('ui');
     }
   };
+  G.meadowPick = () => !!window.SK && window.SK.on && W.theme === 'grass';   // 그림을 고를 수 있는 스테이지인가
   G.toggleGunAssist = () => G.toggleOpt('gunAssist');
   function text(x, y, s, col) { G.fx.push({ k: 'text', x, y, s, t: 0, T: 0.9, col: col || '#fff' }); }
 
@@ -16822,6 +16823,7 @@ window.PXSTYLE = {
       case 'Space': e.preventDefault(); G.roll(); break;
       case 'KeyG': G.toggleOpt('gunAssist'); break;
       case 'KeyB': G.toggleOpt('bombAssist'); break;
+      case 'KeyV': if (G.meadowPick() && (G.state === 'playing' || G.state === 'paused')) { G.toggleOpt('meadowNew'); G.choiceVer++; } break;
       case 'KeyM': G.toggleSound(); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
@@ -17192,6 +17194,7 @@ window.PXSTYLE = {
         '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button>' +
         (!G.test && G.mode === 'hangar' ? '<button class="btn alt" data-act="hg-live">격납고 열기 (H)</button>' : '') +
         (!G.test ? '<button class="btn alt" data-act="test-carry">테스트 모드로 — 지금 강화 그대로 (T)</button>' : '') +
+        (G.meadowPick() ? '<button class="btn ghost" data-act="meadow">초원 그림: ' + (G.opt.meadowNew ? '새 그림' : '기존 그림') + ' (V)</button>' : '') +
         '<button class="btn ghost" data-act="keys">조작 설정</button>' +
         '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
     },
@@ -17304,6 +17307,7 @@ window.PXSTYLE = {
     else if (act === 'test') G.startTest();
     else if (act === 'test-carry') G.testFromGame();
     else if (act === 'title') G.exitTest();
+    else if (act === 'meadow') { G.toggleOpt('meadowNew'); G.choiceVer++; }
     else if (act === 'resume') { if (G.state === 'paused') G.state = 'playing'; }
     else if (t && t.dataset.card !== undefined) G.choose(Number(t.dataset.card));
     else if (G.state === 'paused') G.state = 'playing';   // 일시정지 화면은 빈 곳을 눌러도 계속
