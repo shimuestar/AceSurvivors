@@ -330,6 +330,7 @@ rep(`rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      ctx.
 
 // 락온 틀: 땅의 적을 겨눌 때는 땅 높이에
 rep(`lockTri(X(so.x), Y(so.y),`, `lockTri(X(so.x), Y(so.y) + GL(so),`, '유도 미사일 락온 높이 (지상 삼각형)');
+rep(`lockSlam(so, X(so.x), Y(so.y),`, `lockSlam(so, X(so.x), Y(so.y) + (so.ground ? GL(so) : 0),`, '일제 발사 락온 높이 (지상 삼각형)');
 rep(`const e = cl.e, tx = X(e.x), ty = Y(e.y), r0 = Math.round((e.r + 10) / S);`, `const e = cl.e, tx = X(e.x), ty = Y(e.y) + GL(e), r0 = Math.round((e.r + 10) / S);`, '반격 락온 높이');
 
 // ---- 한 프레임: 엔진 화면이면 땅(지형·소품)은 엔진이 그리고, 예전 그리기는 층별 높이를 맞춰 덧그림
