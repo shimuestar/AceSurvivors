@@ -329,9 +329,7 @@ rep(`      if (!c.cv) {   // 자국 그림과 불씨 자리를 한 번만 만듦
 rep(`rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      ctx.globalAlpha = 1;`, `rect(x + xx, y + yy, 1, 1, h > 0.97 ? '#ffd27a' : '#ff6a20'); }\n      }\n      ctx.globalAlpha = 1;`, '그을음 끝');
 
 // 락온 틀: 땅의 적을 겨눌 때는 땅 높이에
-rep(`brackets(X(ml.x), Y(ml.y), Math.round((ml.r + 12) / S)`, `brackets(X(ml.x), Y(ml.y) + GL(ml), Math.round((ml.r + 12) / S)`, '미사일 락온 높이');
-rep(`lockTri(X(ml.x), Y(ml.y),`, `lockTri(X(ml.x), Y(ml.y) + GL(ml),`, '미사일 락온 높이 (지상 삼각형)');
-rep(`lockTri(X(so.x), Y(so.y),`, `lockTri(X(so.x), Y(so.y) + GL(so),`, '일제 발사 락온 높이 (지상 삼각형)');
+rep(`lockTri(X(so.x), Y(so.y),`, `lockTri(X(so.x), Y(so.y) + GL(so),`, '유도 미사일 락온 높이 (지상 삼각형)');
 rep(`const e = cl.e, tx = X(e.x), ty = Y(e.y), r0 = Math.round((e.r + 10) / S);`, `const e = cl.e, tx = X(e.x), ty = Y(e.y) + GL(e), r0 = Math.round((e.r + 10) / S);`, '반격 락온 높이');
 
 // ---- 한 프레임: 엔진 화면이면 땅(지형·소품)은 엔진이 그리고, 예전 그리기는 층별 높이를 맞춰 덧그림

@@ -14731,8 +14731,8 @@ window.PXSTYLE = {
     ctx.globalAlpha = a; for (const q of px.values()) rect(q[0], q[1], 1, 1, '#ffc24a');
     rect(x, y, 1, 1, '#ffffff'); ctx.globalAlpha = 1;
   }
-  // 락온 틀: 지상 적은 삼각형, 공중 적(일제 발사)은 사각형.
-  // 지상 적 락온 틀: 한 점 두께의 삼각형. 락온한 순간 조금 크게 나타나 돌면서 LTRI 초 만에 적에 맞게 작아지고, 다 조이면 하얗게 한 번 번쩍임. (공중 적은 네모 틀)
+  // 락온 틀: 지상 적은 삼각형, 공중 적(유도 미사일)은 사각형.
+  // 지상 적 락온 틀: 한 점 두께의 삼각형. 락온한 순간 조금 크게 나타나 돌면서 LTRI 초 만에 적에 맞게 작아지고, 다 조이면 하얗게 한 번 번쩍임. (공중 적은 사각형 lockSq)
   // 적중하면 (lockPop) 하얗게 번쩍인 뒤 세 모서리가 돌면서 바깥으로 흩어져 사라짐
   const LTRI = 0.4, LPOP_T = 0.34, LPOP = [];
   // N: 모서리 수(3 삼각형 · 4 사각형), R: 꼭짓점까지 거리, rot: 돌린 각, len: 꼭짓점에서 양쪽으로 뻗는 길이(변의 비율), al: 진하기, dy: 아래로 내리는 만큼
@@ -14747,7 +14747,7 @@ window.PXSTYLE = {
     if (t < 0) return; const k = Math.min(1, t / LTRI), q = (1 - k) * (1 - k);
     polyDraw(3, x, y, R * (1 + 0.6 * q), -Math.PI / 2 - q * Math.PI * 1.1, 0.36, t >= LTRI && t < LTRI + 0.1 ? '#ffffff' : col, 1, 0, 0);
   }
-  // 일제 발사의 공중 적 락온 틀: 같은 연출의 사각형. 버튼을 누르고 있는 짧은 시간(salvoHold)에 맞춰 LSQ 초 만에 조여 듦
+  // 유도 미사일의 공중 적 락온 틀: 같은 연출의 사각형. 버튼을 누르고 있는 짧은 시간(salvoHold)에 맞춰 LSQ 초 만에 조여 듦
   const LSQ = 0.3, sqR = (e) => (e.r / S * 1.1 + 4) * Math.SQRT2;
   function lockSq(x, y, R, t, col) {
     if (t < 0) return; const k = Math.min(1, t / LSQ), q = (1 - k) * (1 - k);
@@ -14762,7 +14762,7 @@ window.PXSTYLE = {
   }
   // 적중 감시: 겨눈 적이 그 무기(src)에 맞았거나 부서졌으면 한 번만 true
   const hitNew = (q, e, src) => { const h = e.lh && e.lh[src]; if (h != null && h > q.h) { q.h = h; return true; } return false; };
-  // 탄두 자동 조준 · 유도 미사일은 락온 시각을 따로 갖고 있지 않으므로 여기서 기억. 맞으면 틀이 흩어지고, 계속 겨누고 있으면 잠깐 뒤 다시 조여 듦
+  // 탄두 자동 조준은 락온 시각을 따로 갖고 있지 않으므로 여기서 기억. 맞으면 틀이 흩어지고, 계속 겨누고 있으면 잠깐 뒤 다시 조여 듦
   const LTR = {};
   const lockEnd = (q) => { if (q.e && q.e.dead && G.t - q.s < 0.25) lockPop(q.e, q.col); q.e = null; };
   function lockAge(id, e, src, col) {
@@ -14770,18 +14770,21 @@ window.PXSTYLE = {
     if (q.e !== e || G.t < q.s || G.t - q.s > 0.25) { lockEnd(q); q.e = e; q.t = q.h = G.t; }
     q.s = G.t; q.col = col; if (hitNew(q, e, src)) { if (G.t - q.t > 0.12) lockPop(e, col); q.t = G.t + 0.25; } return G.t - q.t;
   }
-  // 일제 발사 락온: 누르고 있는 동안 노릴 적 모두(p.salvo.list), 발사 뒤에는 그 미사일들이 쫓는 적. 처음 맞거나 부서지면 흩어지고 다시 나오지 않음
-  const SLK = new Map();   // 적 → { t 락온 시각, h 본 적중, done 흩어짐 }
-  function salvoLocks() {
-    const p = G.player, s = p.salvo, on = new Set(), col = st.friend || '#ffe066';
-    if (s && s.list && CFG.missile.salvoHold - s.t > 0.06) for (const e of s.list) if (!e.dead) on.add(e);   // 짧게 눌러 1발만 쏠 때는 거의 보이지 않게 잠깐 뒤부터
-    for (const m of G.missiles) if (m.sv && !m.dead && m.target && !m.target.dead) on.add(m.target);
-    for (const e of on) if (!SLK.has(e)) SLK.set(e, { t: G.t, h: G.t });
+  // 유도 미사일 락온 틀: 지금 겨누는 적(1발) · 일제 발사를 누르는 동안 노릴 적 모두(p.salvo.list) · 날아가는 미사일이 쫓는 적.
+  // 맞으면 흩어지고, 더 날아오는 미사일이 없는데 계속 겨누고 있으면 잠깐 뒤 다시 조여 듦
+  const SLK = new Map();   // 적 → { t 락온 시각, h 본 적중, s 마지막으로 잡은 때, fly 미사일이 쫓는 중, done 흩어진 때 }
+  function mslLocks() {
+    const p = G.player, s = p.salvo, on = new Set(), fly = new Set(), ml = p.mslLock, col = p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066';
+    if (ml && !ml.dead && !(p.cLock && p.cLock.e) && !(ml.ground && (G.equipped('gmsl') || G.bombTarget().lock === ml))) on.add(ml);   // 지상 적을 다른 무기가 이미 겨누면 하나만
+    if (s && s.list && C.missile.salvoHold - s.t > 0.06) { for (const e of s.list) if (!e.dead) { on.add(e); const q = SLK.get(e); if (!s.lk && q) { q.t = G.t; q.done = 0; } } s.lk = true; }   // 짧게 눌러 1발만 쏠 때는 나오지 않게 잠깐 뒤부터. 겨누던 적도 함께 새로 조여 듦
+    for (const m of G.missiles) if (!m.mini && !m.cnt && !m.dead && m.target && !m.target.dead) { on.add(m.target); fly.add(m.target); }
+    for (const e of on) if (!SLK.has(e)) SLK.set(e, { t: G.t, h: G.t, s: G.t, fly: false, done: 0 });
     for (const [e, q] of SLK) {
-      if (G.t < q.t) { SLK.delete(e); continue; }
-      if (hitNew(q, e, '미사일') || e.dead) { if (!q.done) lockPop(e, col, !e.ground); q.done = true; }
-      if (!on.has(e)) { SLK.delete(e); continue; }
-      if (q.done || GML.has(e)) continue;   // 지상 미사일이 이미 붉게 잡은 적이면 하나만
+      if (G.t < q.t || G.t - q.s > 0.25) { SLK.delete(e); continue; }   // 잠깐(0.25초) 놓쳤다가 다시 겨누면 처음부터 조이지 않음
+      const hit = hitNew(q, e, '미사일'); if (hit || (e.dead && (q.fly || e.ground))) { if (!q.done) lockPop(e, col, !e.ground); q.done = G.t; }   // 기관포로 부순 공중 적은 연출 없이 사라짐
+      if (e.dead) { SLK.delete(e); continue; } q.fly = fly.has(e); if (!on.has(e)) continue; q.s = G.t;
+      if (q.done) { if (q.fly || G.t - q.done < 0.25) continue; q.done = 0; q.t = G.t; }
+      if (GML.has(e)) continue;   // 지상 미사일이 이미 붉게 잡은 적이면 하나만
       const so = e; if (so.ground) lockTri(X(so.x), Y(so.y) + GL(so), triR(so), G.t - q.t, col); else lockSq(X(so.x), Y(so.y), sqR(so), G.t - q.t, col);
     }
     lockPops(true);
@@ -16383,11 +16386,8 @@ window.PXSTYLE = {
   }
   function markers() { const r0 = SK.rnd; SK.rnd = true; const v = markers0(); SK.rnd = r0; return v; }
   function markers0() {
-    const p = G.player, at = p.assist; salvoLocks();
-    const ml = SLK.has(p.mslLock) ? null : p.mslLock;   // 일제 발사 틀이 이미 잡은 적에게는 겹쳐 그리지 않음
+    const p = G.player, at = p.assist; mslLocks();
     // 패드 '커서 이동' 조준 방식의 커서는 보이지 않게 둠 (기수가 따라가므로 따로 표시하지 않음)
-    if (ml && !ml.dead && !(p.cLock && p.cLock.e) && !ml.ground) brackets(X(ml.x), Y(ml.y) + GL(ml), Math.round((ml.r + 12) / S) + (Math.floor(now * 6) & 1), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');
-    else if (ml && !ml.dead && ml.ground && !(p.cLock && p.cLock.e) && !G.equipped('gmsl') && G.bombTarget().lock !== ml) lockTri(X(ml.x), Y(ml.y) + GL(ml), triR(ml), lockAge('msl', ml, '미사일', st.friend || '#ffe066'), p.counterT > 0 ? '#ffffff' : st.friend || '#ffe066');   // 지상 적은 삼각형 (탄두가 이미 겨눈 적이면 하나만)
     // 저스트 회피 반격 조준: 큰 틀이 돌며 쏜 적에게 좁혀지고, 기체→적 점선이 그어짐 → 락온되면 하얗게 번쩍 후 금색으로 꽉 조임
     const cl = p.cLock;
     if (cl && cl.e && !cl.e.dead) {
