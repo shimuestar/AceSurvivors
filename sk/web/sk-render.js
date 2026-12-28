@@ -16,7 +16,7 @@
   const SK = window.SK = {
     on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
     // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
-    ported: { shooter: 1, swarm: 1, warden: 1, dummy: 1, dummyG: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
+    ported: { shooter: 1, swarm: 1, warden: 1, dummy: 1, dummyG: 1, lifter: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
     // 몸을 점·선·원으로 직접 그리던 적: 그 동안 예전 그리기의 점·선·원도 끔 (SK.prim)
     hard: { leech: 1 }, prim: false, cur: null,
     stats: null,
@@ -46,8 +46,8 @@
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
-    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.kgateV = ace.sheet_id('kgateV'); F.kgateR = ace.sheet_id('kgateR'); F.kwave = ace.sheet_id('kwave'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
+    for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klift', 'kliftX', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
+    F.kdust = ace.sheet_id('kdust'); F.kislef = ace.sheet_id('kislef'); F.kislesh = ace.sheet_id('kislesh'); F.kisled = ace.sheet_id('kisled'); F.kgateV = ace.sheet_id('kgateV'); F.kgateR = ace.sheet_id('kgateR'); F.kwave = ace.sheet_id('kwave'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -130,6 +130,8 @@
     if (nl >= 16) return;
     const q = nl++ * 7; lits[q] = x; lits[q + 1] = y; lits[q + 2] = r; lits[q + 3] = k; lits[q + 4] = col[0]; lits[q + 5] = col[1]; lits[q + 6] = col[2];
   }
+  const hid = (x, y) => window.G.isles && window.G.isles.length > 0 && window.G.isleOver(x * S, y * S, -12);   // 미끄러지는 큰 섬에 가려진 자리 (px)
+  const razed = (x, y) => !!window.G.isles && window.G.isles.some((q) => q.st === 'down' && Math.hypot(U.wrapD(q.x / S - x, WPX), U.wrapD((q.y + window.CFG.isle.lift) / S - y, WPX)) < q.r / S + 6);   // 떨어진 섬에 깔린 자리
   // 화면에 걸치는가 (px 좌표, m: 여유)
   function seen(x, y, m) {
     const sx = x - camx, sy = y * SQ - K;   // 화면 가운데 기준 (땅 높이)
@@ -294,14 +296,14 @@
   function karstThings() {
     const t = window.G.t;
     KT.sites.forEach((q, i) => {
-      const [y0, z] = onKarst(q.y, q.z), x = wrapX(q.x), y = wrapY(y0); if (!seen(x, y, 90)) return;
+      const [y0, z] = onKarst(q.y, q.z), x = wrapX(q.x), y = wrapY(y0); if (!seen(x, y, 90) || hid(x, y - 6) || razed(x, y)) return;
       kobj(q.kind === 'pav' ? D.kpav : D.kpagoda, 0, x, y - 2, 0, z, SCENERY, 1, 0, null); lamps.push(x, y, 1, D.kpagoda);
       { const k = i % 2 ? 1 : -1, lx = x + k * (q.r - 3), ly = y + q.r - 2; kobj(D.klantern, 0, lx, ly, 0, z, SCENERY, 1, 0); lamps.push(lx, ly, 1, D.klantern); }
     });
     if (!floats) { floats = []; const W = window.W;
       for (let i = 0; i < 4000 && floats.length < 40; i++) { const x = h3(i, 1, 401) * WPX, y = h3(i, 2, 402) * WPX; let ok = W.height(x * S, y * S) < 0.5; for (const q of window.G.pillars) { const qx = Math.abs(U.wrapD(q.x / S - x, WPX)), qy = U.wrapD(q.y / S - y, WPX); if (Math.hypot(qx, qy) < q.r / S + 34 || (qx < q.r / S + 52 && qy > -90 && qy < 200)) ok = false; }   // 부딪히는 것의 앞뒤에 겹쳐 보이지 않게
         for (const [ix, iy, ir] of window.CFG.karst.isles) if (Math.hypot(U.wrapD(ix / S - x, WPX), U.wrapD(iy / S + 56 - y, WPX)) < ir / S + 116) ok = false; for (const q of floats) if (Math.hypot(U.wrapD(q[0] - x, WPX), U.wrapD(q[1] - y, WPX)) < 120) ok = false; if (ok) floats.push([x, y, i]); } }
-    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 76)) { const big = i % 3, m = 1 - big * 0.18, p = i * 2.399, dy = (3.6 * Math.sin(t * 0.62 * m + p) + 1.3 * Math.sin(t * 1.13 * m + p * 1.7)) * m, dx = (2.4 * Math.sin(t * 0.37 * m + p * 2.3) + 0.9 * Math.sin(t * 0.81 * m + p)) * m;   // 길이가 다른 느린 물결을 겹침: 끝에서 천천히 멈췄다 돌아오고, 큰 바위일수록 굼뜸
+    for (const [x0, y0, i] of floats) { const x = wrapX(x0), y = wrapY(y0); if (seen(x, y, 76) && !hid(x, y)) { const big = i % 3, m = 1 - big * 0.18, p = i * 2.399, dy = (3.6 * Math.sin(t * 0.62 * m + p) + 1.3 * Math.sin(t * 1.13 * m + p * 1.7)) * m, dx = (2.4 * Math.sin(t * 0.37 * m + p * 2.3) + 0.9 * Math.sin(t * 0.81 * m + p)) * m;   // 길이가 다른 느린 물결을 겹침: 끝에서 천천히 멈췄다 돌아오고, 큰 바위일수록 굼뜸
       const tip = [29, 33, 50][big], gy = [57, 64, 84][big]; spr(F.kfsh, x + 12, y + gy / SQ, 0, { scale: 0.62 + 0.2 * big, layer: 1 });   // 땅에 떨어진 그림자: 늘 같은 자리에 있어 떠 있는 높이를 알려 줌
       spr(F.kfloat, Math.round(x + dx), snapY(y + dy / SQ), 0, { t: (i % 3) + 0.5, flash: 3 / 255, layer: 0, bias: -0.25 });
       const fx = x + dx, fy = y + dy / SQ, W0 = [10, 14, 20][big]; spr(F.kbeam, fx, fy + (tip - 8) / SQ, 0, { col: [120, 206, 222], a: 0.34 + 0.08 * Math.sin(t * 1.3 + p), scale: [0.4, 0.5, 0.64][big], layer: 1 });   // 아래쪽: 뿌리에서 부스러지는 흙먼지, 함께 떠 있는 돌조각, 땅 쪽으로 퍼지는 옅은 힘의 고리
@@ -312,10 +314,17 @@
         spr(F.kpebA, Math.round(fx + rr * Math.cos(a)), snapY(fy + (pz + rr * 0.3 * Math.sin(a)) / SQ), 0, { t: Math.floor(h3(j, i, 439) * 3.99) + 0.5, col: [196, 214, 222], a: 0.92, layer: 1 }); } } }
     // 큰 뜬 섬 셋: 적이 땅을 통째로 뜯어 올려 기지로 삼음. 땅과 같은 층(기체보다 늘 아래)에 깔리고 아주 천천히 오르내림. 심장부는 자홍빛으로 둘레를 비춤
     window.CFG.karst.isles.forEach(([ix, iy, ir], k) => {
-      const x = wrapX(ix / S), y = wrapY(iy / S); if (!seen(x, y, 220)) return;
-      const bob = 2.6 * Math.sin(t * 0.42 + k * 2.1) + 0.9 * Math.sin(t * 0.79 + k), sway = 1.4 * Math.sin(t * 0.27 + k * 1.3);
-      spr(F.kisle, Math.round(x + sway), snapY(y + bob / SQ), 0, { t: k + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 }); lamps.push(x, y, 3, 0);
-      const RR = ir / S, by = y + (bob + 92) / SQ, dv = y + 146 / SQ, tp = dv - 82 / SQ, breath = 0.9 + 0.1 * Math.sin(t * 0.9 + k * 2);   // 아래쪽: 구덩이의 기기에서 섬 밑으로 이어지는 빛기둥, 떠도는 바위 조각, 가장자리에서 흘러내리는 흙
+      const L = (window.G.isles || []).find((q) => q.k === k); if (L) { liveIsle(L, k, ir / S); return; }
+      isleAt(k, wrapX(ix / S), wrapY(iy / S), ir, 1);
+    });
+  }
+  const isleSway = (k, t) => [1.4 * Math.sin(t * 0.27 + k * 1.3), 2.6 * Math.sin(t * 0.42 + k * 2.1) + 0.9 * Math.sin(t * 0.79 + k)];
+  // 떠 있는 큰 섬 하나와 그 아래의 빛기둥·돌조각. pw: 띄우는 힘 0..1
+  function isleAt(k, x, y, ir, pw) { const t = window.G.t; {
+      if (!seen(x, y, 220)) return;
+      const [sway, bob] = isleSway(k, t);
+      spr(F.kisle, Math.round(x + sway), snapY(y + (bob - 160) / SQ), 0, { t: k + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 }); lamps.push(x, y, 3, 0);
+      const RR = ir / S, by = y + (bob + 92) / SQ, dv = y + 146 / SQ, tp = dv - 82 / SQ, breath = (0.9 + 0.1 * Math.sin(t * 0.9 + k * 2)) * pw;   // 아래쪽: 구덩이의 기기에서 섬 밑으로 이어지는 빛기둥, 떠도는 바위 조각, 가장자리에서 흘러내리는 흙
       const fr = (((t * 5 + k * 4) % 12) + 12) % 12;
       spr(F.kpool, x, dv, 0, { col: [200, 70, 196], a: 0.42 * breath, scale: 0.95, layer: 3 });
       spr(F.kshaftA, x, tp, 0, { t: fr, col: [226, 92, 218], a: 0.78 * breath, layer: 3 }); spr(F.kshaftB, x, tp, 0, { t: fr, col: [255, 190, 248], a: 0.6 * breath, layer: 3 });   // 기준점이 위쪽 끝이라 늘 기체보다 아래에 깔림
@@ -325,8 +334,51 @@
         spr(F.kpebB, Math.round(x + rr * Math.cos(a)), snapY(by + (pz + rr * 0.26 * Math.sin(a)) / SQ), 0, { t: Math.floor(h3(j, k, 449) * 5.99) + 0.5, layer: 1 }); }
       for (let j = 0; j < 14; j++) { const life = 2.2 + 1.6 * h3(j, k, 421), u0 = t / life + h3(j, k, 422), c = Math.floor(u0), u = u0 - c, px = (h3(j, c, 423 + k) - 0.5) * 1.3 * (ir / S), r0 = 134 + 14 * h3(j, c, 426);   // 구덩이의 기기에서 섬 밑의 엔진으로 빨려 올라가는 빛 알갱이
         spr(F.kspray, x + px * (1 - 0.25 * u), y + (r0 - 34 * u) / SQ, 0, { col: [236, 110, 220], a: 0.75 * Math.sin(Math.PI * u), scale: 0.12 + 0.1 * h3(j, c, 427), t: 0, layer: 2 }); }
-    });
+  } }
+  // 떨어뜨릴 수 있는 섬 (규칙은 isle_logic.js): 떨어질 자리의 그림자 → 섬 → 부양기. 추락하면 땅에 파묻힌 아래쪽을 잘라 낸 그림으로 갈아 가며 내려앉고, 먼지 속에서 부서진 섬이나 되돌아온 땅이 드러남
+  function liveIsle(q, k, RR) {
+    const G = window.G, t = G.t, I = window.CFG.isle, x = wrapX(q.x / S), y = wrapY(q.y / S), gy = y + I.lift / S;
+    if (Math.abs(x - wrapX(q.hx / S)) > 2 || q.st === 'down') { const hx = wrapX(q.hx / S), hy = wrapY(q.hy / S) + 146 / SQ; if (q.end !== 'seat' && seen(hx, hy, 60)) spr(F.kpool, hx, hy, 0, { col: [200, 70, 196], a: 0.2 + 0.06 * Math.sin(t * 1.4), scale: 0.95, layer: 3 }); }   // 섬이 떠난 구덩이
+    if (!seen(x, y, 230)) return;
+    if (q.st === 'down') { isleDown(q, k, x, gy, RR); return; }
+    const fall = q.st === 'fall' ? Math.min(1, q.t / I.fall) ** 2.2 : 0, st = q.st === 'stall' ? q.t / I.stall : 0;
+    spr(F.kislesh, Math.round(x), snapY(gy - 104 / SQ), 0, { a: q.st === 'float' ? 0.55 + 0.06 * q.n : 0.95, layer: 1, bias: -0.3 });
+    if (q.aim) spr(F.kisled, Math.round(x), snapY(gy - 104 / SQ), 0, { col: [198, 255, 106], a: 0.62 + 0.3 * Math.sin(t * 7), layer: 3, bias: 0.4 });   // 둥지가 떨어질 자리에 듦
+    if (q.st === 'fall') {   // 내려앉음
+      const dz = 84 * fall; spr(F.kislef, Math.round(x), snapY(y + (dz - 160) / SQ), 0, { t: Math.min(5, Math.floor(dz / 14)) + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 });
+      for (let j = 0; j < 26; j++) { const a = h3(j, k, 471) * TAU, u = (t * 1.9 + h3(j, k, 472)) % 1; spr(F.kdust, x + Math.cos(a) * RR * (0.95 + 0.4 * u), y + dz / SQ + Math.sin(a) * RR * 0.95 + (10 - 46 * u) / SQ, 0, { col: [150, 146, 150], a: 0.7 * fall * (1 - u), scale: 0.8 + 0.9 * u, t: h3(j, k, 473) * 4, layer: 1 }); }
+    } else {
+      const flick = st ? (h3(Math.floor(t * 22), k, 474) > 0.35 + 0.6 * st ? 0.8 : 0.1) : 1 - 0.17 * q.n; isleAt(k, x, y, RR * S, flick);
+    }
+    const [sw, bob] = q.st === 'fall' ? [0, 84 * fall] : isleSway(k, t);
+    for (const s of q.slots) {
+      const lx = Math.round(x + sw + (s.dx * I.ring) / S), ly = snapY(y + (s.dy * I.ring - I.up) / S + bob / SQ), on = !!s.e, e = s.e, up = on ? Math.min(1, (t - (s.onT ?? -9)) / 0.7) : 0;
+      kobj(on ? D.klift : D.kliftX, 0, lx, ly, 0, 0, on && e.flash > 0 ? 0.6 : 0, 1, s.a, null);
+      if (on) { spr(F.glowdot, lx, ly, 12, { col: [240, 96, 226], a: (0.42 + 0.1 * Math.sin(t * 5 + s.a * 3)) * up, scale: 1.7 + 0.5 * (q.n ? 1 : 0), layer: 2 }); lamps.push(lx, ly, 3, 0); if (up < 1) spr(F.glowdot, lx, ly, 14, { col: [255, 226, 252], a: 1 - up, scale: 3.4 * (1 - 0.5 * up), layer: 2 }); }
+      else {   // 꺼짐: 연기와 불티, 다시 켜질 때까지 여섯 칸의 불이 하나씩 들어옴
+        const off = t - (s.offT ?? 0), left = q.st === 'float' ? 1 - s.off / I.restart : 0;
+        for (let j = 0; j < 7; j++) { const life = 1.3 + 0.6 * h3(j, 1, 475), u0 = t / life + h3(j, 2, 476), c = Math.floor(u0), u = u0 - c; spr(F.kdust, lx + (h3(j, c, 477) - 0.5) * 10 + 7 * u - (q.vx / S) * 0.25 * u, ly, Math.round(4 + 38 * u), { col: j % 3 ? [74, 70, 84] : [112, 104, 116], a: 0.72 * (1 - u) * Math.min(1, u * 6), scale: 0.4 + 0.75 * u, t: h3(j, c, 478) * 4, layer: 1, bias: 6 }); }
+        if (off < 1.2) for (let j = 0; j < 9; j++) { const a = h3(j, 3, 479) * TAU, u = off / 1.2; spr(F.glowS, lx + Math.cos(a) * 26 * u, ly + Math.sin(a) * 18 * u, Math.round(10 + 40 * u - 46 * u * u), { col: [255, 170, 240], a: 1 - u, scale: 0.5, layer: 3, bias: 30 }); }
+        for (let j = 0; j < 6; j++) { const a = -1.571 + (j * TAU) / 6, lit = left * 6 > j + 1; if (left * 6 > j) spr(F.glowS, lx + Math.cos(a) * 13, ly + Math.sin(a) * 13, 5, { col: [255, 140, 240], a: lit ? 0.95 : 0.5 + 0.5 * Math.sin(t * 12), scale: 0.42, layer: 3, bias: 30 }); }
+      }
+      if (st) for (let j = 0; j < 5; j++) { const c = Math.floor(t * 14 + j * 3.1); spr(F.glowS, lx + (h3(j, c, 480) - 0.5) * 30, ly + (h3(j, c, 481) - 0.5) * 22, 8, { col: [255, 190, 250], a: 0.9 * h3(j, c, 482), scale: 0.45, layer: 3, bias: 30 }); }
+    }
+    // 내려앉는 쪽 가장자리에서 돌이 쏟아짐: 섬이 가는 방향을 알려 줌
+    const v = Math.hypot(q.vx, q.vy); if (v > 6 || st) { const a0 = Math.atan2(q.vy, q.vx), n = st ? 34 : Math.round(8 + v * 0.16); for (let j = 0; j < n; j++) { const life = 0.9 + 0.5 * h3(j, k, 483), u0 = t / life + h3(j, k, 484), c = Math.floor(u0), u = u0 - c, a = st ? h3(j, c, 485) * TAU : a0 + (h3(j, c, 485) - 0.5) * 1.7, px = x + Math.cos(a) * RR, py = y + Math.sin(a) * RR + (12 + 78 * u * u) / SQ;
+      if (j % 2) spr(F.kpebB, Math.round(px), snapY(py), 0, { t: Math.floor(h3(j, c, 486) * 5.99) + 0.5, a: Math.min(1, (1 - u) * 4), layer: 1 }); else spr(F.kspray, px, py, 0, { col: [158, 160, 172], a: 0.7 * Math.sin(Math.PI * u), scale: 0.24 + 0.4 * u, t: h3(j, c, 487) * 4, layer: 1 }); } }
   }
+  function isleDown(q, k, x, gy, RR) {
+    const G = window.G, t = q.t = G.t - q.landT, seat = q.end === 'seat';
+    if (!q._skClr) { q._skClr = true; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (i * i + j * j < 18) clearAround({ x: q.x + i * 54, y: q.y + window.CFG.isle.lift + j * 54, r: 34 }); taintCut(x, gy, RR); }
+    spr(F.kislef, Math.round(x), snapY(gy - 160 / SQ), 0, { t: (seat ? 7 : 6) + 0.5, flash: 3 / 255, layer: 0, bias: -0.2 });
+    if (t < 0.5) { const u = t / 0.5; spr(F.glowdot, x, gy, 6, { col: seat ? [214, 255, 226] : [255, 224, 196], a: 0.8 * (1 - u), scale: 14 + 10 * u, layer: 2 }); }
+    // 먼지: 가장자리에서 사방으로 낮게 밀려 나가고, 섬 위에도 한동안 자욱함
+    if (t < 4.2) { for (let j = 0; j < 90; j++) { const d = h3(j, k, 491) * 0.5, u = (t - d) / (2.2 + 1.4 * h3(j, k, 492)); if (u <= 0 || u >= 1) continue; const a = h3(j, k, 493) * TAU, e = 1 - (1 - u) ** 2.6, r = j < 62 ? RR * (0.92 + (0.35 + 0.6 * h3(j, k, 494)) * e) : RR * 0.9 * h3(j, k, 494), b = 150 + 50 * h3(j, k, 495);
+      spr(F.kdust, x + Math.cos(a) * r, gy + Math.sin(a) * r, Math.round(4 + (j < 62 ? 14 : 34) * e), { col: [b, b * 0.96, b * 0.94], a: 0.85 * (1 - u) ** 1.2 * Math.min(1, u * 12), scale: 1.3 + 2.1 * e, t: h3(j, k, 496) * 4, layer: 1, bias: 30 }); } }
+    if (seat) { for (let j = 0; j < 22; j++) { const life = 2.4 + 1.6 * h3(j, k, 497), u0 = t / life + h3(j, k, 498), c = Math.floor(u0), u = u0 - c, a = h3(j, c, 499) * TAU, r = RR * Math.sqrt(h3(j, c, 500)) * 0.95; if (t < 0.8) continue; spr(F.kglint, x + Math.cos(a) * r, gy + Math.sin(a) * r, Math.round(6 + 30 * u), { col: [190, 255, 206], a: 0.75 * Math.sin(Math.PI * u) * Math.min(1, 5 / t), t: Math.min(2, Math.floor(3 * Math.sin(Math.PI * u))) + 0.5, layer: 3, bias: 30 }); } }
+    else for (let j = 0; j < 16; j++) { const life = 2.6 + 1.6 * h3(j, k, 501), u0 = t / life + h3(j, k, 502), c = Math.floor(u0), u = u0 - c, a = h3(j, 1, 503) * TAU, r = RR * 0.8 * Math.sqrt(h3(j, 2, 504)); spr(F.kdust, x + Math.cos(a) * r + 14 * u, gy + Math.sin(a) * r, Math.round(6 + 60 * u), { col: [70, 66, 80], a: 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.2)) * Math.max(0.35, Math.min(1, 12 / t)), scale: 0.6 + 1.3 * u, t: h3(j, c, 505) * 4, layer: 1, bias: 20 }); }   // 잔해에서 오래 피어오르는 연기
+  }
+  function taintCut(x, y, R) { for (const [id, q] of taints) if (Math.hypot(U.wrapD(q.x - x, WPX), U.wrapD(q.y - y, WPX)) < R) taints.delete(id); }   // 깔린 적 둘레의 오염도 함께 묻힘
 
   const lamps = [];   // 이번 프레임에 화면에 든 등불·결정 (x, y, 종류, 모형) — 끝에서 화면 가운데에 가까운 것부터 빛으로 넘김
   function scenery() {
@@ -345,6 +397,7 @@
       const wi = ((ci % NC) + NC) % NC, wj = ((cj % NC) + NC) % NC, v = propCell(wi, wj);
       if (v && !(cleared.size && cleared.has(wj * NC + wi))) {
         const ox = v[2] + (ci - wi) * CELL, oy = v[3] + (cj - wj) * CELL;
+        if (hid(ox, oy)) continue;
         obj(v[0], v[1], ox, oy, v[4], v[5] || 0, 0, 1, v[2] * 0.37, null);
         if (v[6]) lamps.push(ox, oy, v[6], v[0]);
       }
@@ -364,7 +417,7 @@
     if (!L || !L.length) return;
     for (const pl of L) {
       const x = pl.x / S, y = pl.y / S, rp = pl.r / S;
-      if (!seen(x, y, 146)) continue;   // 꼭대기까지 화면 밖일 때부터 그림: 여유가 모자라면 화면 끝에서 툭 나타남
+      if (!seen(x, y, 146) || hid(x, y - 8)) continue;   // 꼭대기까지 화면 밖일 때부터 그림: 여유가 모자라면 화면 끝에서 툭 나타남
       const ph = pl.turn * 7 + pl.size;
       if (pl.peak) {   // 산꼭대기와, 그 벼랑을 타고 떨어지는 폭포 (움직이는 그림 4장)
         if (!seen(x, y, 124)) continue;
@@ -448,7 +501,7 @@
     const cyw = K / SQ;
     for (const q of taints.values()) {
       const x = q.x + Math.round((camx - q.x) / WPX) * WPX, y = q.y + Math.round((cyw - q.y) / WPX) * WPX;
-      if (!seen(x, y, 90)) continue;
+      if (!seen(x, y, 90) || hid(x, y)) continue;
       const a = Math.min(1, (G.t - q.t0) / 1.6), sc = q.k * (0.5 + 0.5 * a), fh = q.sea ? 60 : 72;
       spr(W.theme === 'karst' ? F.taintK : q.sea ? F.taintS : F.taint, x, y + 4 - ((fh / 2) * sc) / SQ, 0, { scale: sc, t: (q.v % (q.sea ? 2 : 3)) + 0.5, a: q.sea ? a * 0.9 : a, layer: 1 });
     }
@@ -459,7 +512,7 @@
     if (G.barnRest) for (const q of G.barnRest) { const x = q.x / S, y = q.y / S; if (seen(x, y, 40)) obj(q.kind === 'ring' ? D.barnRs : D.barnBs, 0, x, y, (q.na || 0) - Math.PI / 2, 0, 0, 1, 0); }   // 깨진 따개비의 밑동
     rifts(G);
     for (const e of G.enemies) {
-      if (e.dead || !SK.ported[e.type]) continue;
+      if (e.dead || e.under || !SK.ported[e.type]) continue;
       const x = e.x / S, y = e.y / S;
       if (!seen(x, y, e.type === 'leech' ? 220 : 90)) continue;
       const fl = e.flash > 0 ? (e.type === 'boss' ? 0.25 : 0.7) : 0;
@@ -488,6 +541,7 @@
         case 'wasp': wasp(e, x, y, fl); break;
         case 'warden': phaser(e, x, y, fl); break;
         case 'dummy': { const up = Math.min(1, (G.t - e.born) / 0.25), sc = (0.3 + 0.7 * up) * (e.bhT > 0 ? 1 - 0.5 * (e.bhK || 0) : 1); obj(D.dummy, 0, x, y, now * 0.5 + e.hx * 0.01, AIR - 4 + Math.round(Math.sin(now * 2 + e.hx) * 1.5), fl * 0.6, sc, 0); break; }   // 훈련 표적
+        case 'lifter': break;   // 섬과 함께 그림 (isleLifts)
         case 'dummyG': obj(D.dummyG, 0, x, y, 0, 0, fl * 0.6, Math.min(1, 0.3 + (G.t - e.born) * 2.8), 0); break;
         case 'manta': manta(e, x, y, fl); break;
         case 'carrier': carrier(e, x, y, fl); break;

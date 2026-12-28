@@ -205,8 +205,20 @@ export default function karstModels(B) {
     const at = (x, y) => (x < 0 || y < 0 || x >= TW || y >= TH ? -1 : id[y * TW + x]);
     for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) { const k = at(x, y); if (k < 0) continue; const seam = sm[y * TW + x] < 1.7, u = h(k, n, 96), d = Math.hypot((x - TW / 2) / 48, (y - TH / 2) / 36); im.dot(x, y, seam ? (d < 0.62 && h(k >> 1, n, 97) < 0.6 ? R.glow[d < 0.35 ? 4 : 2] : R.obs[0]) : at(x - 2, y) !== k ? R.obs[4] : at(x + 2, y) !== k ? R.obs[1] : R.obs[2 + (u < 0.35 ? 1 : 0)]); }
     return im; })], fw: TW, fh: TH, pivot: [TW / 2, 0], anims: { a: { row: 0, frames: 3, fps: 1, loop: true } } });
-  // 뜬 섬 (karst-isles.mjs 가 만든 정보 그림): 큰 섬 3장, 작은 바위 3장. 땅처럼 셰이더가 해석함
-  for (const [id, w, hh, row] of [['kisle', 288, 320, 160], ['kfloat', 56, 96, 36]]) B.sheetFile(id, fs.readFileSync(new URL(id === 'kisle' ? './karst-isles.png' : './karst-floats.png', import.meta.url)), { frameW: w, frameH: hh, pivot: [w / 2, row], anims: { a: { row: 0, dirs: 1, frames: 3, fps: 1, loop: true } } });
+  // 부양기: 큰 뜬 섬의 가장자리에 박혀 섬을 띄우는 적의 기기 (지상 적 lifter). 세 갈래 집게가 자홍빛 심을 감싸고, 그 둘레를 끊긴 고리가 돎. klift = 켜짐(8장) / kliftX = 부서져 꺼짐
+  { const w = 35, c = 17, disc = (v, x, y, r, z0, z1, m, t = 0, r0 = -1) => { const Q = Math.ceil(r); for (let j = -Q; j <= Q; j++) for (let i = -Q; i <= Q; i++) { const d = Math.hypot(i, j); if (d <= r && d > r0) for (let z = z0; z <= z1; z++) v.put(Math.round(x) + i, Math.round(y) + j, z, m, t); } };
+    const make = (f, off) => { const v = new Mass(w, w, 30), rot = 0.52;
+      disc(v, c, c, 14.5, 0, 2, HULL, -0.6); disc(v, c, c, 13, 3, 4, HULL, 0.4, 8.5); disc(v, c, c, 8.4, 1, 1, off ? OBS : VIOL, off ? -1.6 : 0.4); disc(v, c, c, 4.6, 1, 5, HULL, 0);
+      for (let n = 0; n < 3; n++) { const a = rot + n * 2.0944, end = off ? [0.5, 0.86, 0.34][n] : 1; for (let q = 0; q <= end; q += 0.02) { const r = 12.4 + 2.6 * Math.sin(q * 3) - 5.5 * q * q, z = 3 + Math.round(20 * q); disc(v, c + Math.cos(a) * r, c + Math.sin(a) * r, 2.7 - 1.3 * q, z, z + 1, HULL, 0.8); } if (!off) disc(v, c + Math.cos(a) * 9.2, c + Math.sin(a) * 9.2, 1.2, 25, 26, VIOL, 0.6); }
+      if (!off) { for (let z = 6; z <= 21; z++) { const u = (z - 6) / 15, r = 3.5 * Math.sin(Math.PI * Math.min(1, u * 0.8 + 0.18)); disc(v, c, c, r, z, z, VIOL, u > 0.5 ? 1 : 0); }
+        for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const d = Math.hypot(x - c, y - c), g = (((Math.atan2(y - c, x - c) - f * 0.2618) % 2.0944) + 2.0944) % 2.0944; if (d > 6.2 && d < 9.3 && g < 1.5) for (const z of [13, 14, 15]) v.put(x, y, z, d > 8.2 && z === 14 ? VIOL : HULL, z === 15 ? 1.2 : 0.2); } }
+      else for (let n = 0; n < 5; n++) { const a = n * 1.31 + 0.3, r = 3 + 7 * h(n, 5, 77); disc(v, c + Math.cos(a) * r, c + Math.sin(a) * r, 2 + 1.5 * h(n, 6, 77), 3, 5 + Math.round(3 * h(n, 7, 77)), n % 2 ? HULL : OBS, -0.9); }
+      return v.paint(31); };
+    B.obj({ id: 'klift', body: [0, 1, 2, 3, 4, 5, 6, 7].map((f) => make(f, false)), fps: 14, glow: R.viol.slice(3), shadow: 0, light: 2, sway: 0 }); B.obj({ id: 'kliftX', body: make(0, true), glow: [], shadow: 0, sway: 0 }); }
+  { const one = { a: { row: 0, dirs: 1, frames: 1, fps: 1 } }, F = (n) => fs.readFileSync(new URL('./' + n, import.meta.url));   // 떨어지는 섬 (6장 + 부서진 섬 + 되돌아온 땅), 땅에 지는 그림자
+    B.sheetFile('kislef', F('karst-isle-fall.png'), { frameW: 288, frameH: 320, pivot: [144, 0], anims: { a: { row: 0, dirs: 1, frames: 8, fps: 1, loop: true } } }); B.sheetFile('kislesh', F('karst-isle-shade.png'), { frameW: 276, frameH: 208, pivot: [138, 0], anims: one }); B.sheetFile('kisled', F('karst-isle-edge.png'), { frameW: 276, frameH: 208, pivot: [138, 0], anims: one, additive: true, glow: true }); }
+  // 뜬 섬 (karst-isles.mjs 가 만든 정보 그림): 큰 섬 3장, 작은 바위 3장. 땅처럼 셰이더가 해석함. 큰 섬은 기준점이 위쪽 끝이라 모든 점이 가장 낮은 층에 깔림(기체·부양기가 섬 위쪽 절반에서도 가려지지 않음)
+  for (const [id, w, hh, row] of [['kisle', 288, 320, 160], ['kfloat', 56, 96, 36]]) B.sheetFile(id, fs.readFileSync(new URL(id === 'kisle' ? './karst-isles.png' : './karst-floats.png', import.meta.url)), { frameW: w, frameH: hh, pivot: [w / 2, id === 'kisle' ? 0 : row], anims: { a: { row: 0, dirs: 1, frames: 3, fps: 1, loop: true } } });
   // 구워 둔 땅 그림: 256×240 칸 80장 (가로 10, 세로 8). 색이 아니라 정보라 엔진의 바닥 셰이더가 해석함
   { const anims = {}; for (let i = 0; i < 8; i++) anims['r' + i] = { row: i, dirs: 1, frames: 10, fps: 1, loop: true }; B.sheetFile('kground', fs.readFileSync(new URL('./karst-ground.png', import.meta.url)), { frameW: 256, frameH: 240, pivot: [0, 0], anims }); }
 }
