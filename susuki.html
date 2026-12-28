@@ -14747,17 +14747,17 @@ window.PXSTYLE = {
     if (t < 0) return; const k = Math.min(1, t / LTRI), q = (1 - k) * (1 - k);
     polyDraw(3, x, y, R * (1 + 0.6 * q), -Math.PI / 2 - q * Math.PI * 1.1, 0.36, t >= LTRI && t < LTRI + 0.1 ? '#ffffff' : col, 1, 0, 0);
   }
-  // 유도 미사일의 공중 적 락온 틀: 같은 연출의 사각형. 버튼을 누르고 있는 짧은 시간(salvoHold)에 맞춰 LSQ 초 만에 조여 듦
+  // 유도 미사일의 공중 적 락온 틀: 돌지 않고 크기만 줄어드는 사각형 (여럿이 함께 돌면 어지러움). 적중하면 그대로 커지며 사라짐. 버튼을 누르고 있는 짧은 시간(salvoHold)에 맞춰 LSQ 초 만에 조여 듦
   const LSQ = 0.3, sqR = (e) => (e.r / S * 1.1 + 4) * Math.SQRT2;
   function lockSq(x, y, R, t, col) {
     if (t < 0) return; const k = Math.min(1, t / LSQ), q = (1 - k) * (1 - k);
-    polyDraw(4, x, y, R * (1 + 0.6 * q), -Math.PI / 4 - q * Math.PI * 1.1, 0.3, t >= LSQ && t < LSQ + 0.1 ? '#ffffff' : col, 1, 0, 0);
+    polyDraw(4, x, y, R * (1 + 0.6 * q), -Math.PI / 4, 0.3, t >= LSQ && t < LSQ + 0.1 ? '#ffffff' : col, 1, 0, 0);
   }
   const lockPop = (e, col, air = false) => { LPOP.push({ x: e.x, y: e.y, r: air ? sqR(e) : triR(e), t: G.t, col, air }); if (LPOP.length > 20) LPOP.shift(); };
   function lockPops(air) {   // air: 공중 적 것만 (공중 높이에서 그림) / 아니면 지상 적 것만
     for (let i = LPOP.length - 1; i >= 0; i--) {
       const o = LPOP[i]; if (o.air !== air) continue; const t = G.t - o.t, k = t / LPOP_T; if (k < 0 || k >= 1) { LPOP.splice(i, 1); continue; }
-      const q = 1 - (1 - k) * (1 - k); polyDraw(air ? 4 : 3, X(o.x), Y(o.y), o.r, (air ? -Math.PI / 4 : -Math.PI / 2) + q * 0.9, (air ? 0.3 : 0.36) * (1 - 0.7 * q), t < 0.08 ? '#ffffff' : o.col, k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6, 0, (o.r * 0.5 + 4) * q);
+      const q = 1 - (1 - k) * (1 - k); polyDraw(air ? 4 : 3, X(o.x), Y(o.y), o.r, air ? -Math.PI / 4 : -Math.PI / 2 + q * 0.9, (air ? 0.3 : 0.36) * (1 - 0.7 * q), t < 0.08 ? '#ffffff' : o.col, k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6, 0, (o.r * 0.5 + 4) * q);
     }
   }
   // 적중 감시: 겨눈 적이 그 무기(src)에 맞았거나 부서졌으면 한 번만 true
