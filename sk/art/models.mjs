@@ -1225,6 +1225,22 @@ function sandCrater(R, H, seed, old) {
   }
 }
 
+// ================================================================ 훈련 표적(연습 모드): 과녁 무늬 원반. 적(보랏빛)·광석(호박색)과 헷갈리지 않게 흰색과 붉은색
+{
+  const WH = pal('#5c6672', '#97a3b0', '#d3dbe2', '#ffffff'), RD = pal('#5a1218', '#9c2028', '#d8353a', '#ff6a5c'), ST = pal('#1a222e', '#2e3a4c', '#4a5a70', '#7288a2'), LG = GLOW.ion;
+  const face = (v, c, z, R) => { for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) { const r = Math.hypot(x - c, y - c); if (r > R) continue; const k = Math.floor(r / R * 4.4), P = k % 2 ? WH : RD, lt = (x - c) + (y - c) < 0; v.put(x, y, z + (k < 1 ? 1 : 0), k === 0 ? P[3] : P[lt ? 3 : 2]); } };
+  const fly = () => {   // 공중 표적: 과녁 원반 + 네 귀의 추진 통
+    const v = new Vox(31, 31, 9), c = 15;
+    for (let k = 0; k < 4; k++) { const a = (k + 0.5) * Math.PI / 2, x = c + Math.cos(a) * 12.6, y = c + Math.sin(a) * 12.6; v.tube(c + Math.cos(a) * 8, c + Math.sin(a) * 8, 3, x, y, 3, () => 1.3, ramp(ST, 0.3, 0.9, 0.3)); v.cyl(x, y, 1, 5, 2.3, ramp(ST, 0.2, 1, 0.3)); v.cyl(x, y, 0, 0, 1.6, LG); v.cyl(x, y, 6, 6, 1.1, LG); }
+    v.cyl(c, c, 1, 4, (u) => 8.5 + 2 * u, ramp(ST, 0, 0.8, 0.3)); v.cyl(c, c, 5, 5, 10.6, WH[1]); face(v, c, 5, 9.8); return v;
+  };
+  B.obj({ id: 'dummy', body: fly(), paints: [(v) => v], glow: [LG], shadow: 5 });
+  const v = new Vox(37, 37, 15), c = 18;   // 지상 표적: 육중한 받침 위의 과녁 탑
+  v.cyl(c, c, 0, 2, 17, ramp(ST, 0, 0.5, 0.3)); v.cyl(c, c, 3, 3, 15.5, ST[2]); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; v.cyl(c + Math.cos(a) * 14.5, c + Math.sin(a) * 14.5, 3, 4, 1.5, k % 2 ? LG : ST[3]); }
+  v.cyl(c, c, 4, 9, (u) => 9.5 + 1.5 * u, ramp(ST, 0.1, 0.95, 0.3)); v.cyl(c, c, 10, 10, 12.2, WH[1]); face(v, c, 10, 11.4);
+  B.obj({ id: 'dummyG', body: v, paints: [(q) => q], glow: [LG], shadow: 1 });
+}
+
 // ================================================================ 광석 파수꾼: 오염 광석에서 떨어져 나온 몸. 광석보다 어두운 구릿빛 결정
 {
   const BZ = pal('#160b06', '#33190a', '#5a300e', '#87500f', '#b87420', '#e3ad55'), LIT = hex('#ff7a1a'), HOT = hex('#fff0c4');

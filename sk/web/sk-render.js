@@ -16,7 +16,7 @@
   const SK = window.SK = {
     on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
     // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
-    ported: { shooter: 1, swarm: 1, warden: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
+    ported: { shooter: 1, swarm: 1, warden: 1, dummy: 1, dummyG: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
     // 몸을 점·선·원으로 직접 그리던 적: 그 동안 예전 그리기의 점·선·원도 끔 (SK.prim)
     hard: { leech: 1 }, prim: false, cur: null,
     stats: null,
@@ -42,7 +42,7 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of ['orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'warden0', 'warden1', 'warden2', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const id of ['orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'warden0', 'warden1', 'warden2', 'dummy', 'dummyG', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
@@ -172,7 +172,9 @@
     if (v !== undefined) return v;
     v = null;
     const r = h3(ci, cj, 1), px = ci * CELL + 2 + h3(ci, cj, 2) * 6, py = cj * CELL + 2 + h3(ci, cj, 3) * 6, h = W.height(px * S, py * S), tn = h3(ci, cj, 4) * TAU;
-    if (W.theme === 'karst') {
+    if (W.theme === 'sim') {
+      // 가상 훈련장: 소품 없음
+    } else if (W.theme === 'karst') {
       // 석림: 숲·바위·다리는 구워 둔 땅 그림 속에 있음. 따로 서는 것은 karstThings 가 놓음
     } else if (W.theme === 'desert') {
       if (h > 0.8) {
@@ -485,6 +487,8 @@
         case 'larva': obj(D.larva, 0, x, y, e.a - Math.PI / 2, AIR - 3, fl, 1, (e.sd || 0) * 3); break;
         case 'wasp': wasp(e, x, y, fl); break;
         case 'warden': phaser(e, x, y, fl); break;
+        case 'dummy': { const up = Math.min(1, (G.t - e.born) / 0.25), sc = (0.3 + 0.7 * up) * (e.bhT > 0 ? 1 - 0.5 * (e.bhK || 0) : 1); obj(D.dummy, 0, x, y, now * 0.5 + e.hx * 0.01, AIR - 4 + Math.round(Math.sin(now * 2 + e.hx) * 1.5), fl * 0.6, sc, 0); break; }   // 훈련 표적
+        case 'dummyG': obj(D.dummyG, 0, x, y, 0, 0, fl * 0.6, Math.min(1, 0.3 + (G.t - e.born) * 2.8), 0); break;
         case 'manta': manta(e, x, y, fl); break;
         case 'carrier': carrier(e, x, y, fl); break;
         case 'gasbag': {
@@ -1163,8 +1167,8 @@
     buf.fill(0, 0, HEAD);
     buf[0] = camx; buf[1] = K / SQ; buf[2] = SQ; buf[3] = 1; buf[4] = -shx; buf[5] = -shy; buf[6] = now % 3600; buf[7] = no; buf[8] = ns; buf[9] = nl;
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
-    buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : 0; buf[25] = W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
-    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 1; buf[29] = 122; buf[30] = 156; buf[31] = 172; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : W.theme === 'sim' ? 3 : 0; buf[25] = W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
+    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 1; buf[29] = 122; buf[30] = 156; buf[31] = 172; } else if (W.theme === 'sim') { buf[28] = 0; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
     if (W.theme === 'karst') { buf[14] = 1; buf[15] = 0.99; buf[16] = 0.98; buf[17] = 2; buf[18] = 2; buf[19] = 4; buf[20] = 0.2; }   // 등불이 물체도 비추게 엔진의 시간대를 켬 (빛깔은 거의 그대로)
     if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;

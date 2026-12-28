@@ -2,7 +2,7 @@
 //
 // 게임 규칙의 지형 함수 W.height(x, y) 를 그대로 다시 계산해서, 땅·바다·사막의 경계가 게임 판정과 한 점도 어긋나지 않게 그립니다.
 // 게임이 넘겨 주는 값:
-//   g.ground  = (테마 0 초원·바다 / 1 사막 / 2 석림(협곡. 땅은 구워 둔 그림), 높이 보정(사막 +0.06 · 석림 −0.05), 싱크홀 수, 군락 수)
+//   g.ground  = (테마 0 초원·바다 / 1 사막 / 2 석림(협곡. 땅은 구워 둔 그림) / 3 가상 훈련장, 높이 보정(사막 +0.06 · 석림 −0.05), 싱크홀 수, 군락 수)
 //   g.ground2 = (안개 세기 0..1, 안개 색 rgb 0..255)
 //   g.pushers = 추가 칸 (ex(i)): 0..8 노이즈 3겹의 해시 상수(아래 16비트, 위 16비트, 반올림 단위), 9.. 싱크홀 8칸씩 (x, y, 반경, 흐름, 비틀림 각, 벌어짐, 잔물결 세기(0 이상) 또는 -1-날숨 진행, 잔물결 위상),
 //               이어서 군락 4칸씩 (x, y, 반경, 세기)
@@ -179,7 +179,8 @@ var<private> KPAL: array<u32, /*KN*/> = array<u32, /*KN*/>(/*KPAL*/);
 const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /*KGLOW*/; const KHULL: i32 = /*KHULL*/; const KVIOL: i32 = /*KVIOL*/;
 const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 (수평 거리 1 마다 높이 0.843)
 // 명암까지 칠해 온 모형 (4 부딪히는 것 / 5 배경. karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
-fn is_painted(i: vec2<u32>) -> bool { return g.ground.x > 1.5 && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
+fn is_karst() -> bool { return g.ground.x > 1.5 && g.ground.x < 2.5; }
+fn is_painted(i: vec2<u32>) -> bool { return is_karst() && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
 const KFST: i32 = /*KFST*/; const KFLF: i32 = /*KFLF*/;   // 작은 뜬 섬의 돌·숲 색 계단
 fn is_scenery(i: vec2<u32>) -> bool { return (i.g >> 8u) == 5u; }   // 부딪히지 않는 것(탑·석등·뜬 바위): 테두리 없이 땅과 함께 물러남
 fn is_land(i: vec2<u32>) -> bool { return (i.g & OBJECT) != 0u && (i.g >> 8u) == 3u && i.r < 2u; }
@@ -388,12 +389,42 @@ fn sink_warp(w0: vec2<f32>) -> vec2<f32> {
 
 var<private> hole_q: vec2<f32>;
 var<private> hole_floor: vec3<f32>;
+// ---- 가상 훈련장(연습 모드): 어두운 금속 바닥판 위의 빛 격자. 가운데 이륙판을 중심으로 거리 고리(200·400·600)가 있어 무기 사거리를 눈으로 잴 수 있음
+fn sim_line(v: f32, cell: f32, th: f32) -> f32 { let m = v - floor(v / cell) * cell; return select(0.0, 1.0, m < th); }
+fn sim_world(w: vec2<f32>) -> vec3<f32> {
+  let c = vec2<f32>(WORLD * 0.5); let d = wd(w, c); let r = length(d); let t = g.wind.w; let ty = 1.0 / g.view.z;   // ty: 세로로 눌린 화면에서 딱 한 줄이 되는 두께
+  let cell = floor(w / 40.0); let f = w - cell * 40.0; let ci = vec2<i32>(i32(cell.x), i32(cell.y));
+  let big = floor(w / 160.0); let bi = vec2<i32>(i32(big.x), i32(big.y));
+  // 바닥판: 큰 판마다 밝기가 조금씩 다르고, 작은 판은 왼쪽 위가 밝고 오른쪽 아래가 어두운 모서리로 살짝 도드라짐
+  var col = mix(vec3<f32>(17.0, 27.0, 44.0), vec3<f32>(23.0, 36.0, 57.0), floor(hash2(bi) * 3.0) / 2.0) + floor(hash2(ci + vec2<i32>(91, 17)) * 3.0) * 1.6;
+  if (f.x < 1.0 || f.y < ty) { col = vec3<f32>(8.0, 13.0, 24.0); }
+  else if (f.x < 2.0 || f.y < ty * 2.0) { col = col + vec3<f32>(9.0, 13.0, 18.0); }
+  else if (f.x >= 39.0 || f.y >= 40.0 - ty) { col = col * 0.72; }
+  let pf = abs(f - vec2<f32>(20.5, 20.5)); if (hash2(ci + vec2<i32>(5, 77)) > 0.9 && pf.x < 9.0 && pf.y < 9.0) { let v = i32(floor(f.y / (ty * 2.0))) % 2; col = select(col * 0.66, col * 1.06, v == 0); }   // 드문드문 통풍구
+  // 큰 격자의 빛줄: 가운데에서 바깥으로 밝은 물결이 천천히 퍼져 나감
+  let wave = r - t * 90.0; let pulse = pow(0.5 + 0.5 * cos(wave * 6.2831853 / 640.0), 10.0);
+  let gx = sim_line(w.x, 160.0, 1.0); let gy = sim_line(w.y, 160.0, ty); let g1 = max(gx, gy);
+  let line = vec3<f32>(34.0, 112.0, 142.0);
+  if (g1 > 0.0) { col = mix(line, vec3<f32>(104.0, 226.0, 246.0), pulse * 0.75); }
+  let nd = abs(w - (floor(w / 160.0 + 0.5) * 160.0) - vec2<f32>(0.5, ty * 0.5)); if ((nd.x < 5.0 && nd.y < ty) || (nd.y < 5.0 && nd.x < 1.0)) { col = vec3<f32>(126.0, 222.0, 240.0); }   // 만나는 곳의 십자
+  // 거리 고리
+  let ang = atan2(d.y, d.x) / 6.2831853 + 0.5;
+  for (var i = 1; i <= 3; i++) { let R = f32(i) * 100.0; if (abs(r - R) < 0.75 && fract(ang * f32(i) * 24.0) < 0.62) { col = vec3<f32>(214.0, 176.0, 92.0); } }
+  // 이륙판
+  if (r < 46.0) {
+    col = vec3<f32>(30.0, 46.0, 70.0); if (r > 43.0) { col = vec3<f32>(120.0, 214.0, 236.0); } else if (r > 40.5) { col = vec3<f32>(11.0, 18.0, 32.0); }
+    else if (r > 33.0) { col = select(vec3<f32>(36.0, 54.0, 80.0), vec3<f32>(196.0, 158.0, 74.0), fract(ang * 16.0) < 0.5); }
+    else if (r > 31.5) { col = vec3<f32>(11.0, 18.0, 32.0); }
+    else { let a = abs(d.x); let k = d.y + a * 0.8; if (a < 15.0 && ((k > -14.0 && k < -8.0) || (k > 0.0 && k < 6.0))) { col = vec3<f32>(92.0, 176.0, 204.0); } }
+  }
+  return col;
+}
 fn floor_colour(p: vec2<f32>) -> vec3<f32> {
   // 블랙홀이 있으면 휘어 보이는 자리의 땅을 읽음 (엔진이 점마다 이 함수를 한 번 부르므로, 결과를 적어 두고 shade 에서 다시 씀)
   hole_q = p;
   if (g.water.w > 0.0) { hole_q = hole_bend(p); }
   let w = world_at(hole_q);
-  if (g.ground.x > 1.5) { let i = vec2<i32>(hole_q); if (is_land(info_at(i))) { hole_floor = karst_px(i); } else { hole_floor = vec3<f32>(8.0, 24.0, 38.0); } } else if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
+  if (g.ground.x > 2.5) { hole_floor = sim_world(w); } else if (g.ground.x > 1.5) { let i = vec2<i32>(hole_q); if (is_land(info_at(i))) { hole_floor = karst_px(i); } else { hole_floor = vec3<f32>(8.0, 24.0, 38.0); } } else if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
   return hole_floor;
 }
 // ---- 테두리는 검정 한 가지 색
@@ -408,7 +439,7 @@ fn haze(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let is_obj = (info.g & OBJECT) != 0u;
   if (is_obj) { return colour; }
   if (g.light.z > 0.5 && outline_at(vec2<i32>(p))) { return vec3<f32>(0.0); }
-  if (g.ground2.x <= 0.0 || g.ground.x > 1.5) { return colour; }   // 석림의 안개는 karst_fog
+  if (g.ground2.x <= 0.0 || is_karst()) { return colour; }   // 석림의 안개는 karst_fog
   let w = world_at(p);
   let t = g.wind.w;
   let m = pn(w + vec2<f32>(t * 9.0, t * 3.0), 128.0, 31) * 0.6 + pn(w + vec2<f32>(t * 5.0, -t * 4.0), 64.0, 32) * 0.4;
@@ -524,7 +555,7 @@ fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
 }
 fn shade(p: vec2<f32>, colour0: vec3<f32>, info0: vec2<u32>) -> vec3<f32> {
   var q = p; var c = colour0; var info = info0; let on = g.water.w > 0.0; var ship = false;
-  let karst = g.ground.x > 1.5; if (karst && is_land(info0)) { c = hole_floor; } else if (is_painted(info0) && (info0.g & LAMP) == 0u) { c = textureLoad(colour_tex, vec2<i32>(p), 0).rgb * 255.0; if (is_scenery(info0)) { c = c * 0.74 + vec3<f32>(3.0, 5.0, 10.0); } c = halo_on(p, c); }
+  let karst = is_karst(); if (karst && is_land(info0)) { c = hole_floor; } else if (is_painted(info0) && (info0.g & LAMP) == 0u) { c = textureLoad(colour_tex, vec2<i32>(p), 0).rgb * 255.0; if (is_scenery(info0)) { c = c * 0.74 + vec3<f32>(3.0, 5.0, 10.0); } c = halo_on(p, c); }
   if (on) {
     let s = hole_offset(p, vec2<f32>(ex(62), ex(63))); ship = (info0.g & OBJECT) != 0u && i32(info0.r) > 22 && dot(s, s) < 576.0;   // 기체는 휘지 않음
     let b = hole_q - (floor(p) + 0.5);

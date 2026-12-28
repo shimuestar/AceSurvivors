@@ -71,6 +71,14 @@
   .skill .where { font-size: 11px; color: #8a9cc0; }
   #overlay button.padsel { outline: 3px solid #ffd43b; outline-offset: 3px; }   /* 패드로 고른 버튼 */
   body.testing #overlay { right: 280px; }
+  .btns.dr-pick { margin: 14px 0; } #testpanel .dr-h { display: flex; align-items: baseline; gap: 6px; } #testpanel .dr-h small { flex: 1; } #testpanel .dr-h button { font-size: 10px; padding: 1px 6px; } #testpanel .dr-h button[hidden] { display: none; }
+  .dr-kit p { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0; } .dr-kit span { color: #7f9cc9; } .dr-kit b { color: #eaf2ff; text-align: right; }
+  .dr-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  #testpanel .dr-seg button.on { border-color: transparent; border-image-source: var(--fr-btn-alt); color: #04121c; text-shadow: none; }
+  #testpanel button.dr-run { position: relative; width: 100%; padding: 9px 8px; overflow: hidden; } .dr-run i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255, 212, 59, 0.28); } .dr-run span { position: relative; }
+  .dr-log { margin: 6px 0 8px; } .dr-log p { display: grid; grid-template-columns: 26px 52px 1fr; align-items: baseline; gap: 0 6px; margin: 5px 0; color: #8fa6c8; } .dr-log em { font-style: normal; } .dr-log b { color: #c8dafc; } .dr-log .now b { color: #ffe27a; }
+  .dr-log i { font-style: normal; } .dr-log i.up { color: #8cf5a0; } .dr-log i.dn { color: #ff8a92; } .dr-log small { grid-column: 2 / 4; } #testpanel .dr-log p.muted { display: block; }
+  .dr-lv { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; } .dr-lv span { flex: 1; } .dr-lv b { min-width: 58px; text-align: center; } .dr-hurt { margin: 4px 0; color: #8fa6c8; line-height: 1.6; } .dr-hurt b { color: #eaf2ff; } .dr-end { margin-top: 16px; }
   #testpanel { display: none; position: fixed; top: 0; right: 0; bottom: 0; width: 280px; box-sizing: border-box; overflow-y: auto; background: #0d1a34; border-left: 1px solid rgba(140, 180, 255, 0.25); padding: 10px 12px 24px; font-size: 13px; }
   body.testing #testpanel { display: block; }
   #testpanel button { font: inherit; font-size: 12px; color: #eaf2ff; background: #1a3262; border: 1px solid rgba(140, 180, 255, 0.3); border-radius: 4px; padding: 5px 8px; cursor: pointer; }
@@ -793,7 +801,7 @@ window.CFG = {
 
   W.LAND = 0.535;
   W.theme = 'grass'; W.dry = false; W.hOff = 0;   // hOff: 테마별 땅 높이 보정 (사막 +0.06 · 석림은 내려서 섬을 작게)
-  W.isLand = (x, y) => W.dry || W.height(x, y) > W.LAND;
+  W.isLand = (x, y) => W.dry || W.theme === 'sim' || W.height(x, y) > W.LAND;
 
   function color(h) {
     if (h < 0.44) return '#1b56a8';
@@ -961,7 +969,7 @@ window.CFG = {
   G.ammo = 'ap';
   G.AMMO = { ap: { name: '철갑탄', node: 'gunDmg' }, light: { name: '속사탄', node: 'lightGun' }, laser: { name: '레이저포', node: 'lcGun' } };
   try { const v = localStorage.getItem('ace.ammo'); if (G.AMMO[v]) G.ammo = v; } catch (e) { /* 저장 안 되는 환경 */ }
-  G.ammoCan = (a) => a === 'ap' || (!!G.AMMO[a] && (!!G.test || !!(G.prof && G.prof.open[G.AMMO[a].node])));
+  G.ammoCan = (a) => a === 'ap' || (!!G.AMMO[a] && ((!!G.test && !G.test.drill) || !!(G.prof && G.prof.open[G.AMMO[a].node])));
   G.ammoNow = () => (G.ammo !== 'ap' && G.ammoCan(G.ammo) ? G.ammo : 'ap');
   G.setAmmo = function (a) {
     if (!G.AMMO[a]) return; if (!G.ammoCan(a)) return;
@@ -971,7 +979,7 @@ window.CFG = {
   // 지상 무기: 탄두(bomb) / 지상 미사일(gmsl) 중 하나. 미사일은 격납고에서 열어야 고를 수 있음
   G.gwpn = 'bomb'; G.GWPN = { bomb: { name: '탄두 공격' }, gmsl: { name: '지상 미사일', node: 'gmDmg' } };
   try { const v = localStorage.getItem('ace.ground'); if (G.GWPN[v]) G.gwpn = v; } catch (e) { /* 저장 안 되는 환경 */ }
-  G.groundCan = (a) => a === 'bomb' || (a === 'gmsl' && (!!G.test || !!(G.prof && G.prof.open.gmDmg)));
+  G.groundCan = (a) => a === 'bomb' || (a === 'gmsl' && ((!!G.test && !G.test.drill) || !!(G.prof && G.prof.open.gmDmg)));
   G.groundNow = () => (G.groundCan(G.gwpn) ? G.gwpn : 'bomb');
   G.setGround = function (a) { if (!G.GWPN[a] || !G.groundCan(a)) return; G.gwpn = a; try { localStorage.setItem('ace.ground', a); } catch (e) { /* 저장 안 되는 환경 */ } G.choiceVer++; };
   G.equipped = (id) => (G.GWPN[id] ? G.groundNow() === id : G.loadout.includes(id));   // 지상 무기는 스킬 칸을 쓰지 않는 기본 공격
@@ -996,7 +1004,7 @@ window.CFG = {
   try { const v = Number(localStorage.getItem('ace.stage')); if (v >= 0 && v < C.stages.length) G.stageIx = v; } catch (e) { /* 저장 안 되는 환경 */ }
   G.cleared = {};
   try { G.cleared = JSON.parse(localStorage.getItem('ace.cleared') || '{}') || {}; } catch (e) { G.cleared = {}; }
-  G.stage = () => C.stages[G.stageIx];
+  G.stage = () => C.stages[G.test && G.test.drill ? G.test.lv : G.stageIx];   // 연습 모드는 고른 '적 세기'의 스테이지를 기준으로 삼음
   G.themeOf = (i) => { const id = C.stages[i].theme || 'grass', ix = C.stages.map((s, k) => ((s.theme || 'grass') === id ? k : -1)).filter((k) => k >= 0); return { id, name: (C.themes.find((t) => t.id === id) || { name: id }).name, no: ix.indexOf(i) + 1, of: ix.length, list: ix }; };
   G.bossName = (st) => { st = st || G.stage(); return st.noBoss ? '' : st.bossType === 'kraken2' ? '대왕 광선 문어' : '모체'; };
   G.setStage = function (i) {
@@ -1011,7 +1019,8 @@ window.CFG = {
     W.theme = st.theme || 'grass'; W.dry = W.theme === 'desert';   // 사막: 바다 자리도 마른 땅
     W.hOff = W.dry ? 0.06 : W.theme === 'karst' ? -C.karst.sink : 0;
     C.world.seed = st.seed; C.world.hives = st.hives; C.world.seaTurrets = st.sea; C.world.timeLimit = st.time;
-    G.diff = G.test ? { hp: 1, dmg: 1, spawn: 1, boss: 1 } : { hp: st.hp, groundHp: st.groundHp || 1, hiveHp: st.hiveHp || 0, dmg: st.dmg, spawn: st.spawn, boss: st.boss };
+    if (G.test && G.test.drill) { C.world.leech = [0, 0]; W.theme = 'sim'; W.dry = false; W.hOff = 0; C.world.seed = C.drill.seed; C.world.hives = 0; C.world.seaTurrets = 0; C.world.timeLimit = 0; }   // 가상 훈련장: 빈 격자 바닥
+    G.diff = G.test && !G.test.drill ? { hp: 1, dmg: 1, spawn: 1, boss: 1 } : { hp: st.hp, groundHp: st.groundHp || 1, hiveHp: st.hiveHp || 0, dmg: st.dmg, spawn: st.spawn, boss: st.boss };
   }
   G.reset = function () {
     applyStage();
@@ -1155,6 +1164,7 @@ window.CFG = {
   // 반파된 적·미사일: 조종을 잃고 빙글빙글 돌며 떨어지다(작아지며 그림자가 다가옴) 땅이나 바다에 부딪혀 터짐. 경험치는 추락한 자리에서
   function cripple(e, ox, oy, msl) {
     if (e.low && e.type === 'warden') return;
+    if (e.dum) { damage(e, C.emp.dmg, false, 'EMP'); return; }
     if (!msl) { if (e.dead) return; e.dead = true; G.player.kills++; if (e.owner) e.owner.kids--; }
     const a = Math.atan2(e.y - oy, e.x - ox), sp0 = msl ? 110 : 60;
     G.sfx('empZap', e.x, e.y);
@@ -1226,6 +1236,7 @@ window.CFG = {
     if (e.armored) { barnDeflect(e, quiet); return; }
     if (G.test) {
       G.test.hits.push({ t: G.t, src: src || '기타', d });
+      if (G.test.drill) { drillHit(e, d, src); if (e.dum) { if (!quiet) e.flash = 0.08; return; } }   // 훈련 표적은 부서지지 않음
       if (G.test.immortal) { if (!quiet) e.flash = 0.08; return; }   // 허수아비: 피해만 기록하고 죽지 않음
     }
     e.hp -= d; if (!quiet) e.flash = 0.08;
@@ -1356,6 +1367,7 @@ window.CFG = {
     d *= shFocus(sx, sy);   // 진행 방향 집중
     const hadSh = p.shield + (p.over || 0), big = kind === 'missile' || kind === 'touch';
     const hf = p.hitFx = { k: kind || 'touch', a: sx != null ? Math.atan2(p.y - sy, p.x - sx) : U.rand(TAU), id: (p.hitFx ? p.hitFx.id : 0) + 1, sh: hadSh > 0.5 ? 'block' : '', hull: hadSh <= 0.5 };
+    if (G.test && G.test.drill) { G.test.hitN++; G.test.hitD += d; }
     if (G.test && G.test.god) {   // 맞은 표시만
       if (kind === 'missile') G.shake = Math.max(G.shake, hf.sh ? 4 : 10);
       if (hf.sh) G.sfx(big ? 'shieldBlast' : 'shield', p.x, p.y); else if (big) G.sfx('hitMissile', p.x, p.y);
@@ -1379,6 +1391,7 @@ window.CFG = {
       if (big) G.sfx('hitMissile', p.x, p.y);
       p.hp -= d; p.flash = 0.25; G.shake = Math.min(14, G.shake + 6); G.rumble(0.8, 0.6, 180); G.sfx('hurt');
     }
+    if (p.hp <= 0 && drillDown()) return true;
     if (p.hp <= 0) { p.hp = 0; boom(p.x, p.y, 110, '#ffb347'); G.fx[G.fx.length - 1].deb = 'player'; G.state = 'dead'; G.bank(); G.sfx('death'); }
     return true;
   }
@@ -2897,6 +2910,7 @@ window.CFG = {
         }
         case 'wasp': { waspAI(e, d, dt, dist, ang); break; }
         case 'warden': { wardenAI(e, d, dt, dist, ang); break; }
+        case 'dummy': case 'dummyG': dummyAI(e, dt); break;
         case 'manta': { mantaAI(e, d, dt, dist, ang); break; }
         case 'kraken': { krakenAI(e, d, dt, dist, ang); break; }
         case 'kraken2': { kraken2AI(e, d, dt, dist, ang); break; }
@@ -4189,7 +4203,7 @@ window.CFG = {
       return B;
     }
     p.hp = p.maxHp; p.shield = p.maxShield;
-    if (G.mode === 'hangar') G.after(4.2, () => { if (G.mode === 'hangar' && G.state === 'playing') G.say('격납고 모드 — H 키(또는 일시정지 메뉴)로 언제든 격납고를 엽니다', 3.5); });
+    if (G.mode === 'hangar' && !G.test) G.after(4.2, () => { if (G.mode === 'hangar' && G.state === 'playing') G.say('격납고 모드 — H 키(또는 일시정지 메뉴)로 언제든 격납고를 엽니다', 3.5); });
     p.level = f.level; p.xp = f.xp; p.xpNeed = xpNeed(f.level); p.level0 = f.level; p.gems = 0; p.banked = false;
     return B;
   }
@@ -4210,17 +4224,17 @@ window.CFG = {
   // 격납고 모드: 출격 중에 격납고를 엶(게임은 멈춤) / 닫으면 바꾼 내용을 기체에 다시 입히고 이어서 플레이
   G.hangarLive = function () {
     const p = G.player;
-    if (G.mode !== 'hangar' || G.test || !p || p.crash != null || (G.state !== 'playing' && G.state !== 'paused')) return false;
-    bankSoFar(); saveProf();
+    if (G.mode !== 'hangar' || (G.test && !G.test.drill) || !p || p.crash != null || (G.state !== 'playing' && G.state !== 'paused')) return false;
+    if (G.test) G.test.run = null; else { bankSoFar(); saveProf(); }
     if (G.skillReleaseAll) G.skillReleaseAll();
     G.hgLive = true; G.state = 'hangar'; G.choiceVer++; return true;
   };
   G.hangarResume = function () {
     if (!G.hgLive || G.state !== 'hangar') return false;
-    applyProfile(true); G.hgLive = false; G.state = 'playing'; G.choiceVer++; return true;
+    applyProfile(true); if (G.test) { G.drillRefill(); G.test.hits = []; G.test.since = G.t; } G.hgLive = false; G.state = 'playing'; G.choiceVer++; return true;
   };
   window.addEventListener('pagehide', () => { if (G.state === 'playing' || G.state === 'paused') G.bank(); });
-  G.openHangar = function (mode) { if (mode) G.setMode(mode); G.test = null; G.hgLive = false; G.state = 'hangar'; G.choiceVer++; };   // mode 를 주면 그 모드로 바꿔서 엶 (없으면 지금 모드 그대로)
+  G.openHangar = function (mode) { if (!mode && G.hgLive && G.test && G.test.drill && G.state === 'loadout') { G.state = 'hangar'; G.choiceVer++; return; } if (mode) G.setMode(mode); G.test = null; G.hgLive = false; G.state = 'hangar'; G.choiceVer++; };   // mode 를 주면 그 모드로 바꿔서 엶 (없으면 지금 모드 그대로)
   // ================================================================ 실드 기술 (격납고 실드 축의 항목 9종)
   //   over: 과충전 — wait 초 동안 가득 찬 채 맞지 않으면, 레벨마다 최대치의 cap 만큼까지 덧쉴드가 초당 rate(최대치 비율)로 참
   //   dodge: 회피 충전 — 저스트 회피마다 최대치의 이 비율 × 레벨 회복 · kill/killSmall: 처치 충전 — 처치마다 회복(레벨당), 날파리·유생은 killSmall
@@ -4234,7 +4248,7 @@ window.CFG = {
   //   blast 붕괴 피해(반경 blastR), 삼킨 탄 1발마다 +1 (최대 eatMax) · nova 초신성: 삼킨 탄 중 되쏘는 비율
   C.bhole = { ahead: 320, orb: 900, radius: [220, 270, 320, 370], dur: 3, durPer: 0.7, cd: 14, cdPer: 0.12, openT: 0.35, shrink: 0.4, blastT: 1.0, pull: [90, 300], swirl: 7, hold: 0.45, elite: 0.15, swallow: 24,
     core: 0.4, dps: 15, corePer: 0.6, blast: 40, blastPer: 0.4, blastR: 120, blastRPer: 20, eatMax: 40, nova: [0.3, 0.6, 1], novaMax: 60, novaV: 620, novaLife: 0.75, novaDmg: 5, novaTier: { color: '#d6c0ff', width: 4, glow: '#8a5cff' },
-    small: { swarm: 1, shooter: 1, gnat: 1, larva: 1, warden: 1 } };
+    small: { swarm: 1, shooter: 1, gnat: 1, larva: 1, warden: 1, dummy: 1 } };
   // 화염 방사기 (배열은 강화 0~3단계): fuel 뿜는 시간(연료 탱크) · refill 다 찰 때까지 · delay 멈추고 다시 차기까지 · min 켜는 데 필요한 연료 · len 닿는 거리(고압 노즐) · v 불 속도
   //   amp 좌우로 휩쓰는 각도 · period 왕복 시간(광역 휩쓸기) · twin 노즐이 2개가 되는 단계 · warm 누르고 불이 붙기까지 · quench 떼면 날아가던 불이 꺼지는 시간 · rate 초당 불 덩이 · nose/side 노즐 자리 · w0/spread 굵기 · dps/tick 피해(다 달궈졌을 때) · heatT/coolT 달궈지고 식는 시간 · hold 불이 안 닿아도 식지 않는 시간(좌우로 휩쓰는 사이) · heatMin 스쳤을 때의 피해 배율 · burnT/burnDps 화상 · mslHp 적 미사일이 불에 버티는 체력(종류별) · chain 화상이 옮는 거리 · ember 잔불이 남는 시간 · emberGap 간격 · emberAt 불줄기의 어디에서 떨어져 나오는지(0 노즐 ~ 1 끝) · emberOut 거기서 더 날아가는 거리 · emberEvery 최소 시간 간격 · emberMax 한 번에 있는 수 · emberFly/emberGrow 불씨가 날아가는 시간 / 회오리로 피어나는 시간
   C.flame = { fuel: [3, 3.7, 4.4, 5], refill: 6, delay: 0.5, min: 0.3, warm: 0.6, quench: 0.08, twin: 2, len: [230, 270, 310, 350], v: 620, amp: [35, 45, 55, 65], period: [0.8, 0.7, 0.6, 0.5], rate: [80, 90, 100, 110], nose: 34, side: 13, w0: 6, spread: 0.1,
@@ -4851,7 +4865,7 @@ window.CFG = {
     updateEnemies(dt);
     updateWrecks(dt); updateCFalls(dt);
     updateShots(dt);
-    updatePillars(dt); updateWardens(dt);
+    updatePillars(dt); updateWardens(dt); updateDrill(dt);
     if (G.warps.length) { for (const w of G.warps) w.t += dt; G.warps = G.warps.filter((w) => w.t < w.T); }
     updateGems(dt);
     for (const f of G.fx) f.t += realDt;
@@ -4971,6 +4985,84 @@ window.CFG = {
     for (const h of T.hits) if (h.t >= G.t - 5) sum[h.src] = (sum[h.src] || 0) + h.d;
     return Object.keys(sum).map((k) => ({ src: k, dps: sum[k] / span })).sort((a, b) => b.dps - a.dps);
   };
+
+  // ---------------------------------------------------------------- 연습 모드
+  // 격납고 모드의 격납고에서 들어가는 가상 훈련장. 격납고에 맞춰 둔 구성(프로필·장착 스킬·무기)을 그대로 입고 시험함.
+  // 테스트 모드(G.test)의 틀을 함께 쓰되 drill: true 로 구분: 카드를 따로 만지지 않고, 피해는 실제대로 받고(0 이 되면 바로 복구), 얻는 것도 잃는 것도 없음.
+  //   H 로 격납고에 다녀오면 바꾼 구성이 바로 적용됨 · lv: 적 세기로 삼을 스테이지 · run: 10초 측정 · G.drillLog: 지난 측정 (구성끼리 비교)
+  C.drill = { span: 10, keep: 5, ahead: 320, far: 1000, seed: 777, down: 2,   // span 측정 시간 · keep 남기는 기록 수 · ahead 표적이 놓이는 거리 · far 표적이 이보다 다 멀면 앞에 다시 놓음 · down 복구 뒤 무적 시간
+    sets: { one: { name: '고정', d: '멈춰 있는 표적 1기' }, move: { name: '이동', d: '좌우로 오가는 표적 1기' }, pack: { name: '무리', d: '모여 있는 표적 7기 (폭발·관통·연쇄 확인)' }, ground: { name: '지상', d: '지상 표적 3기 (탄두·지상 미사일)' } } };
+  C.enemy.dummy = { hp: 1000, r: 20, speed: 0, touch: 0, xp: 0 }; C.enemy.dummyG = { hp: 1000, r: 24, speed: 0, touch: 0, xp: 0, ground: true };
+  G.drillLog = []; try { const v = JSON.parse(localStorage.getItem('ace.drill') || '[]'); if (Array.isArray(v)) G.drillLog = v.filter((q) => q && isFinite(q.dps) && Array.isArray(q.by)).slice(-C.drill.keep); } catch (e) { /* 저장 안 되는 환경 */ }
+  const drill = () => (G.test && G.test.drill ? G.test : null);
+  G.drillOn = () => !!drill();
+  G.startDrill = function () {
+    if (G.mode !== 'hangar') return false;
+    G.test = { drill: true, lv: G.stageIx, god: false, freeze: false, immortal: false, spawner: false, xp: false, infMsl: false, infBoost: false, hits: [], since: 0, set: null, run: null, downs: 0, hitN: 0, hitD: 0 };
+    G.reset(); G.testClear(); G.hivesTotal = G.hivesLeft = 0; G.hgLive = false;
+    applyProfile(); G.state = 'playing'; G.choiceVer++;
+    G.drillSet('one'); G.say('연습 모드 — H 격납고 · R 10초 측정 · 1~4 표적', 3.5);
+    return true;
+  };
+  G.endDrill = function () { if (!drill()) return; if (G.skillReleaseAll) G.skillReleaseAll(); G.test = null; G.reset(); G.openHangar(); };
+  // 표적 놓기: 기수 앞에. 누를 때마다 새로 놓고, 이미 있던 표적만 치움 (불러낸 진짜 적은 그대로)
+  G.drillSet = function (id) {
+    const T = drill(), S = C.drill.sets[id], p = G.player; if (!T || !S) return;
+    for (const e of G.enemies) if (e.dum) e.dead = true;
+    T.set = id; const ca = Math.cos(p.a), sa = Math.sin(p.a), at = (f, s, type) => { const x = p.x + ca * f - sa * s, y = p.y + sa * f + ca * s, e = mk(type || 'dummy', x, y, { dum: true, hx: x, hy: y, a: p.a + Math.PI, acc: 0, accT: 0, born: G.t }) || G.enemies[G.enemies.length - 1]; return e; };
+    const A = C.drill.ahead;
+    if (id === 'one') at(A, 0);
+    else if (id === 'move') { const e = at(A, 0); e.mvx = -sa; e.mvy = ca; }
+    else if (id === 'pack') { at(A + 40, 0); for (let i = 0; i < 6; i++) { const q = i * Math.PI / 3; at(A + 40 + Math.cos(q) * 78, Math.sin(q) * 78); } }
+    else { const e = at(C.bomb.dist, 0, 'dummyG'); e.y -= G.aimUp || 0; e.hy = e.y; for (const i of [-1, 1]) at(A + 20, i * 130, 'dummyG'); }   // 가운데는 서 있을 때의 탄두 조준점
+    G.sfx('ui');
+  };
+  function dummyAI(e, dt) {   // 끌려가거나 밀려나도 제자리로 돌아옴. 이동 표적은 제자리를 기준으로 좌우 200 을 오감
+    let x = e.hx, y = e.hy; if (e.mvx != null) { const s = Math.sin((G.t - e.born) * 1.5) * 200; x += e.mvx * s; y += e.mvy * s; }
+    const k = e.mvx != null ? Math.min(1, dt * 9) : Math.min(1, dt * 4); const S = C.world.size; e.x += U.wrapD(x - e.x, S) * k; e.y += U.wrapD(y - e.y, S) * k;
+  }
+  // 피해 한 번: 표적은 줄지 않고 0.5초마다 모아 숫자로 띄움. 측정 중이면 무기별로 더함
+  function drillHit(e, d, src) {
+    const T = drill(), R = T && T.run; if (e.dum) e.acc += d;
+    if (!R) return;
+    if (R.st === 'arm') { R.st = 'on'; R.t0 = G.t; }
+    R.sum += d; R.by[src || '기타'] = (R.by[src || '기타'] || 0) + d;
+  }
+  G.drillMeasure = function () { const T = drill(); if (!T) return; T.run = T.run ? null : { st: 'arm', t0: 0, sum: 0, by: {} }; G.sfx('ui'); if (T.run) G.say('측정 준비 — 첫 타격부터 ' + C.drill.span + '초', 2); };
+  G.drillLast = (i) => { const L = G.drillLog, q = L[i]; let j = i - 1; while (j >= 0 && L[j].set !== q.set) j--; const b = L[j];   // 같은 표적으로 잰 바로 앞 기록과만 견줌
+    return q && b && b.dps > 0 ? Math.round((q.dps / b.dps - 1) * 100) : null; };
+  G.drillWipe = function () { G.drillLog = []; try { localStorage.removeItem('ace.drill'); } catch (e) { /* 저장 안 되는 환경 */ } };
+  function drillDone(T) {
+    const R = T.run, D = C.drill; T.run = null;
+    const by = Object.keys(R.by).map((k) => [k, Math.round(R.by[k] / R.sum * 100)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    const n = (G.drillLog.length ? G.drillLog[G.drillLog.length - 1].n || 0 : 0) + 1;
+    G.drillLog.push({ n, dps: Math.round(R.sum / D.span * 10) / 10, by, set: T.set ? D.sets[T.set].name : '', gun: G.AMMO[G.ammoNow()].name }); G.drillLog = G.drillLog.slice(-D.keep);
+    try { localStorage.setItem('ace.drill', JSON.stringify(G.drillLog)); } catch (e) { /* 저장 안 되는 환경 */ }
+    const i = G.drillLog.length - 1, dl = G.drillLast(i); G.sfx('levelup');
+    G.say('초당 ' + G.drillLog[i].dps + (dl == null ? '' : ' (같은 표적 직전보다 ' + (dl >= 0 ? '+' : '') + dl + '%)'), 4);
+  }
+  function updateDrill(dt) {
+    const T = drill(); if (!T) return;
+    if (T.run && T.run.st === 'on' && G.t - T.run.t0 >= C.drill.span) drillDone(T);
+    let near = 1e9, any = false; const p = G.player;
+    for (const e of G.enemies) {
+      if (!e.dum || e.dead) continue; any = true; near = Math.min(near, Math.hypot(e.x - p.x, e.y - p.y));
+      e.accT += dt; if (e.accT >= 0.5) { if (e.acc >= 0.5) text(e.x, e.y - e.r - 10, String(Math.round(e.acc)), '#ffe27a'); e.acc = 0; e.accT = 0; }
+    }
+    if (any && near > C.drill.far && T.set && !(T.run && T.run.st === 'on')) G.drillSet(T.set);
+  }
+  // 격추: 연습에서는 끝나지 않고 그 자리에서 가득 채워 이어 감
+  function drillDown() {
+    const T = drill(), p = G.player; if (!T) return false;
+    T.downs++; boom(p.x, p.y, 70, '#8fe4ff'); G.sfx('shieldBreak', p.x, p.y); p.hp = p.maxHp; p.shield = p.maxShield; p.inv = Math.max(p.inv, C.drill.down);
+    text(p.x, p.y - 40, '격추 ' + T.downs + '회 — 바로 복구', '#8fe4ff'); return true;
+  }
+  G.drillRefill = function () {
+    const T = drill(), p = G.player, m = p && p.mods; if (!T) return;
+    p.hp = p.maxHp; p.shield = p.maxShield; p.msl = C.missile.max + m.mslMax; p.flares = C.flare.max + m.flareMax; p.emp = C.emp.cost; p.bhCd = 0; p.beamCd = 0; p.flFuel = G.flMax(m); p.boost = C.player.boostMax; p.boostOut = false; p.rollCd = 0; G.sfx('ui');
+  };
+  G.drillLv = function (d) { const T = drill(); if (!T) return; T.lv = (T.lv + d + C.stages.length) % C.stages.length; const s = G.stage(); G.diff = { hp: s.hp, groundHp: s.groundHp || 1, hiveHp: s.hiveHp || 0, dmg: s.dmg, spawn: s.spawn, boss: s.boss }; };
+  G.drillStats = function () { const T = drill(); if (T) { T.downs = T.hitN = T.hitD = 0; G.player.kills = 0; } };
 
   // 카메라는 기수 방향을 조금 앞서 봅니다.
   G.updateCamera = function (realDt) {
@@ -10351,7 +10443,7 @@ window.PXSTYLE = {
   }
   function minimapCv(rt, mm) {
     if (rt.mm && rt.mm.width === mm) return rt.mm;
-    const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (W.theme === 'karst' ? ['#0b2438', '#0f2d42', '#14384c', '#2a4a5a', '#a8765a', '#c0ae9c', '#cbb9a4', '#d6c6b0', '#e4d6be'] : isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands.map((hx) => { const q = C3(hx), lu = q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15, f = (v) => Math.round((lu + (v - lu) * 0.6) * 0.72).toString(16).padStart(2, '0'); return '#' + f(q[0]) + f(q[1]) + f(q[2]); })).map(u32), size = C.world.size;   // 초원: 오염돼 탁해진 색
+    const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (W.theme === 'sim' ? ['#0d1c30', '#0d1c30', '#0d1c30', '#0d1c30', '#0f2036', '#0f2036', '#0f2036', '#11233b', '#11233b'] : W.theme === 'karst' ? ['#0b2438', '#0f2d42', '#14384c', '#2a4a5a', '#a8765a', '#c0ae9c', '#cbb9a4', '#d6c6b0', '#e4d6be'] : isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands.map((hx) => { const q = C3(hx), lu = q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15, f = (v) => Math.round((lu + (v - lu) * 0.6) * 0.72).toString(16).padStart(2, '0'); return '#' + f(q[0]) + f(q[1]) + f(q[2]); })).map(u32), size = C.world.size;   // 초원: 오염돼 탁해진 색
     const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6c6266');
     for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
     c.putImageData(img, 0, 0);
@@ -16080,7 +16172,7 @@ window.PXSTYLE = {
       else counters(x + w + 4, y0 + 2);
     } else {
       const tm = clockStr(), n = G.hivesTotal || 0, left = G.hivesLeft || 0;
-      const label = G.test ? '테스트 모드' : n > 0 && left > 0 ? '둥지' : (G.stage && G.stage().noBoss ? '구역 확보' : G.stage && G.stage().bossType === 'kraken2' ? '대왕 문어 접근 중' : '모체 접근 중');
+      const label = G.test ? (G.test.drill ? '연습 모드' : '테스트 모드') : n > 0 && left > 0 ? '둥지' : (G.stage && G.stage().noBoss ? '구역 확보' : G.stage && G.stage().bossType === 'kraken2' ? '대왕 문어 접근 중' : '모체 접근 중');
       const icons = !G.test && n > 0 && left > 0 ? n * 9 + 2 : 0, tw = textW(tm, Fs);
       const w = textW(label, Fs) + icons + tw + 26, x = cx - (w >> 1);
       plate(x, y0, w, lh + 6);
@@ -16440,8 +16532,8 @@ window.PXSTYLE = {
     if (setKey(e.code, true)) { e.preventDefault(); return; }
     if (e.repeat) return;
     if (G.state === 'hangar') {
-      if (G.hgLive) { if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape' || e.code === 'KeyH') G.hangarResume(); }   // 출격 중에 연 격납고: 닫으면 이어서 플레이
-      else if (e.code === 'Enter' || e.code === 'NumpadEnter') G.openStage(); else if (e.code === 'KeyL') G.openLoadout(); else if (e.code === 'Escape') { G.state = 'title'; G.choiceVer++; }
+      if (G.hgLive) { if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape' || e.code === 'KeyH') G.hangarResume(); else if (e.code === 'KeyL' && G.drillOn()) G.openLoadout(); }   // 출격 중에 연 격납고: 닫으면 이어서 플레이
+      else if (e.code === 'Enter' || e.code === 'NumpadEnter') G.openStage(); else if (e.code === 'KeyL') G.openLoadout(); else if (e.code === 'KeyT') G.startDrill(); else if (e.code === 'Escape') { G.state = 'title'; G.choiceVer++; }
       return;
     }
     if (G.state === 'stage') {   // 출격 → 스테이지 선택
@@ -16451,6 +16543,10 @@ window.PXSTYLE = {
       return;
     }
     if (G.state === 'loadout') { loadoutKey(e.code); return; }
+    if (G.drillOn() && G.state === 'playing' && !G.binds.some((b) => b.includes(e.code))) {   // 연습 모드: 표적 1~4, 측정 R (그 키에 스킬을 넣어 두었으면 스킬이 먼저)
+      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code.replace('Numpad', 'Digit')); if (n >= 0) { G.drillSet(Object.keys(window.CFG.drill.sets)[n]); return; }
+      if (e.code === 'KeyR') { G.drillMeasure(); return; }
+    }
     switch (e.code) {
       case 'Space': e.preventDefault(); G.roll(); break;
       case 'KeyG': G.toggleOpt('gunAssist'); break;
@@ -16491,7 +16587,7 @@ window.PXSTYLE = {
     else if (code === 'Enter' || code === 'NumpadEnter' || code === 'Escape') G.openHangar();
   }
   G.openStage = function () { G.test = null; G.hgLive = false; G.state = 'stage'; G.choiceVer++; };
-  G.openLoadout = function () { G.test = null; G.loadoutSel = 0; G.state = 'loadout'; G.choiceVer++; };
+  G.openLoadout = function () { if (!(G.hgLive && G.test && G.test.drill)) G.test = null; G.loadoutSel = 0; G.state = 'loadout'; G.choiceVer++; };
 
   // ---------------------------------------------------------------- 오버레이
   const mmss = (t) => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
@@ -16713,11 +16809,12 @@ window.PXSTYLE = {
       '<div class="hg-stat lv"><small>LEVEL</small><b>' + f.level + '<span class="xp"><i style="width:' + (xpK * 100).toFixed(0) + '%"></i></span></b></div>' +
       '<div class="hg-stat pt' + (f.pts > 0 ? ' has' : '') + '"><small>개방 포인트</small><b>★ ' + f.pts + '</b></div>' +
       '<div class="hg-stat gm"><small>보석</small><b>' + gem(f.gems) + '</b></div>' +
-      (live ? '<div class="hg-stat st"><small>출격 중</small><b>STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</b></div>' : '') + '</div>' +
+      (live ? (G.drillOn() ? '<div class="hg-stat st"><small>연습 중</small><b>가상 훈련장</b></div>' : '<div class="hg-stat st"><small>출격 중</small><b>STAGE ' + (G.stageIx + 1) + ' · ' + G.stage().name + '</b></div>') : '') + '</div>' +
       '<div class="hg-main">' + ship + board + '</div>';
     const reset = devMode ? '<button class="btn ghost" data-act="dev-reset">개발용 프로필 초기화</button>' : '';
+    if (live && G.drillOn()) return h + '<div class="btns"><button class="btn alt" data-act="loadout">스킬 장착 (L)</button><button class="btn" data-act="hg-resume">이 구성으로 계속 연습 (Enter · H)</button><button class="btn ghost" data-act="drill-end">연습 끝내기</button></div></div>';
     if (live) return h + '<div class="btns"><button class="btn" data-act="hg-resume">전투로 돌아가기 (Enter · H)</button>' + reset + '</div></div>';
-    return h + '<div class="btns"><button class="btn alt" data-act="loadout">스킬 장착 (L)</button><button class="btn" data-act="sortie">출격 (Enter)</button><button class="btn ghost" data-act="title">돌아가기 (Esc)</button>' + reset + '</div></div>';
+    return h + '<div class="btns"><button class="btn alt" data-act="loadout">스킬 장착 (L)</button>' + (devMode ? '<button class="btn alt" data-act="drill">연습 모드 (T)</button>' : '') + '<button class="btn" data-act="sortie">출격 (Enter)</button><button class="btn ghost" data-act="title">돌아가기 (Esc)</button>' + reset + '</div></div>';
   }
   // 격납고는 창 전체를 채움: 기본 크기(너비 1800)에서 창에 맞는 배율을 구한 뒤, 남는 쪽은 칸을 늘려서 메움. 아주 좁은 창(세로 휴대폰)은 한 줄 배치로 넘어감
   function hgFit() {
@@ -16813,6 +16910,10 @@ window.PXSTYLE = {
         }).join('') + '</div><p class="hint">클릭 또는 숫자 키 1 · 2 · 3 · 패드는 ← → 로 고르고 A</p></div>';
     },
     paused: () => {
+      if (G.drillOn()) return '<div class="panel"><h2>연습 모드 · 멈춤</h2>' +   // 패드로도 고를 수 있게 표적과 측정을 여기에도 둠
+        '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button><button class="btn alt" data-act="hg-live">격납고에서 구성 바꾸기 (H)</button><button class="btn alt" data-act="drill-run">' + (G.test.run ? '측정 그만두기' : window.CFG.drill.span + '초 측정 (R)') + '</button></div>' +
+        '<div class="btns dr-pick">' + Object.entries(window.CFG.drill.sets).map(([k, q]) => '<button class="btn ghost" data-act="drill-set-' + k + '">' + q.name + ' 표적</button>').join('') + '</div>' +
+        '<div class="btns col"><button class="btn ghost" data-act="keys">조작 설정</button><button class="btn ghost" data-act="drill-end">연습 끝내기</button></div></div>';
       const cards = G.cardSummary();
       return '<div class="panel"><h2>일시정지' + (G.test ? ' · 테스트 모드' : G.mode === 'hangar' ? ' · 격납고 모드' : '') + '</h2>' +
         (G.pauseWhy === 'focus' ? '<p class="goal">키보드 입력이 게임 밖으로 나갔습니다.<br>빈 곳을 클릭하거나 계속하기를 누르면 이어집니다.</p>' : '') +
@@ -16913,6 +17014,10 @@ window.PXSTYLE = {
     else if (act === 'hg-live') G.hangarLive();
     else if (act === 'hg-resume') G.hangarResume();
     else if (act === 'dev-reset') G.profReset();
+    else if (act === 'drill') G.startDrill();
+    else if (act === 'drill-end') G.endDrill();
+    else if (act === 'drill-run') { G.drillMeasure(); G.state = 'playing'; }
+    else if (act && act.startsWith('drill-set-')) { G.state = 'playing'; G.drillSet(act.slice(10)); }
     else if (act === 'start') G.start();
     else if (act === 'loadout') G.openLoadout();
     else if (act === 'sortie') G.openStage();
@@ -16943,7 +17048,7 @@ window.PXSTYLE = {
     const key = G.state + ':' + G.choiceVer + ':' + (G.state === 'paused' ? G.pauseWhy : '');
     if (key === shown) return;
     shown = key;
-    const make = screens[G.state];
+    const make = screens[G.state]; if (G.syncTestPanel && G.drillOn()) G.syncTestPanel();
     const oldP = ov.querySelector('.panel'), keep = oldP && ov.dataset.st === G.state ? oldP.scrollTop : 0;
     ov.innerHTML = make ? make() : '';
     ov.dataset.st = G.state; if (keep) { const np = ov.querySelector('.panel'); if (np) np.scrollTop = keep; }
@@ -17038,14 +17143,14 @@ window.PXSTYLE = {
     spawnWin.innerHTML = h;
   }
   function swSync() {
-    const on = !!G.test && G.state !== 'title' && SW.open;
+    const on = !!G.test && (G.test.drill ? drSpawn && (G.state === 'playing' || G.state === 'paused') : G.state !== 'title' && SW.open);
     if (on !== spawnWin.classList.contains('open')) { spawnWin.classList.toggle('open', on); if (on) swPlace(); }
     if (!on) return;
     for (const b of spawnWin.querySelectorAll('[data-swn]')) b.classList.toggle('on', Number(b.dataset.swn) === SW.n);
     for (const b of spawnWin.querySelectorAll('[data-swcat]')) b.classList.toggle('on', b.dataset.swcat === SW.cat);
     for (const b of spawnWin.querySelectorAll('[data-swi]')) { const q = SPAWNS[Number(b.dataset.swi)], t = q.m && SW.n > 1 ? '×' + SW.n : ''; b.style.display = SW.cat === 'all' || SW.cat === q.c ? '' : 'none'; const em = b.lastChild; if (em.textContent !== t) em.textContent = t; }
   }
-  function swToggle(v) { SW.open = v == null ? !SW.open : !!v; swSave(); swSync(); }
+  function swToggle(v) { if (G.drillOn()) { drSpawn = v == null ? !drSpawn : !!v; swSync(); return; } SW.open = v == null ? !SW.open : !!v; swSave(); swSync(); }
   spawnWin.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !G.test) return;
     const ds = b.dataset;
@@ -17067,6 +17172,53 @@ window.PXSTYLE = {
       e.preventDefault(); if (e.repeat || (G.slotOfCode && G.slotOfCode('Tab') >= 0)) return;
       swToggle(); sync();
     });
+  }
+  // ---- 연습 모드 패널: 구성 · 표적 · 10초 측정(지난 기록과 비교) · 조건 · 기체. 테스트 모드 패널 자리를 함께 씀
+  let kind = 'test', drSpawn = false;
+  const DR_TOG = [['spawner', '적 습격', '실전처럼 공중 적이 계속 몰려옴 (적 세기의 스테이지 기준)'], ['god', '무적', '맞아도 피해 없음. 끄면 실제대로 맞고, 격추되면 바로 복구'], ['infMsl', '스킬 무한', '미사일·EMP·블랙홀·연료가 줄지 않음'],
+    ['infBoost', '부스터 무한', '부스터 연료가 줄지 않음'], ['freeze', '적 정지', '적이 움직이지도 쏘지도 않음'], ['immortal', '적 불사', '불러낸 적이 맞아도 죽지 않음']];
+  function buildDrill() {
+    const S = window.CFG.drill.sets, p = G.player, keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
+    const line = (a, b) => '<p><span>' + a + '</span><b>' + b + '</b></p>';
+    let h = '<div class="tp-head"><b>연습 모드</b><button data-dr="hangar" title="구성을 바꾸고 돌아오면 바로 적용됩니다">격납고 (H)</button></div>';
+    h += '<section class="dr-kit">' + line('공중', G.AMMO[G.ammoNow()].name) + line('지상', G.GWPN[G.groundNow()].name) + G.loadout.map((id, i) => line(keys[i], G.SKILLS[id].name)).join('') +
+      line('기체', 'HP ' + p.maxHp + ' · 쉴드 ' + p.maxShield) + '</section>';
+    h += '<section><h4>표적 <small>숫자 키 1~4</small></h4><div class="dr-seg">' + Object.keys(S).map((k) => '<button data-drset="' + k + '" title="' + S[k].d + '">' + S[k].name + '</button>').join('') + '</div>' +
+      '<div class="tp-row"><button class="tog" data-dr="spawn" title="진짜 적을 골라 불러냄">적 소환 (Tab)</button><button data-dr="clear">모두 치우기</button></div></section>';
+    h += '<section><h4 class="dr-h">화력 측정 <small>같은 표적끼리 비교</small><button data-dr="wipe" title="지난 측정 기록을 모두 지움">지우기</button></h4><button class="dr-run" data-dr="run"><i></i><span></span></button><div class="dr-log"></div><div id="tp-dps"></div></section>';
+    h += '<section><h4>조건</h4><div class="dr-lv"><span>적 세기</span><button data-drlv="-1">◀</button><b></b><button data-drlv="1">▶</button></div><div class="tp-grid">' +
+      DR_TOG.map(([k, n, t]) => '<button class="tog" data-tog="' + k + '" title="' + t + '">' + n + '</button>').join('') + '</div></section>';
+    h += '<section><h4>기체</h4><p class="dr-hurt"></p><div class="tp-row"><button data-dr="refill" title="체력·쉴드·탄약·재사용 대기를 모두 채움">가득 채우기</button><button data-dr="stats">셈 지우기</button></div></section>';
+    h += '<div class="tp-row dr-end"><button data-dr="end">연습 끝내기</button></div>';
+    panel.innerHTML = h;
+  }
+  function drillClick(ds) {
+    if (ds.drset) G.drillSet(ds.drset);
+    else if (ds.drlv) G.drillLv(Number(ds.drlv));
+    else if (ds.dr === 'spawn') swToggle();
+    else if (ds.dr === 'clear') { G.testClear(); G.test.set = null; }
+    else if (ds.dr === 'run') G.drillMeasure();
+    else if (ds.dr === 'wipe') G.drillWipe();
+    else if (ds.dr === 'refill') G.drillRefill();
+    else if (ds.dr === 'stats') G.drillStats();
+    else if (ds.dr === 'hangar') G.hangarLive();
+    else if (ds.dr === 'end') G.endDrill();
+    else return false;
+    return true;
+  }
+  const put = (el, v, html) => { if (el && el._v !== v) { el._v = v; if (html) el.innerHTML = v; else el.textContent = v; } };
+  function syncDrill() {
+    const T = G.test, p = G.player, R = T.run, D = window.CFG.drill;
+    for (const b of panel.querySelectorAll('[data-drset]')) b.classList.toggle('on', T.set === b.dataset.drset);
+    { const b = panel.querySelector('[data-dr="spawn"]'); if (b) b.classList.toggle('on', drSpawn); }
+    const run = panel.querySelector('.dr-run'), el = R && R.st === 'on' ? Math.min(D.span, G.t - R.t0) : 0;
+    run.classList.toggle('on', !!R); run.firstChild.style.width = el / D.span * 100 + '%';
+    put(run.lastChild, !R ? D.span + '초 측정 (R)' : R.st === 'arm' ? '첫 타격을 기다리는 중…' : (D.span - el).toFixed(0) + '초 · 초당 ' + (R.sum / Math.max(0.5, el)).toFixed(0));
+    const L = G.drillLog; panel.querySelector('[data-dr="wipe"]').hidden = !L.length;
+    put(panel.querySelector('.dr-log'), L.length ? L.map((q, i) => { const d = G.drillLast(i); return '<p' + (i === L.length - 1 ? ' class="now"' : '') + '><em>#' + q.n + '</em><b>' + q.dps + '</b><i class="' + (d == null || d === 0 ? '' : d > 0 ? 'up' : 'dn') + '">' + (d == null ? '' : d > 0 ? '▲' + d + '%' : d < 0 ? '▼' + -d + '%' : '같음') + '</i><small>' +
+      q.set + ' · ' + q.by.map(([n, k]) => n + ' ' + k + '%').join(', ') + '</small></p>'; }).reverse().join('') : '<p class="muted">구성을 바꿔 가며 재면 직전 기록과 비교해 줍니다. 표적은 부서지지 않습니다.</p>', true);
+    put(panel.querySelector('.dr-lv b'), 'STAGE ' + (T.lv + 1));
+    put(panel.querySelector('.dr-hurt'), '피격 <b>' + T.hitN + '</b> · 받은 피해 <b>' + Math.round(T.hitD) + '</b> · 격추당함 <b>' + T.downs + '</b> · 격추 <b>' + p.kills + '</b>', true);
   }
   const TAGS = ['수동', '자동', '기체'];
 
@@ -17112,6 +17264,7 @@ window.PXSTYLE = {
     const b = e.target.closest('button');
     if (!b || !G.test) return;
     const ds = b.dataset, cards = G.player.cards;
+    if (G.drillOn() && drillClick(ds)) { sync(); if (G.focusGame && G.state === 'playing') G.focusGame(); return; }
     if (ds.tog) G.test[ds.tog] = !G.test[ds.tog];
     else if (ds.opt) G.toggleOpt(ds.opt);
     else if (ds.slot !== undefined) { G.skillReleaseAll(); G.cycleSlot(Number(ds.slot), 1); }
@@ -17134,7 +17287,7 @@ window.PXSTYLE = {
 
   function syncDps() {
     const el = document.getElementById('tp-dps'), rows = G.testDps();
-    if (!rows.length) { el.innerHTML = '<p class="muted">적을 불러내고 공격하면 여기에 기술별 피해량이 나옵니다. 오래 재려면 "적 불사"와 "적 정지"를 켜세요.</p>'; return; }
+    if (!rows.length) { el.innerHTML = kind === 'drill' ? '' : '<p class="muted">적을 불러내고 공격하면 여기에 기술별 피해량이 나옵니다. 오래 재려면 "적 불사"와 "적 정지"를 켜세요.</p>'; return; }
     const top = rows[0].dps || 1;
     let total = 0, h = '';
     for (const r of rows) {
@@ -17145,7 +17298,8 @@ window.PXSTYLE = {
   }
 
   function sync() {
-    const on = !!G.test && G.state !== 'title';
+    const on = !!G.test && (G.test.drill ? G.state === 'playing' || G.state === 'paused' : G.state !== 'title');
+    { const k = !on ? '' : G.drillOn() ? 'drill' : 'test'; if (k && k !== kind || (k === 'drill' && !panel._live)) { kind = k; panel._live = 1; if (k === 'drill') buildDrill(); else build(); } if (!on) panel._live = 0; if (!G.test) drSpawn = false; }
     if (on !== document.body.classList.contains('testing')) {
       document.body.classList.toggle('testing', on);
       window.dispatchEvent(new Event('resize'));
@@ -17154,6 +17308,7 @@ window.PXSTYLE = {
     if (!on) return;
     { const b = panel.querySelector('[data-tp="spawnwin"]'); if (b) b.classList.toggle('on', SW.open); }
     for (const b of panel.querySelectorAll('[data-tog]')) b.classList.toggle('on', !!G.test[b.dataset.tog]);
+    if (kind === 'drill') { syncDrill(); syncDps(); return; }
     for (const b of panel.querySelectorAll('[data-opt]')) b.classList.toggle('on', !!G.opt[b.dataset.opt]);
     { const r = panel.querySelector('[data-tpsens]'); if (r && document.activeElement !== r) { const v = String(Math.round(G.mouseSens * 100)); if (r.value !== v) r.value = v; r.nextElementSibling.textContent = v + '%'; } }
     const keys = G.SLOT_KEYS[G.device === 'pad' ? 'pad' : 'kbm'];
