@@ -47,7 +47,7 @@
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
     for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.krift = ace.sheet_id('krift'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
+    F.kdust = ace.sheet_id('kdust'); F.kgateV = ace.sheet_id('kgateV'); F.kgateR = ace.sheet_id('kgateR'); F.kwave = ace.sheet_id('kwave'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -527,8 +527,9 @@
   function phaser(e, x, y, fl) {
     const G = window.G, d = window.CFG.enemy[e.type], fx = Math.cos(e.a), fy = Math.sin(e.a), al = AIR - 4 + Math.round(Math.sin(now * 2 + (e.sd || 0) * 20) * 1.2);
     let sc = 1;
-    if (e.tp) { const u = Math.min(1, e.tp.t / e.tp.T); sc *= 1 - 0.8 * u * u * u; fl = Math.max(fl, 0.75 * u * u); spr(F.glowdot, x, y, al, { col: [255, 170, 70], a: 0.5 * u, scale: 1.3 - 0.6 * u, layer: 2 }); }
-    const l = e.landT != null ? G.t - e.landT : 9; if (l < 0.3) { sc *= 0.35 + 0.65 * Math.min(1, l / 0.12); fl = Math.max(fl, 0.9 * (1 - l / 0.3)); }
+    // 떠날 때: 뒤에 열린 문으로 천천히 끌려가다 끝에 훅 빨려 듦 / 도착: 문 안쪽 깊은 곳에서 작게 달아오른 채 미끄러져 나와 식음
+    if (e.tp) { const u = Math.min(1, e.tp.t / e.tp.T), v = Math.max(0, (u - 0.45) / 0.55), s3 = v * v * v; sc *= 1 - 0.86 * s3; fl = Math.max(fl, 0.25 * u + 0.7 * s3); x -= fx * 5 * v; y -= fy * 5 * v; }
+    const l = e.landT != null ? G.t - e.landT : 9; if (l < 0.5) { const v = 1 - Math.min(1, l / 0.36), q = v * v * v; sc *= 1 - 0.8 * q; x -= fx * 9 * q; y -= fy * 9 * q; fl = Math.max(fl, 0.95 * (1 - l / 0.5) ** 1.4); }
     if (e.bhT > 0) sc *= 1 - 0.6 * (e.bhK || 0);
     const aim = e.wst === 'aim', k = aim ? 1 - Math.max(0, e.st) / d.aim : 0, lk = aim && e.st <= d.lock, sh = e.shotT != null ? G.t - e.shotT : 9;
     if (aim && e.len > 0) {   // 조준선: 따라다니는 동안은 옅고 가늘게, 방향이 굳으면 또렷하게
@@ -537,20 +538,42 @@
     }
     const kick = sh < 0.25 ? 4 * (1 - sh / 0.25) : 0;
     const wing = aim ? (k > 0.35 ? 0 : 1) : sh < 0.12 ? 0 : sh < 0.3 ? 1 : e.wst === 'land' || e.tp ? 1 : 2;   // 날개: 겨눌 때 접히고, 쏜 뒤 활짝 열림
-    obj(D['warden' + wing], dmg(e), x - fx * kick, y - fy * kick, e.a - Math.PI / 2, al, fl, sc, (e.sd || 0) * 3);
+    const up = e.tp || l < 0.6 ? 20 : 0;   // 문을 드나드는 동안은 화면 자리는 그대로 두고 높이만 올려 문 앞에 보이게 함
+    obj(D['warden' + wing], dmg(e), x - fx * kick, y - fy * kick + up / SQ, e.a - Math.PI / 2, al + up, fl, sc, (e.sd || 0) * 3);
     if (aim || sh < 0.12) spr(F.glowdot, x + fx * 22, y + fy * 22, al + 1, { col: sh < 0.12 ? [255, 244, 214] : [255, 150, 50], a: sh < 0.12 ? 1 : 0.25 + 0.7 * k, scale: sh < 0.12 ? 1.3 : 0.3 + 0.45 * k, layer: 2, bias: 6 });
   }
-  // 균열: 도착할 자리에 warp 초 전부터 벌어지고, 튀어나오면 닫힘. 둘레의 빛이 틈으로 빨려 듦
+  // 차원문: 도착할 자리와 떠나는 자리에 함께 열림. 빛이 속으로 감겨 들고, 튀어나오면 충격파를 남기고 닫힘
   function rifts(G) {
-    const one = (x, y, u, a) => { spr(F.glowdot, x, y, AIR, { col: [230, 120, 30], a: 0.55 * a * u, scale: 0.7 + 0.8 * u, layer: 2 }); spr(F.krift, x, y, AIR, { col: [255, 190, 100], a, t: Math.min(7, Math.floor(u * 8)) + 0.5, layer: 3 }); };
-    const opening = (wx, wy, t, T) => {
-      const x = wx / S, y = wy / S, u = Math.min(1, t / T); if (!seen(x, y, 40)) return;
-      one(x, y, u, Math.min(1, 0.35 + 1.3 * u)); light(x, y, 40, 0.9 * u, [1.3, 0.8, 0.35]);
-      for (let i = 0; i < 7; i++) { const v = (t / 0.32 + i * 0.37) % 1, a = i * 2.4 + Math.floor(t / 0.32 + i * 0.37) * 1.7, r = 22 * (1 - v); spr(F.glowS, x + Math.cos(a) * r, y + Math.sin(a) * r, AIR, { col: [255, 214, 140], a: 0.9 * v * Math.min(1, u * 3), scale: 0.4, layer: 2 }); }
+    const gate = (x, y, u, sc, a) => {   // u: 벌어진 정도 0..1
+      if (u <= 0) return; const n = u >= 0.99 ? 12 + (Math.floor(now * 14) & 3) : Math.min(11, Math.floor(u * 12));
+      spr(F.glowdot, x, y, AIR - 6, { col: [230, 110, 24], a: 0.6 * u * a, scale: (1 + 1.1 * u) * sc, layer: 1, bias: -8 });
+      spr(F.kgateV, x, y, AIR - 6, { t: n + 0.5, a: 0.94 * a, scale: sc, layer: 1 }); spr(F.kgateR, x, y, AIR - 6, { t: n + 0.5, a, scale: sc, layer: 1, bias: 0.5 });   // bias 를 음수로 주면 문 아래쪽이 땅 밑으로 셈해져 잘림
+      light(x, y, 58 * sc, 1.3 * u * a, [1.4, 0.8, 0.3]);
     };
-    for (const e of G.enemies) if (!e.dead && e.tp) opening(e.x + e.tp.dx, e.y + e.tp.dy, e.tp.t, e.tp.T);
-    for (const w of G.wardUp || []) opening(w.pl.x + w.dx, w.pl.y + w.dy, w.t, w.T);   // 광석에서 나오는 중
-    for (const w of G.warps || []) { const x = w.x / S, y = w.y / S, u = 1 - w.t / w.T; if (!seen(x, y, 40)) continue; if (!w.out) spr(F.glowdot, x, y, AIR, { col: [255, 236, 200], a: 0.9 * u * u, scale: 1.1 + 1.1 * (1 - u), layer: 2 }); one(x, y, u * (w.out ? 0.75 : 1), u); }
+    const pull = (x, y, t, k, n, R) => { for (let i = 0; i < n; i++) { const c = t / 0.42 + i * 0.27, v = c % 1, a = i * 2.4 + Math.floor(c) * 1.9 + v * 1.5, r = R * (1 - v) ** 1.3 + 2; spr(F.glowS, x + Math.cos(a) * r, y + Math.sin(a) * r, AIR - 4, { col: [255, 206, 126], a: k * Math.sin(Math.PI * v), scale: 0.3 + 0.35 * v, layer: 3 }); } };   // 둘레의 빛 알갱이가 감겨 듦
+    const ease = (t, T) => Math.min(1, t / (T * 0.82));
+    for (const e of G.enemies) {
+      if (e.dead || !e.tp) continue; const w = e.tp, u = ease(w.t, w.T), x0 = e.x / S - Math.cos(e.a) * 6, y0 = e.y / S - Math.sin(e.a) * 6, x = (e.x + w.dx) / S, y = (e.y + w.dy) / S;
+      if (seen(x0, y0, 60)) { gate(x0, y0, u, 0.8, 1); pull(x0, y0, w.t, 0.9 * u, 9, 24); }
+      if (seen(x, y, 60)) { gate(x, y, u, 1, 1); pull(x, y, w.t, 0.95 * u, 14, 38); }
+    }
+    for (const w of G.wardUp || []) {   // 광석에서 나오는 중: 광석의 빛이 문으로 흘러 들어감
+      const px = w.pl.x / S, py = w.pl.y / S, x = px + w.dx / S, y = py + w.dy / S, u = ease(w.t, w.T); if (!seen(x, y, 90)) continue;
+      gate(x, y, u, 1, 1); pull(x, y, w.t, 0.95 * u, 12, 38);
+      for (let i = 0; i < 14; i++) { const v = (w.t / 0.5 + i / 14) % 1, b = Math.sin(v * Math.PI) * Math.sin(i * 2.1) * 12; spr(i % 4 ? F.glowS : F.kglint, px + (x - px) * v - (w.dy / S) * 0.012 * b, py + (y - py) * v + (w.dx / S) * 0.012 * b, AIR + 14 * (1 - v), { col: [255, 200, 96], t: 1.5, a: Math.min(1, u * 2.5) * Math.sin(Math.PI * v), scale: i % 4 ? 0.55 : 0.8, layer: 3 }); }
+    }
+    for (const w of G.warps || []) {
+      const x = w.x / S, y = w.y / S, t = w.t / w.T; if (!seen(x, y, 90)) continue;
+      if (w.out) {   // 떠난 자리: 고리가 오므라들며 문이 닫히고, 한 점으로 번쩍
+        gate(x, y, 0.98 * (1 - t) ** 1.2, 0.8, 1 - t * 0.4); spr(F.kwave, x, y, AIR - 4, { col: [255, 176, 92], a: 0.55 * (1 - t), scale: 0.75 * (1 - t) + 0.05, layer: 3 });
+        const f = Math.max(0, 1 - Math.abs(t - 0.75) / 0.25); if (f > 0) spr(F.glowdot, x, y, AIR - 4, { col: [255, 226, 170], a: f, scale: 0.9 * f, layer: 3 });
+      } else {   // 도착: 활짝 열린 문 앞에서 충격파와 불티가 퍼지고, 빠져나온 뒤(절반쯤) 문이 닫힘
+        const c = t < 0.45 ? 1 : 1 - (t - 0.45) / 0.55, f = 1 - Math.min(1, t / 0.3), wv = 1 - (1 - Math.min(1, t / 0.75)) ** 3;
+        gate(x, y, c >= 1 ? 1 : 0.98 * c, 1 + 0.18 * f, 1); if (f > 0) { spr(F.glowdot, x, y, AIR, { col: [255, 232, 190], a: 0.95 * f, scale: 1.4 + 1.2 * (1 - f), layer: 2 }); light(x, y, 90, 2.4 * f, [1.4, 0.95, 0.5]); }
+        if (t < 0.75) spr(F.kwave, x, y, AIR - 4, { col: [255, 176, 92], a: 0.6 * (1 - t / 0.75) ** 1.5, scale: 0.35 + 1.25 * wv, layer: 3 });
+        for (let i = 0; i < 12; i++) { const a = i * 0.5236 + Math.sin(i * 7.3) * 0.25, r = (18 + 26 * Math.abs(Math.sin(i * 3.7))) * wv; spr(i % 3 ? F.glowS : F.kglint, x + Math.cos(a) * r, y + Math.sin(a) * r, AIR - 2, { col: [255, 208, 128], t: 1.5, a: Math.max(0, 1 - t * 1.25), scale: i % 3 ? 0.6 * (1 - t * 0.6) : 0.8, layer: 3 }); }
+      }
+    }
   }
   // 모래바람 가오리: 날갯짓 6장 / 예고(V자) / 돌진(젖힘) 가운데 골라 그림. 꼬리는 끌려오는 사슬 (e._tl: 월드 좌표)
   function manta(e, x, y, fl) {

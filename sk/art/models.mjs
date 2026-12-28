@@ -1258,12 +1258,26 @@ function sandCrater(R, H, seed, old) {
     return v;
   };
   [0, 0.5, 1].forEach((k, n) => B.obj({ id: 'warden' + n, body: [0, 1, 2, 3].map((f) => warden(k, f)), fps: 5, paints: HURT, glow: [LIT, HOT], shadow: 5 }));
-  // 균열: 세로로 찢어지며 벌어지는 틈. 가장자리는 밝고 속은 비어 있음. 0 실금 → 7 활짝
-  B.flat({ id: 'krift', cells: [Array.from({ length: 8 }, (_, n) => {
-    const im = new Img(33, 47), k = (n + 1) / 8, H = 6 + 16 * Math.min(1, k * 1.5), W = 0.4 + 4.8 * k * k;
-    for (let y = 0; y < 47; y++) { const q = (y - 23) / H; if (Math.abs(q) >= 1) continue; const j = (1.7 * Math.sin(y * 0.34 + 0.6) + 0.9 * Math.sin(y * 0.83 + 2)) * (1 - q * q), h = W * (1 - Math.abs(q)) ** 0.85 * (0.85 + 0.25 * Math.sin(y * 0.55)) + 0.25;
-      for (let x = 0; x < 33; x++) { const d = Math.abs(x - 16 - j) - h; im.dot(x, y, [255, 255, 255], d > 0 ? Math.max(0, 0.5 - d * 0.17) : Math.max(0.1, 1 + d * 0.42)); } }
-    return im; })], fw: 33, fh: 47, pivot: [16, 23], additive: true, glow: true, anims: { a: { row: 0, frames: 8, fps: 1, loop: true } } });
+// 차원문: 세로로 길게 찢긴 뒤 옆으로 벌어지는 구멍. kgateV 는 깊고 어두운 속(빛 아님), kgateR 는 타는 테두리와 속으로 감겨 드는 빛줄기
+  // 칸 0~11: 닫힘 → 활짝 (앞 절반은 위아래로 찢기고 뒤 절반에 벌어짐), 12~15: 열린 채 일렁임
+  const GW = 61, GH = 57, gate = (n, rim) => {
+    const im = new Img(GW, GH), k = Math.min(1, (n + 1) / 12), H = 5 + 21.5 * Math.min(1, k * 1.7) ** 0.8, W = 0.6 + 14 * Math.max(0, (k - 0.3) / 0.7) ** 1.5, cx = 30, cy = 28;
+    for (let y = 0; y < GH; y++) {
+      const q = (y - cy) / H; if (Math.abs(q) >= 1) continue;
+      const L = (s) => W * (1 - q * q) ** 0.62 * (1 + 0.07 * Math.sin(y * 0.31 * s + n * 1.57 + s) + 0.035 * Math.sin(y * 0.9 - n * 3.14 + s * 2)) + 0.35, j = (1 - q * q) * (1.2 * Math.sin(y * 0.2 + 1) + (n < 6 ? 0.8 * Math.sin(y * 0.7) : 0));   // 좌우 테두리가 따로 일렁임
+      for (let x = 0; x < GW; x++) {
+        const dx = x - cx - j, h = L(dx < 0 ? -1 : 1), d = Math.abs(dx) - h;
+        if (!rim) { if (d < 0) im.dot(x, y, d > -1.5 ? [70, 30, 8] : d > -4 ? [36, 14, 6] : [14, 6, 6], Math.min(1, -d * 0.8 + 0.3)); continue; }
+        if (d > 0) { im.dot(x, y, [255, 150, 50], Math.max(0, 0.55 - d * 0.13)); continue; }
+        const e = Math.max(0, 1 + d / 2.2); if (e > 0) im.dot(x, y, e > 0.6 ? [255, 244, 214] : [255, 190, 90], Math.min(1, 0.25 + e));
+        else { const R = Math.hypot(dx / (h || 1), q), A = Math.atan2(q, dx / (h || 1)), s = Math.sin(A * 3 + R * 7 - n * 1.57); if (s > 0.55) im.dot(x, y, [255, 150, 60], (s - 0.55) * 1.1 * R); }   // 속으로 감겨 드는 빛줄기
+      }
+    }
+    return im;
+  };
+  for (const [id, rim] of [['kgateV', false], ['kgateR', true]]) B.flat({ id, cells: [Array.from({ length: 16 }, (_, n) => gate(n, rim))], fw: GW, fh: GH, pivot: [30, 28], additive: rim, glow: rim, anims: { a: { row: 0, frames: 16, fps: 1, loop: true } } });
+  // 도착 충격파: 부드럽게 번지고 군데군데 끊긴 고리 (또렷한 동그라미가 되지 않게)
+  { const im = new Img(65, 65); for (let y = 0; y < 65; y++) for (let x = 0; x < 65; x++) { const R = Math.hypot(x - 32, (y - 32) / 0.8), A = Math.atan2(y - 32, x - 32), g = 0.5 + 0.3 * Math.sin(A * 5 + 1) + 0.3 * Math.sin(A * 9 + 4), u = R < 30 ? Math.max(0, 1 - (30 - R) / 13) ** 2 : Math.max(0, 1 - (R - 30) / 2); if (u > 0) im.dot(x, y, [255, 255, 255], Math.max(0, Math.min(1, u * g))); } B.flat({ id: 'kwave', cells: [[im]], fw: 65, fh: 65, pivot: [32, 32], additive: true, glow: true, anims: { a: { row: 0, frames: 1, fps: 1, loop: true } } }); }
 }
 
 // ================================================================ 천공 석림: 돌기둥·산꼭대기·탑·뜬 바위와 구워 둔 땅 (karst-models.mjs)

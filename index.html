@@ -2238,12 +2238,12 @@ window.CFG = {
   function waspTail(e) { return { x: e.x + Math.cos(e.face) * 30, y: e.y + Math.sin(e.face) * 30 }; }
   G.waspTail = waspTail;
   // ---------------------------------------------------------------- 광석 파수꾼 (천공 석림): 오염 광석에 숨어 있는 순간이동 적
-  // 광석이 wake 만큼 깎이면 옆에 균열이 열리고 튀어나옴 → 무방비(land) → 조준(aim, 마지막 lock 초는 방향 고정) → 한 발 → stay 초 동안 떠서 따라옴(쏠 기회) → 사라져 기체 둘레의 새 자리로. 돌진은 하지 않음
+  // 광석이 wake 만큼 깎이면 옆에 균열이 열리고 튀어나옴 → 무방비(land) → 조준(aim, 마지막 lock 초는 방향 고정) → 한 발 → stay 초 동안 제자리에 떠 있음(쏠 기회) → 사라져 기체 둘레의 새 자리로. 돌진도 비행도 하지 않음: 제자리에서 방향만 돌리고, 자리를 옮기는 길은 워프뿐
   //   따돌림: 화면 밖에 lose 초 있으면 원래 광석으로 돌아가 다시 숨음. 숨으면 모두 회복하고, 그 광석을 또 쏘면 바로 나옴
   //   격추: again 초 뒤부터 같은 광석을 쏘면 새로 나옴. 광석이 부서지면 그 광석에서는 더 나오지 않음 (이미 나온 것은 남아 싸우고, 따돌리면 떠남)
   //   따라잡기: 순항하는 기체가 reach 보다 멀어지면 하던 일을 멈추고 날아가는 앞쪽에 다시 나타나 놓치지 않음. 부스터를 쓰는 동안과 끈 뒤 slip 초는 순간이동으로 쫓지 못해, 그 사이 화면 밖으로 벌려 놓으면 따돌려짐
-  // 도착할 자리에 균열이 먼저 열리고(warp 초), 그동안 본체는 떠난 자리에 멈춰 있어 쏠 수 있음. 죽으면 균열도 사라짐
-  C.enemy.warden = { hp: 30, r: 18, speed: 215, touch: 10, xp: 8, wake: 0.25, again: 10, lose: 1.2, warp: 0.55, land: 0.4, aim: 1.15, lock: 0.3, turn: 3.2, shot: 560, dmg: 12, range: 1100, stay: 3, near: [250, 340], keep: 270, reach: 480, slip: 1.5, far: 900 };
+  // 도착할 자리에 차원문이 먼저 열리고(warp 초), 그동안 본체는 떠난 자리의 문으로 빨려 들어가는 중이라 쏠 수 있음. 죽으면 문도 닫힘
+  C.enemy.warden = { hp: 30, r: 18, speed: 0, touch: 10, xp: 8, wake: 0.25, again: 10, lose: 1.2, warp: 0.8, land: 0.6, aim: 1.15, lock: 0.3, turn: 3.2, shot: 560, dmg: 12, range: 1100, stay: 3, near: [250, 340], reach: 480, slip: 1.5, far: 900 };
   G.warps = []; G.wardUp = [];   // 닫히는 균열(연출) · 광석에서 나오는 중인 것 { pl, dx, dy, t, T } (광석 기준 좌표)
   // 도착할 자리 다듬기: 가까이 열린 블랙홀이 있으면 그 안쪽으로 끌려가고, 기둥 속이면 밖으로 밀려남
   function phaseSpot(x, y, r) {
@@ -2270,7 +2270,7 @@ window.CFG = {
       w.t += dt; if (w.t < w.T) continue;
       const d = C.enemy.warden, q = phaseSpot(pl.x + w.dx, pl.y + w.dy, d.r), p = G.player;
       const e = mk('warden', q.x, q.y, { home: pl, wst: 'land', st: d.land, landT: G.t, a: Math.atan2(p.y - q.y, p.x - q.x) }) || G.enemies[G.enemies.length - 1];
-      pl.ward = e; G.warps.push({ x: q.x, y: q.y, t: 0, T: 0.35 }); G.sfx('phaseIn', q.x, q.y);
+      pl.ward = e; G.warps.push({ x: q.x, y: q.y, t: 0, T: 0.6 }); G.sfx('phaseIn', q.x, q.y);
     }
     G.wardUp = G.wardUp.filter((w) => w.t < w.T);
   }
@@ -2288,13 +2288,13 @@ window.CFG = {
   }
   function wardenAI(e, d, dt, dist, ang) {
     const p = G.player, live = G.state === 'playing' && p.crash == null && p.outro == null;
-    if (e.wst == null) { e.wst = 'stay'; e.st = 0.5; } if (e.sd == null) { e.sd = Math.random(); e.side = Math.random() < 0.5 ? 1 : -1; e.la = e.a; e.off = 0; }
+    if (e.wst == null) { e.wst = 'stay'; e.st = 0.5; } if (e.sd == null) { e.sd = Math.random(); e.la = e.a; e.off = 0; }
     if (e.tp) {
       const w = e.tp; w.t += dt; if (w.t < w.T) return; e.tp = null;
-      G.warps.push({ x: e.x, y: e.y, t: 0, T: 0.3, out: 1 });
+      G.warps.push({ x: e.x, y: e.y, t: 0, T: 0.42, out: 1 }); G.sfx('phaseGone', e.x, e.y);
       if (e.ret) { e.dead = e.gone = true; return; }   // 숨음: 다음에 나올 때는 온전한 몸
-      const q = phaseSpot(e.x + w.dx, e.y + w.dy, e.r); e.x = q.x; e.y = q.y; G.warps.push({ x: q.x, y: q.y, t: 0, T: 0.35 });
-      e.landT = G.t; e.wst = 'land'; e.st = d.land; e.a = e.la = Math.atan2(p.y - e.y, p.x - e.x); e.side = -e.side; G.sfx('phaseIn', e.x, e.y); return;
+      const q = phaseSpot(e.x + w.dx, e.y + w.dy, e.r); e.x = q.x; e.y = q.y; G.warps.push({ x: q.x, y: q.y, t: 0, T: 0.6 });
+      e.landT = G.t; e.wst = 'land'; e.st = d.land; e.a = e.la = Math.atan2(p.y - e.y, p.x - e.x); G.sfx('phaseIn', e.x, e.y); return;
     }
     if (live) {   // 따돌림: 화면 밖에 lose 초
       const [hw, hh] = wardenView(20), c = G.cam; e.off = Math.abs(e.x - c.x) > hw || Math.abs(e.y - c.y) > hh ? e.off + dt : 0;
@@ -2316,12 +2316,10 @@ window.CFG = {
       if (e.st > d.lock) { const f = dist / d.shot * 0.7; e.la = U.turnToward(e.la, Math.atan2(p.y + (p.vy || 0) * f - e.y, p.x + (p.vx || 0) * f - e.x), d.turn * dt); }
       else if (!e.lk) { e.lk = true; G.sfx('wardenLock', e.x, e.y); }
       e.a = e.la; e.len = wardenClear(e.x, e.y, e.la, d.range);
-      if (e.st <= 0) { const ca = Math.cos(e.la), sa = Math.sin(e.la), b = ebullet(e.x + ca * 36, e.y + sa * 36, e.la, d.shot, d.dmg, 5, d.range); if (b) b.bolt = 1; e.lk = false; e.shotT = G.t; e.wst = 'stay'; e.st = d.stay; e.v = 0; G.sfx('wardenFire', e.x, e.y); }
+      if (e.st <= 0) { const ca = Math.cos(e.la), sa = Math.sin(e.la), b = ebullet(e.x + ca * 36, e.y + sa * 36, e.la, d.shot, d.dmg, 5, d.range); if (b) b.bolt = 1; e.lk = false; e.shotT = G.t; e.wst = 'stay'; e.st = d.stay; G.sfx('wardenFire', e.x, e.y); }
       return;
     }
-    // stay: 쏜 뒤 stay 초. 멀어지면 따라오고, 가까우면 옆으로 천천히 돎. 순항 속도까지는 따라붙고 부스터에는 뒤처짐
-    e.a = e.la = U.turnToward(e.a, ang, 2.6 * dt);
-    if (live) { const far = U.clamp((dist - d.keep) / 90, 0, 1), m = far > 0 ? ang : ang + e.side * Math.PI / 2, v = far > 0 ? d.speed * far * (e.slip ? 0.65 : 1) : 38; e.v = (e.v || 0) + (v - (e.v || 0)) * Math.min(1, dt * 3); e.x += Math.cos(m) * e.v * dt; e.y += Math.sin(m) * e.v * dt; }
+    e.a = e.la = U.turnToward(e.a, ang, 2.6 * dt);   // stay: 제자리에서 기체 쪽으로 방향만 돌림
     if (e.st <= 0 && live && !e.slip) wardenBlink(e, d);
   }
   function waspAI(e, d, dt, dist, ang) {
@@ -2836,7 +2834,7 @@ window.CFG = {
       if (e.dead) continue;
       if (e.flash > 0) e.flash -= dt;
       if (G.test && G.test.freeze) continue;   // 적 정지: 움직이지도 쏘지도 않음
-      if (e.tp && (e.bhT > 0 || e.stun > 0)) e.tp = null;   // 붙잡히거나 기절하면 순간이동이 끊김
+      if (e.tp && (e.bhT > 0 || e.stun > 0)) { G.warps.push({ x: e.x + e.tp.dx, y: e.y + e.tp.dy, t: 0, T: 0.42, out: 1 }); e.tp = null; e.ret = false; }   // 붙잡히거나 기절하면 순간이동이 끊김
       if (e.bhT > 0) { e.bhT -= dt; if (e.bhT > 0) continue; }   // 블랙홀에 붙잡힘: 움직이지도 쏘지도 못함
       if (e.stun > 0) { e.stun -= dt; continue; }   // EMP 에 맞아 잠깐 멈춤
       const d = E[e.type];
@@ -5730,14 +5728,25 @@ window.CFG = {
     } },
     corePick: { gap: 0.05, play() { [660, 880, 1320].forEach((f, i) => os({ type: 'sine', f0: f, f1: f * 1.01, dur: 0.22, vol: 0.15, att: 0.004, delay: i * 0.06, rv: 0.35 })); } },
     // 순간이동 적
-    phaseOut: { gap: 0.07, play() {   // 균열이 열림: 공기가 빨려 들며 '스으읍'
-      nz({ type: 'bandpass', f0: 380, f1: vary(2400, 0.1), dur: 0.5, vol: 0.34, att: 0.4, q: 1.6 });
-      os({ type: 'sine', f0: 150, f1: vary(620, 0.06), dur: 0.5, vol: 0.2, att: 0.38, rv: 0.3 });
+    phaseOut: { gap: 0.07, far: 1700, play() {   // 차원문이 열림(0.8초): 땅울림이 차오르고, 공기가 빨려 들고, 쇳소리가 두 겹으로 떨리며 치솟음
+      nz({ buf: 'brown', type: 'lowpass', f0: 90, f1: 420, dur: 0.86, vol: 1.0, att: 0.7, dist: true });
+      os({ type: 'sawtooth', f0: 38, f1: 104, dur: 0.84, vol: 0.2, att: 0.6 });
+      nz({ type: 'bandpass', f0: 260, f1: vary(2900, 0.08), dur: 0.84, vol: 0.5, att: 0.72, q: 1.3, rv: 0.25 });
+      os({ type: 'triangle', f0: 164, f1: vary(660, 0.03), dur: 0.84, vol: 0.13, att: 0.55, rv: 0.45 }); os({ type: 'triangle', f0: 171, f1: vary(698, 0.03), dur: 0.84, vol: 0.11, att: 0.55, rv: 0.45 });
+      [0, 0.07, 0.12, 0.26, 0.41].forEach((t) => nz({ type: 'bandpass', f0: vary(3600, 0.3), f1: 1500, dur: 0.035, vol: 0.26, att: 0.0008, q: 2.2, delay: t }));   // 공간이 찢기는 잔금 소리
     } },
-    phaseIn: { gap: 0.05, play() {   // 튀어나옴: '팟!'
-      nz({ type: 'bandpass', f0: 2600, f1: 500, dur: 0.09, vol: 0.55, att: 0.001, q: 0.8, dist: true });
-      os({ type: 'sine', f0: vary(720, 0.06), f1: 130, dur: 0.2, vol: 0.36, att: 0.001, rv: 0.4 });
-      nz({ buf: 'brown', type: 'lowpass', f0: 500, f1: 80, dur: 0.16, vol: 0.6, att: 0.002 });
+    phaseGone: { gap: 0.05, far: 1500, play() {   // 떠난 자리: '슈욱—' 빨려 들어가며 닫힘
+      nz({ type: 'bandpass', f0: 3400, f1: 190, dur: 0.3, vol: 0.55, att: 0.02, q: 1.1 });
+      os({ type: 'sine', f0: 520, f1: 46, dur: 0.32, vol: 0.32, att: 0.004 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 520, f1: 60, dur: 0.22, vol: 0.8, att: 0.002, delay: 0.24, rv: 0.4 });
+    } },
+    phaseIn: { gap: 0.05, far: 1900, play() {   // 튀어나옴: 공기를 밀어내는 '쿠웅' + 찢어지는 파열음 + 길게 남는 울림
+      nz({ type: 'highpass', f0: 2600, f1: 900, dur: 0.05, vol: 0.6, att: 0.0006, dist: true });
+      nz({ type: 'bandpass', f0: 1900, f1: 260, dur: 0.24, vol: 0.85, att: 0.0015, q: 0.7, dist: true });
+      os({ type: 'sine', f0: vary(132, 0.04), f1: 34, dur: 0.62, vol: 0.75, att: 0.002 });
+      nz({ buf: 'brown', type: 'lowpass', f0: 760, f1: 55, dur: 0.6, vol: 1.3, att: 0.002, dist: true, rv: 0.5 });
+      nz({ type: 'bandpass', f0: 420, f1: 1500, dur: 0.5, vol: 0.18, att: 0.12, q: 2, delay: 0.08, rv: 0.6 });
+      [880, 1318, 1764].forEach((f, i) => os({ type: 'sine', f0: vary(f, 0.02), f1: f * 0.82, dur: 0.75 - i * 0.12, vol: 0.055, att: 0.01, delay: 0.05 + i * 0.03, rv: 0.7 }));   // 결정이 떨리는 여운
     } },
     wardenWake: { gap: 0.2, far: 1500, play() {   // 광석 속에서 깨어남: 낮게 으르렁거리다 결정이 '쩡' 갈라짐
       os({ type: 'sawtooth', f0: 58, f1: 96, dur: 0.6, vol: 0.2, att: 0.12, rv: 0.3 }); nz({ buf: 'brown', type: 'lowpass', f0: 220, f1: 520, dur: 0.55, vol: 0.7, att: 0.2 });
