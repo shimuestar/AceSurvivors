@@ -702,10 +702,10 @@ window.CFG = {
     { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, theme: 'isles', hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, noBoss: true, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.1, time: 600 },
     { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, theme: 'isles', bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.4, time: 600 },
     { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 진드기 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, noBoss: true, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.65, time: 600 },
-    // 사막 5~7 (임시): 4와 같은 구성에 지형만 다르고 수·난이도가 조금씩 오름. 사막 보스는 아직 없어 7은 모체가 대신 나옴
+    // 사막 5~7 (임시): 4와 같은 구성에 지형만 다르고 수·난이도가 조금씩 오름. 7의 보스는 유리눈
     { name: '묻힌 도시', desc: '둥지 4개 · 사막 구성 전부 · 매복·따개비 증가 · 적 체력 +110% · 피해 +50%', seed: 5120733, theme: 'desert', noBoss: true, hives: 4, ambush: 18, worm: 3, manta: true, barnacle: 9, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.1, groundHp: 2, hiveHp: 1.7, dmg: 1.5, spawn: 0.62, boss: 1.75, time: 600 },
     { name: '검은 유전', desc: '둥지 5개 · 사막 구성 전부 · 유정 진드기 4 · 적 체력 +130% · 피해 +60%', seed: 6630219, theme: 'desert', noBoss: true, hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.3, groundHp: 2, hiveHp: 1.8, dmg: 1.6, spawn: 0.6, boss: 1.85, time: 600 },
-    { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 모체 (사막 보스가 생기기 전까지 임시) · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 },
+    { name: '모래 폭풍의 눈', desc: '둥지 5개 · 보스: 유리눈 · 사막 구성 전부 · 적 체력 +150% · 피해 +70%', seed: 7740561, theme: 'desert', bossType: 'eye', hives: 5, ambush: 20, worm: 3, manta: true, barnacle: 10, tick: 4, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.5, groundHp: 2, hiveHp: 1.9, dmg: 1.7, spawn: 0.58, boss: 1.95, time: 600 },
     // 석림 1 (천공 석림): 운해 위 뜬 섬에 둥지가 있고, 그 사이를 돌기둥 숲이 메움. 광석에 숨은 순간이동 적이 나옴. 정예와 보스는 다음 단계
     { name: '천공 석림', desc: '둥지 4개(둘은 철갑) · 돌기둥 숲 협곡 · 떨어뜨릴 수 있는 뜬 섬 · 광석을 지키는 순간이동 적 · 호박색 결정이 자란 오염 광석과 산꼭대기에 박으면 피해 (탄과 미사일도 막힘) · 오염 광석을 부수면 수리 결정과 보석 · 적이 땅을 뜯어 띄운 섬 3개 · 적 체력 +170% · 피해 +80%', seed: 8151220, theme: 'karst', noBoss: true, hives: 4, sea: 0, leech: [1, 6], carrier: false, kraken: false, hp: 2.7, groundHp: 2, hiveHp: 2, dmg: 1.8, spawn: 0.56, boss: 2, time: 600 }
   ],
@@ -1183,7 +1183,7 @@ const DUNE = (() => {
   try { G.cleared = JSON.parse(localStorage.getItem('ace.cleared') || '{}') || {}; } catch (e) { G.cleared = {}; }
   G.stage = () => C.stages[G.test && G.test.drill ? G.test.lv : G.stageIx];   // 연습 모드는 고른 '적 세기'의 스테이지를 기준으로 삼음
   G.themeOf = (i) => { const id = C.stages[i].theme || 'grass', ix = C.stages.map((s, k) => ((s.theme || 'grass') === id ? k : -1)).filter((k) => k >= 0); return { id, name: (C.themes.find((t) => t.id === id) || { name: id }).name, no: ix.indexOf(i) + 1, of: ix.length, list: ix }; };
-  G.bossName = (st) => { st = st || G.stage(); return st.noBoss ? '' : st.bossType === 'kraken2' ? '대왕 광선 문어' : '모체'; };
+  G.bossName = (st) => { st = st || G.stage(); return st.noBoss ? '' : st.bossType === 'eye' ? '유리눈' : st.bossType === 'kraken2' ? '대왕 광선 문어' : '모체'; };
   G.setStage = function (i) {
     i = (i + C.stages.length) % C.stages.length;
     if (i === G.stageIx) return;
@@ -1206,7 +1206,7 @@ const DUNE = (() => {
     G.t = 0; G.outro = false; G.outroCam = null; if (G.clearFx) G.clearFx(false); G.jellyNext = null; G.carrierNext = null; G.krakenNext = null; G.hitStop = 0; G.deathWhy = null; G.timeWarned = 0; G.slowT = 0; G.shake = 0; G.spawnT = 4; G.pending = 0;
     G.msg = null; G.boss = null; G.bossQueued = false; G.outside = false;
     G.enemies = []; G.ebullets = []; G.pbullets = []; G.bombs = []; G.gmsls = []; G.lshots = [];
-    G.gusts = []; G.gustT = null; G.wakes = [];
+    G.gusts = []; G.gustT = null; G.wakes = []; G.eye = null; G.eyeRaw = false;
     G.missiles = []; G.emissiles = []; G.k2coils = []; G.gems = []; G.fx = []; G.bleed = []; G.creeps = []; G.timers = []; G.flares = []; G.warps = []; G.wardUp = []; G.bholes = []; G.flames = []; G.embers = []; G.flArcs = []; G.wrecks = []; G.cfalls = []; G.pillars = []; G.pillarNear = []; G.isles = []; G.isleTip = false; G.plateTip = false;
     G.choices = [];
     G.player = {
@@ -1258,7 +1258,7 @@ const DUNE = (() => {
     if (type === 'kraken') { e.ks = 'drift'; e.kt = 2.5; e.face = e.a; e.vx = 0; e.vy = 0; e.jt = 0.5; e.touchT = 0; e.sd = Math.random(); }
     if (type === 'wasp') { e.lst = 'fly'; e.lt = U.rand(1.5, 3); e.face = e.a; e.sd = Math.random(); e.dart = 0; }
     if (type === 'manta') { e.ms = e.ms || 'glide'; e.mt = e.mt ?? U.rand(1.5, 3); e.face = e.a; e.side = Math.random() < 0.5 ? 1 : -1; e.sd = Math.random(); e.vx = 0; e.vy = 0; }
-    const hk = G.diff ? (type === 'boss' || type === 'kraken2' ? G.diff.boss : type === 'hive' && G.diff.hiveHp ? G.diff.hiveHp : G.diff.hp * (d.ground ? G.diff.groundHp || 1 : 1)) : 1;   // 스테이지 난이도 (지상 적은 groundHp 를 한 번 더 곱함)
+    const hk = G.diff ? (type === 'boss' || type === 'kraken2' || type === 'eye' ? G.diff.boss : type === 'hive' && G.diff.hiveHp ? G.diff.hiveHp : G.diff.hp * (d.ground ? G.diff.groundHp || 1 : 1)) : 1;   // 스테이지 난이도 (지상 적은 groundHp 를 한 번 더 곱함)
     if (hk !== 1) { e.hp *= hk; e.maxHp *= hk; }
     G.enemies.push(e);
     return e;
@@ -1414,6 +1414,7 @@ const DUNE = (() => {
 
   function damage(e, d, quiet, src) {
     if (e.dead || e.low) return;
+    if (G.eye && !G.eyeRaw && (e.type === 'eye' || e.type === 'eyearm' || e.type === 'eyegp')) { d = eyeDmg(e, d, quiet, src); if (!(d > 0)) return; if (e.type !== 'eye') e = G.eye.e; }   // 유리눈: 모래·유리에 따라 피해가 달라짐
     if (e.armored) { barnDeflect(e, quiet); return; }
     if (src && (e.ground || e.bombable || src === '미사일')) (e.lh || (e.lh = {}))[src] = G.t;
     if (e.plate && e.plate.left > 0) { plateTake(e, d, quiet, src); if (e.plate.left > 0 || src !== '섬') return; }
@@ -1423,8 +1424,8 @@ const DUNE = (() => {
       if (G.test.immortal) { if (!quiet) e.flash = 0.08; return; }   // 허수아비: 피해만 기록하고 죽지 않음
     }
     e.hp -= d; if (!quiet) e.flash = 0.08;
-    if (e.hp <= 0) kill(e);
-    else if (!quiet && d > 0 && G.bleed && G.t - (e._blT ?? -9) > 0.07 && G.bleed.length < 60) { e._blT = G.t; G.bleed.push({ e, k: Math.min(1, d / (e.maxHp || 30)) }); }
+    if (e.hp <= 0) { if (e.type === 'eye' && G.eye) { e.hp = 1; G.eyeDieStart(); } else kill(e); }
+    else if (!quiet && d > 0 && G.bleed && e.type !== 'eye' && G.t - (e._blT ?? -9) > 0.07 && G.bleed.length < 60) { e._blT = G.t; G.bleed.push({ e, k: Math.min(1, d / (e.maxHp || 30)) }); }
   }
 
   function kill(e) {
@@ -1433,6 +1434,7 @@ const DUNE = (() => {
     if (G.player && G.player.grab === e) { G.player.grab = null; G.sfx('leechSnap', e.x, e.y); }
     const d = C.enemy[e.type], p = G.player;
     p.kills++; shKill(e); if (e.flT > 0 && G.flKill) G.flKill(e);
+    if (e.type === 'eyearm' || e.type === 'eyegp') return;
     if (e.type === 'oiltick') tickDie(e);
     if (e.type === 'gasbag') gasbagBlast(e); else if (e.type === 'rigpipe') rigPipeCut(e); else if (e.type === 'rig') rigDie(e);
     if (e.type === 'carrier') { G.cfalls = G.cfalls || []; G.cfalls.push({ x: e.x, y: e.y, vx: Math.cos(e.a) * 40, vy: Math.sin(e.a) * 40, t: 0, T: 1.7, pop: 0.15, r: e.r, ph: e.ph || 0, stock: e.stock || 0, gate: e.gate || 0 }); G.shake = Math.max(G.shake, 5); }
@@ -1465,12 +1467,12 @@ const DUNE = (() => {
       } else if (!G.bossQueued) {
         G.bossQueued = true;
         if (G.stage().noBoss) { G.say('모든 둥지 파괴 — 구역 확보', 3.5); G.after(2.2, () => { if (G.state === 'playing') stageClear(null); }); }
-        else { G.say(G.stage().bossType === 'kraken2' ? '모든 둥지 파괴 — 대왕 광선 문어가 깨어난다' : '모든 둥지 파괴 — 모체가 깨어난다', 3.5); G.after(3, spawnBoss); }
+        else { G.say(G.stage().bossType === 'eye' ? '모든 둥지 파괴 — 땅이 꿈틀거린다' : G.stage().bossType === 'kraken2' ? '모든 둥지 파괴 — 대왕 광선 문어가 깨어난다' : '모든 둥지 파괴 — 모체가 깨어난다', 3.5); G.after(3, spawnBoss); }
       }
     }
-    if (e.type === 'boss' || e.type === 'kraken2') {
+    if (e.type === 'boss' || e.type === 'kraken2' || e.type === 'eye') {
       G.boss = null;
-      for (let i = 0; i < 14; i++) G.after(i * 0.08, () => { boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'); if (i % 4 === 3) G.sfx('boomBig'); });
+      if (e.type !== 'eye') for (let i = 0; i < 14; i++) G.after(i * 0.08, () => { boom(e.x + U.rand(-70, 70), e.y + U.rand(-70, 70), U.rand(50, 120), '#ffd27a'); if (i % 4 === 3) G.sfx('boomBig'); });
       G.shake = 18;
       if (G.test) return;   // 테스트 모드에서는 보스를 잡아도 클리어되지 않음
       stageClear(e);
@@ -1535,6 +1537,7 @@ const DUNE = (() => {
   function spawnBoss() {
     const p = G.player, S = C.world.size, a = U.rand(TAU);
     const x = p.x + Math.cos(a) * 850, y = p.y + Math.sin(a) * 850;
+    if (G.stage().bossType === 'eye') { spawnEye(); return; }
     if (G.stage().bossType === 'kraken2') { G.boss = mk('kraken2', x, y); G.say('대왕 광선 문어 출현', 3); G.sfx('k2Arrive'); return; }
     G.boss = mk('boss', x, y, { pat: -1, spin: 0, touchT: 0, t: 2 });
     G.say('모체 출현', 3);
@@ -2002,6 +2005,7 @@ const DUNE = (() => {
       if (U.dist(x, y, e.x, e.y) < r + e.r * 0.6) { if (e.bombable) { e.low = false; G.wormBombed(e, x, y, dmg); } damage(e, dmg, false, '폭탄'); if (e.bombable && !e.dead) e.low = true; }
     }
     if (G.pillarBlast) G.pillarBlast(x, y, r, dmg);
+    eyeBlast(x, y, r, dmg);
   }
 
   // 시간 초과: 연료가 바닥나 엔진이 꺼지고, 조종을 잃은 채 빙글빙글 돌며 땅으로 떨어짐
@@ -2244,9 +2248,9 @@ const DUNE = (() => {
       } }
     if (G.spawnT > 0) return;
     const k = Math.min(1, G.t / S.rampTime);
-    G.spawnT = U.lerp(S.start, S.end, k) * (G.boss ? 1.7 : 1) * (G.diff ? G.diff.spawn : 1);
+    G.spawnT = U.lerp(S.start, S.end, k) * (G.eye ? 2.6 : G.boss ? 1.7 : 1) * (G.diff ? G.diff.spawn : 1);
     let air = 0;
-    for (const e of G.enemies) if (!e.ground && e.type !== 'gnat' && e.type !== 'larva' && e.type !== 'gasbag' && e.type !== 'carrier') air++;
+    for (const e of G.enemies) if (!e.ground && e.type !== 'gnat' && e.type !== 'larva' && e.type !== 'gasbag' && e.type !== 'carrier' && e.type !== 'eyearm') air++;
     if (air >= S.cap) return;
     const p = G.player, size = C.world.size, a = U.rand(TAU), d = U.rand(S.dist[0], S.dist[1]) * G.spawnK();
     const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
@@ -3269,7 +3273,7 @@ const DUNE = (() => {
       }
       { const g = mouthHit(m.x, m.y, 6); if (g) { mouthDmg(g, m.dmg, m.x - Math.cos(m.a) * 10, m.y - Math.sin(m.a) * 10); boom(m.x, m.y, m.mini ? 14 : 30, m.mini ? '#9ff0ff' : '#ffe066'); if (!m.mini) mslBurst(m, null); m.dead = true; continue; } }
       for (const e of G.enemies) {
-        if (e.dead || (m.counter && e !== m.target)) continue;
+        if (e.dead || e.type === 'eyegp' || (m.counter && e !== m.target)) continue;
         const dx = e.x - m.x, dy = e.y - m.y, rr = e.r + 8;
         if (dx * dx + dy * dy < rr * rr) { damage(e, m.dmg, false, m.mini ? '유도탄 포드' : '미사일'); boom(m.x, m.y, m.mini ? 14 : 42, m.mini ? '#9ff0ff' : '#ffe066'); if (!m.mini) mslBurst(m, e); if (m.mini) spark(m.x, m.y, '#9ff0ff'); G.sfx(m.mini ? 'podHit' : 'mslHit', m.x, m.y); m.dead = true; break; }
       }
@@ -3401,7 +3405,7 @@ const DUNE = (() => {
   function nearestEnemy(x, y, range) {
     let best = null, bd = range * range;
     for (const e of G.enemies) {
-      if (e.dead) continue;
+      if (e.dead || e.type === 'eyegp') continue;
       const dx = e.x - x, dy = e.y - y, d2 = dx * dx + dy * dy;
       if (d2 < bd) { bd = d2; best = e; }
     }
@@ -4669,7 +4673,7 @@ const DUNE = (() => {
     if (!G.worms) G.worms = [];
     if (G.test && G.test.freeze) return;
     const playing = G.state === 'playing' && p.crash == null;
-    if (stg.worm && !G.test && playing && G.t >= d.first) {
+    if (stg.worm && !G.test && !G.eye && playing && G.t >= d.first) {
       G.wormT = (G.wormT == null ? 0 : G.wormT) - dt;
       if (G.wormT <= 0 && G.worms.filter((w) => !w.dead && w.st !== 'gone').length < Math.min(stg.worm, d.max)) { const a = U.rand(TAU); spawnWorm(p.x + Math.cos(a) * 950, p.y + Math.sin(a) * 950); G.wormT = d.every; }
     }
@@ -5099,6 +5103,255 @@ const DUNE = (() => {
     if (q.home) { for (let i = 0; i < 3; i++) { const a = (i * TAU) / 3 - 1.57; G.gems.push({ x: cx, y: cy, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, v: 0, life: 60, core: I.heal / 3 }); } G.after(0.9, () => G.say('땅이 제자리로 돌아왔다', 3)); }
     else if (hives) text(cx, cy - 60, '압살!', '#ffe0a0');
   }
+  // ---------------------------------------------------------------- 유리눈 (사막 보스)
+  // 살아 있는 사구: 모래 둔덕(몸) + 모래 능선 팔 5개 + 꼭대기의 수정체 눈. 모래는 쏴도 거의 소용없지만(sandK), 눈이 모으는 햇빛 초점이 제 팔을 지나가면 그 팔이 유리로 굳고, 유리는 깨짐.
+  // G.eye = B: gx, gy 땅 위의 가운데 / arms 팔 (pts: 땅 위의 점 9개 {x, y, w 반폭, h 높이(점)}) / spots 초점 / glass 유리 길 / waves 모래 물결 / pil 모래 기둥 / storm 폭풍 벽 반지름 / ev 그림이 쓰는 사건
+  // 땅에 깔린 것은 '땅 좌표'로 다룸. 기체는 화면에서 기체 그림 바로 아래에 보이는 땅(p.y - aimUp)으로 판정 (눈에 보이는 대로 맞음)
+  C.enemy.eye = { hp: 4600, r: 74, xp: 120, touch: 18 };
+  C.enemy.eyearm = { hp: 1e9, r: 42, xp: 0 }; C.enemy.eyegp = { hp: 1e9, r: 42, xp: 0, ground: true };
+  C.eye = {
+    sandK: 0.15, openK: 1.5, open: 4, rise: 3.5, home: 220, crawl: [26, 34], far: 1500, clear: 520,
+    arms: 5, armLen: 430, armR0: 118, armW: 44, armH: 17, moundR: 196, moundH: 27, glassT: 6, armHp: 0.024, armBonus: 0.04, regrow: 12, dwell: 0.28, flame: 1.1,
+    spot: { r: 44, v: [210, 222, 200], acc: 430, aim: 1.2, burn: 8, rest: 3.5, dmg: 4, tick: 0.2, from: 260, tri: 118 },
+    path: { r: 42, step: 40, life: 10, max: 54 },
+    slam: { cd: [4.6, 5.2], warn: 0.9, half: 0.55, v: 300, range: 640, dmg: 14, band: 20, fan: 7, bv: 210, bd: 8 },
+    pil: { cd: [6, 6.5, 4.6], n: [4, 5, 6], warn: 1, r: 52, up: 0.55, dmg: 14 },
+    shard: { cd: 10, warn: 1.1, max: 28, v: 300, dmg: 9 },
+    storm: { r: 920, from: 1500, dmg: 3, push: 420, gust: 12 },
+    needle: { cd: 2.6, n: 14, v: 190, dmg: 8 },
+    p2: 0.65, p3: 0.3, float: 90, dieR: 460
+  };
+  const eyeUp = () => G.aimUp || 0, EYE_AIRH = 34;
+  const eyeSand = (x, y) => { if (W.theme !== 'desert') return W.isLand ? W.isLand(x, y) : true; const S = C.world.size, u = ((x % S) + S) % S, v = ((y % S) + S) % S; return W.dune ? W.duneTop(u, v) <= 0 && W.dunePool(u, v) < -8 : W.isLand(u, v) && W.height(u, v) < 0.8; };
+  function eyePlace() {   // 솟을 자리: 기체에서 멀지 않고 팔을 펼 만큼 너른 모래벌판
+    const p = G.player, S = C.world.size; let best = null, bs = -1e9;
+    for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) {
+      const x = p.x + i * 140, y = p.y - eyeUp() + j * 140, d = Math.hypot(i, j) * 140; if (d < 330 || d > 1150) continue;
+      let clr = 0; for (let r = 60; r <= 660; r += 60) { let ok = true; for (let a = 0; a < 16 && ok; a++) ok = eyeSand(x + Math.cos(a * 0.3927 + r) * r, y + Math.sin(a * 0.3927 + r) * r); if (!ok) break; clr = r; }
+      for (const k of G.sinks || []) clr = Math.min(clr, Math.max(0, Math.hypot(U.wrapD(k.x - x, S), U.wrapD(k.y - y, S)) - k.R));
+      const s = Math.min(clr, 600) * 1.6 - Math.abs(d - 480) * 0.9; if (s > bs) { bs = s; best = { x, y, clr }; }
+    }
+    return best;
+  }
+  G.eyePlace = eyePlace;
+  function spawnEye(x, y) {
+    if (G.eye && G.eye.st !== 'over') return G.eye.e;   // 한 번에 하나
+    const q = x == null ? eyePlace() : { x, y }, e = mk('eye', q.x, q.y), n = C.eye.arms;
+    if (G.worms) { for (const w of G.worms) { w.dead = true; if (w.e) w.e.dead = true; } G.worms = []; }   // 잠행충은 달아남
+    e.a = Math.PI / 2;
+    const B = G.eye = { e, gx: q.x, gy: q.y, hx: q.x, hy: q.y, rise: 0, st: 'rise', t: 0, ph: 1, mound: 1, open: 0, look: { x: 0, y: 1 }, blink: 0, spots: [], spT: 1.4, glass: [], waves: [], pil: [], storm: 0, stormK: 0, slT: 3, plT: 4.5, shT: 6, ndT: 2, gsT: 5, crack: 0, ev: [], arms: [], agg: {}, far: 0, nd: [], told: {} };
+    for (let i = 0; i < n; i++) B.arms.push({ i, a: (i / n) * TAU + 0.5, bend: 0, st: 'sand', t: 0, dw: 0, k: 1, hp: 1, sl: 0, sp: 4, gl: 0, ck: 0, pts: Array.from({ length: 9 }, () => ({ x: q.x, y: q.y, w: 0, h: 0 })) });
+    G.boss = e; G.say('유리눈 — 사구가 깨어난다', 3); G.sfx('eyeWake', q.x, q.y); G.shake = Math.max(G.shake, 10); G.rumble(0.8, 0.8, 900);
+    B.nd.push(mk('eyegp', q.x, q.y, { arm: null, r: 96 })); eyeEv(B, 'rise', q.x, q.y); eyePose(B, 0); eyeSeat(B); return e;
+  }
+  G.spawnEye = spawnEye;
+  const eyeEv = (B, k, x, y, o) => { B.ev.push(Object.assign({ k, x, y, t: G.t, sd: Math.random() }, o)); if (B.ev.length > 60) B.ev.shift(); };
+  const eyeMax = (B) => B.e.maxHp;
+  // 피해: 몸은 모래(15%) / 팔이 깨져 비틀거리는 동안 150% / 3단계는 100%. 한 번의 폭발이 여러 마디에 닿아도 한 번만 셈
+  const EYE_ONE = { 기관포: 1, '자동 포탑': 1, 미사일: 1, '유도탄 포드': 1, '분열 탄두': 1, 레이저포: 1 };
+  const EYE_GND = { 폭탄: 1, '지상 미사일': 1 };
+  function eyeK(B) { return B.st === 'die' || B.st === 'rise' && B.rise < 0.5 ? 0 : B.ph === 3 ? 1 : B.open > 0 ? C.eye.openK : C.eye.sandK; }
+  function eyeDmg(e, d, quiet, src) {   // damage() 가 먼저 물어봄. 돌려준 값만큼 눈의 체력이 깎임
+    const B = G.eye; if (!B) return 0;
+    const one = EYE_ONE[src], arm = e.arm || null;
+    if (e.type === 'eyegp' && !EYE_GND[src]) return 0;
+    let k = arm ? 1 : eyeK(B), v = d * k;
+    if (!one) { const q = B.agg[src] || (B.agg[src] = { t: -9, v: 0 }); if (G.t - q.t > 0.05) { q.t = G.t; q.v = 0; } const add = Math.max(0, v - q.v); q.v = Math.max(q.v, v); v = add; }
+    if (v <= 0) return 0;
+    if (arm && arm.st === 'glass') {
+      arm.hp -= v; arm.ck = 1 - Math.max(0, arm.hp) / arm.hp0; if (!quiet) { arm.fl = 0.08; if (G.t - (arm.sT || -9) > 0.07) { arm.sT = G.t; G.sfx('eyeTing', e.x, e.y); eyeEv(B, 'chip', e.arm.pts[e.pi].x, e.arm.pts[e.pi].y); } }
+      if (arm.hp <= 0) { arm.hp = 0; G.after(0, () => eyeBreak(B, arm)); }
+    } else if (!arm && k < 0.5 && !quiet && G.t - (B.sT || -9) > 0.12) { B.sT = G.t; G.sfx('eyeThud', e.x, e.y); eyeEv(B, 'puff', B.gx + U.rand(-90, 90), B.gy + U.rand(-40, 70)); if (!B.told.sand && (B.sandN = (B.sandN || 0) + 1) > 14) { B.told.sand = true; G.say('모래는 쏴도 소용없다 — 햇빛 초점을 팔 위로 끌어들여 유리로 만들자', 4); } }
+    return v;
+  }
+  function eyeBreak(B, A) {   // 유리 팔이 깨짐: 큰 피해 + 비틀거림
+    if (A.st !== 'glass' || B.st === 'die') return;
+    A.st = 'gone'; A.t = C.eye.regrow; A.gl = 0; B.open = C.eye.open; B.crack = 0; B.shW = 0; for (const s of B.spots) s.dead = true; B.spT = C.eye.open + 1; B.slT = Math.max(B.slT, C.eye.open + 1); for (const o of B.arms) o.sl = 0;
+    eyeEv(B, 'shatter', A.pts[4].x, A.pts[4].y, { pts: A.pts.map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h })) });
+    G.sfx('eyeShatter', A.pts[4].x, A.pts[4].y); G.shake = Math.max(G.shake, 13); G.rumble(1, 0.7, 380);
+    if (!B.told.open) { B.told.open = true; G.say('팔이 깨졌다 — 눈이 드러난 동안 집중 공격!', 3); }
+    text(A.pts[4].x, A.pts[4].y + eyeUp() - 30, '유리 파괴!', '#c8f6ff');
+    G.eyeRaw = true; damage(B.e, eyeMax(B) * C.eye.armBonus, false, '유리 파괴'); G.eyeRaw = false;
+    for (const n of B.nd) if (n.arm === A) n.dead = true;
+  }
+  function eyeVit(B, A, sp) {   // 팔이 유리로 굳음
+    A.st = 'glass'; A.t = C.eye.glassT; A.sp = sp; A.gT = G.t; A.hp = A.hp0 = eyeMax(B) * C.eye.armHp; A.ck = 0; A.dw = 0; A.sl = 0;
+    G.sfx('eyeVit', A.pts[sp].x, A.pts[sp].y); eyeEv(B, 'vit', A.pts[sp].x, A.pts[sp].y);
+    if (!B.told.vit) { B.told.vit = true; G.say('팔이 유리로 굳었다 — 지금 깨뜨려라!', 3); }
+    for (const k of [1, 3, 5, 7]) for (const ty of ['eyearm', 'eyegp']) { const n = mk(ty, A.pts[k].x, A.pts[k].y, { arm: A, pi: k, elite: ty === 'eyearm' }); B.nd.push(n); }
+  }
+  G.eyeVit = (i) => { const B = G.eye; if (B && B.arms[i].st === 'sand') eyeVit(B, B.arms[i], 4); };
+  const onGlass = (B, x, y) => { const R = C.eye.path.r; for (const g of B.glass) if (Math.abs(g.x - x) < R && Math.abs(g.y - y) < R && Math.hypot(g.x - x, g.y - y) < R) return true; return false; };
+  G.onEyeGlass = (x, y) => !!G.eye && onGlass(G.eye, x, y);
+  // 팔의 자세: 몸에서 뻗어 나와 천천히 휘젓는 능선. 내리칠 때는 들렸다가 떨어지고, 비틀거릴 때는 납작하게 풀어짐
+  function eyePose(B, dt) {
+    const K = C.eye, slump = B.open > 0 ? Math.min(1, B.open * 1.4, (K.open - B.open) * 3) : 0;
+    for (const A of B.arms) {
+      const run = A.st === 'sand' || A.st === 'grow', kk = B.rise * B.mound * (A.st === 'gone' ? 0 : A.st === 'grow' ? 1 - A.t / 1.6 : 1); A.k = kk;
+      if (A.st === 'glass') { for (const q of A.pts) q.h = q.h0; continue; }
+      if (run) { A.a += (Math.sin(G.t * 0.31 + A.i * 2.1) * 0.05) * dt; A.bend += (Math.sin(G.t * 0.55 + A.i * 1.7) * 0.75 - A.bend) * Math.min(1, dt * 1.2); }
+      const L = K.armLen * Math.sqrt(Math.max(0, kk)), lift = A.sl > 0 ? Math.sin(Math.min(1, A.sl) * Math.PI * 0.5) : 0;
+      for (let j = 0; j < 9; j++) { const u = j / 8, r = K.armR0 + L * u, a = A.a + A.bend * Math.pow(u, 1.3) + 0.13 * Math.sin(G.t * 1.5 - j * 0.85 + A.i * 1.3) * u, q = A.pts[j];
+        q.x = B.gx + Math.cos(a) * r; q.y = B.gy + Math.sin(a) * r; q.w = K.armW * (1.12 - 0.72 * Math.pow(u, 1.4)) * (1 - 0.25 * lift) * Math.min(1, kk * 1.5);
+        q.h = q.h0 = K.armH * (1 - 0.55 * u) * kk * (1 - 0.72 * slump) * (1 + 1.25 * lift * Math.sin(Math.min(1, u * 1.25) * Math.PI * 0.62) + 0.14 * Math.sin(G.t * 2.1 - j * 1.1 + A.i)); }
+    }
+  }
+  function eyeShift(B, dx, dy) {
+    for (const k of ['gx', 'hx']) B[k] += dx; for (const k of ['gy', 'hy']) B[k] += dy;
+    for (const L of [B.spots, B.glass, B.waves, B.pil, B.ev]) for (const o of L) { o.x += dx; o.y += dy; if (o.pts) for (const q of o.pts) { q.x += dx; q.y += dy; } }
+    for (const A of B.arms) for (const q of A.pts) { q.x += dx; q.y += dy; }
+  }
+  function eyeWrap() { const B = G.eye, p = G.player, S = C.world.size, H = S / 2; if (!B) return; const dx = B.gx - p.x > H ? -S : B.gx - p.x < -H ? S : 0, dy = B.gy - p.y > H ? -S : B.gy - p.y < -H ? S : 0; if (dx || dy) { eyeShift(B, dx, dy); eyeSeat(B); } }
+  function eyeSeat(B) {   // 눈과 유리 마디를 화면에 보이는 자리에 맞춤 (땅 위로 솟은 만큼 위로 보임)
+    const e = B.e, up = eyeUp(), hz = B.ph === 3 ? EYE_AIRH : 8 + C.eye.moundH * B.rise * B.mound; B.hz = hz; e.x = B.gx; e.y = B.gy + up * (1 - hz / EYE_AIRH);
+    for (const n of B.nd) { if (!n.arm) { n.x = B.gx; n.y = B.gy; continue; } const q = n.arm.pts[n.pi]; n.x = q.x; n.y = q.y + (n.type === 'eyearm' ? up * (1 - q.h / EYE_AIRH) : 0); }
+  }
+  const eyeCd = (a, B) => a[Math.min(a.length, B.ph) - 1];
+  function updateEye(dt) {
+    const B = G.eye; if (!B) return; const e = B.e, p = G.player, K = C.eye, up = eyeUp(), gy = p.y - up, run = G.state === 'playing' && p.crash == null && p.outro == null;
+    B.ev = B.ev.filter((q) => G.t - q.t < 6 && q.t <= G.t);
+    if (B.st === 'over') { B.t += dt; B.nd.length = 0; if (B.t > 9) G.eye = null; return; }
+    if (e.dead && B.st !== 'die') { G.eye = null; for (const n of B.nd) n.dead = true; return; }
+    if (G.test && G.test.freeze) { eyeSeat(B); return; }
+    const stun = e.stun > 0; B.t += dt;
+    if (e.maxHp && B.st !== 'die' && !(G.test && G.test.immortal)) { const f = e.hp / e.maxHp; if (B.ph === 1 && f < K.p2 && B.st === 'live') eyePhase(B, 2); if (B.ph === 2 && f < K.p3 && B.st === 'live') eyePhase(B, 3); }
+    if (B.st === 'rise') {
+      const T = B.quick ? 1.6 : K.rise; B.rise = U.clamp(Math.pow(B.t / T, 1.5), 0, 1); G.shake = Math.max(G.shake, 2.5 * (1 - B.rise) + 0.8);
+      if (Math.random() < dt * 9) { const a = U.rand(TAU), r = U.rand(20, 190); eyeEv(B, 'puff', B.gx + Math.cos(a) * r, B.gy + Math.sin(a) * r, { big: 1 }); }
+      if (B.t >= T) { B.st = 'live'; B.rise = 1; if (!B.quick) { G.sfx('eyeOpen', e.x, e.y); eyeEv(B, 'open', B.gx, B.gy); } }
+    } else if (B.st === 'sink') { B.rise = Math.max(0, 1 - B.t / 1.1); if (B.t >= 1.2) { const q = eyePlace(); if (q) { eyeShift(B, q.x - B.gx, q.y - B.gy); B.hx = B.gx; B.hy = B.gy; } B.glass = []; B.st = 'rise'; B.quick = true; B.t = 0; G.sfx('eyeSlam', B.gx, B.gy); } }
+    else if (B.st === 'die') { eyeDying(B, dt); return; }
+    // 가운데는 기체 쪽으로 천천히 기어감 (제자리에서 home 안)
+    if (B.st === 'live' && !stun && B.open <= 0) {
+      const v = B.ph === 3 ? K.float : K.crawl[B.ph - 1], home = B.ph === 3 ? 420 : K.home, dx = p.x - B.gx, dy = gy - B.gy, d = Math.hypot(dx, dy) || 1, sg = B.ph === 3 && d < 300 ? -0.5 : 1;
+      let nx = B.gx + (dx / d * sg - (B.ph === 3 ? dy / d * 0.7 : 0)) * v * dt, ny = B.gy + (dy / d * sg + (B.ph === 3 ? dx / d * 0.7 : 0)) * v * dt; const hx = nx - B.hx, hy = ny - B.hy, hd = Math.hypot(hx, hy);
+      if (hd > home) { nx = B.hx + hx / hd * home; ny = B.hy + hy / hd * home; }
+      if (B.ph === 3 || d > 60 && eyeSand(nx + dx / d * 130, ny + dy / d * 130)) { for (const A of B.arms) if (A.st === 'glass') { nx = B.gx; ny = B.gy; } B.gx = nx; B.gy = ny; }
+      B.far = d > K.far ? B.far + dt : 0; if (B.far > 2.5 && B.ph < 3) { B.far = 0; B.st = 'sink'; B.t = 0; B.spots = []; B.waves = []; for (const n of B.nd) if (n.arm) n.dead = true; for (const A of B.arms) if (A.st === 'glass') A.st = 'sand'; return; }
+    }
+    if (B.open > 0) { B.open -= dt; if (B.open <= 0) { B.open = 0; G.sfx('eyeShut', e.x, e.y); } }
+    if (B.ph === 3) B.mound = Math.max(0, B.mound - dt / 1.2);
+    // 팔
+    for (const A of B.arms) {
+      if (A.fl > 0) A.fl -= dt; if (A.cool > 0) A.cool -= dt; A.t -= dt;
+      if (A.st === 'glass') { A.gl = Math.min(1, (G.t - A.gT) / 0.55); if (A.t <= 0) { A.st = 'sand'; A.gl = 0; A.cool = 3.5; eyeEv(B, 'melt', A.pts[4].x, A.pts[4].y); G.sfx('eyeMelt', A.pts[4].x, A.pts[4].y); for (const n of B.nd) if (n.arm === A) n.dead = true; } }
+      else if (A.st === 'gone' && A.t <= 0 && B.ph < 3) { A.st = 'grow'; A.t = 1.6; A.a = eyeFree(B, A); A.bend = 0; }
+      else if (A.st === 'grow' && A.t <= 0) A.st = 'sand';
+    }
+    eyePose(B, dt); B.nd = B.nd.filter((n) => !n.dead); eyeSeat(B);
+    { const s = B.spots.find((q) => !q.dead), tx = s ? s.x - B.gx : p.x - B.gx, ty = s ? s.y - B.gy : gy - B.gy, d = Math.hypot(tx, ty) || 1, r = Math.min(1, dt * 5); B.look.x += (tx / d - B.look.x) * r; B.look.y += (ty / d - B.look.y) * r; }
+    if (B.st === 'live' && B.ph < 3) {   // 모래 팔: 총알과 불을 빨아들임 (15%). 불을 오래 쬐면 유리가 됨
+      for (const b of G.pbullets) { if (b.dead) continue; const by = b.y - up * 0.5; if (Math.abs(b.x - B.gx) > 640 || Math.abs(by - B.gy) > 640) continue;
+        for (const A of B.arms) { if (A.st !== 'sand' || B.open > 0) continue; let hit = false; for (let j = 0; j < 8 && !hit; j++) { const q = A.pts[j], n = A.pts[j + 1]; hit = segDist2(q.x, q.y, n.x, n.y, b.x, by) < (q.w * 0.72) ** 2; } if (hit) { b.dead = true; spark(b.x, b.y, '#f0c070'); if (G.t - (A.pf || -9) > 0.09) { A.pf = G.t; eyeEv(B, 'puff', b.x, by); } eyeSandHit(B, b.dmg, b.src || (b.auto ? '자동 포탑' : '기관포')); break; } } }
+      if (G.flames && G.flames.length) for (const A of B.arms) { if (A.st !== 'sand') continue; let at = -1; for (const f of G.flames) { if (f.off != null) continue; for (let j = 1; j < 9 && at < 0; j++) if (Math.hypot(f.x - A.pts[j].x, f.y - up * 0.5 - A.pts[j].y) < f.r + A.pts[j].w) at = j; if (at >= 0) break; } if (at >= 0) { A.fh = (A.fh || 0) + dt * 2; A.fhj = at; if (A.fh > K.flame * 2) { A.fh = 0; eyeVit(B, A, at); } } }
+      for (const A of B.arms) if (A.fh > 0) A.fh = Math.max(0, A.fh - dt);
+    }
+    if (e.x && run && B.st === 'live') { B.tcT = (B.tcT || 0) - dt; const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < 62 && B.tcT <= 0 && hurt(C.enemy.eye.touch, 'touch', e.x, e.y)) B.tcT = 0.8; }
+    if (!stun) eyeSpots(B, dt, run, gy);
+    // 유리 길
+    for (const g of B.glass) if (G.t - g.t > K.path.life) g.dead = true; B.glass = B.glass.filter((g) => !g.dead);
+    if (B.st === 'live' && run && !stun) eyeAttacks(B, dt, gy);
+    eyeHazards(B, dt, run, gy);
+    if (B.ph === 2 || B.stormK > 0) eyeStorm(B, dt, run, gy);
+  }
+  G.eyeDieStart = () => { if (G.eye) eyeDieStart(G.eye); }; G.updateEye = updateEye; G.eyeWrap = eyeWrap;
+  function eyeSandHit(B, d, src) { const s = B.sT; damage(B.e, d, false, src); B.sT = s; }
+  function eyeFree(B, A) { let best = A.a, bd = -1; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; let m = 9; for (const o of B.arms) if (o !== A && o.st !== 'gone') m = Math.min(m, Math.abs(U.angDiff(o.a, a))); if (m > bd) { bd = m; best = a; } } return best; }
+  function eyePhase(B, ph) {
+    const e = B.e; B.ph = ph; B.phT = G.t; G.shake = Math.max(G.shake, 14); G.rumble(1, 1, 700); G.sfx('eyeRoar', e.x, e.y); for (const s of B.spots) s.dead = true; B.spT = 2.6; B.crack = 0; B.open = 0;
+    eyeEv(B, 'phase', B.gx, B.gy, { ph });
+    if (ph === 2) { G.say('모래 폭풍 — 눈이 유리 길을 부수기 시작한다', 3.4); B.storm = C.eye.storm.from; B.slT = 3; B.shT = 6; B.gsT = 4; for (const A of B.arms) if (A.st === 'gone') A.t = Math.min(A.t, 0.5); }
+    else { G.say('모래가 벗겨졌다 — 수정체에 금이 갔다!', 3.4); for (const n of B.nd) if (n.arm) n.dead = true; for (const A of B.arms) { if (A.st === 'glass') eyeEv(B, 'shatter', A.pts[4].x, A.pts[4].y, { pts: A.pts.map((q) => ({ x: q.x, y: q.y, w: q.w, h: q.h })) }); A.st = 'gone'; A.t = 1e9; A.gl = 0; } B.plT = 3; B.ndT = 2.4; B.shT = 7; }
+  }
+  // 햇빛 초점: 바닥에 예고 → 타오르며 기체를 쫓음. 기체보다 조금 느리고 방향을 늦게 틀어서, 팔 위로 끌고 갈 수 있음
+  function eyeSpots(B, dt, run, gy) {
+    const K = C.eye, S0 = K.spot, p = G.player, n = B.ph === 3 ? 3 : 1;
+    if (!B.spots.length && B.st === 'live' && run && B.open <= 0) {
+      B.spT -= dt;
+      if (B.spT <= 0) { const a = Math.atan2(gy - B.gy, p.x - B.gx), c = { x: p.x + Math.cos(a) * S0.from, y: gy + Math.sin(a) * S0.from };   // 기체 뒤쪽(보스 반대편)에서 시작
+        for (let i = 0; i < n; i++) { const b = (i / n) * TAU; B.spots.push({ i, st: 'aim', t: 0, vx: 0, vy: 0, tk: 0, lg: null, x: c.x + (n > 1 ? Math.cos(b) * S0.tri : 0), y: c.y + (n > 1 ? Math.sin(b) * S0.tri : 0) }); }
+        G.sfx('eyeAim', c.x, c.y); if (!B.told.spot) { B.told.spot = true; G.say('햇빛 초점이 쫓아온다 — 유리눈의 팔 위로 끌고 가자', 3.6); } }
+    }
+    for (const s of B.spots) {
+      s.t += dt; if (s.dead) { s.out = (s.out || 0) + dt; continue; }
+      if (s.st === 'aim') { if (s.t >= S0.aim) { s.st = 'burn'; s.t = 0; G.sfx('eyeIgnite', s.x, s.y); } continue; }
+      if (s.t >= S0.burn - (n > 1 ? 2 : 0)) { s.dead = true; continue; }
+      const b = (s.i / 3) * TAU + G.t * 1.1, tx = p.x + (n > 1 ? Math.cos(b) * S0.tri : 0), ty = gy + (n > 1 ? Math.sin(b) * S0.tri : 0), dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy) || 1, V = S0.v[B.ph - 1], wx = dx / d * V, wy = dy / d * V, ax = wx - s.vx, ay = wy - s.vy, al = Math.hypot(ax, ay), m = Math.min(al, S0.acc * dt);
+      if (al > 0) { s.vx += ax / al * m; s.vy += ay / al * m; } s.x += s.vx * dt; s.y += s.vy * dt;
+      s.tk -= dt; if (run && s.tk <= 0 && Math.hypot(p.x - s.x, gy - s.y) < S0.r + 6) { s.tk = S0.tick; hurt(S0.dmg, 'bullet', s.x, s.y + eyeUp()); }
+      if (G.t - (B.hzT || -9) > 0.42) { B.hzT = G.t; G.sfx('eyeBurn', s.x, s.y); }
+      if ((!s.lg || Math.hypot(s.x - s.lg.x, s.y - s.lg.y) >= K.path.step) && Math.hypot(s.x - B.gx, s.y - B.gy) > (B.ph === 3 ? 0 : K.moundR * 0.9)) {
+        if (eyeSand(s.x, s.y) && !(B.arms.some((A) => A.st !== 'gone' && A.pts.some((q) => Math.hypot(q.x - s.x, q.y - s.y) < q.w + 6)))) { const g = { x: s.x, y: s.y, t: G.t, j: s.lg && s.lg.ok ? 1 : 0, r: Math.random() }; B.glass.push(g); if (B.glass.length > K.path.max) B.glass.shift(); s.lg = { x: s.x, y: s.y, ok: true }; } else s.lg = { x: s.x, y: s.y, ok: false };
+      }
+      if (B.ph < 3 && B.st === 'live') for (const A of B.arms) { if (A.st !== 'sand' || A.k < 0.8 || A.cool > 0) continue; let at = -1, bd = 1e9; for (let j = 1; j < 9; j++) { const q = A.pts[j], d2 = Math.hypot(q.x - s.x, q.y - s.y) - q.w * 0.6; if (d2 < bd) { bd = d2; at = j; } } if (bd < S0.r) { A.dw += dt; A.dwT = G.t; if (A.dw >= K.dwell) eyeVit(B, A, at); } else if (A.dw > 0) A.dw = Math.max(0, A.dw - dt); }
+    }
+    if (B.spots.length && B.spots.every((s) => s.dead && s.out > 0.35)) { B.spots = []; B.spT = B.spT > 0 ? B.spT : B.ph === 3 ? 2 : S0.rest; }
+  }
+  function eyeAttacks(B, dt, gy) {
+    const K = C.eye, p = G.player, up = eyeUp(), stag = B.open > 0;
+    // 팔로 내리치기 → 모래 물결
+    if (B.ph < 3) {
+      for (const A of B.arms) if (A.sl > 0) { A.sl += dt / K.slam.warn; if (A.st !== 'sand') { A.sl = 0; continue; } A.a += U.clamp(U.angDiff(A.a, Math.atan2(gy - B.gy, p.x - B.gx)), -0.5 * dt, 0.5 * dt); if (A.sl >= 1) eyeSlam(B, A); }
+      B.slT -= stag ? 0 : dt; if (B.slT <= 0) { const a = Math.atan2(gy - B.gy, p.x - B.gx); let q = null, bd = 9; for (const A of B.arms) if (A.st === 'sand' && !(A.sl > 0)) { const d = Math.abs(U.angDiff(A.a + A.bend * 0.5, a)); if (d < bd) { bd = d; q = A; } } if (q) { q.sl = 0.001; q.slA = a; G.sfx('eyeLift', q.pts[5].x, q.pts[5].y); } B.slT = eyeCd(K.slam.cd, B); }
+    } else {
+      B.ndT -= dt; if (B.ndT <= 0) { B.ndT = K.needle.cd; const n = K.needle.n, a0 = U.rand(TAU), cv = (B.ndS = -(B.ndS || 1)) * 0.5; for (let i = 0; i < n; i++) { const b = ebullet(B.e.x + Math.cos(a0 + i / n * TAU) * 40, B.e.y + Math.sin(a0 + i / n * TAU) * 40, a0 + i / n * TAU, K.needle.v, K.needle.dmg, 5, 900); if (b) { b.curve = cv; b.glass = 1; } } G.sfx('eyeTing', B.e.x, B.e.y); }
+    }
+    // 모래 기둥
+    B.plT -= stag ? 0 : dt; if (B.plT <= 0) { B.plT = eyeCd(K.pil.cd, B); const n = eyeCd(K.pil.n, B), vx = p.vx || 0, vy = p.vy || 0; G.sfx('eyeSwell', p.x, p.y);
+      for (let i = 0; i < n; i++) { let x = p.x + vx * 0.7, y = gy + vy * 0.7; if (i) { const a = (i / (n - 1)) * TAU + U.rand(-0.4, 0.4), r = U.rand(110, 230); x += Math.cos(a) * r; y += Math.sin(a) * r; } if (eyeSand(x, y)) B.pil.push({ x, y, t: -i * 0.12, up: 0, sd: Math.random() }); } }
+    // 유리 길을 부숴 파편을 쏨 (2단계부터)
+    if (B.ph >= 2) {
+      if (B.crack > 0) { B.crack += dt / K.shard.warn; if (B.crack >= 1) eyeBarrage(B); }
+      else { B.shT -= stag ? 0 : dt; if (B.shT <= 0) { if (B.glass.length >= 6) { B.crack = 0.001; G.sfx('eyeCrack', B.gx, B.gy); if (!B.told.shard) { B.told.shard = true; G.say('유리 길에 금이 간다 — 파편 폭풍을 피하라!', 2.6); } } else B.shT = 1; } }
+    }
+  }
+  function eyeSlam(B, A) {
+    const K = C.eye.slam, a = Math.atan2(G.player.y - eyeUp() - B.gy, G.player.x - B.gx), n = 17; A.sl = 0; A.slT = G.t; G.shake = Math.max(G.shake, 8); G.rumble(0.7, 0.5, 220); G.sfx('eyeSlam', A.pts[4].x, A.pts[4].y);
+    B.waves.push({ x: B.gx, y: B.gy, a, r: 170, on: Array(n).fill(1), hit: false }); for (const j of [2, 4, 6, 8]) eyeEv(B, 'puff', A.pts[j].x, A.pts[j].y, { big: 1 });
+    const t = A.pts[7], b = Math.atan2(G.player.y - (t.y + eyeUp()), G.player.x - t.x); for (let i = 0; i < K.fan; i++) ebullet(t.x, t.y + eyeUp(), b + (i - (K.fan - 1) / 2) * 0.2, K.bv, K.bd, 5, 800);
+  }
+  function eyeBarrage(B) {   // 유리 길이 떠올라 잠깐 멈췄다가 차례로 기체에게 날아감. 남긴 유리가 많을수록 많음
+    const K = C.eye.shard, L = B.glass.slice(-Math.ceil(K.max * 1.4)), n = Math.min(K.max, L.length); B.crack = 0; B.shT = K.cd; G.sfx('eyeBarrage', B.gx, B.gy); G.shake = Math.max(G.shake, 7);
+    for (let i = 0; i < n; i++) { const g = L[Math.floor(i * L.length / n)], a = U.rand(TAU), b = ebullet(g.x + U.rand(-16, 16), g.y + eyeUp() + U.rand(-16, 16), a, 26, K.dmg, 6, null); if (b) { b.wait = 0.55 + i * 0.035; b.re = K.v; b.life = 6; b.glass = 1; b.gx = g.x; b.gy = g.y + eyeUp(); } }
+    for (const g of B.glass) eyeEv(B, 'crash', g.x, g.y); B.ev = B.ev.slice(-60); B.glass = []; for (const s of B.spots) s.lg = null;
+  }
+  function eyeHazards(B, dt, run, gy) {
+    const K = C.eye, p = G.player;
+    for (const w of B.waves) {
+      w.r += K.slam.v * dt; if (w.r > K.slam.range) { w.dead = true; continue; } const n = w.on.length;
+      for (let i = 0; i < n; i++) if (w.on[i]) { const a = w.a + (i / (n - 1) * 2 - 1) * K.slam.half, x = w.x + Math.cos(a) * w.r, y = w.y + Math.sin(a) * w.r; if (onGlass(B, x, y) || !eyeSand(x, y)) { w.on[i] = 0; eyeEv(B, 'puff', x, y); } }
+      if (run && !w.hit) { const dx = p.x - w.x, dy = gy - w.y, d = Math.hypot(dx, dy), q = (U.angDiff(w.a, Math.atan2(dy, dx)) / K.slam.half + 1) / 2 * (n - 1), i = Math.round(q); if (Math.abs(d - w.r) < K.slam.band && i >= 0 && i < n && w.on[i] && !onGlass(B, p.x, gy) && hurt(K.slam.dmg, 'touch', w.x, w.y)) { w.hit = true; G.sfx('gustHit'); } }
+    }
+    B.waves = B.waves.filter((w) => !w.dead);
+    for (const q of B.pil) {
+      const t0 = q.t; q.t += dt;
+      if (t0 < K.pil.warn && q.t >= K.pil.warn) { if (onGlass(B, q.x, q.y)) { q.dead = true; eyeEv(B, 'fizz', q.x, q.y); G.sfx('eyeTing', q.x, q.y); continue; } q.up = 1; G.sfx('eyePillar', q.x, q.y); G.shake = Math.max(G.shake, 4); eyeEv(B, 'pillar', q.x, q.y); }
+      if (q.up && run && !q.hit && q.t < K.pil.warn + 0.4 && Math.hypot(p.x - q.x, gy - q.y) < K.pil.r && hurt(K.pil.dmg, 'touch', q.x, q.y + eyeUp())) q.hit = true;
+      if (q.t > K.pil.warn + K.pil.up) q.dead = true;
+    }
+    B.pil = B.pil.filter((q) => !q.dead);
+  }
+  function eyeStorm(B, dt, run, gy) {   // 2단계: 모래 폭풍이 싸움터를 둘러쌈. 벽에 닿으면 안으로 밀리며 조금씩 다침
+    const K = C.eye.storm, p = G.player, on = B.ph === 2 && B.st === 'live'; B.stormK = U.clamp(B.stormK + (on ? dt / 1.6 : -dt / 2), 0, 1); B.storm += ((on ? K.r : K.from) - B.storm) * Math.min(1, dt * 0.8);
+    if (!on || !run) return;
+    const dx = p.x - B.hx, dy = gy - B.hy, d = Math.hypot(dx, dy), o = d - B.storm; if (o > -30) { const f = K.push * U.clamp((o + 30) / 60, 0, 1) * dt; p.x -= dx / d * f; p.y -= dy / d * f; B.wlT = (B.wlT || 0) - dt; if (o > 0 && B.wlT <= 0) { B.wlT = 0.5; hurt(K.dmg, 'bullet', p.x + dx / d * 40, p.y + dy / d * 40); G.sfx('gustHit'); } }
+    B.gsT -= dt; if (B.gsT <= 0) { B.gsT = K.gust; if (G.spawnGust) G.spawnGust(); }
+  }
+  // 최후: 눈 속에 빛이 넘쳐 둘레가 모두 유리로 굳고, 고요해졌다가, 한꺼번에 산산조각
+  function eyeDieStart(B) {
+    if (B.st === 'die') return; const e = B.e; B.st = 'die'; B.t = 0; B.spots = []; B.waves = []; B.pil = []; B.open = 0; e.stun = 0; for (const n of B.nd) n.dead = true; B.nd = []; for (const A of B.arms) A.sl = 0;
+    for (const b of G.ebullets) b.dead = true; for (const m of G.emissiles) m.dead = true; G.sfx('eyeDie', e.x, e.y); eyeEv(B, 'die', B.gx, B.gy); G.say('눈 속에 빛이 넘친다', 2.4); G.shake = Math.max(G.shake, 6);
+  }
+  function eyeDying(B, dt) {
+    const e = B.e, K = C.eye; B.stormK = Math.max(0, B.stormK - dt / 1.4); G.player.inv = Math.max(G.player.inv || 0, 0.2); eyeSeat(B);
+    B.dieR = K.dieR * (1 - Math.pow(1 - U.clamp((B.t - 0.35) / 1.35, 0, 1), 2)); B.glow = U.clamp(B.t / 1.7, 0, 1); if (B.t < 1.7) G.shake = Math.max(G.shake, 1 + 3 * B.t); else if (B.t < 2.4) G.shake = 0;
+    if (B.t >= 2.4 && !B.burst) { B.burst = G.t; eyeEv(B, 'end', B.gx, B.gy); G.sfx('eyeDieEnd', e.x, e.y); G.shake = 22; G.rumble(1, 1, 900); G.enemies = G.enemies.filter((o) => o.type !== 'eyearm' && o.type !== 'eyegp'); B.st = 'over'; B.t = 0; B.glass = []; B.mound = 0; for (const A of B.arms) { A.st = 'gone'; A.gl = 0; for (const q of A.pts) q.h = q.w = 0; } kill(e); }
+  }
+  function eyeBlast(x, y, r, dmg) {   // 폭탄이 모래 팔에 떨어짐 (유리 팔과 몸은 마디가 맞음)
+    const B = G.eye; if (!B || B.st !== 'live' || B.ph === 3) return;
+    for (const A of B.arms) if (A.st === 'sand' && A.pts.some((q) => Math.hypot(q.x - x, q.y - y) < r + q.w)) { eyeSandHit(B, dmg, '폭탄'); eyeEv(B, 'puff', x, y, { big: 1 }); return; }
+  }
+
   function sweep() {
     const alive = (o) => !o.dead;
     G.enemies = G.enemies.filter(alive);
@@ -5186,8 +5439,8 @@ const DUNE = (() => {
     updateGusts(dt);
     updateWakes(dt);
     updateAmbush(dt); updateBarnacles(dt); updateRigs(dt); updateTicks(dt);
-    updateWorms(dt);
-    wrapWorld();
+    updateWorms(dt); updateEye(dt);
+    wrapWorld(); eyeWrap();
     if (G.updateSkills && G.player.crash == null) G.updateSkills(dt);
     if (G.updateBholes) G.updateBholes(dt);
     if (G.updateFlame) G.updateFlame(dt);
@@ -5255,6 +5508,7 @@ const DUNE = (() => {
       for (let i = 0; i < tn; i++) mem.push({ x: cx - Math.sin(p.a) * (i - (tn - 1) / 2) * C.barnacle.step, y: cy + Math.cos(p.a) * (i - (tn - 1) / 2) * C.barnacle.step, na: p.a + Math.PI });
       barnCluster(mem, n === 2 ? 'brood' : 'ring'); return;
     }
+    if (type === 'eye') { if (G.boss && !G.boss.dead || G.eye) return; spawnEye(p.x + Math.cos(p.a) * 560, p.y - (G.aimUp || 0) + Math.sin(p.a) * 560); return; }
     const air = !d.ground && type !== 'boss' && type !== 'kraken2' && type !== 'worm';
     const ang = air ? p.a + (G._tsd = -(G._tsd || -1)) * 0.9 : p.a;   // 공중 적: 정면에서 좌우 약 52도 (화면 안)
     for (let i = 0; i < n; i++) {
@@ -5278,7 +5532,7 @@ const DUNE = (() => {
   };
 
   G.testClear = function () {
-    G.enemies = []; G.boss = null; G.ebullets = []; G.emissiles = []; G.k2coils = []; G.worms = []; G.wakes = [];
+    G.enemies = []; G.boss = null; G.eye = null; G.ebullets = []; G.emissiles = []; G.k2coils = []; G.worms = []; G.wakes = [];
     G.missiles = []; G.bombs = []; G.bholes = []; G.flames = []; G.embers = []; G.flArcs = []; G.gmsls = []; if (G.player) G.player.gmL = []; G.pbullets = []; G.lshots = []; G.gems = []; G.timers = [];
     G.barns = []; G.barnRings = []; G.barnRest = []; if (G.player) { G.player.barns = []; G.player.boreT = null; }
     G.rigs = []; G.oilTicks = []; G.rigShells = []; G.rigFires = []; G.gasClouds = [];
@@ -5587,6 +5841,52 @@ const DUNE = (() => {
       os({ type: 'sawtooth', f0: 230, f1: 150, dur: 0.18, vol: 0.08, att: 0.01, delay: 0.12 });
       nz({ type: 'bandpass', f0: 900, f1: 500, dur: 0.12, vol: 0.28, att: 0.003, q: 3, buf: 'brown' });
       nz({ type: 'bandpass', f0: 2600, f1: 1800, dur: 0.08, vol: 0.12, att: 0.002, q: 6, delay: 0.1 });
+    } },
+    // ---- 유리눈: 무거운 모래(낮고 둔한 소리)와 유리(높고 맑은 소리)의 대비
+    eyeWake: { gap: 3, play() {   // 사구가 일어남: 땅속에서 올라오는 울림 + 끝없이 흘러내리는 모래
+      os({ type: 'sine', f0: 28, f1: 46, dur: 3.2, vol: 0.55, att: 0.8, rv: 0.6 }); os({ type: 'sine', f0: 62, f1: 38, dur: 2.6, vol: 0.3, att: 0.4 });
+      nz({ type: 'lowpass', f0: 160, f1: 900, dur: 3.2, vol: 0.4, att: 1.2, buf: 'brown', dist: true }); nz({ type: 'bandpass', f0: 3400, f1: 2200, dur: 3.0, vol: 0.09, att: 1.4, q: 0.8 });
+      os({ type: 'sawtooth', f0: 74, f1: 52, dur: 1.6, vol: 0.08, att: 0.5, delay: 1.7, dist: true, rv: 0.7 });
+    } },
+    eyeOpen: { gap: 1, play() {   // 눈꺼풀이 열림: 돌이 갈리는 소리 끝에 맑은 유리잔의 울림
+      nz({ type: 'bandpass', f0: 420, f1: 240, dur: 0.6, vol: 0.3, att: 0.05, q: 3, buf: 'brown', dist: true });
+      for (const [f, d] of [[988, 0.35], [1482, 0.42], [2217, 0.5]]) os({ type: 'sine', f0: f, f1: f * 0.997, dur: 1.8, vol: 0.07, att: 0.05, delay: d, rv: 0.9 });
+    } },
+    eyeShut: { gap: 1, play() { nz({ type: 'bandpass', f0: 300, f1: 180, dur: 0.4, vol: 0.3, att: 0.02, q: 2, buf: 'brown', dist: true }); os({ type: 'sine', f0: 70, f1: 44, dur: 0.35, vol: 0.35, att: 0.01, delay: 0.25 }); } },
+    eyeThud: { gap: 0.09, play() { nz({ type: 'lowpass', f0: 700, f1: 160, dur: 0.12, vol: 0.2, att: 0.002, buf: 'brown' }); nz({ type: 'bandpass', f0: 3200, f1: 2400, dur: 0.14, vol: 0.035, att: 0.02, q: 0.7 }); } },
+    eyeTing: { gap: 0.05, play() { const f = 1700 + Math.random() * 1300; os({ type: 'sine', f0: f, f1: f * 0.995, dur: 0.22, vol: 0.07, att: 0.001, rv: 0.4 }); os({ type: 'sine', f0: f * 2.76, f1: f * 2.7, dur: 0.09, vol: 0.035, att: 0.001 }); nz({ type: 'highpass', f0: 6000, f1: 5000, dur: 0.03, vol: 0.05, att: 0.001 }); } },
+    eyeVit: { gap: 0.4, play() {   // 모래가 유리로 굳음: 지글거리며 번지다가 '쨍' 하고 조여듦
+      nz({ type: 'highpass', f0: 2600, f1: 6400, dur: 0.6, vol: 0.13, att: 0.05 }); for (let i = 0; i < 12; i++) { const f = 1300 + i * 210 + Math.random() * 160; os({ type: 'sine', f0: f, f1: f * 1.02, dur: 0.14, vol: 0.05, att: 0.002, delay: 0.03 + i * 0.042, rv: 0.5 }); }
+      os({ type: 'sine', f0: 660, f1: 1320, dur: 0.55, vol: 0.09, att: 0.05, rv: 0.6 }); os({ type: 'sine', f0: 90, f1: 130, dur: 0.5, vol: 0.3, att: 0.03 });
+    } },
+    eyeMelt: { gap: 0.4, play() { nz({ type: 'lowpass', f0: 2200, f1: 260, dur: 0.7, vol: 0.18, att: 0.05, buf: 'brown' }); os({ type: 'sine', f0: 900, f1: 420, dur: 0.5, vol: 0.04, att: 0.03, rv: 0.5 }); } },
+    eyeShatter: { gap: 0.1, play() {   // 거대한 유리 능선이 무너짐: 묵직한 충격 + 큰 조각 + 흩어지는 잔조각
+      blast(0.8); os({ type: 'sine', f0: 130, f1: 34, dur: 0.6, vol: 0.6, att: 0.002 }); nz({ type: 'highpass', f0: 3000, f1: 1500, dur: 0.35, vol: 0.4, att: 0.001, dist: true });
+      for (let i = 0; i < 26; i++) { const f = 900 + Math.random() * 3600, d = Math.pow(Math.random(), 1.8) * 1.3; os({ type: Math.random() < 0.5 ? 'sine' : 'triangle', f0: f, f1: f * 0.98, dur: 0.1 + Math.random() * 0.25, vol: 0.075 * (1 - d * 0.55), att: 0.001, delay: d, rv: 0.6 }); }
+      nz({ type: 'bandpass', f0: 5200, f1: 3400, dur: 1.3, vol: 0.12, att: 0.03, q: 1.2, delay: 0.1 });
+    } },
+    eyeRoar: { gap: 2, play() {   // 분노: 바람이 큰 관을 지나는 듯한 낮은 포효 + 유리 떨림
+      os({ type: 'sawtooth', f0: 58, f1: 36, dur: 2.0, vol: 0.16, att: 0.2, dist: true, rv: 0.7 }); os({ type: 'sine', f0: 44, f1: 30, dur: 2.2, vol: 0.5, att: 0.1 }); nz({ type: 'bandpass', f0: 300, f1: 900, dur: 2.0, vol: 0.3, att: 0.5, q: 1.4, buf: 'brown', dist: true });
+      for (let i = 0; i < 7; i++) os({ type: 'sine', f0: 1500 + i * 13, f1: 1460 + i * 9, dur: 1.5, vol: 0.018, att: 0.3, delay: 0.2 + i * 0.05, rv: 0.8 });
+    } },
+    eyeAim: { gap: 1, play() { for (const m of [1, 1.5, 2.01]) os({ type: 'sine', f0: 420 * m, f1: 940 * m, dur: 1.15, vol: 0.05 / m, att: 0.5, rv: 0.6 }); nz({ type: 'bandpass', f0: 1200, f1: 4200, dur: 1.15, vol: 0.05, att: 0.7, q: 4 }); } },
+    eyeIgnite: { gap: 0.3, play() { nz({ type: 'bandpass', f0: 900, f1: 3600, dur: 0.4, vol: 0.28, att: 0.01, q: 0.8, dist: true }); os({ type: 'sine', f0: 180, f1: 70, dur: 0.35, vol: 0.4, att: 0.004 }); } },
+    eyeBurn: { gap: 0.4, play() { nz({ type: 'bandpass', f0: 2600, f1: 3300, dur: 0.6, vol: 0.075, att: 0.15, q: 1.2 }); nz({ type: 'lowpass', f0: 420, f1: 300, dur: 0.6, vol: 0.12, att: 0.15, buf: 'brown' }); if (Math.random() < 0.6) { const f = 2200 + Math.random() * 1400; os({ type: 'sine', f0: f, f1: f, dur: 0.09, vol: 0.022, att: 0.001, delay: Math.random() * 0.4 }); } } },
+    eyeLift: { gap: 0.5, play() { nz({ type: 'lowpass', f0: 200, f1: 900, dur: 0.9, vol: 0.3, att: 0.4, buf: 'brown' }); os({ type: 'sine', f0: 40, f1: 74, dur: 0.9, vol: 0.32, att: 0.4 }); } },
+    eyeSlam: { gap: 0.3, play() {   // 모래 능선이 떨어짐: 귀에 닿기 전에 몸으로 오는 저음 + 쏟아지는 모래
+      os({ type: 'sine', f0: 96, f1: 24, dur: 0.7, vol: 0.85, att: 0.002 }); nz({ type: 'lowpass', f0: 1500, f1: 120, dur: 0.6, vol: 0.55, att: 0.002, buf: 'brown', dist: true }); nz({ type: 'bandpass', f0: 2600, f1: 1300, dur: 1.4, vol: 0.1, att: 0.06, q: 0.7, delay: 0.05 });
+    } },
+    eyeSwell: { gap: 0.5, play() { nz({ type: 'lowpass', f0: 120, f1: 520, dur: 1.0, vol: 0.32, att: 0.7, buf: 'brown' }); for (let i = 0; i < 6; i++) os({ type: 'sine', f0: 52 + i * 5, f1: 60 + i * 6, dur: 0.12, vol: 0.2, att: 0.01, delay: 0.1 + i * 0.13 }); } },
+    eyePillar: { gap: 0.07, play() { os({ type: 'sine', f0: 60, f1: 150, dur: 0.18, vol: 0.4, att: 0.002 }); nz({ type: 'bandpass', f0: 500, f1: 2200, dur: 0.45, vol: 0.28, att: 0.004, q: 0.7, dist: true }); } },
+    eyeCrack: { gap: 0.6, play() { for (let i = 0; i < 16; i++) { const d = Math.pow(i / 16, 0.7) * 1.0; nz({ type: 'bandpass', f0: 3200 + Math.random() * 3000, f1: 2600, dur: 0.035, vol: 0.2, att: 0.001, q: 5, delay: d }); os({ type: 'sine', f0: 1500 + Math.random() * 1800, f1: 1400, dur: 0.07, vol: 0.05, att: 0.001, delay: d }); } } },
+    eyeBarrage: { gap: 0.5, play() { nz({ type: 'highpass', f0: 2400, f1: 4600, dur: 0.4, vol: 0.32, att: 0.001, dist: true }); for (let i = 0; i < 18; i++) { const f = 1400 + Math.random() * 2600; os({ type: 'sine', f0: f, f1: f * 1.12, dur: 0.18, vol: 0.05, att: 0.002, delay: i * 0.045, rv: 0.5 }); } os({ type: 'sine', f0: 100, f1: 45, dur: 0.3, vol: 0.4, att: 0.002 }); } },
+    eyeDie: { gap: 1, play() {   // 빛이 넘침: 점점 높아지는 유리잔의 노래. 끝은 뚝 끊겨 고요해짐
+      for (const [m, v] of [[1, 0.09], [1.498, 0.06], [2.003, 0.05], [2.67, 0.035]]) os({ type: 'sine', f0: 330 * m, f1: 990 * m, dur: 1.75, vol: v, att: 1.2, rv: 0.4 }); nz({ type: 'bandpass', f0: 900, f1: 6000, dur: 1.7, vol: 0.16, att: 1.3, q: 1.5 }); os({ type: 'sine', f0: 36, f1: 80, dur: 1.7, vol: 0.45, att: 1.0 });
+    } },
+    eyeDieEnd: { gap: 1, play() {
+      blast(1.2); os({ type: 'sine', f0: 150, f1: 22, dur: 1.4, vol: 0.9, att: 0.002, rv: 0.5 }); nz({ type: 'highpass', f0: 2200, f1: 900, dur: 0.6, vol: 0.5, att: 0.001, dist: true });
+      for (let i = 0; i < 44; i++) { const f = 700 + Math.random() * 4200, d = Math.pow(Math.random(), 1.6) * 2.6; os({ type: i & 1 ? 'sine' : 'triangle', f0: f, f1: f * 0.985, dur: 0.12 + Math.random() * 0.4, vol: 0.06 * (1 - d * 0.3), att: 0.001, delay: d, rv: 0.8 }); }
+      nz({ type: 'bandpass', f0: 5000, f1: 2600, dur: 2.8, vol: 0.12, att: 0.05, q: 1, delay: 0.1 });
     } },
     k2Arrive: { gap: 4, play() {   // 출현: 깊은 바다 밑에서 올라오는 거대한 울음 '우우우웅—' + 경고 사이렌 같은 두 음 + 꿀렁 거품
       os({ type: 'sine', f0: 52, f1: 34, dur: 2.6, vol: 0.5, att: 0.3, rv: 0.6 }); os({ type: 'sawtooth', f0: 104, f1: 70, dur: 2.2, vol: 0.08, att: 0.5, rv: 0.7, dist: true });
@@ -7019,9 +7319,9 @@ const DUNE = (() => {
       const d = U.dist(e.x, e.y, p.x, p.y);
       if (d < R + e.r) {
         G.fx.push({ k: 'zap', col: fc, x: e.x, y: e.y, r: e.r, t: -lag(d), T: 0.35 });
-        if (d >= RI + e.r && !e.ground && e.type !== 'boss' && !e.elite && e.type !== 'gnat' && e.type !== 'larva') { G.after(lag(d), () => L().cripple(e, px0, py0, false)); continue; }   // 멀리서 맞음: 반파되어 추락
-        e.stun = Math.max(e.stun || 0, e.type === 'boss' || e.type === 'kraken2' ? E.bossStun : stun);
-        if ((d < RI + e.r || e.type === 'gnat' || e.type === 'larva') && !e.ground && e.type !== 'boss' && !e.elite) L().damage(e, Math.max(dmg, e.hp + 1), false, name);
+        if (d >= RI + e.r && !e.ground && e.type !== 'boss' && e.type !== 'eye' && !e.elite && e.type !== 'gnat' && e.type !== 'larva') { G.after(lag(d), () => L().cripple(e, px0, py0, false)); continue; }   // 멀리서 맞음: 반파되어 추락
+        e.stun = Math.max(e.stun || 0, e.type === 'boss' || e.type === 'kraken2' || e.type === 'eye' ? E.bossStun : stun);
+        if ((d < RI + e.r || e.type === 'gnat' || e.type === 'larva') && !e.ground && e.type !== 'boss' && e.type !== 'eye' && !e.elite) L().damage(e, Math.max(dmg, e.hp + 1), false, name);
         else if (e.elite) L().damage(e, dmg * 2, false, name);   // 가까이서 맞음: 그 자리에서 폭파
         else L().damage(e, dmg, false, name);
       }
@@ -7132,7 +7432,7 @@ const DUNE = (() => {
   function bhPull(b, dt, k) {
     const B = C.bhole, R = b.R, hold = R * B.hold, vAt = (d) => (B.pull[0] + (B.pull[1] - B.pull[0]) * (1 - d / R)) * k;
     for (const e of G.enemies) {
-      if (e.dead || e.ground || e.low || e.bombable || e.type === 'boss' || e.type === 'kraken2' || e.type === 'worm' || e.type === 'gasbag') continue;
+      if (e.dead || e.ground || e.low || e.bombable || e.type === 'boss' || e.type === 'kraken2' || e.type === 'eye' || e.type === 'eyearm' || e.type === 'worm' || e.type === 'gasbag') continue;
       const dx = b.x - e.x, dy = b.y - e.y, d = Math.hypot(dx, dy); if (d > R || d < 1) continue;
       const small = B.small[e.type], v = vAt(d) * (small ? 1 : B.elite), mv = Math.min(d - 1, v * dt);
       e.x += dx / d * mv; e.y += dy / d * mv;
@@ -7203,7 +7503,7 @@ const DUNE = (() => {
   const flMul = (e) => { const F = C.flame, h = e.flH || 0; return F.heatMin + (1 - F.heatMin) * h * h; };
   G.flMul = flMul;
   const flMax = (m) => C.flame.fuel[m.flTank], flBurn = (e, b) => { e.flB = e.flT > 0 ? Math.max(e.flB || 0, b) : b; if (!(e.flT > 0)) { e.flK = 0; if (Math.random() < 0.5) G.sfx('flCatch', e.x, e.y); } e.flT = C.flame.burnT; };
-  const flOk = (e) => !e.dead && !e.low && !e.armored;
+  const flOk = (e) => !e.dead && !e.low && !e.armored && e.type !== 'eyegp';
   G.flMax = flMax;
   function startFlame() {
     const p = G.player, F = C.flame;
@@ -13074,10 +13374,17 @@ window.PXSTYLE = {
     }
     ctx.globalAlpha = 1;
   }
+  function eyeFlat() {   // 옛 화면용 유리눈: 모양만
+    const B = G.eye; if (!B || (window.SK && window.SK.on)) return; const c = ctx, dot = (x, y, r, col, a) => { if (!(r > 0)) return; c.globalAlpha = a; c.fillStyle = col; c.beginPath(); c.arc(fX(x), fY(y), r / S, 0, TAU); c.fill(); };
+    c.save(); for (const g of B.glass) dot(g.x, g.y, 38, '#bfeaf0', 0.5); for (const A of B.arms) for (const q of A.pts) dot(q.x, q.y, q.w, A.st === 'glass' ? '#bdf0f4' : '#c98a52', 0.95);
+    dot(B.gx, B.gy, 150 * B.rise * B.mound, '#d59a5c', 1); if (B.st !== 'over') { dot(B.gx, B.gy, 62 * B.rise, '#3a2440', 1); dot(B.gx + B.look.x * 12, B.gy + B.look.y * 12, 44 * B.rise, '#9fe8f0', 1); dot(B.gx + B.look.x * 20, B.gy + B.look.y * 20, 16 * B.rise, '#ffffff', 1); }
+    for (const q of B.pil) dot(q.x, q.y, 52, q.up ? '#ffe0a0' : '#7a4a34', q.up ? 0.9 : 0.35); for (const w of B.waves) w.on.forEach((v, i) => { if (v) { const a = w.a + (i / (w.on.length - 1) * 2 - 1) * C.eye.slam.half; dot(w.x + Math.cos(a) * w.r, w.y + Math.sin(a) * w.r, 20, '#ffd89a', 0.9); } });
+    for (const s of B.spots) if (!s.dead) dot(s.x, s.y, 44, '#fff2b0', s.st === 'aim' ? 0.35 : 0.85); c.restore();
+  }
   function ground() {
-    taintsDraw(); scorch(); wormRest(); barnRest();   // 시체 조각은 피 얼룩 위에
+    eyeFlat(); taintsDraw(); scorch(); wormRest(); barnRest();   // 시체 조각은 피 얼룩 위에
     for (const e of G.enemies) {
-      if (!e.ground || e.dead || e.type === 'rig' || e.type === 'oiltick' || e.type === 'rigpipe' || !vis(e.x, e.y, 120)) continue;   // 유정 거북은 rigLow 가 따로 그림
+      if (!e.ground || e.dead || e.type === 'rig' || e.type === 'oiltick' || e.type === 'rigpipe' || e.type === 'eyegp' || !vis(e.x, e.y, 120)) continue;   // 유정 거북은 rigLow 가 따로 그림
       const x = X(e.x), y = Y(e.y);
       if (e.type !== 'hive') dmgFx(e);
       if (e.type === 'hive') {
@@ -14715,7 +15022,7 @@ window.PXSTYLE = {
     wrecks(); gibs();
     const P = st.pal, p = G.player;
     const list = [];
-    for (const e of G.enemies) if (!e.ground && !e.dead && vis(e.x, e.y, 160)) { const j = dmgStage(e) === 3 && G.state === 'playing' && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) : 0; list.push([e, airCv(e), X(e.x) + j, Y(e.y)]); if (e.type !== 'gnat' && e.type !== 'larva') dmgFx(e); }   // 3단계: 경련하듯 떨림
+    for (const e of G.enemies) if (!e.ground && !e.dead && e.type !== 'eye' && e.type !== 'eyearm' && vis(e.x, e.y, 160)) { const j = dmgStage(e) === 3 && G.state === 'playing' && Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) : 0; list.push([e, airCv(e), X(e.x) + j, Y(e.y)]); if (e.type !== 'gnat' && e.type !== 'larva') dmgFx(e); }   // 3단계: 경련하듯 떨림
     const emk = (e) => (e.emerge && G.t - e.born < e.emerge ? (G.t - e.born) / e.emerge : 1);
     waspBeams(); krakenBeams();
     for (const [e, cv, x, y] of list) if (emk(e) > 0.7) if (e.type === 'boss') bossShadow(cv, x, y); else if (e.type === 'worm') wormShadow(e); else shadow(cv, x, y, e.type === 'boss' || e.type === 'carrier' || e.type === 'kraken' || e.type === 'kraken2' ? 1.6 : e.type === 'gnat' || e.type === 'larva' ? 0.9 : e.type === 'jelly' ? 1.3 * (1 + 0.45 * (e.z || 0)) : e.type === 'wasp' ? 1.15 + 0.12 * Math.sin((e._wp || 0) - 1) : 1);
@@ -14750,7 +15057,7 @@ window.PXSTYLE = {
       if (e.stun > 0) glowRing(x + 0.5, y + 0.5, (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
     }
     krSteam(); krSevDraw();
-    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0 && vis(e.x, e.y, 80)) glowRing(fX(e.x), fY(e.y), (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
+    for (const e of G.enemies) if (e.ground && !e.dead && e.type !== 'eyegp' && e.stun > 0 && vis(e.x, e.y, 80)) glowRing(fX(e.x), fY(e.y), (e.r + 6) / S, 0.5, '#7dfcff', 0.5 + 0.3 * Math.sin(G.t * 30));
   }
   function markers() {
     const p = G.player, at = p.assist; mslLocks();
@@ -16607,19 +16914,19 @@ window.PXSTYLE = {
       const w = Math.round(Math.max(120, Math.min(bw * 0.46, 260, bw - 2 * (px0 + pw + 6)))), x = cx - (w >> 1), k = G.boss.hp / G.boss.maxHp;   // 왼쪽 상태판과 겹치지 않게
       RT.bossTrail = Math.max(k, Math.min(RT.bossTrail ?? 1, 1) - dtU * 0.35);   // 깎인 체력이 흰 띠로 잠깐 남음
       plate(x, y0, w, lh + 9, { rivets: true, edge: k < 0.35 && Math.sin(now * 8) > 0 ? '#5a0d14' : undefined });
-      const bossNm = G.boss.type === 'kraken2' ? '대왕 문어' : '모체';
+      const bossNm = G.boss.type === 'eye' ? '유리눈' : G.boss.type === 'kraken2' ? '대왕 문어' : '모체';
       T(bossNm, x + 6, y0 + 4, { color: '#ff8a92' });
       const b0 = x + 10 + textW(bossNm, Fs), pct = Math.ceil(k * 100) + '%', bwid = w - (b0 - x) - textW('100%', Fs) - 12, by = y0 + 6;
       segBar(b0, by, bwid, 4, RT.bossTrail, '#ffffff', '#c8c8d0', 1);
       { const fw = Math.round(bwid * k); if (fw > 0) { const bc = k < 0.35 ? '#ff4a3a' : '#e8305a'; rect(b0, by, fw, 4, bc); rect(b0, by, fw, 1, mix(bc, '#ffffff', 0.5)); rect(b0, by + 3, fw, 1, mix(bc, '#000000', 0.4)); } }
-      for (const t of [0.7, 0.35]) { const tx = b0 + Math.round(bwid * t); rect(tx, by - 2, 1, 8, k > t ? '#ffd27a' : '#5a606c'); }   // 단계가 바뀌는 곳
+      for (const t of G.boss.type === 'eye' ? [C.eye.p2, C.eye.p3] : [0.7, 0.35]) { const tx = b0 + Math.round(bwid * t); rect(tx, by - 2, 1, 8, k > t ? '#ffd27a' : '#5a606c'); }   // 단계가 바뀌는 곳
       T(pct, x + w - 6, y0 + 4, { align: 'right', color: H.ink });
       if (timeLeft() != null) { const tm = clockStr(), tw = textW(tm, Fs), ww = tw + 14, tx = cx - (ww >> 1), ty = y0 + lh + 12;   // 보스전에도 남은 시간
         plate(tx, ty, ww, lh + 5); T(tm, tx + ww - 7, ty + 2, { align: 'right', color: clockCol(H.ink) }); counters(tx + ww + 4, ty + 1); }
       else counters(x + w + 4, y0 + 2);
     } else {
       const tm = clockStr(), n = G.hivesTotal || 0, left = G.hivesLeft || 0;
-      const label = G.test ? (G.test.drill ? '연습 모드' : '테스트 모드') : n > 0 && left > 0 ? '둥지' : (G.stage && G.stage().noBoss ? '구역 확보' : G.stage && G.stage().bossType === 'kraken2' ? '대왕 문어 접근 중' : '모체 접근 중');
+      const label = G.test ? (G.test.drill ? '연습 모드' : '테스트 모드') : n > 0 && left > 0 ? '둥지' : (G.stage && G.stage().noBoss ? '구역 확보' : G.stage && G.stage().bossType === 'eye' ? '땅이 꿈틀거린다' : G.stage && G.stage().bossType === 'kraken2' ? '대왕 문어 접근 중' : '모체 접근 중');
       const icons = !G.test && n > 0 && left > 0 ? n * 9 + 2 : 0, tw = textW(tm, Fs);
       const w = textW(label, Fs) + icons + tw + 26, x = cx - (w >> 1);
       plate(x, y0, w, lh + 6);
@@ -16727,7 +17034,7 @@ window.PXSTYLE = {
       const ex = mx + Math.round(wm(e.x) * kk), ey = mmy + Math.round(wm(e.y) * kk);
       if (e.type === 'hive') { const pu = Math.floor(now * 3 + e.x) % 3; if (e.plate && e.plate.left > 0) rect(ex - 2, ey - 2, 4, 4, '#b48cf0'); rect(ex - 1, ey - 1, 3, 3, '#000000'); rect(ex - 1, ey - 1, 2, 2, '#c6ff6a'); if (pu === 0) { ctx.globalAlpha = 0.5; ctx.strokeStyle = '#c6ff6a'; ctx.strokeRect(ex - 2.5, ey - 2.5, 5, 5); ctx.globalAlpha = 1; } }
       else if (e.type === 'rig' || e.type === 'oiltick') { rect(ex - 2, ey - 1, 5, 3, '#000000'); rect(ex - 1, ey - 2, 3, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, e.armored ? '#c2701a' : (Math.floor(now * 6) & 1 ? '#fff2a8' : '#ff9a3a')); }
-      else if (e.type === 'boss' && (Math.floor(now * 4) & 1)) { rect(ex - 2, ey - 2, 5, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, st.pal.X); }
+      else if ((e.type === 'boss' || e.type === 'eye') && (Math.floor(now * 4) & 1)) { rect(ex - 2, ey - 2, 5, 5, '#000000'); rect(ex - 1, ey - 1, 3, 3, st.pal.X); }
     }
     if (G.pillars) for (const pl of G.pillars) { if (pl.dead) continue; rect(mx + Math.round(wm(pl.x) * kk), mmy + Math.round(wm(pl.y) * kk), 1, 1, pl.kind === 'crack' ? '#c98cff' : pl.peak ? '#f1d7a5' : '#b89468'); }   // 석림의 돌기둥 (보라 = 부술 수 있는 기둥)
     if (G.isles) for (const q of G.isles) if (q.st !== 'down') { const ex = mx + Math.round(wm(q.x) * kk), ey = mmy + Math.round(wm(q.y + C.isle.lift) * kk); rect(ex - 2, ey - 1, 5, 3, '#1c0f24'); rect(ex - 1, ey - 2, 3, 5, '#1c0f24'); rect(ex - 1, ey - 1, 3, 3, q.aim && (Math.floor(now * 5) & 1) ? '#c6ff6a' : '#e06ad8'); }   // 떨어뜨릴 수 있는 섬: 떨어질 자리
@@ -16741,14 +17048,14 @@ window.PXSTYLE = {
     let nearHive = null, nh = 1e9;
     for (const e of G.enemies) if (!e.dead && e.type === 'hive') { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < nh) { nh = d; nearHive = e; } }
     for (const e of G.enemies) {
-      if (e.dead || (e.type !== 'hive' && e.type !== 'boss' && e.type !== 'jelly' && e.type !== 'carrier' && e.type !== 'kraken' && e.type !== 'kraken2')) continue;
+      if (e.dead || (e.type !== 'hive' && e.type !== 'boss' && e.type !== 'jelly' && e.type !== 'carrier' && e.type !== 'kraken' && e.type !== 'kraken2' && e.type !== 'eye')) continue;
       const sx = X(e.x), sy2 = Y(e.y);
       if (sx > mg && sx < bw - mg && sy2 > mg && sy2 < bh - mg) continue;
       const top = mg + 24, bot = mg + 40;   // 위·아래 HUD 를 피함
       const dx = sx - cx, dy = sy2 - cy, k = Math.min((cx - mg) / Math.abs(dx || 1e-6), (dy < 0 ? cy - top : cy - bot) / Math.abs(dy || 1e-6));
       const x = Math.round(cx + dx * k), y = Math.round(cy + dy * k), a = Math.atan2(dy, dx);
-      blit(rot(chevCv(rt, e.type === 'boss' || e.type === 'jelly' || e.type === 'carrier' || e.type === 'kraken' || e.type === 'kraken2' ? st.pal.X : st.pal.N), a + Math.PI / 2, 16, true), x, y);
-      if (e === nearHive || e.type === 'boss' || e.type === 'jelly' || e.type === 'carrier' || e.type === 'kraken' || e.type === 'kraken2') TO(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10) + 'm', Math.round(x - Math.cos(a) * 16), Math.round(y - Math.sin(a) * 13) - (lh >> 1), { font: Fs, align: 'center', color: '#ffe27a' });
+      blit(rot(chevCv(rt, e.type === 'boss' || e.type === 'jelly' || e.type === 'carrier' || e.type === 'kraken' || e.type === 'kraken2' || e.type === 'eye' ? st.pal.X : st.pal.N), a + Math.PI / 2, 16, true), x, y);
+      if (e === nearHive || e.type === 'eye' || e.type === 'boss' || e.type === 'jelly' || e.type === 'carrier' || e.type === 'kraken' || e.type === 'kraken2') TO(String(Math.round(Math.hypot(e.x - p.x, e.y - p.y) / 10) * 10) + 'm', Math.round(x - Math.cos(a) * 16), Math.round(y - Math.sin(a) * 13) - (lh >> 1), { font: Fs, align: 'center', color: '#ffe27a' });
     }
 
     // 알림 띠: 금속 판 + 양끝 색 캡
@@ -17570,7 +17877,8 @@ window.PXSTYLE = {
     { t: 'oiltick', n: '유정 진드기', c: 'desert', fix: 1, d: '껍질을 열고 기름을 빨다가, 맞으면 닫고 싸움' },
     { t: 'gasbag', n: '가스 풍선 기뢰', c: 'desert', m: 1, d: '따라와 터지는 풍선 (쏘면 연쇄 폭발)' },
     { t: 'warden', n: '광석 파수꾼', c: 'karst', m: 1, d: '순간이동하며 한 발씩 저격 (실전에서는 광석을 쏘면 나옴)' },
-    { t: 'boss', n: '모체', c: 'boss', fix: 1, d: '사막 테마 보스 (스테이지 7, 사막 보스가 생기기 전까지 임시)' },
+    { t: 'boss', n: '모체', c: 'boss', fix: 1, d: '사방으로 탄막을 뿌리는 살덩이 눈 (지금은 시험 모드에서만)' },
+    { t: 'eye', n: '유리눈', c: 'boss', fix: 1, d: '사막 테마 보스 (스테이지 7). 햇빛 초점을 팔 위로 끌어 유리로 만들고 깨뜨림' },
     { t: 'kraken2', n: '대왕 광선 문어', c: 'boss', fix: 1, d: '바다와 섬 테마 보스 (스테이지 3)' }
   ];
   const spawnWin = document.getElementById('spawnwin');

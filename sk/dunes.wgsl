@@ -41,8 +41,12 @@ fn dune_px(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
     for (var i = 0; i < i32(g.ground.z); i++) { let q = wd(w0, vec2<f32>(ex(9 + i * 8), ex(10 + i * 8))); let d = length(q) / max(ex(11 + i * 8), 1.0); if (d < pit) { pit = d; pq = q; pf = ex(12 + i * 8); } }
     dune_at(w0, min(select(84.0, f32(tx.b) / 3.0, land), (pit - 1.0) * 60.0)); let ow = w0; w = ow; for (var i = 0; i < 2; i++) { w.y = ow.y + dune_z(w).x / g.view.z; }   // 솟은 만큼 뒤로 밀린 자리가 보임
     let dz4 = dune_z(w); let h = dz4.x; let s1 = dz4.w; let steep = dot(dz4.yz, vec2<f32>(0.94, -0.35)) < -0.2;
-    var gr = dz4.yz; var wz = 0.0; var wf = 0.0; var wsh = 0.0; var ww = false; if (WORMS == 1) { ww = worm_near(w); }
+    var gr = dz4.yz; var wz = 0.0; var wf = 0.0; var wsh = 0.0; var ww = false; var eg = vec4<f32>(0.0); var egr = vec2<f32>(0.0); if (WORMS == 1) { ww = worm_near(w); }
     if (WORMS == 1 && ww) { let q0 = worm_z(w); w.y += q0.x / g.view.z; let a = worm_z(w); wz = a.x; wf = a.y; gr = gr * (1.0 - 0.6 * wf) + vec2<f32>(worm_z(w + vec2<f32>(1.0, 0.0)).x - a.x, worm_z(w + vec2<f32>(0.0, 1.0)).x - a.x); wsh = clamp((max(worm_z(w + DSUN.xy * 8.0).x, worm_z(w + DSUN.xy * 15.0).x - 3.0) - wz - 2.2) * 0.45, 0.0, 2.0); }   // 잠행충이 들어 올린 땅
+    if (WORMS == 2 && eye_near(w)) {   // 유리눈의 모래 몸
+      w = eye_ray(w); wz = eye_h(w); egr = vec2<f32>(eye_h(w + vec2<f32>(1.0, 0.0)) - wz, eye_h(w + vec2<f32>(0.0, 1.0)) - wz); let on = smoothstep(0.5, 5.0, abs(wz)); wf = on * 0.35; gr = gr * (1.0 - 0.85 * on) + egr * 1.15; eg = eye_glassy(w);
+      if (eon.x + eon.y > 0.0) { wsh = clamp((max(eye_h(w + DSUN.xy * 11.0) - 8.0, max(eye_h(w + DSUN.xy * 22.0) - 17.0, eye_h(w + DSUN.xy * 36.0) - 29.0)) - wz) * 0.4, 0.0, 2.1); }
+    }
     let nl = (DSUN.z - dot(gr, DSUN.xy)) / sqrt(1.0 + dot(gr, gr)); st = 4.75 + clamp((nl - 0.644) * 9.0, -3.0, 1.75) + (pn(w, 256.0, 95) - 0.5) * 0.9;
     st += (h / 14.5 - 0.4 * damp.x) * 1.15;   // 골은 가라앉고 능선으로 갈수록 볕이 듦
     if (s1 < 0.2) { st -= 1.25 * damp.x * (1.0 - s1 / 0.2); } else if (s1 > dcut.x - 0.03 && s1 < dcut.x && damp.x > 0.35) { st += 0.8; }   // 사구 발치로 번지는 그늘과 볕 받은 능선
@@ -54,6 +58,7 @@ fn dune_px(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
     // 땅을 스치며 흘러가는 모래: 넓은 줄기 안에서 낱알이 줄지어 달림
     let wv = vec2<f32>(ac - t * 52.0, al); let run = smoothstep(0.42, 0.7, vnoise(vec2<f32>(wv.x * 0.2, wv.y) + 31.0, 17.0)); if (run > 0.0 && hash2(vec2<i32>(i32(floor(wv.x / 3.0)), i32(floor(wv.y)))) < run * 0.3) { st += 0.95; }
     if (WORMS == 1 && ww) { st += (vnoise(w, 2.6) - 0.5) * 1.5 * wf - 1.35 * wf - wsh + min(wz, 0.0) * 0.26 - worm_crack(w) * 2.2; }   // 뒤집힌 모래는 거칠고 조금 어두움
+    if (WORMS == 2) { st += -wsh + eye_crest(w) * 1.8 + min(wz, 0.0) * 0.22 + clamp(wz * 0.028, 0.0, 0.7); }
     st -= f32(bits & 3) * 0.55; if ((bits & 4) != 0 || shut) { st = min(st - 2.0, 3.2); }
     if (pit < 1.3) {   // 싱크홀: 깔때기. 왼쪽 위의 볕이 오른쪽 아래 벽에 듦
       let ds = dot(pq, vec2<f32>(0.94, -0.35)) / max(length(pq), 0.5);
@@ -64,6 +69,7 @@ fn dune_px(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
     let gi = vec2<i32>(wrapi(i32(u.x), 2560), wrapi(i32(u.y), 1920)); let g1 = hash2(gi); let g2 = hash2(gi / 2 + vec2<i32>(411, 97)); st += (g1 - 0.5) * 1.25 + (g2 - 0.5) * 0.45; if (g1 > 0.991) { st += 1.1; } else if (g1 < 0.011) { st -= 1.2; }
     let grav = smoothstep(0.58, 0.74, pn(w, 128.0, 99)) * (1.0 - damp.x * 0.8); if (grav > 0.0 && pit > 1.0) { let pc = gi / 3; let ph1 = hash2(pc + vec2<i32>(77, 5)); let po = gi - pc * 3; if (ph1 > 1.0 - 0.09 * grav) { if (po.y == 1 && po.x < 2) { st = select(1.6, 3.0, po.x == 0); } else if (po.y == 2 && po.x > 0 && ph1 > 1.0 - 0.05 * grav) { st -= 1.5; } } }
     z = max(h, 0.0); k = i32(floor(st)); if (k < -4) { c = vec3<f32>(16.0, 8.0, 16.0); bright = c; } else { let s2 = clamp(floor(st * 2.0 + 0.5) * 0.5, 0.0, 7.0); k = i32(s2); c = mix(hexc(DSND[k]), hexc(DSND[min(k + 1, 7)]), fract(s2)); bright = hexc(DSND[min(k + 2, 7)]); }
+    if (WORMS == 2 && eg.x > 0.0) { c = eye_glass(w, c, -egr, eg); bright = mix(c, vec3<f32>(255.0), 0.5); }
   } else if (ramp == DRSAND + 1) {   // 오아시스의 물: 가장자리는 얕고 밝음. 잔물결과 반짝임
     let d = f32(tx.b) / 3.0; let n = vnoise(vec2<f32>(w.x - t * 3.0, w.y * 1.8 + t * 1.4), 13.0) * 0.6 + vnoise(vec2<f32>(w.x + t * 2.0, w.y * 2.4), 6.0) * 0.4; var q = 5.6 - sqrt(d) * 0.62 + (n - 0.5) * 2.2; if (d < 1.6 + n) { q = 6.4; } if (n > 0.76 && d > 4.0) { q += 1.4; } if ((tx.r & 4) != 0 || shut) { q -= 1.5; }
     k = clamp(i32(floor(q + 0.5)), 0, 7); c = hexc(DWAT[k]); bright = hexc(DWAT[min(k + 2, 7)]);

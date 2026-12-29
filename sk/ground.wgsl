@@ -180,7 +180,7 @@ const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /
 const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 (수평 거리 1 마다 높이 0.843)
 // 명암까지 칠해 온 모형 (4 부딪히는 것 / 5 배경. karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
 // 지금 스테이지의 테마. 셰이더를 테마마다 따로 만들어 바꿔 끼움(sk-render.js 의 themed): 쓰지 않는 테마의 계산은 아예 들어가지 않음
-override WORMS: i32 = 0;   // 1: 잠행충이 땅을 바꾸는 중 (사막에서 벌레나 구덩이가 보일 때만 이 셰이더로 바꿔 끼움)
+override WORMS: i32 = 0;   // 2: 유리눈 · 1: 잠행충이 땅을 바꾸는 중 (사막에서 벌레나 구덩이가 보일 때만 이 셰이더로 바꿔 끼움)
 override THEME: i32 = 0;   // 0 예전 초원 / 1 예전 사막 / 2 석림 / 3 가상 훈련장 / 4 바다와 섬 / 5 새 사막
 fn is_karst() -> bool { return THEME == 2; }
 fn is_painted(i: vec2<u32>) -> bool { return is_karst() && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
@@ -350,8 +350,8 @@ fn worm_z(w: vec2<f32>) -> vec2<f32> {   // (높이, 갓 뒤집힌 정도 0..1)
     let r = length(vec2<f32>(l / select(25.0, 14.0, l > 0.0), c / 14.0)) / sz; let q = clamp(1.0 - r * r, 0.0, 1.0);
     let bow = 2.3 * exp(-(r - 1.16) * (r - 1.16) / 0.03) * smoothstep(-0.5, 0.6, l / (dv + 0.1));   // 앞으로 밀려 쌓이는 모래
     var m = (9.5 + 3.5 * k) * whd.w * sqrt(q) * (0.35 + 0.65 * q) + bow + (vnoise(v + whp.z * 0.2, 5.0) - 0.5) * 2.2 * q; let moat = 1.8 * whd.w * exp(-(r - 1.04) * (r - 1.04) / 0.012);
-    if (k > 0.0) { m += 1.1 * k * sin(dv * 0.62 - g.wind.w * 13.0) * smoothstep(44.0, 20.0, dv) * smoothstep(0.9, 1.3, r); }   // 도약 예고: 둘레의 모래가 물결로 울림
-    h = max(h, m) - moat; fr = max(fr, smoothstep(1.5, 0.8, r));
+    if (k > 0.0) { m += 1.1 * k * sin(dv * 0.62 - g.wind.w * 13.0) * (1.0 - smoothstep(20.0, 44.0, dv)) * smoothstep(0.9, 1.3, r); }   // 도약 예고: 둘레의 모래가 물결로 울림
+    h = max(h, m) - moat; fr = max(fr, (1.0 - smoothstep(0.8, 1.5, r)));
   }
   if (won.z > 0.0) {
     let v = w + who.xy; let kd = floor(who.w / 8.0); let an = who.w - kd * 8.0; let age = who.z; let r = length(v); let th = atan2(v.y, v.x);
@@ -372,8 +372,99 @@ fn worm_crack(w: vec2<f32>) -> f32 {   // 솟은 모래가 갈라진 금 0..1
   return c;
 }
 
+// ---- 유리눈 (WORMS == 2): 살아 있는 사구의 둔덕·팔 다섯·모래 기둥·모래 물결을 바닥의 높이로 빚고, 유리로 굳은 곳은 유리로 칠함
+// 값은 sk-render.js 의 eyeField: 0 (가운데 x, y, 둔덕 반지름, 높이) / 1 (유리 길 점 수, 기둥 수, 물결 수, 유리 길의 금 0..1) / 2..6 팔 (유리가 번진 길이, 번지기 시작한 마디, 금 0..1, 있음)
+//   7..51 팔마다 점 9개 (x, y, 반폭, 높이) / 52..105 유리 길 (x, y, 나이 0..1 + 이어짐 × 2, 난수) / 106 (최후의 유리 반지름, 빛, 팔까지의 반지름, -) / 107..118 기둥 (x, y, 진행, 종류) / 119..122 물결 (x, y, r, 방향)(켜진 칸 비트, 반각, -, -) / 123 유리 길을 감싼 원
+const GLS = array<u32, 8>(0x0d2433u, 0x164052u, 0x226272u, 0x398b95u, 0x62b5b4u, 0x98d9cfu, 0xcff3e6u, 0xfbfff6u);
+var<private> eon: vec4<f32>; var<private> eof: vec2<f32>; var<private> ea: vec4<f32>; var<private> eb: vec4<f32>; var<private> eas: vec4<f32>; var<private> eaj: f32; var<private> epl: vec4<f32>; var<private> ewv: vec4<f32>; var<private> ewm: vec4<f32>; var<private> egl: vec4<f32>; var<private> enz: vec3<f32>; var<private> eab: f32;
+fn eye_near(w: vec2<f32>) -> bool {
+  eon = vec4<f32>(0.0); egl = vec4<f32>(99.0, 0.0, 0.0, 0.0); let c = wt(0); let hd = wt(1); let dv = wd(w, c.xy); let dc = length(dv); eof = c.xy + dv - w; let p = c.xy + dv; let ex = wt(106); eab = 99.0;
+  if (dc < c.z + 40.0) { eon.y = 1.0; }
+  if (dc < ex.z) {
+    var best = 40.0;
+    for (var i = 0; i < 5; i++) {
+      let s = wt(2 + i); if (s.w <= 0.0) { continue; } let o = 7 + i * 9; let m = wt(o + 4); if (distance(p, m.xy) > 165.0) { continue; }
+      for (var j = 0; j < 8; j++) {
+        let a = wt(o + j); let b = wt(o + j + 1); let q = p + vec2<f32>(0.0, (a.w + b.w) * 0.42 / g.view.z); let ab = b.xy - a.xy; let t = clamp(dot(q - a.xy, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0);
+        let d = distance(q, a.xy + ab * t) - mix(a.z, b.z, t); if (d < best) { best = d; ea = a; eb = b; eas = s; eaj = f32(j); eon.x = 1.0; eab = d; }
+      }
+    }
+  }
+  var bp = 58.0; for (var i = 0; i < i32(hd.y); i++) { let q = wt(107 + i); let d = distance(p, q.xy); if (d < bp) { bp = d; epl = q; eon.z = 1.0; } }
+  for (var i = 0; i < i32(hd.z); i++) { let q = wt(119 + i * 2); let d = distance(p + vec2<f32>(0.0, 6.0), q.xy); if (abs(d - q.z) < 30.0) { ewv = q; ewm = wt(120 + i * 2); eon.w = 1.0; } }
+  let gb = wt(123); let gv = wd(w, gb.xy); if (hd.x > 0.0 && length(gv) < gb.z) {
+    let q = gb.xy + gv; var pr = vec2<f32>(0.0); for (var i = 0; i < i32(hd.x); i++) { let n = wt(52 + i); let jn = n.z >= 2.0; var d = distance(q, n.xy); if (jn && i > 0) { let ab = pr - n.xy; let t = clamp(dot(q - n.xy, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0); d = distance(q, n.xy + ab * t); } pr = n.xy; if (d < egl.x) { egl = vec4<f32>(d, n.z - select(0.0, 2.0, jn), n.w, 1.0); } }
+  }
+  let on = eon.x + eon.y + eon.z + eon.w > 0.0; if (on) { enz = vec3<f32>(vnoise(p, 15.0), vnoise(p, 23.0), vnoise(p, 9.0)) - 0.5; }   // 결은 점마다 한 번만 계산
+  return on || egl.x < 26.0 || dc < ex.x + 4.0;
+}
+fn eye_saw(v: f32) -> f32 { let f = fract(v); return select((1.0 - smoothstep(0.76, 1.0, f)), smoothstep(0.0, 0.76, f), f < 0.76); }   // 한쪽은 완만하고 한쪽은 가파른 사구 능선
+fn eye_h(w: vec2<f32>) -> f32 {
+  let p = w + eof; var h = 0.0;
+  if (eon.y > 0.0) {   // 둔덕: 가운데로 감겨 오르는 결이 있는 사구. 꼭대기는 눈이 앉은 구덩이
+    let c = wt(0); let v = p - c.xy; let d = length(v); let q = 1.0 - d / max(c.z, 1.0);
+    if (q > 0.0) { let e = smoothstep(0.0, 1.0, q); let a = atan2(v.y, v.x); let k = c.w / 27.0; h = c.w * e * (0.72 + 0.28 * q) + 9.5 * k * smoothstep(0.0, 0.22, q) * (1.0 - smoothstep(0.62, 1.0, q)) * eye_saw((a * 5.0 + sin(a * 2.0) * 0.5) / 6.28318 + log(d + 10.0) * 1.15 + enz.x * 0.22) - 9.0 * k * exp(-d * d / 420.0) + 2.4 * k * exp(-(d - 31.0) * (d - 31.0) / 40.0); }
+  }
+  if (eon.x > 0.0) {
+    let ab = eb.xy - ea.xy; let l2 = max(dot(ab, ab), 0.01); let t = clamp(dot(p - ea.xy, ab) / l2, 0.0, 1.0); let v = p - ea.xy - ab * t; let hw = mix(ea.z, eb.z, t) * (1.0 + enz.y * 0.2); let sd = (ab.x * v.y - ab.y * v.x) / sqrt(l2); let d = length(v) / max(hw, 0.5);
+    if (d < 1.0) { let kn = 1.0 + 0.12 * enz.x; let sh = clamp(1.0 - d, 0.0, 1.0); let rg = select(smoothstep(0.0, 0.62, sh), smoothstep(0.0, 1.0, sh), sd > 0.0); let a = mix(ea.w, eb.w, t) * rg * kn; h = max(h, a) + 0.25 * min(h, a); }   // 볕 쪽은 완만하고 그늘 쪽은 가파른 능선
+  }
+  if (eon.z > 0.0) {
+    let v = p - epl.xy; let d = length(v); let k = epl.z;
+    if (epl.w < 1.5) { let r = d / (26.0 * (0.75 + 0.25 * k)); h += 11.0 * k * k * exp(-r * r * 2.2) + 1.3 * k * sin(d * 0.75 - g.wind.w * 15.0) * (1.0 - smoothstep(14.0, 34.0, d)); }
+    else { let r = d / 22.0; let f = 1.0 - smoothstep(0.35, 1.0, k); h += f * (-10.0 * exp(-r * r * 3.0) + 4.5 * exp(-(r - 1.05) * (r - 1.05) / 0.05)); }
+  }
+  if (eon.w > 0.0) {
+    let v = p - ewv.xy; let d = length(v); let a = atan2(v.y, v.x) - ewv.w; let q = (a - round(a / 6.28318) * 6.28318) / ewm.y;
+    if (abs(q) < 1.06) { let i = clamp(i32(round((q + 1.0) * 8.0)), 0, 16); if (((i32(ewm.x) >> u32(i)) & 1) == 1) { let o = d - ewv.z + enz.z * 5.0; let k = (1.0 - smoothstep(0.85, 1.06, abs(q))); h += k * select(18.0 * exp(-o * o / 34.0), 18.0 * exp(-o * o / 260.0), o < 0.0); } }
+  }
+  return h;
+}
+// 물결의 밝기: 마루는 밝고 앞면은 짙은 그늘 (해의 방향과 상관없이 밀려오는 것이 보이게)
+fn eye_crest(w: vec2<f32>) -> f32 {
+  if (eon.w <= 0.0) { return 0.0; } let v = w + eof - ewv.xy; let d = length(v); let a = atan2(v.y, v.x) - ewv.w; let q = (a - round(a / 6.28318) * 6.28318) / ewm.y; if (abs(q) >= 1.06) { return 0.0; }
+  let i = clamp(i32(round((q + 1.0) * 8.0)), 0, 16); if (((i32(ewm.x) >> u32(i)) & 1) == 0) { return 0.0; } let o = d - ewv.z + enz.z * 5.0; let k = 1.0 - smoothstep(0.85, 1.06, abs(q));
+  return k * (1.5 * exp(-(o + 1.0) * (o + 1.0) / 9.0) - 3.0 * exp(-(o - 8.0) * (o - 8.0) / 22.0));
+}
+// 솟은 땅을 비스듬히 볼 때, 이 화면 점에 보이는 땅의 자리 (앞에 솟은 것이 뒤를 가림)
+fn eye_ray(w0: vec2<f32>) -> vec2<f32> {
+  if (eon.x + eon.y + eon.z + eon.w <= 0.0) { return w0; } var hi = 0.0; if (eon.y > 0.0) { hi = wt(0).w * 1.1 + 2.0; } if (eon.x > 0.0 && eab < 12.0) { hi = max(hi, max(ea.w, eb.w) * 1.3 + 2.0); } if (eon.z > 0.0) { hi = max(hi, 14.0); } if (eon.w > 0.0) { hi = max(hi, 20.0); }
+  if (hi <= 0.0) { return w0; } let st = max(hi / 8.0, 1.0); var z = hi;
+  for (var i = 0; i < 9; i++) { let h = eye_h(w0 + vec2<f32>(0.0, z / g.view.z)); if (h >= z || z <= 0.0) { break; } z = max(z - st, 0.0); }
+  if (z > 0.0) { var lo = z; var up = z + st; for (var i = 0; i < 3; i++) { let m = (lo + up) * 0.5; if (eye_h(w0 + vec2<f32>(0.0, m / g.view.z)) >= m) { lo = m; } else { up = m; } } z = lo; }
+  else { z = min(eye_h(w0), 0.0); }
+  return w0 + vec2<f32>(0.0, z / g.view.z);
+}
+// 이 자리의 유리: (유리인가 0/1, 뜨거움 0..1, 금 0..1, 두께)
+fn eye_glassy(w: vec2<f32>) -> vec4<f32> {
+  let p = w + eof; let n = vnoise(w, 6.0); var r = vec4<f32>(0.0); let hd = wt(1); let ex = wt(106);
+  if (egl.x < 24.0 && egl.w > 0.0) { let a = egl.y; let e = 19.5 + (n - 0.5) * 7.0; let gone = smoothstep(0.72, 1.0, a); if (egl.x < e && vnoise(w, 4.0) * 0.6 + hash2(vec2<i32>(floor(w))) * 0.4 > gone * 1.05) { r = vec4<f32>(1.0, exp(-a * 9.0), hd.w, 0.35 + 0.65 * smoothstep(e, e - 5.0, egl.x)); } }
+  if (eon.x > 0.0 && eas.x > 0.0) { let ab = eb.xy - ea.xy; let t = clamp(dot(p - ea.xy, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0); let d = distance(p, ea.xy + ab * t) / max(mix(ea.z, eb.z, t), 0.5); let f = eas.x - abs(eaj + t - eas.y) + (n - 0.5) * 0.9; if (d < 0.96 && f > 0.0) { r = vec4<f32>(1.0, exp(-f * 1.5) * (1.0 - smoothstep(7.0, 9.0, eas.x)), eas.z, 1.0); } }
+  if (ex.x > 0.0) { let d = distance(p, wt(0).xy); let f = ex.x + (n - 0.5) * 16.0 - d; if (f > 0.0) { r = vec4<f32>(1.0, exp(-f * 0.09), max(r.z, ex.w), 0.8); } }
+  return r;
+}
+fn eye_glass(w: vec2<f32>, c: vec3<f32>, gr: vec2<f32>, q: vec4<f32>) -> vec3<f32> {
+  let u = vec2<f32>(w.x + w.y * 0.3, w.y * 1.2 - w.x * 0.2); let g0 = floor(u / 13.0); var b1 = 1e9; var b2 = 1e9; var ci = vec2<i32>(0);   // 흩은 씨앗 가운데 가장 가까운 것이 그 점의 깎인 면
+  for (var j = -1; j <= 1; j++) { for (var i = -1; i <= 1; i++) { let c0 = vec2<i32>(i32(g0.x) + i, i32(g0.y) + j); let d = distance(u, (vec2<f32>(c0) + vec2<f32>(hash2(c0), hash2(c0 + vec2<i32>(71, 29)))) * 13.0); if (d < b1) { b2 = b1; b1 = d; ci = c0; } else if (d < b2) { b2 = d; } } }
+  let fh = hash2(ci); let fk = hash2(ci + vec2<i32>(37, 11));
+  let li = dot(gr + vec2<f32>(fh - 0.5, fk - 0.5) * 0.7, vec2<f32>(0.94, -0.35)); var v = 3.6 + li * 2.7 * (0.5 + 0.5 * q.w) + (hash2(vec2<i32>(floor(w))) - 0.5) * 0.5;   // 깎인 면마다 기울기가 달라 밝기가 갈림
+  if (b2 - b1 < 0.7) { v += 0.95; }
+  if (wt(106).y > 0.0) { let dg = distance(w + eof, wt(0).xy); v += wt(106).y * 2.6 * exp(-dg * 0.012); }   // 최후: 넘치는 빛을 받음
+  let bd = u.x * 0.105 + fh * 1.7 - g.wind.w * 0.12; if (fract(bd) > 0.9 && fk > 0.35) { v += 2.6; } if (hash2(vec2<i32>(floor(w)) + vec2<i32>(i32(g.wind.w * 3.0) * 13, 7)) > 0.9975) { v = 7.0; }
+  var o = hexc(GLS[clamp(i32(floor(v + 0.5)), 0, 7)]); o = mix(o, c * vec3<f32>(0.62, 0.95, 1.0), 0.26 - 0.12 * q.w);
+  if (q.w < 0.45) { o = mix(o, hexc(0xdffbeeu), 0.55); }   // 얇은 가장자리는 밝게 빛남
+  if (q.z > 0.01) { let k1 = abs(vnoise(w, 13.0) - 0.5); let k2 = abs(vnoise(w + 40.0, 7.0) - 0.5); if (k1 < 0.012 + 0.035 * q.z || (q.z > 0.45 && k2 < 0.03 * q.z)) { o = hexc(select(0xeafff8u, 0x0f2a38u, hash2(ci + vec2<i32>(5, 5)) > 0.72)); } }
+  if (q.y > 0.03) { let k = clamp(q.y * 1.15, 0.0, 1.0); o = mix(o, mix(vec3<f32>(228.0, 74.0, 22.0), vec3<f32>(255.0, 238.0, 170.0), k), smoothstep(0.03, 0.55, k)); }   // 갓 녹은 곳은 달궈져 빛남
+  return o;
+}
+
 fn desert_world(w1: vec2<f32>) -> vec3<f32> {
-  let t = g.wind.w; var w = w1; var wlit = 0.0; var wfr = 0.0;
+  if (WORMS == 2 && eye_near(w1)) { let w = eye_ray(w1); let h = eye_h(w); let gr = vec2<f32>(eye_h(w + vec2<f32>(1.0, 0.0)) - h, eye_h(w + vec2<f32>(0.0, 1.0)) - h); let q = eye_glassy(w);
+    var l = clamp(dot(gr, vec2<f32>(0.75, 0.6)) * 1.6, -1.7, 1.0) + eye_crest(w) * 0.6 + min(h, 0.0) * 0.1 - clamp((eye_h(w + vec2<f32>(-9.0, -7.0)) - h - 5.0) * 0.12, 0.0, 0.9); let c = desert_base(w, l, smoothstep(1.0, 6.0, abs(h))); if (q.x > 0.0) { return eye_glass(w, c, -gr, q); } return c; }
+  return desert_base(w1, 0.0, 0.0);
+}
+fn desert_base(w1: vec2<f32>, l0: f32, f0: f32) -> vec3<f32> {
+  let t = g.wind.w; var w = w1; var wlit = l0; var wfr = f0;
   if (WORMS == 1 && worm_near(w)) { w.y += worm_z(w).x / g.view.z; let a = worm_z(w); wlit = clamp((a.x - worm_z(w + vec2<f32>(-1.0, -1.0)).x) * 0.62, -1.3, 0.75) - worm_crack(w) * 0.9 + min(a.x, 0.0) * 0.16; wfr = a.y; }
   let pw = wpix(w);
   let grit = hash2(pw);
@@ -589,7 +680,7 @@ fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
     let w2 = hole_wave(s, bk); var o = colour * (1.0 + 0.3 * w2.x * select(-0.7, 1.0, w2.y > 0.0));
     let ang = atan2(sq.y, sq.x); let u = dq / (br * (0.35 + 0.75 * e));
     let n = ringn((ang / 6.2832 + 0.5) * 9.0, u * 2.2 - e * 1.5, 9, 41) * 0.55 + ringn((ang / 6.2832 + 0.5) * 31.0, u * 5.0 - e * 3.0, 31, 43) * 0.45;
-    let cloud = smoothstep(0.36, 0.7, n + 0.3 * (1.0 - u) - 0.25 * bk) * smoothstep(1.05, 0.5, u) * pow(1.0 - bk, 1.1);
+    let cloud = smoothstep(0.36, 0.7, n + 0.3 * (1.0 - u) - 0.25 * bk) * (1.0 - smoothstep(0.5, 1.05, u)) * pow(1.0 - bk, 1.1);
     let heat = clamp((1.0 - bk * 1.25) * (1.35 - u) * (0.55 + 0.7 * n) + speck * 0.08, 0.0, 1.0);
     let lit = exp(-dq * dq / (br * br * 0.9)) * pow(max(0.0, 1.0 - bk * 1.8), 1.5); o = o * (1.0 + lit * vec3<f32>(0.95, 0.95, 1.35)) + lit * vec3<f32>(16.0, 15.0, 34.0);
     o = mix(o, hot(heat), clamp(cloud * 1.15 + speck * 0.05, 0.0, 0.92));
@@ -603,7 +694,7 @@ fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let g2 = vec2<f32>(s.x, s.y / g.view.z); let rg = length(g2); let lr = log(rg / rs);
   let ad = fract(atan2(g2.y, g2.x) / 6.2832 + 0.5 + 0.42 * lr - t * 0.16 + 4.0);
   let dn = ringn(ad * 7.0, lr * 2.2 + t * 1.5, 7, 11) * 0.6 + ringn(ad * 19.0, lr * 4.5 + t * 2.4, 19, 13) * 0.4;
-  let dust = smoothstep(0.55, 0.86, dn) * smoothstep(1.0, 0.45, rg / (R * 1.05)) * da;
+  let dust = smoothstep(0.55, 0.86, dn) * (1.0 - smoothstep(0.45, 1.0, rg / (R * 1.05))) * da;
   let near = smoothstep(R * 0.6, rs * 2.2, rg); let base = mix(o * 1.25 + 14.0, vec3<f32>(176.0, 172.0, 216.0), near * 0.75);   // 멀리서는 그 땅의 흙·물보라 색, 가까울수록 달궈진 빛
   o = mix(o, base, clamp(dust * (0.4 + 0.3 * near) + speck * 0.06 * dust, 0.0, 0.7));
   // 가스 원반: 기울어진 얇은 원반. 다가오는 쪽이 더 밝음
@@ -614,8 +705,8 @@ fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let dcol = hot(clamp(hd + speck * 0.07, 0.0, 1.0)); let dal = clamp(body * da * (0.25 + 1.5 * gs) * smoothstep(0.0, 0.25, hd) + speck * 0.05 * body, 0.0, 0.97);
   if (q.y < 0.0) { o = mix(o, dcol, dal); }                         // 뒤쪽 절반
   // 원반 뒤쪽의 빛이 그림자 위로 휘어 넘어온 띠 (위가 밝고 아래는 희미함)
-  let up = 0.35 + 0.65 * smoothstep(0.35, -0.75, q.y / d); let hb = d / rs;
-  let arc = smoothstep(1.02, 1.16, hb) * smoothstep(1.78, 1.2, hb) * up * (0.45 + 0.8 * gas(an, 1.5 + hb, t * 0.8)) * (0.75 + 0.35 * side) * da;
+  let up = 0.35 + 0.65 * (1.0 - smoothstep(-0.75, 0.35, q.y / d)); let hb = d / rs;
+  let arc = smoothstep(1.02, 1.16, hb) * (1.0 - smoothstep(1.2, 1.78, hb)) * up * (0.45 + 0.8 * gas(an, 1.5 + hb, t * 0.8)) * (0.75 + 0.35 * side) * da;
   o = mix(o, hot(clamp(arc + speck * 0.06, 0.0, 1.0)), clamp(arc * 1.1, 0.0, 0.92));
   // 그림자(빛이 빠져나오지 못하는 곳)
   o = mix(vec3<f32>(2.0, 1.0, 5.0), o, smoothstep(rs - 0.4, rs + 0.7, d));

@@ -93,7 +93,7 @@ rep(`    if (st.rim.a > 0) rim(cv, x, y, st.rim.foe, st.rim.a);\n    ctx.drawIma
 // 공중 적
 rep(`    for (const [e, cv, x, y] of list) if (emk(e) > 0.7) if (e.type === 'boss') bossShadow`, `    for (const [e, cv, x, y] of list) if (emk(e) > 0.7 && !(SK.on && SK.ported[e.type])) if (e.type === 'boss') bossShadow`, '공중 그림자');
 rep(`      const y = y0;\n      const ek = emk(e);\n      if (ek < 1) {`, `      const y = y0;\n      const ek = emk(e);\n      SK.mute = SK.on && !!SK.ported[e.type];\n      if (ek < 1 && SK.mute) continue;\n      if (ek < 1) {`, '공중 루프');
-rep(`    krSteam(); krSevDraw();\n    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0`, `    SK.mute = false;\n    krSteam(); krSevDraw();\n    for (const e of G.enemies) if (e.ground && !e.dead && e.stun > 0`, '공중 끝');
+rep(`    krSteam(); krSevDraw();\n    for (const e of G.enemies) if (e.ground && !e.dead && e.type !== 'eyegp' && e.stun > 0`, `    SK.mute = false;\n    krSteam(); krSevDraw();\n    for (const e of G.enemies) if (e.ground && !e.dead && e.type !== 'eyegp' && e.stun > 0`, '공중 끝');
 rep(`      if (e.type === 'boss') { bossAltDraw(e, cv, x, y);`, `      if (e.type === 'boss') { if (!SK.mute) bossAltDraw(e, cv, x, y);`, '보스 몸');
 
 // 광선 갑충: 자세 계산은 그대로 돌리되 몸은 엔진이 그림. 꼬리 마디 위치를 넘기고, 광선이 나가는 자리는 눌린 화면에 맞춤

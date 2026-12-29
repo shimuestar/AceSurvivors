@@ -310,6 +310,38 @@ for (let o = 0; o <= 3; o++) B.obj({ id: 'hive' + o, body: hive(o), glow: [GLOW.
   B.obj({ id: 'boss', body: v, parts, loop: Math.PI * 2 / 1.6 * 4, paints: [(q) => q, rage], glow: [GLOW.eye, GLOW.eyeHot], shadow: 8, light: 3 });
 }
 
+// ================================================================ 보스: 유리눈 (몸과 팔은 바닥 셰이더가 모래로 빚음. 여기서는 꼭대기의 수정체와 눈꺼풀, 유리 조각)
+{
+  const G8 = pal('#0b1e30', '#133a50', '#1d5c70', '#328796', '#5cb4b6', '#97dcd2', '#d0f5e8', '#ffffff'), HOT = [hex('#fff6d0'), hex('#ffc860')], MAG = [hex('#8a1f86'), hex('#d850c4')];
+  // 깎인 수정체: 공 둘레에 고르게 흩은 방향 가운데 가장 가까운 것이 그 점의 면. 면마다 밝기가 다르고 모서리는 밝은 금
+  const N = 46, F = Array.from({ length: N }, (_, i) => { const z = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - z * z), a = i * 2.39996; return [r * Math.cos(a), r * Math.sin(a), z, hash3(i, 3, 9)]; });
+  const LX = -0.62, LY = -0.3, LZ = 0.72, PD = [0, 0.66, 0.75];
+  const lens = (crk) => {
+    const w = 51, c = 25, d = crk ? 44 : 38, z0 = crk ? 25 : 18, R = 23, v = new Vox(w, w, d);
+    if (crk) for (let k = 0; k < 9; k++) { const a = k * 0.698 + 0.2, r = 7 + 8 * hash3(k, 1, 4), l = 5 + 11 * hash3(k, 2, 4); v.tube(c + Math.cos(a) * r, c + Math.sin(a) * r, z0 - 11, c + Math.cos(a) * r * 0.45, c + Math.sin(a) * r * 0.45, Math.max(0, z0 - 11 - l), (t) => 3.4 - t * 2.8, (x, y, z, t) => G8[Math.max(1, Math.min(6, Math.round(2 + (z - z0 + 24) * 0.12 + (x < c ? 1.2 : 0) + hash3(x, y, z) * 0.6)))]); }   // 뿌리째 뽑혀 나온 결정 기둥
+    for (let z = 0; z < d; z++) for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      const dx = (x - c) / R, dy = (y - c) / R, dz = (z - z0) / 18.5, l = Math.hypot(dx, dy, dz); if (l > 1 || l < 0.8) continue; const nx = dx / l, ny = dy / l, nz = dz / l;
+      let b = -2, b2 = -2, bi = 0; for (let i = 0; i < N; i++) { const q = F[i], k = q[0] * nx + q[1] * ny + q[2] * nz; if (k > b) { b2 = b; b = k; bi = i; } else if (k > b2) b2 = k; }
+      if (l * (1.055 - (1 - b) * 0.4) > 1.02) continue;   // 면 가운데가 살짝 납작함
+      const q = F[bi], li = q[0] * LX + q[1] * LY + q[2] * LZ; let lv = 2.9 + li * 2.7 + (q[3] - 0.5) * 1.5; if (b - b2 < 0.018) lv += 1.7;
+      const e = Math.acos(Math.max(-1, Math.min(1, nx * PD[0] + ny * PD[1] + nz * PD[2]))); let col = G8[Math.max(0, Math.min(7, Math.round(lv)))];
+      if (e < 0.15) col = HOT[0]; else if (e < 0.27) col = HOT[1]; else if (e < 0.4) col = hex('#170a20'); else if (e < 0.56) col = MAG[(Math.floor(Math.atan2(nx, ny * 0.7 - nz) * 9) & 1)]; else if (e < 0.63) col = hex('#1c1030');
+      if (crk) { const s = Math.sin(nx * 7 + ny * 3 + 1.3) * 0.5 + Math.sin(ny * 9 - nz * 5) * 0.5, s2 = Math.sin(nz * 8 + nx * 4 - 2) - Math.sin(ny * 5 + 0.7) * 0.6; if (Math.abs(s) < 0.075 && e > 0.2 || Math.abs(s2) < 0.055 && nx > -0.3) col = hash3(x, y, z) < 0.3 ? HOT[1] : hex('#f4ffff'); if (nx > 0.55 && nz > 0.25 && ny < 0.1) continue; }
+      v.put(x, y, z, col);
+    }
+    return v;
+  };
+  B.obj({ id: 'eyeLens', body: lens(false), glow: [...HOT, MAG[1]], shadow: 0, light: 3 }); B.obj({ id: 'eyeLensX', body: lens(true), glow: [...HOT, MAG[1]], shadow: 8, light: 3 });
+  // 눈꺼풀: 굳은 모래가 층층이 쌓인 꽃잎 여섯 장. 열릴수록 바깥으로 눕음
+  const ST = pal('#5e2a30', '#8c4238', '#b45e46', '#d67e58', '#ee9e70', '#fcc698');
+  const lids = (o) => { const w = 71, c = 35, v = new Vox(w, w, 36);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * 6.2832 + 0.35, ca = Math.cos(a), sa = Math.sin(a), top = [34, 28, 17][o], out = [-19, -5, 8][o], n = 60;
+      for (let i = 0; i <= n; i++) { const t = i / n, bulge = Math.sin(t * Math.PI) * [4, 5, 3][o], r = 24 + bulge + out * t * t, z = t * top, hw = (13.5 - 1.5 * t) * Math.sqrt(Math.max(0, 1 - t * t * 0.96)); for (let s = -hw; s <= hw; s += 0.5) for (let th = 0; th < 3.2; th++) { const rr = r - (s * s) / 46 + th - 1.2, x = Math.round(c + ca * rr - sa * s), y = Math.round(c + sa * rr + ca * s), zz = Math.round(z); const li = (ca * LX + sa * LY) * 1.5 + t * 1.2, bd = Math.sin(z * 1.25 + Math.sin(s * 0.3 + k) * 0.8) * 0.75, edge = Math.abs(s) > hw - 1.1 ? 0.9 : 0; v.put(x, y, zz, ST[Math.max(0, Math.min(5, Math.round(2.2 + li + bd + edge + (hash3(x, y, zz) - 0.5) * 0.7 - (th < 1 ? 1.2 : 0))))]); } } }
+    return v; };
+  for (let o = 0; o < 3; o++) B.obj({ id: 'eyeLid' + o, body: lids(o), glow: [], shadow: 0 });
+  for (let k = 0; k < 3; k++) { const v = new Vox(13, 13, 5), pts = [[[6, 0], [10, 7], [6, 12], [3, 6]], [[2, 1], [11, 5], [5, 11]], [[6, 1], [9, 5], [7, 12], [4, 9]]][k]; v.poly(pts, 1, 3, (x, y, z) => G8[Math.max(2, Math.min(7, Math.round(3 + z + (x + y < 12 ? 1.2 : -0.6) + hash3(x, y, 1) * 0.6)))]); B.obj({ id: 'gshard' + k, body: v, glow: [], shadow: 0 }); }
+}
+
 // ================================================================ 지형 위 소품
 function tree(seed) {
   const v = new Vox(15, 15, 16), c = 7;

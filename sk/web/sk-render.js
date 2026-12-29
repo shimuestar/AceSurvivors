@@ -14,7 +14,8 @@
   const HEAD = 48, TAU = Math.PI * 2;
 
   // 땅과 빛을 그리는 셰이더에는 테마 여섯 개가 다 들어 있어서, 테마마다 필요한 부분만 남긴 것(override THEME)을 처음 쓸 때 만들어 두고 바꿔 끼움. 엔진은 자기 것 하나만 쓰는 줄 앎
-  let wormy = false;   // 화면에 잠행충의 길이나 구덩이가 있음
+  let clearK = 0;
+  let wormy = 0;   // 1: 화면에 잠행충의 길이나 구덩이가 있음
   let theme = 4;
   function themed() {
     const P = window.GPUDevice && GPUDevice.prototype, E = window.GPURenderPassEncoder && GPURenderPassEncoder.prototype; if (!P || !E || P.themed) return; P.themed = true;
@@ -22,8 +23,8 @@
     P.createShaderModule = function (d) { const m = mod.call(this, d); if (d.code.includes('override THEME')) own.add(m); return m; };
     P.createRenderPipeline = function (d) {
       if (!/^light( fx)?$/.test(d.label || '') || !d.fragment || !own.has(d.fragment.module)) return mk.call(this, d);
-      const desc = (k, w) => ({ ...d, fragment: { ...d.fragment, constants: { THEME: k, WORMS: w } } }), L = {}, V = {};
-      const get = (k) => { if (!L[k]) { L[k] = mk.call(this, desc(k, 0)); if (k === 1 || k === 5) { V[k] = 0; this.createRenderPipelineAsync(desc(k, 1)).then((p) => { V[k] = p; }, () => {}); } } return wormy && V[k] ? V[k] : L[k]; };   // 사막이면 잠행충용을 뒤에서 미리 만들어 둠 (첫 벌레가 나올 때 멈칫하지 않게)
+      const desc = (k, w) => ({ ...d, fragment: { ...d.fragment, constants: { THEME: k, WORMS: w } } }), L = {}, V = {}, V2 = {};
+      const get = (k) => { if (!L[k]) { L[k] = mk.call(this, desc(k, 0)); if (k === 1 || k === 5) { V[k] = 0; this.createRenderPipelineAsync(desc(k, 1)).then((p) => { V[k] = p; }, () => {}); this.createRenderPipelineAsync(desc(k, 2)).then((p) => { V2[k] = p; }, (e) => { console.warn('[SK] 유리눈 셰이더', e); }); } } return wormy === 2 ? V2[k] || L[k] : wormy && V[k] ? V[k] : L[k]; };   // 사막이면 잠행충용을 뒤에서 미리 만들어 둠 (첫 벌레가 나올 때 멈칫하지 않게)
       const base = get(theme); alt.set(base, get); return base;
     };
     E.setPipeline = function (p) { const f = alt.get(p); set.call(this, f ? f(theme) : p); };
@@ -32,7 +33,7 @@
   const SK = window.SK = {
     on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
     // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
-    ported: { shooter: 1, swarm: 1, warden: 1, dummy: 1, dummyG: 1, lifter: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1 },
+    ported: { shooter: 1, swarm: 1, warden: 1, dummy: 1, dummyG: 1, lifter: 1, turret: 1, sam: 1, hive: 1, boss: 1, jelly: 1, gnat: 1, larva: 1, wasp: 1, manta: 1, carrier: 1, gasbag: 1, barnacle: 1, leech: 1, kraken: 1, kraken2: 1, worm: 1, oiltick: 1, eye: 1, eyearm: 1, eyegp: 1 },
     // 몸을 점·선·원으로 직접 그리던 적: 그 동안 예전 그리기의 점·선·원도 끔 (SK.prim)
     hard: { leech: 1 }, prim: false, cur: null,
     stats: null,
@@ -63,7 +64,7 @@
     for (const id of ['wormH', 'wormA', 'wormBd', 'wormTl']) for (let i = 0; i < 5; i++) D[id + i] = ace.object_id(id + (id === 'wormTl' && i % 2 ? i + (i < 2 ? -1 : 1) : i));
     for (const id of ['wormMaw', 'wormJawL', 'wormJawR', 'wormFinL', 'wormFinR', 'wclod0', 'wclod1', 'wclod2']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW1', 'moundW2']) D[id] = ace.object_id(id);
-    D.prox = ace.object_id('prox');
+    D.prox = ace.object_id('prox'); for (const id of ['eyeLens', 'eyeLensX', 'eyeLid0', 'eyeLid1', 'eyeLid2', 'gshard0', 'gshard1', 'gshard2']) D[id] = ace.object_id(id);
     for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klift', 'kliftX', ...[0, 1, 2, 3, 4, 5].flatMap((k) => ['', 'c', 'x', '_0', '_1'].map((q) => 'kplate' + k + q)), 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
     F.kdust = ace.sheet_id('kdust'); F.sea = {}; for (const k of Object.keys(window.SK_ISLES)) F.sea[k] = ace.sheet_id('sea_' + k); F.kislef = [0, 1, 2].map((k) => ace.sheet_id('kislef' + k)); F.kislesh = ace.sheet_id('kislesh'); F.kisled = ace.sheet_id('kisled'); F.kgateV = ace.sheet_id('kgateV'); F.kgateR = ace.sheet_id('kgateR'); F.kwave = ace.sheet_id('kwave'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
@@ -561,7 +562,7 @@
     const G = window.G;
     taintDraw();
     if (G.barnRest) for (const q of G.barnRest) { const x = q.x / S, y = q.y / S; if (seen(x, y, 40)) obj(q.kind === 'ring' ? D.barnRs : D.barnBs, 0, x, y, (q.na || 0) - Math.PI / 2, 0, 0, 1, 0); }   // 깨진 따개비의 밑동
-    rifts(G);
+    rifts(G); eyeBoss();
     for (const e of G.enemies) {
       if (e.dead || e.under || !SK.ported[e.type]) continue;
       const x = e.x / S, y = e.y / S;
@@ -804,10 +805,10 @@
   let WN = 0; SK.pits = []; SK.pit = (x, y, big) => { SK.pits.push({ x, y, t: G.t, a: fr1(x * 0.37 + y * 0.11) * TAU, k: big ? 'out' : 'bury' }); };   // 묻힌 마디가 터진 자리
   function wormField(e0) {
     let e = e0; const O = e0, ws = (W.theme === 'desert' && G.worms) || [], T = window.CFG.enemy.worm.trailT, near = [];
-    WN = 0; wormy = false; let holes = [];
+    WN = 0; let holes = [];
     for (const w of ws) { if (w.dead) continue; for (const h of w.holes) if (seen(h.x / S, h.y / S, 60)) holes.push(h); const n = w.trail.length; if (seen(w.x / S, w.y / S, 420) || (n && seen(w.trail[0].x / S, w.trail[0].y / S, 200))) near.push(w); }
     SK.pits = SK.pits.filter((h) => G.t >= h.t && G.t - h.t < 5); for (const h of SK.pits) if (seen(h.x / S, h.y / S, 60)) holes.push(h);
-    if (!near.length && !holes.length) return e0; wormy = true;
+    if (!near.length && !holes.length) return e0; wormy = 1;
     while (e < 64) extra[e++] = 0; const B = 64; extra.fill(0, B, B + 124 * 4); const at = (i) => B + i * 4;
     for (const w of near.slice(0, 3)) {
       const tr = w.trail, pts = [], live = (w.st === 'dig' || w.st === 'warn') && !w.rock;
@@ -845,6 +846,73 @@
     if (t < 0.9 && h.k !== 'peek') for (let i = 0; i < 16; i++) { const u = t / 0.9, e1 = 1 - (1 - u) * (1 - u), an = (i / 16) * TAU + sd, r = 12 + (30 + 9 * hsh(i, sd)) * e1; puff(hx + Math.cos(an) * r, hy + Math.sin(an) * r, 1, 15 + 15 * e1, (1 - u) * 0.4 * pw, i & 1, i); }   // 땅을 타고 번지는 고리
   }
   // 모래가 튀는 것: 파고 갈 때 양옆으로 갈라지는 물보라, 예고, 솟구침과 파고듦. 높이가 있는 낱알이라 포물선으로 튀었다 떨어짐
+  // ---------------------------------------------------------------- 유리눈
+  // 모래 몸·팔·기둥·물결·유리의 자리를 바닥 셰이더(ground.wgsl 의 eye_*)에 넘김
+  function eyeField(e0) {
+    const B = G.eye; if (!B || !seen(B.gx / S, B.gy / S, 420) && !B.glass.some((g) => seen(g.x / S, g.y / S, 40)) && !B.pil.some((g) => seen(g.x / S, g.y / S, 60))) return e0;
+    wormy = 2; let e = e0; while (e < 64) extra[e++] = 0; extra.fill(0, 64, 64 + 124 * 4); const K = window.CFG.eye, put = (i, a, b, c, d) => { const o = 64 + i * 4; extra[o] = a; extra[o + 1] = b; extra[o + 2] = c; extra[o + 3] = d; };
+    const mk = B.rise * B.mound; put(0, B.gx / S, B.gy / S, mk > 0.01 ? (K.moundR / S) * (0.55 + 0.45 * mk) : 0, K.moundH * mk);
+    let far = 0; B.arms.forEach((A, i) => { const on = A.k > 0.02 && A.st !== 'gone' ? 1 : 0; put(2 + i, A.st === 'glass' ? A.gl * 9.2 : 0, A.sp, A.ck, on); A.pts.forEach((q, j) => { put(7 + i * 9 + j, q.x / S, q.y / S, q.w / S, q.h); if (on) far = Math.max(far, Math.hypot(q.x - B.gx, q.y - B.gy) / S); }); });
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const gs = B.glass.slice(-54); gs.forEach((g, i) => { const x = g.x / S, y = g.y / S; put(52 + i, x, y, Math.min(0.99, (G.t - g.t) / K.path.life) + (g.j && i ? 2 : 0), g.r); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+    if (gs.length) put(123, (x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2 + 28, 0);
+    let np = 0; for (const q of B.pil) if (np < 12 && q.t > 0) put(107 + np++, q.x / S, q.y / S, Math.min(1, q.t / K.pil.warn), 1); for (const v of B.ev) if (v.k === 'pillar' && np < 12 && G.t - v.t < 2.4) put(107 + np++, v.x / S, v.y / S, (G.t - v.t) / 2.4, 2);
+    let nw = 0; for (const w of B.waves.slice(-2)) { let m = 0; w.on.forEach((v, i) => { if (v) m |= 1 << i; }); put(119 + nw * 2, w.x / S, w.y / S, w.r / S, w.a); put(120 + nw * 2, m, K.slam.half, 0, 0); nw++; }
+    put(1, gs.length, np, nw, B.crack || 0); put(106, (B.dieR && B.st === 'die' ? B.dieR : 0) / S, B.glow || 0, far > 0 ? far + 62 : 0, B.st === 'die' ? Math.max(0, (B.t - 1.6) / 0.8) : 0);
+    return 64 + 124 * 4;
+  }
+  const scr = (x, y, z) => [x - camx + (bw >> 1) - shx, y * SQ - SK.oy - z];
+  function shards(x, y, n, t, sd, v0, h0, sp) {   // 튀는 유리 조각: 돌면서 날아가 떨어짐
+    for (let i = 0; i < n; i++) { const a = hsh(i, sd) * TAU, v = v0 * (0.3 + 0.9 * hsh(i, sd + 1.7)), vz = 40 + 90 * hsh(i, sd + 3.1), T = 0.55 + 0.6 * hsh(i, sd + 4.3); if (t > T) continue; const z = h0 + vz * t - 105 * t * t; if (z < 0) continue; const px = x + (hsh(i, sd + 7) - 0.5) * sp + Math.cos(a) * v * t, py = y + (hsh(i, sd + 9) - 0.5) * sp + Math.sin(a) * v * t; if (!seen(px, py, 20)) continue;
+      obj(D['gshard' + (i % 3)], 0, px, py, t * (5 + 9 * hsh(i, sd + 5)) + i, z, 0, (0.45 + 0.65 * hsh(i, sd + 6)) * Math.min(1, (T - t) * 6), 0); if (hsh(i, Math.floor(now * 14) + sd) > 0.86) spr(F.kglint, px, py, z + 2, { col: [235, 255, 250], a: 0.9, scale: 0.8, layer: 3 }); }
+  }
+  function sandUp(x, y, n, t, sd, pw, T0) {   // 치솟았다 쏟아지는 모래
+    for (let i = 0; i < n; i++) { const h = hsh(i, sd), T = T0 * (0.5 + 0.5 * hsh(i, sd + 2)), u = t / T; if (u >= 1) continue; const a = hsh(i, sd + 4) * TAU, r = (4 + 26 * hsh(i, sd + 5)) * (0.4 + u) * pw, z = (30 + 70 * h) * pw * 4 * u * (1 - u) * 0.6; grain(x + Math.cos(a) * r, y + Math.sin(a) * r, z, (1 - u) * 1.6, i & 3, h > 0.55 ? 2 : 1); }
+    for (let i = 0; i < Math.round(5 * pw); i++) { const u = t / (T0 * 1.3); if (u >= 1) break; const a = i * 1.4 + sd * 9; puff(x + Math.cos(a) * (6 + 22 * u) * pw, y + Math.sin(a) * (6 + 22 * u) * pw, 3 + 16 * u, (18 + 26 * u) * pw, 0.42 * (1 - u) * Math.min(1, u * 8), i & 3, i); }
+  }
+  function eyeBoss() {
+    const B = G.eye; if (!B) return; const K = window.CFG.eye, x = B.gx / S, y = B.gy / S, e = B.e; wmood = W.dune ? WMOOD[3] : WMOOD[0];
+    const live = B.st !== 'over', p3 = B.ph === 3;
+    if (live && B.rise > 0.12 && seen(x, y, 110)) {
+      const la = Math.atan2(B.look.y, B.look.x), fl = e.flash > 0 ? 0.3 : 0, up = B.rise * B.mound, bob = Math.sin(now * 1.6) * 2, dg = B.glow || 0, shk = dg > 0.2 && dg < 1 ? Math.sin(now * 60) * dg : 0;
+      if (p3) { const zz = Math.round(AIR - 16 + bob - 6 * B.mound); obj(D.eyeLensX, 0, x + shk, y, la - Math.PI / 2 + Math.sin(now * 0.7) * 0.08, Math.max(0, zz), fl, 1.06); }
+      else { const z = Math.round(-20 + 33 * up), o = B.open > 0.25 ? 2 : B.st === 'live' && B.t > 0.25 ? (B.spots.length ? 1 : fr1(now * 0.19) > 0.965 ? 0 : 1) : 0; if (z > -18) { obj(D.eyeLens, 0, x + shk, y, la - Math.PI / 2, Math.max(0, z), fl, B.open > 0 ? 1 : 0.94); obj(D['eyeLid' + o], 0, x, y, 0.2 * Math.sin(now * 0.3), Math.max(0, z - 4), 0, 1); } }
+      const g = p3 ? 0.75 : B.open > 0 ? 1 : 0.4; light(x, y, 70 + 160 * dg, (0.7 + 1.6 * dg) * g, [0.9, 1.25, 1.2]); spr(F.glowdot, x + B.look.x * 7, y + B.look.y * 7, AIR - 4, { col: [255, 214, 130], a: 0.28 * g + 0.6 * dg, scale: 0.7 + 3.6 * dg, layer: 2 });
+      if (dg > 0) for (let i = 0; i < 9; i++) { const a = i * 0.698 + now * 0.35, l = (30 + 150 * dg) * (0.6 + 0.4 * hsh(i, 3)), [sx, sy] = scr(x, y, AIR - 2); const L0 = SK.lift; SK.lift = AIR; SK.gline(sx, sy, sx + Math.cos(a) * l, sy + Math.sin(a) * l * 0.8, 1.2 + 1.6 * dg, '#ffeab0', 0.9 * dg); SK.lift = L0; }
+      if (B.st === 'rise') for (let i = 0; i < 90; i++) { const c = G.t * 1.6 + hsh(i, 2.2), u = fr1(c), n = Math.floor(c), a = hsh(i, n * 0.3) * TAU, r = (30 + 55 * hsh(i, n * 0.7)) * (0.5 + 0.5 * B.rise); grain(x + Math.cos(a) * r, y + Math.sin(a) * r, Math.sin(u * Math.PI) * 24 * hsh(i, n) + 4, 1.4 * (1 - u), i & 3, i % 3 ? 1 : 2); }
+    }
+    // 능선과 팔 끝에서 바람에 날리는 모래
+    if (live && !p3) for (const A of B.arms) { if (A.k < 0.1 || A.st === 'gone') continue; const gl = A.st === 'glass', lift = A.sl > 0 ? A.sl : 0;
+      for (let i = 0; i < 16 + (lift ? 26 : 0); i++) { const c = G.t * (0.9 + lift) + hsh(i, A.i + 0.5), u = fr1(c), n = Math.floor(c), j = hsh(i, n * 0.41 + A.i) * 8, q = A.pts[Math.floor(j)], w = A.pts[Math.min(8, Math.floor(j) + 1)], f = j % 1, px = (q.x + (w.x - q.x) * f) / S, py = (q.y + (w.y - q.y) * f) / S, h = q.h + (w.h - q.h) * f; if (!seen(px, py, 30)) continue;
+        if (gl) { if (i < 5 && hsh(i, n + 3) > 0.4) spr(F.kglint, px, py, h, { col: [230, 255, 248], a: Math.sin(u * Math.PI), scale: 0.9, layer: 3 }); } else grain(px + u * 16, py - u * 5, h * (1 - u * (lift ? 0.9 : 0.4)) + 1, (1 - u) * 1.1, i & 3, 1); }
+      if (gl) light(A.pts[4].x / S, A.pts[4].y / S, 90, 0.55 + 1.2 * Math.max(0, 1 - A.gl), A.gl < 1 ? [1.5, 0.8, 0.4] : [0.5, 1.1, 1.1]); }
+    // 햇빛 초점: 눈에서 뻗은 빛줄기와 바닥의 타오르는 점
+    for (const s of B.spots) {
+      const sx = s.x / S, sy = s.y / S; if (!seen(sx, sy, 160) && !seen(x, y, 160)) continue; const out = s.dead ? Math.max(0, 1 - s.out / 0.35) : 1, R = K.spot.r / S, ex = x + B.look.x * 12, ey = y + B.look.y * 12;
+      const a = scr(ex, ey, AIR + 2), b = scr(sx, sy, 0), L0 = SK.lift; SK.lift = AIR;
+      if (s.st === 'aim') { const k = s.t / K.spot.aim; SK.gline(a[0], a[1], b[0], b[1], 0.6, '#ffe6a0', 0.25 + 0.5 * k); SK.lift = 0; for (const q of [1, 0.6]) SK.carc(b[0], b[1], R * (1 + (1 - k) * 2.2 * q), 0, TAU, q === 1 ? '#fff0b8' : '#ffb040', 0.35 + 0.6 * k, 1); SK.lift = L0; spr(F.glowdot, sx, sy, 0, { col: [255, 210, 110], a: 0.35 * k, scale: 1.1, layer: 2 }); continue; }
+      const f = 0.92 + 0.08 * Math.sin(now * 23); SK.gline(a[0], a[1], b[0], b[1], 5.5, '#ffd880', 0.42 * out * f); SK.gline(a[0], a[1], b[0], b[1], 2, '#fff0c0', 0.75 * out); SK.cline(a[0], a[1], b[0], b[1], '#ffffff', 0.55 * out, 1, 3); SK.lift = L0;
+      spr(F.glowdot, sx, sy, 0, { col: [255, 150, 50], a: 0.9 * out, scale: (R * 2.1) / 16.5, layer: 2 }); spr(F.glowdot, sx, sy, 0, { col: [255, 236, 170], a: out, scale: (R * 1.25 * f) / 16.5, layer: 2 }); spr(F.discG, sx, sy, 0, { col: [255, 252, 232], a: 0.92 * out, t: 11.5, scale: (R * 0.4) / 12, layer: 4 }); SK.lift = 0; SK.carc(b[0], b[1], R, 0, TAU, '#fff4c8', 0.85 * out, 1); SK.lift = L0; light(sx, sy, 105, 1.7 * out, [1.5, 1.1, 0.6]);
+      for (let i = 0; i < 26; i++) { const c = G.t * 1.8 + hsh(i, 6.1 + s.i), u = fr1(c), n = Math.floor(c), an = hsh(i, n * 0.33) * TAU, r = R * Math.sqrt(hsh(i, n * 0.77)); spr(F.dot, sx + Math.cos(an) * r + u * 4, sy + Math.sin(an) * r, 2 + u * (12 + 20 * hsh(i, n)), { col: u < 0.35 ? [255, 244, 190] : [255, 150, 50], a: (1 - u) * out, scale: i % 4 ? 1 : 2, layer: 4 }); }
+      for (let i = 0; i < 4; i++) { const u = fr1(now * 0.9 + i / 4); puff(sx + (hsh(i, 2) - 0.5) * 20 + u * 9, sy, 6 + 26 * u, 14 + 22 * u, 0.16 * (1 - u) * Math.min(1, u * 5) * out, 3, i); }
+    }
+    // 솟기 직전의 땅과 모래 기둥
+    for (const q of B.pil) { const px = q.x / S, py = q.y / S; if (q.t <= 0 || !seen(px, py, 90)) continue; const R = K.pil.r / S;
+      if (!q.up) { const k = q.t / K.pil.warn, L0 = SK.lift; SK.lift = 0; const b = scr(px, py, 0); SK.carc(b[0], b[1], R, 0, TAU, '#ff7ad8', 0.3 + 0.6 * k, 1); SK.carc(b[0], b[1], R * k, 0, TAU, '#ffd0f0', 0.75, 1); SK.lift = L0; for (let i = 0; i < 20; i++) { const u = fr1(G.t * 3 + hsh(i, q.sd * 9)), a = i * 2.4; grain(px + Math.cos(a) * R * 0.8 * hsh(i, 3), py + Math.sin(a) * R * 0.8 * hsh(i, 3), Math.sin(u * Math.PI) * 9 * k + 4 * k, k * 1.3, i & 3, 1); } }
+      else { const t = q.t - K.pil.warn, u = t / K.pil.up, hh = 74 * Math.sin(Math.min(1, u * 1.5) * Math.PI * 0.5) * (1 - Math.max(0, u - 0.6) * 1.6); for (let i = 0; i < 120; i++) { const v = hsh(i, q.sd * 7), z = hh * fr1(v + t * 3.2), w = (8 + 9 * (z / 74) ** 1.5) * (1 - 0.4 * u), a = hsh(i, 2.7) * TAU; grain(px + Math.cos(a) * w, py + Math.sin(a) * w, z, 1.5 * (1 - u * u), Math.cos(a) > 0.3 ? i & 1 : 1 + (i % 3), i % 3 ? 2 : 3); } for (let i = 0; i < 5; i++) puff(px + (hsh(i, 4) - 0.5) * 12, py, hh * (0.2 + i * 0.19), 26 + i * 4, 0.5 * (1 - u), i & 3, i); } }
+    // 모래 물결의 머리에서 흩날리는 모래
+    for (const w of B.waves) w.on.forEach((on, i) => { if (!on) return; const a = w.a + (i / 8 - 1) * K.slam.half; if (i < 16 && w.on[i + 1]) { const b0 = a, b1 = a + K.slam.half / 8, r = w.r / S, p0 = scr(w.x / S + Math.cos(b0) * r, w.y / S - 6 + Math.sin(b0) * r, 17), p1 = scr(w.x / S + Math.cos(b1) * r, w.y / S - 6 + Math.sin(b1) * r, 17), L0 = SK.lift; SK.lift = 0; SK.cline(p0[0], p0[1], p1[0], p1[1], '#ffd6ee', 0.8, 1, 2); SK.lift = L0; } for (let j = 0; j < 12; j++) { const c = G.t * 3 + hsh(i * 7 + j, 1.9), u = fr1(c), b = a + (hsh(j, i) - 0.5) * 0.07, r = w.r / S - u * 12; grain(w.x / S + Math.cos(b) * r, w.y / S - 6 + Math.sin(b) * r, 15 + Math.sin(u * Math.PI) * 11, 1.6 * (1 - u), j & 1, j % 3 ? 1 : 2); } if (i % 3 === 0) puff(w.x / S + Math.cos(a) * (w.r / S - 6), w.y / S + Math.sin(a) * (w.r / S - 6), 7, 26, 0.24, 1, i); });
+    // 사건: 모래 튐 · 유리 튐 · 유리 무너짐
+    for (const v of B.ev) { const t = G.t - v.t, vx = v.x / S, vy = v.y / S, sd = v.sd * 50; if (t < 0 || t > 3) continue;
+      if (v.k === 'puff' && seen(vx, vy, 60)) sandUp(vx, vy, v.big ? 60 : 16, t, sd, v.big ? 0.85 : 0.42, v.big ? 0.9 : 0.5);
+      else if (v.k === 'pillar' && seen(vx, vy, 80)) sandUp(vx, vy, 70, t, sd, 1.15, 1.3);
+      else if (v.k === 'chip') shards(vx, vy, 5, t, sd, 46, 14, 10); else if (v.k === 'fizz') shards(vx, vy, 9, t, sd, 40, 2, 18); else if (v.k === 'crash') shards(vx, vy, 4, t, sd, 34, 2, 24);
+      else if (v.k === 'shatter') { v.pts.forEach((q, j) => shards(q.x / S, q.y / S, 13, t - j * 0.02, sd + j, 74, 6 + q.h * 0.6, q.w * 0.7)); const f = Math.max(0, 1 - t / 0.35); if (f > 0) { for (const q of v.pts) spr(F.glowdot, q.x / S, q.y / S, 8, { col: [190, 255, 246], a: f * 0.7, scale: 1.7, layer: 2 }); light(vx, vy, 170, 2.6 * f, [0.8, 1.4, 1.4]); } }
+      else if (v.k === 'vit') { const f = Math.max(0, 1 - t / 0.5); if (f > 0) { spr(F.glowdot, vx, vy, 10, { col: [255, 200, 110], a: f, scale: 1.4 + 3 * (1 - f), layer: 2 }); light(vx, vy, 150, 2.2 * f, [1.5, 1.0, 0.5]); } }
+      else if (v.k === 'phase' && t < 1.6) { for (let j = 0; j < 14; j++) { const a = j * 0.449, r = 40 + 150 * t; sandUp(vx + Math.cos(a) * r, vy + Math.sin(a) * r, 14, t, sd + j, 0.9, 1.5); } if (v.ph === 3) shards(vx, vy, 30, t, sd, 100, 30, 30); }
+      else if (v.k === 'end') { const f = Math.max(0, 1 - t / 0.6), R = K.dieR / S; if (f > 0) { spr(F.glowdot, vx, vy, AIR, { col: [235, 255, 250], a: f, scale: 9 * (1.2 - f), layer: 2 }); light(vx, vy, 420, 3.5 * f, [1.2, 1.5, 1.4]); } shards(vx, vy, 90, t, sd, 170, 26, 46); for (let j = 0; j < 40; j++) { const a = hsh(j, 1.1) * TAU, r = R * Math.sqrt(hsh(j, 2.2)); shards(vx + Math.cos(a) * r, vy + Math.sin(a) * r, 6, t - r * 0.0016, sd + j * 1.3, 70, 2, 30); } for (let j = 0; j < 12; j++) { const a = j * 0.5236; sandUp(vx + Math.cos(a) * 30, vy + Math.sin(a) * 30, 18, t, sd + j + 3, 1.3, 2.2); } } }
+    // 폭풍 벽: 싸움터를 도는 모래 장막
+    if (B.stormK > 0.02) { const hx = B.hx / S, hy = B.hy / S, R = B.storm / S, N = 240; for (let i = 0; i < N; i++) { const a = (i / N) * TAU + now * 0.22, q = hsh(i, 8.8), r = R + 16 + q * 110, px = hx + Math.cos(a) * r, py = hy + Math.sin(a) * r; if (!seen(px, py, 90)) continue; const lv = i % 4; puff(px, py, 4 + lv * 17 + 5 * Math.sin(now * 2 + i), 74 + 30 * q, B.stormK * (0.8 - lv * 0.09), i & 1, i); for (let j = 0; j < 4; j++) { const u = fr1(now * 1.4 + hsh(i, j + 1)), b = a + u * 0.12; grain(hx + Math.cos(b) * (R + 4 + 30 * hsh(j, i)), hy + Math.sin(b) * (R + 4 + 30 * hsh(j, i)), 4 + 60 * hsh(i, j + 5), B.stormK * 1.2 * Math.sin(u * Math.PI), j, j === 0 ? 2 : 1); } } }
+  }
   SK.wormFx = function () {
     if (!G.worms || W.theme !== 'desert') return; const d = window.CFG.enemy.worm; wmood = W.dune ? WMOOD[Math.max(0, [9051733, 5120733, 6630219, 7740561].indexOf(W.seed))] : WMOOD[0];
     for (const h of SK.pits) sandBurst(h);
@@ -958,6 +1026,7 @@
       if (b.spark) continue;
       const x = b.x / S, y = b.y / S;
       if (!seen(x, y, 20)) continue;
+      if (b.glass) { const k = Math.min(1, (G.t - (b.bt0 || (b.bt0 = G.t))) / 0.4), z = b.gx != null ? 3 + (AIR - 3) * (1 - (1 - k) * (1 - k)) : AIR, h = (b.dmg * 7 + b.x * 0 + (b.sd || (b.sd = Math.random() * 9))); spr(F.glowdot, x, y, z, { col: [255, 60, 200], a: 0.8, scale: 0.62, layer: 2 }); obj(D['gshard' + (Math.floor(h) % 3)], 0, x, y, b.wait == null ? Math.atan2(b.vy, b.vx) - Math.PI / 2 : now * 7 + h, z - 2, 0.35, 0.82, 0); continue; }   // 유리 파편: 옥빛 조각에 적의 자홍 빛무리
       const fade = b.life < 0.7 ? (Math.floor(b.life * 16) & 1 ? 0.15 : 1) : 1, r = Math.max(2, Math.round(b.r / S + 0.5)), big = b.r >= 6;
       // 땅에서 쏜 탄: 포구 높이에서 나와 기체 높이까지 솟아오름. 쏜 자리와 기체 사이를 얼마나 왔는지로 높이를 정하므로
       // 화면에서는 포구에서 기체로 곧게 날아오고, 기체에 닿을 때는 반드시 기체 높이임 (판정은 평면 그대로라 보이는 것과 맞음)
@@ -1360,7 +1429,7 @@
         else light(lamps[i], lamps[i + 1], 62 + 2 * Math.sin(now * 2.2 + lamps[i]) + 34 * lamps[i + 3], 0.95 + 0.5 * lamps[i + 3], [1.35, 0.92, 0.4]);
       }
     }
-    if (W.theme === 'desert') e = wormField(e);
+    wormy = 0; if (W.theme === 'desert') { const q = eyeField(e); e = wormy === 2 ? q : wormField(e); }
     const n = HEAD + no * 10 + ns * 16 + nl * 7 + e;
     if (buf.length < n) buf = new Float32Array(n * 2);
     buf.fill(0, 0, HEAD);
@@ -1369,6 +1438,7 @@
     const mood = Math.max(0, [9051733, 5120733, 6630219, 7740561].indexOf(W.seed));   // 새 사막의 분위기: 협곡 / 묻힌 도시 / 유전 / 폭풍의 눈
     buf[24] = theme = W.dune ? 5 : W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : W.theme === 'sim' ? 3 : W.theme === 'isles' ? 4 : 0; buf[25] = W.dune ? mood : W.theme === 'isles' ? (W.seed === 4402917 ? 1 : 0) : W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
     if (W.dune) { const q = [[0.3, 246, 214, 160], [0.55, 216, 200, 172], [0.34, 176, 160, 140], [0.72, 214, 134, 104]][mood]; for (let i = 0; i < 4; i++) buf[28 + i] = q[i]; } else if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 1; buf[29] = 122; buf[30] = 156; buf[31] = 172; } else if (W.theme === 'sim') { buf[28] = 0; } else if (W.theme === 'isles') { buf[28] = W.seed === 7130419 ? 0.62 : 0; buf[29] = 158; buf[30] = 190; buf[31] = 202; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    if (G.eye && W.theme === 'desert') { const B = G.eye, over = B.st === 'over' ? 1 : B.st === 'die' ? 0.5 : 0; clearK += (over - clearK) * 0.03; buf[28] = buf[28] * (1 - 0.85 * clearK) + 0.22 * B.stormK; buf[14] *= 1 + 0.05 * clearK - 0.05 * B.stormK; buf[15] *= 1 + 0.06 * clearK - 0.09 * B.stormK; buf[16] *= 1 + 0.08 * clearK - 0.12 * B.stormK; } else clearK = 0;   // 유리눈: 폭풍이 불면 자욱하고 붉게, 쓰러지면 하늘이 갬
     if (W.theme === 'karst') { buf[14] = 1; buf[15] = 0.99; buf[16] = 0.98; buf[17] = 2; buf[18] = 2; buf[19] = 4; buf[20] = 0.2; }   // 등불이 물체도 비추게 엔진의 시간대를 켬 (빛깔은 거의 그대로)
     if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;
