@@ -8,16 +8,23 @@ const DWAT = array<u32, 8>(0x123c50u, 0x17566bu, 0x1e7583u, 0x2f9797u, 0x55b6a6u
 const DTAR = array<u32, 6>(0x0c0912u, 0x15101cu, 0x221a2au, 0x392c3eu, 0x6b5564u, 0xa88d8cu);
 const DRSAND: i32 = /*DRSAND*/; const DRLEAF: i32 = /*DRLEAF*/; const DRS: i32 = /*DRS*/;
 const DSUN: vec3<f32> = vec3<f32>(-0.716, 0.268, 0.644);
-var<private> dph: vec2<f32>; var<private> damp: f32; var<private> dbase: vec2<f32>;
-// 사구: 바람(왼쪽 → 오른쪽)을 받는 쪽은 길고 완만하고, 등진 쪽은 짧고 가파름. 큰 사구 위에 작은 사구가 얹힘. 노이즈는 점마다 한 번만 읽고(dune_at) 나머지는 식으로 풂
+const DSND = array<u32, 8>(0x4e2a3cu, 0x7a4138u, 0x9c5637u, 0xc07a48u, 0xdd9f5du, 0xedb873u, 0xf7cf92u, 0xfee7bau);   // 모래: 그늘의 적갈색 → 볕의 황금빛
+// 사구: 바람(왼쪽 → 오른쪽)을 받는 쪽은 길고 완만하고, 등진 쪽은 짧고 가파름. 큰 사구(간격 약 95점) 위와 평지에 작은 사구(약 37점)가 얹힘.
+// 노이즈는 점마다 한 번만 읽고(dune_at) 그 자리의 물결 방향까지 구해 두면, 둘레의 높이와 기울기는 식으로 풀림
+var<private> dph: vec2<f32>; var<private> damp: vec2<f32>; var<private> dbase: vec2<f32>; var<private> dk1: vec2<f32>; var<private> dk2: vec2<f32>; var<private> dcut: vec2<f32>;
+fn dwarp(w: vec2<f32>) -> vec2<f32> { let a = pn(w, 320.0, 91); let b = pn(w, 128.0, 92); return vec2<f32>((a - 0.5) * 3.4 + (b - 0.5) * 1.35, (a - 0.5) * 2.2 + (b - 0.5) * 2.6); }
 fn dune_at(w: vec2<f32>, d: f32) {
-  let a = pn(w, 320.0, 91); let b = pn(w, 128.0, 92); let c = pn(w, 64.0, 93); let m = pn(w, 512.0, 94) * 0.7 + b * 0.3; dbase = w;
-  dph = vec2<f32>((a - 0.5) * 2.7 + (b - 0.5) * 0.95 + (c - 0.5) * 0.24, (b - 0.5) * 1.6 + (c - 0.5) * 0.7); damp = smoothstep(0.32, 0.6, m) * (0.62 + 0.38 * a) * smoothstep(6.0, 84.0, d);
+  let q = dwarp(w); let gx = (dwarp(w + vec2<f32>(8.0, 0.0)) - q) / 8.0; let gy = (dwarp(w + vec2<f32>(0.0, 8.0)) - q) / 8.0; let c = pn(w, 64.0, 93) - 0.5; let rn = pn(w, 320.0, 96); let m = pn(w, 256.0, 94); dbase = w;
+  let k1 = vec2<f32>(25.0, -9.0) / WORLD; let k2 = select(vec2<f32>(48.0, -50.0), vec2<f32>(66.0, -21.0), rn < 0.5) / WORLD;   // 작은 사구는 지역마다 방향이 다름
+  dph = vec2<f32>(dot(w, k1), dot(w, k2)) + q + c * vec2<f32>(0.3, 0.75); dk1 = k1 + vec2<f32>(gx.x, gy.x); dk2 = k2 + vec2<f32>(gx.y, gy.y);
+  dcut = vec2<f32>(0.87, 0.84) - vec2<f32>(0.2, 0.2) * smoothstep(0.25, 0.75, pn(w, 80.0, 90)) ;   // 가파른 면의 폭이 능선을 따라 달라짐
+  let near = smoothstep(4.0, 70.0, d); damp = vec2<f32>(smoothstep(0.34, 0.6, m) * near, smoothstep(0.0, 0.06, abs(rn - 0.5)) * (0.35 + 0.65 * smoothstep(0.3, 0.6, pn(w, 160.0, 97))) * (0.25 + 0.75 * near));
 }
 fn dune_z(w: vec2<f32>) -> vec4<f32> {   // (높이, 기울기 x, 기울기 y, 큰 사구에서의 차례 0..1)
-  let s = fract(vec2<f32>(dot(w, vec2<f32>(16.0, -6.0)), dot(w, vec2<f32>(39.0, -9.0))) / WORLD + dph); let up = s < vec2<f32>(0.8); let q = s / 0.8;
-  let h = select((1.0 - s) * 5.0, q * (0.6 + 0.4 * q), up); let g1 = select(vec2<f32>(-5.0), (0.6 + 0.8 * q) / 0.8, up); let on = 3.4 * smoothstep(0.1, 0.5, h.x) * step(s.x, 0.8);
-  let k = damp * vec2<f32>(17.0 * g1.x, on * g1.y) / WORLD; return vec4<f32>(damp * (17.0 * h.x + on * h.y), k.x * 16.0 + k.y * 39.0, k.x * -6.0 + k.y * -9.0, s.x);
+  let v = w - dbase; let s = fract(dph + vec2<f32>(dot(v, dk1), dot(v, dk2))); let e = dcut; let up = s < e; let q = s / e;
+  let h = select((1.0 - s) / (1.0 - e), q * (0.55 + 0.45 * q), up); let g1 = select(-1.0 / (1.0 - e), (0.55 + 0.9 * q) / e, up);
+  let on = 3.9 * damp.y * mix(1.0, smoothstep(0.02, 0.3, s.x) * (1.0 - smoothstep(e.x - 0.2, e.x - 0.03, s.x)), damp.x);   // 큰 사구의 능선과 가파른 면에는 작은 사구가 없음
+  let hi = 14.5 * damp.x; return vec4<f32>(hi * h.x + on * h.y, hi * g1.x * dk1 + on * g1.y * dk2, s.x);
 }
 fn dune_mood(c0: vec3<f32>) -> vec3<f32> {
   var c = c0; let m = i32(g.ground.y + 0.5);
@@ -33,19 +40,27 @@ fn dune_px(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
     let bits = tx.r & 7; let w0 = sink_warp(vec2<f32>(u.x, (u.y + 0.5) / g.view.z)); var pit = 99.0; var pq = vec2<f32>(0.0); var pf = 0.0; var ph = 0.0;
     for (var i = 0; i < i32(g.ground.z); i++) { let q = wd(w0, vec2<f32>(ex(9 + i * 8), ex(10 + i * 8))); let d = length(q) / max(ex(11 + i * 8), 1.0); if (d < pit) { pit = d; pq = q; pf = ex(12 + i * 8); } }
     dune_at(w0, min(select(84.0, f32(tx.b) / 3.0, land), (pit - 1.0) * 60.0)); let ow = w0; w = ow; for (var i = 0; i < 2; i++) { w.y = ow.y + dune_z(w).x / g.view.z; }   // 솟은 만큼 뒤로 밀린 자리가 보임
-    let dz4 = dune_z(w); let h = dz4.x; let gr = dz4.yz;
-    let nl = (DSUN.z - dot(gr, DSUN.xy)) / sqrt(1.0 + dot(gr, gr)); st = 5.05 + clamp((nl - 0.644) * 10.0, -3.2, 1.7);
-    let s1 = dz4.w; if (s1 < 0.1) { st -= 1.3 * damp * (1.0 - s1 / 0.1); } else if (s1 > 0.775 && s1 < 0.8 && damp > 0.35) { st += 0.8; }   // 사구 발치의 그늘과 볕 받은 능선
-    let wide = pn(w, 256.0, 95); st += (wide - 0.5) * 0.9;
-    // 바람결: 색이 갈리는 경계에서만 가는 물결 줄로 드러남
-    let rp = fract(dot(w, vec2<f32>(0.128, -0.05)) + dph.y * 1.6 + dph.x * 0.7); st += select(-0.03, 0.055, rp < 0.4) * (0.6 + wide);
-    let wv = vec2<f32>(dot(w, vec2<f32>(0.94, -0.35)) - t * 46.0, dot(w, vec2<f32>(0.35, 0.94))); let run = vnoise(vec2<f32>(wv.x * 0.16, wv.y), 9.0) * vnoise(vec2<f32>(wv.x * 0.4, wv.y * 0.5) + 77.0, 23.0); if (run > 0.5) { st += 0.75; }   // 땅을 스치며 흘러가는 모래
+    let dz4 = dune_z(w); let h = dz4.x; let gr = dz4.yz; let s1 = dz4.w; let steep = dot(gr, vec2<f32>(0.94, -0.35)) < -0.2;
+    let nl = (DSUN.z - dot(gr, DSUN.xy)) / sqrt(1.0 + dot(gr, gr)); st = 4.75 + clamp((nl - 0.644) * 9.0, -3.0, 1.75) + (pn(w, 256.0, 95) - 0.5) * 0.9;
+    st += (h / 14.5 - 0.4 * damp.x) * 1.15;   // 골은 가라앉고 능선으로 갈수록 볕이 듦
+    if (s1 < 0.2) { st -= 1.25 * damp.x * (1.0 - s1 / 0.2); } else if (s1 > dcut.x - 0.03 && s1 < dcut.x && damp.x > 0.35) { st += 0.8; }   // 사구 발치로 번지는 그늘과 볕 받은 능선
+    let ac = dot(w, vec2<f32>(0.94, -0.35)); let al = dot(w, vec2<f32>(0.35, 0.94));
+    if (steep) { st += (vnoise(vec2<f32>(al * 1.0, ac * 0.22), 3.2) - 0.5) * 1.5; }   // 가파른 면: 모래가 흘러내린 결
+    else {   // 바람 물결: 약 7점 간격의 잔주름. 곳에 따라 또렷하고 흐릿함
+      let rs = fract(ac / 6.6 + vnoise(w, 23.0) * 2.3 + vnoise(w, 9.0) * 0.55); let ra = 0.12 + 0.62 * smoothstep(0.38, 0.66, pn(w, 80.0, 98)); st += select(-1.0, 0.42, rs < 0.68) * ra;
+    }
+    // 땅을 스치며 흘러가는 모래: 넓은 줄기 안에서 낱알이 줄지어 달림
+    let wv = vec2<f32>(ac - t * 52.0, al); let run = smoothstep(0.42, 0.7, vnoise(vec2<f32>(wv.x * 0.2, wv.y) + 31.0, 17.0)); if (run > 0.0 && hash2(vec2<i32>(i32(floor(wv.x / 3.0)), i32(floor(wv.y)))) < run * 0.3) { st += 0.95; }
     st -= f32(bits & 3) * 0.55; if ((bits & 4) != 0 || shut) { st = min(st - 2.0, 3.2); }
     if (pit < 1.3) {   // 싱크홀: 깔때기. 왼쪽 위의 볕이 오른쪽 아래 벽에 듦
       let ds = dot(pq, vec2<f32>(0.94, -0.35)) / max(length(pq), 0.5);
       if (pit > 1.0) { st += (1.3 - pit) * 3.0 * -ds; } else { let sp = sin(atan2(pq.y, pq.x) * 3.0 + log(max(pit, 0.02)) * 5.0 - pf * 1.4); st = 5.0 + ds * (0.8 + 1.4 * (1.0 - pit)) - (1.0 - pit) * 3.4 + sp * 0.55 * (0.4 + 1.0 - pit); if (pit < 0.17) { st = select(-9.0, 0.0, pit > 0.13); } }
     }
-    k = i32(floor(st + 0.5)); z = max(h, 0.0); if (k < -4) { c = vec3<f32>(16.0, 8.0, 16.0); bright = c; } else { k = clamp(k, 0, 7); c = hexc(DPAL[DRS * 8 + k]); bright = hexc(DPAL[DRS * 8 + min(k + 2, 7)]); }
+    if (st > 5.5) { st = 5.5 + (st - 5.5) * 0.4; }   // 가장 밝은 곳에서도 알갱이가 보이게
+    // 모래알: 점마다 밝기가 다르고, 이따금 반짝이는 알과 검은 알. 자갈밭에는 작은 돌이 흩어짐
+    let gi = vec2<i32>(wrapi(i32(u.x), 2560), wrapi(i32(u.y), 1920)); let g1 = hash2(gi); let g2 = hash2(gi / 2 + vec2<i32>(411, 97)); st += (g1 - 0.5) * 1.25 + (g2 - 0.5) * 0.45; if (g1 > 0.991) { st += 1.1; } else if (g1 < 0.011) { st -= 1.2; }
+    let grav = smoothstep(0.58, 0.74, pn(w, 128.0, 99)) * (1.0 - damp.x * 0.8); if (grav > 0.0 && pit > 1.0) { let pc = gi / 3; let ph1 = hash2(pc + vec2<i32>(77, 5)); let po = gi - pc * 3; if (ph1 > 1.0 - 0.09 * grav) { if (po.y == 1 && po.x < 2) { st = select(1.6, 3.0, po.x == 0); } else if (po.y == 2 && po.x > 0 && ph1 > 1.0 - 0.05 * grav) { st -= 1.5; } } }
+    z = max(h, 0.0); k = i32(floor(st)); if (k < -4) { c = vec3<f32>(16.0, 8.0, 16.0); bright = c; } else { let s2 = clamp(floor(st * 2.0 + 0.5) * 0.5, 0.0, 7.0); k = i32(s2); c = mix(hexc(DSND[k]), hexc(DSND[min(k + 1, 7)]), fract(s2)); bright = hexc(DSND[min(k + 2, 7)]); }
   } else if (ramp == DRSAND + 1) {   // 오아시스의 물: 가장자리는 얕고 밝음. 잔물결과 반짝임
     let d = f32(tx.b) / 3.0; let n = vnoise(vec2<f32>(w.x - t * 3.0, w.y * 1.8 + t * 1.4), 13.0) * 0.6 + vnoise(vec2<f32>(w.x + t * 2.0, w.y * 2.4), 6.0) * 0.4; var q = 5.6 - sqrt(d) * 0.62 + (n - 0.5) * 2.2; if (d < 1.6 + n) { q = 6.4; } if (n > 0.76 && d > 4.0) { q += 1.4; } if ((tx.r & 4) != 0 || shut) { q -= 1.5; }
     k = clamp(i32(floor(q + 0.5)), 0, 7); c = hexc(DWAT[k]); bright = hexc(DWAT[min(k + 2, 7)]);
@@ -55,7 +70,10 @@ fn dune_px(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
     if (shut) { q -= 1.0; } k = clamp(i32(floor(q + 0.5)), 0, 5); c = hexc(DTAR[k]); bright = hexc(DTAR[min(k + 2, 5)]) * 1.2;
   } else {
     if (tx.b == 1 && shut) { st -= 2.0; } if (ramp == DRLEAF && tx.b == 1) { let gu = pn(w + vec2<f32>(-t * 26.0, t * 9.0), 64.0, 76); if (gu > 0.62) { st += 1.0; } }
-    k = clamp(i32(st), 0, 7); if (ramp < 2 && g.ground.y > 1.5 && g.ground.y < 2.5) { c = hexc(DBAS[ramp * 8 + k]); bright = hexc(DBAS[ramp * 8 + min(k + 2, 7)]); } else { c = hexc(DPAL[ramp * 8 + k]); bright = hexc(DPAL[ramp * 8 + min(k + 2, 7)]); }
+    let gq = hash2(vec2<i32>(wrapi(i32(u.x), 2560), wrapi(i32(u.y), 1920)));
+    if (ramp == DRS) { let s2 = clamp(floor((st - 0.1 + (gq - 0.5) * 1.3) * 2.0 + 0.5) * 0.5, 0.0, 7.0); k = i32(s2); c = mix(hexc(DSND[k]), hexc(DSND[min(k + 1, 7)]), fract(s2)); bright = hexc(DSND[min(k + 2, 7)]); }
+    else { if (ramp < 2) { st += 0.5 + (gq - 0.5) * 0.98; }
+    k = clamp(i32(st), 0, 7); if (ramp < 2 && g.ground.y > 1.5 && g.ground.y < 2.5) { c = hexc(DBAS[ramp * 8 + k]); bright = hexc(DBAS[ramp * 8 + min(k + 2, 7)]); } else { c = hexc(DPAL[ramp * 8 + k]); bright = hexc(DPAL[ramp * 8 + min(k + 2, 7)]); } }
   }
   c = dune_mood(c); bright = dune_mood(bright);
   if (bad > 0.0 && ramp != DRSAND + 2) {   // 둥지의 오염
