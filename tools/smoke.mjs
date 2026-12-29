@@ -44,6 +44,7 @@ await page.waitForTimeout(100);
 await page.keyboard.press('Enter');   // 격납고 → 스킬 장착 화면
 await page.waitForTimeout(100);
 await page.keyboard.press('Enter');   // 출격
+await page.evaluate((i) => { const G = window.G; if (G.stageIx !== i) { G.setStage(i); G.start(); } }, stage);   // 시작 화면이 스테이지를 1로 되돌리므로, 고른 스테이지로 다시 출격
 await page.keyboard.down('KeyW');
 await page.mouse.move(1100, 200);
 await page.waitForTimeout(1500);

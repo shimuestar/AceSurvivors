@@ -688,7 +688,7 @@ window.CFG = {
   spawn: { start: 3.6, end: 1.3, rampTime: 420, cap: 60, dist: [720, 840] },
 
   // 테마: 스테이지를 묶는 단위. 스테이지의 theme(없으면 grass)으로 묶이고, 보스는 테마의 마지막 스테이지에만 나옴 (그 밖의 스테이지는 noBoss: 둥지를 모두 부수면 클리어)
-  themes: [{ id: 'grass', name: '초원 테마' }, { id: 'desert', name: '사막 테마' }, { id: 'karst', name: '석림 테마' }],
+  themes: [{ id: 'isles', name: '바다와 섬 테마' }, { id: 'desert', name: '사막 테마' }, { id: 'karst', name: '석림 테마' }],
   // 천공 석림: sink 땅 높이를 이만큼 내려 섬을 작게 · r 기둥 반지름(소·중·대) · tall 기둥 높이(화면 점, 그림과 같은 값: 기체가 뒤에 가렸는지 볼 때 씀) · gap 기둥 사이 최소 틈 · shore 섬에서 떨어지는 거리 · clear 시작 지점 둘레는 비움
   //   ores 오염 광석 수 · gap 광석끼리의 최소 간격 · peakGap 봉우리와의 간격 · peak.at 봉우리 자리 (크기는 작은 것·큰 것 번갈아)
   //   reach 기체에서 이 거리 안의 기둥만 판정 · shipR 기체 충돌 반경 · pushMaxR 이보다 큰 적은 기둥에 안 걸림 · slide 적이 옆으로 돌아가는 속도
@@ -698,9 +698,9 @@ window.CFG = {
     reach: 1150, shipR: 13, pushMaxR: 44, slide: 140, bump: { dmg: 12, soft: 130, cd: 0.6, bounce: 0.5, minV: 110 }, fall: { r: 120, dmg: 70, gems: 6, xp: [12, 20], chip: 2, heal: [8, 14], dying: 0.42 } },
   // 스테이지. leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
-    { name: '초원 지대', desc: '둥지 3개 · 기본 난이도', seed: 20261206, hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, noBoss: true, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
-    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, noBoss: true, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.1, time: 600 },
-    { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.4, time: 600 },
+    { name: '푸른 군도', desc: '둥지 3개 · 기본 난이도 · 크고 작은 섬이 흩어진 바다', seed: 20261206, theme: 'isles', hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, noBoss: true, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
+    { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, theme: 'isles', hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, noBoss: true, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.1, time: 600 },
+    { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, theme: 'isles', bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.4, time: 600 },
     { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 진드기 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, noBoss: true, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.65, time: 600 },
     // 사막 5~7 (임시): 4와 같은 구성에 지형만 다르고 수·난이도가 조금씩 오름. 사막 보스는 아직 없어 7은 모체가 대신 나옴
     { name: '묻힌 도시', desc: '둥지 4개 · 사막 구성 전부 · 매복·따개비 증가 · 적 체력 +110% · 피해 +50%', seed: 5120733, theme: 'desert', noBoss: true, hives: 4, ambush: 18, worm: 3, manta: true, barnacle: 9, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, hp: 2.1, groundHp: 2, hiveHp: 1.7, dmg: 1.5, spawn: 0.62, boss: 1.75, time: 600 },
@@ -792,6 +792,74 @@ window.CFG = {
       U.noiseP(x * 20 / S, y * 20 / S, W.seed + 11, 20) * 0.28 +
       U.noiseP(x * 57 / S, y * 57 / S, W.seed + 23, 57) * 0.10 + (W.hOff || 0);
   };
+
+  W.heightOld = W.height;
+/*SEA-SHAPE*/
+// 바다와 섬: 섬 하나하나의 생김새. 게임의 판정(W.height)과 그림을 굽는 도구(sk/art/sea-bake.mjs)가 이 함수를 함께 씀.
+// 단위는 점(1점 = 2px), 섬 한가운데가 원점, y 는 남쪽이 +.
+//   b 땅 덩어리 [x, y, 반지름x, 반지름y, 기울기°] · cut 파낸 물(만·석호) · hill 솟은 바위 언덕 [.., 높이] · pad 둥지가 앉는 풀밭 [x, y] · w,h 그림의 반너비
+const SEA = (() => {
+  const P = {
+    // 큰 섬
+    bay: { w: 270, h: 250, b: [[-105, 5, 70, 100, 8], [0, -78, 132, 62, 0], [112, 8, 66, 92, -10]], cut: [[2, 78, 56, 92, 0]], hill: [[-22, -98, 104, 34, 4, 44], [-52, -104, 50, 20, 4, 66], [-140, -8, 28, 54, 8, 28]], pad: [[112, 22]], town: [-88, 62], light: [118, 86] },
+    ridge: { w: 290, h: 230, b: [[-118, 56, 84, 60, -26], [0, 0, 104, 66, -26], [118, -56, 86, 62, -26]], hill: [[74, -70, 86, 32, -28, 50], [104, -88, 40, 17, -28, 78], [-24, -34, 52, 20, -28, 30]], pad: [[-112, 66]], light: [174, -34] },
+    twin: { w: 280, h: 220, b: [[-112, -4, 88, 96, 0], [122, 14, 80, 78, 0], [6, 22, 62, 17, 6]], hill: [[-130, -44, 56, 42, 0, 52], [-138, -54, 30, 21, 0, 84], [140, -22, 40, 26, 0, 32]], pad: [[-100, 48], [118, 48]] },
+    atoll: { w: 260, h: 230, b: [[0, 0, 152, 128, 0], [-104, 26, 62, 66, 0]], cut: [[26, 6, 92, 74, 0], [130, 96, 46, 34, 40]], hill: [[-30, -104, 52, 17, 6, 34], [142, -36, 17, 34, -8, 26]], pad: [[-112, 32]] },
+    peak: { w: 270, h: 250, b: [[-10, -14, 142, 106, 0], [70, 78, 84, 58, -8], [-86, 66, 58, 44, 10]], hill: [[-22, -42, 106, 62, 0, 40], [-32, -54, 68, 40, 0, 74], [-40, -62, 34, 21, 0, 112]], pad: [[72, 82]], fall: [-14, -52], town: [-92, 74] },
+    hook: { w: 270, h: 250, b: [[-64, -92, 110, 58, -8], [78, -48, 78, 88, 14], [66, 72, 92, 56, -14], [-52, 110, 50, 30, 10]], cut: [[-46, 26, 86, 50, -6]], hill: [[-84, -108, 70, 26, -8, 40], [98, -72, 42, 48, 14, 48], [106, -82, 22, 26, 14, 72]], pad: [[70, 78]], town: [-20, -76] },
+    broken: { w: 290, h: 250, b: [[-140, -58, 62, 56, 0], [-22, -100, 70, 44, 6], [118, -56, 76, 66, -10], [34, 72, 92, 62, 4], [-118, 84, 52, 42, 0]], hill: [[-148, -74, 36, 28, 0, 46], [-26, -110, 44, 20, 6, 32], [130, -78, 48, 34, -10, 54], [138, -86, 24, 16, -10, 82], [-122, 70, 28, 18, 0, 28]], pad: [[36, 78]] },
+    plain: { w: 306, h: 210, b: [[-86, 4, 116, 78, 4], [84, -8, 124, 84, -6], [166, 42, 60, 44, 10]], hill: [[-134, -40, 56, 24, 4, 30], [66, -62, 72, 22, -6, 38]], pad: [[-50, 34], [100, 38]], town: [18, 8], light: [206, 52] },
+    // 가운데 섬
+    m0: { w: 150, h: 140, b: [[0, 0, 64, 52, 10], [34, 26, 42, 30, 0]], hill: [[-14, -16, 40, 26, 10, 40], [-18, -20, 20, 13, 10, 62]] },
+    m1: { w: 160, h: 125, b: [[-22, 0, 58, 40, -14], [38, -8, 46, 34, 0]], hill: [[-36, -10, 30, 18, -14, 28]], town: [34, 2] },
+    m2: { w: 140, h: 140, b: [[0, 4, 50, 58, 0]], cut: [[24, 34, 24, 26, 0]], hill: [[-12, -22, 30, 28, 0, 52]] },
+    m3: { w: 160, h: 120, b: [[-40, 6, 40, 32, 0], [32, -4, 54, 36, 8]], hill: [[44, -14, 34, 19, 8, 34], [52, -18, 17, 10, 8, 54]] },
+    m4: { w: 150, h: 130, b: [[0, 0, 70, 48, -20]], cut: [[8, 6, 34, 18, -20]], hill: [[-44, -2, 16, 18, -20, 24]] },
+    m5: { w: 140, h: 130, b: [[0, 0, 46, 44, 0], [-34, 26, 30, 22, 0]], hill: [[4, -10, 32, 24, 0, 70], [-30, 16, 12, 10, 0, 24]], light: [28, 26] },
+    // 작은 섬과 바위
+    s0: { w: 105, h: 100, b: [[-8, 2, 24, 18, 0], [26, 14, 11, 9, 0]], hill: [[-10, -2, 15, 11, 0, 34], [26, 13, 7, 6, 0, 18]] },
+    s1: { w: 110, h: 95, b: [[0, 0, 30, 20, 12]] },
+    s2: { w: 105, h: 105, b: [[0, 0, 15, 13, 0], [-26, 18, 9, 8, 0], [22, 22, 7, 6, 0]], hill: [[0, -1, 12, 10, 0, 58], [-26, 17, 7, 6, 0, 32], [22, 21, 5, 4, 0, 18]] },
+    s3: { w: 125, h: 95, b: [[-26, -4, 20, 10, 12], [4, 0, 22, 11, 8], [32, 7, 18, 10, 0]] },
+    s4: { w: 105, h: 100, b: [[0, 0, 22, 22, 0]], hill: [[0, -4, 15, 13, 0, 42]] },
+    s5: { w: 110, h: 95, b: [[-16, 0, 16, 13, 0], [18, -6, 20, 14, 0]], hill: [[20, -8, 13, 8, 0, 26]] },
+  };
+  const NAMES = Object.keys(P);
+  NAMES.forEach((k, i) => { const p = P[k]; p.id = k; p.i = i; p.cut = p.cut || []; p.hill = p.hill || []; p.pad = p.pad || []; p.k = Math.min(1, p.b.reduce((a, q) => Math.max(a, Math.min(q[2], q[3])), 0) / 60);
+    p.R = p.b.reduce((a, q) => Math.max(a, Math.hypot(q[0], q[1]) + Math.max(q[2], q[3])), 0); for (const l of [p.b, p.cut, p.hill]) l.forEach((q) => { const a = q[4] * Math.PI / 180; q.c = Math.cos(a); q.s = Math.sin(a); }); });
+  const hash = (x, y, s) => { let q = Math.imul(x | 0, 0x9e3779b1) ^ Math.imul(y | 0, 0x85ebca77) ^ Math.imul(s | 0, 0x27d4eb2f); q = Math.imul(q ^ (q >>> 15), 0x2c1b3c6d); q = Math.imul(q ^ (q >>> 12), 0x297a2d39); return ((q ^ (q >>> 15)) >>> 0) / 4294967296; };
+  const noise = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), u0 = x - i, v0 = y - j, u = u0 * u0 * (3 - 2 * u0), v = v0 * v0 * (3 - 2 * v0), a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  // 타원까지의 거리 (안쪽이 +)
+  const ell = (q, x, y) => { const dx = x - q[0], dy = y - q[1], u = dx * q.c + dy * q.s, v = -dx * q.s + dy * q.c, a = q[2], b = q[3], k0 = Math.hypot(u / a, v / b), k1 = Math.hypot(u / a / a, v / b / b); return k0 < 0.02 ? Math.min(a, b) : k0 * (1 - k0) / k1; };
+  const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
+  const warp = (p, x, y) => { const s = p.i * 17 + 3, k = p.k; return [x + (noise(x / 46, y / 46, s) - 0.5) * 34 * k + (noise(x / 15, y / 15, s + 1) - 0.5) * 11 * k, y + (noise(x / 46, y / 46, s + 2) - 0.5) * 30 * k + (noise(x / 15, y / 15, s + 3) - 0.5) * 11 * k]; };
+  // 물가까지의 거리: 땅이면 +, 물이면 −
+  function coast(p, x0, y0) { const [x, y] = warp(p, x0, y0); let d = -1e4; for (const q of p.b) d = smax(d, ell(q, x, y), 16); for (const q of p.cut) d = -smax(-d, ell(q, x, y), 14); return d + (noise(x0 / 7, y0 / 7, p.i + 90) - 0.5) * 3; }
+  // 바위 언덕의 가장자리까지의 거리(안쪽 +)와 높이. 언덕 n 번
+  function hill(p, n, x0, y0) { const [x, y] = warp(p, x0, y0); return ell(p.hill[n], x, y); }
+  const top = (p, x, y) => { let z = 0; for (let n = 0; n < p.hill.length; n++) if (hill(p, n, x, y) > 0) z = Math.max(z, p.hill[n][5]); return z; };
+  return { P, NAMES, hash, noise, coast, hill, top };
+})();
+/*SEA-SHAPE-END*/
+  // 스테이지마다의 섬 배치: '섬,x,y' (점 단위. 맵은 끝과 끝이 이어짐)
+  const SEA_MAPS = { 4402917: 'peak,440,848 hook,250,156 broken,950,348 plain,2363,2104 twin,1630,1996 ridge,2262,1640 bay,672,1508 atoll,2154,332 m4,1970,676 m3,695,1856 m2,1459,1148 m1,1410,468 m0,1739,392 m5,444,1180 m4,666,2520 m3,1609,2304 m2,2275,684 m1,1131,1160 m0,1338,2304 m5,1,576 s0,2451,1320 s1,2254,1260 s2,235,1964 s3,1667,1616 s4,946,2024 s5,2510,208 s0,434,2372 s1,1403,1776 s2,1978,1992 s3,520,600 s4,1284,1380 s5,600,268 s0,2469,1088 s1,616,1100 s2,90,1800 s3,1279,2088 s4,1741,1160 s5,1879,1824 s0,1328,2520 s1,2215,1888 s2,279,524 s3,2053,72 s4,281,1396 s5,47,1496 s0,1266,1556 s1,963,1668 s2,1229,900 s3,2269,84 s4,1339,724 s5,2045,1516 s0,1163,696 s1,1185,548', 7130419: 'broken,943,2296 hook,1643,2080 atoll,1554,200 ridge,2326,1796 bay,858,1584 twin,1817,1288 plain,648,424 peak,370,2176 m2,223,672 m1,960,1192 m0,2264,1432 m5,1566,560 m4,2491,2120 m3,1124,120 m2,1199,1904 m1,645,1232 m0,2551,912 m5,2275,100 m4,1392,2428 s0,968,1924 s1,779,664 s2,1890,992 s3,644,208 s4,1478,1320 s5,910,36 s0,2478,152 s1,2084,40 s2,1620,2384 s3,526,644 s4,2498,1504 s5,1956,2184 s0,1473,1148 s1,305,352 s2,2266,744 s3,1200,1712 s4,1023,616 s5,2056,2040 s0,2399,340 s1,1849,256 s2,1249,1096 s3,1664,1512 s4,232,952 s5,1737,1808 s0,2106,940 s1,151,240 s2,1697,992 s3,374,2452 s4,1939,484 s5,1388,688 s0,2519,1164 s1,75,1888 s2,194,1176 s3,1125,1384', 20261206: 'bay,1227,2416 twin,1485,544 peak,797,440 ridge,547,2168 plain,471,1428 atoll,135,544 hook,2055,260 broken,2336,2140 m0,1611,1572 m5,1909,1288 m4,554,1792 m3,2143,1108 m2,936,1200 m1,1198,244 m0,2181,1344 m5,1579,1800 m4,1303,1716 m3,1858,2032 m2,326,2508 s0,2384,2504 s1,804,1596 s2,2496,1828 s3,853,2268 s4,1215,1136 s5,1126,1292 s0,481,748 s1,585,2544 s2,2168,2484 s3,2146,660 s4,1564,2232 s5,1416,1948 s0,20,848 s1,803,720 s2,1013,1764 s3,1166,2136 s4,1742,840 s5,177,1616 s0,46,1432 s1,1760,1736 s2,1651,1080 s3,2190,1872 s4,1579,2456 s5,2331,1752 s0,1530,896 s1,1498,1408 s2,512,1140 s3,1676,1324 s4,447,920 s5,952,48' };
+  const SN = 2560, SB = 128, SBN = SN / SB, sw = (v) => v - Math.round(v / SN) * SN; let seaKey = null, seaB = null;
+  W.isles = [];
+  function seaSet() {
+    if (seaKey === W.seed) return; seaKey = W.seed; seaB = Array.from({ length: SBN * SBN }, () => []);
+    W.isles = (SEA_MAPS[W.seed] || SEA_MAPS[20261206]).split(' ').map((q) => { const [k, x, y] = q.split(','); return { p: SEA.P[k], id: k, x: +x, y: +y }; });
+    for (const q of W.isles) for (let b = Math.floor((q.y - q.p.h) / SB); b <= Math.floor((q.y + q.p.h) / SB); b++) for (let a = Math.floor((q.x - q.p.w) / SB); a <= Math.floor((q.x + q.p.w) / SB); a++) seaB[(((b % SBN) + SBN) % SBN) * SBN + (((a % SBN) + SBN) % SBN)].push(q);
+  }
+  // (물가까지의 거리(점), 바위 언덕의 높이)
+  W.seaAt = (x, y) => {
+    seaSet(); const X = (((x / 2) % SN) + SN) % SN, Y = (((y / 2) % SN) + SN) % SN; let d = -200, z = 0;
+    for (const q of seaB[Math.min(SBN - 1, Math.floor(Y / SB)) * SBN + Math.min(SBN - 1, Math.floor(X / SB))]) { const u = sw(X - q.x), v = sw(Y - q.y); if (Math.abs(u) >= q.p.w || Math.abs(v) >= q.p.h) continue; const e = SEA.coast(q.p, u, v), t = SEA.top(q.p, u, v); if (e > d) d = e; if (t > z && e > -3) z = t; }
+    return [z > 0 ? Math.max(d, 1) : d, z];
+  };
+  W.height = (x, y) => { if (W.theme !== 'isles') return W.heightOld(x, y); const [d, z] = W.seaAt(x, y); return z > 0 ? 0.76 + z * 0.0004 : d > 0 ? W.LAND + 0.002 + Math.min(0.1, d * 0.0032) : W.LAND - Math.min(0.17, 0.002 - d * 0.0021); };
+  // 지상의 것이 설 수 있는 자리: 언덕이 아니고, 남쪽의 언덕에 가려지지 않는 낮은 땅(또는 바다). land 면 물가에서 떨어진 땅만
+  W.openAt = (x, y, land) => { const [d, z] = W.seaAt(x, y); if (d > 0 && W.isles.some((q) => q.p.town && Math.hypot(sw(x / 2 - q.x) - q.p.town[0], sw(y / 2 - q.y) - q.p.town[1]) < 78)) return false; if (z > 0 || (land ? d < 9 : Math.abs(d) < 7)) return false; for (let k = 12; k <= 150; k += 12) if (W.seaAt(x, y + k * 2)[1] > k * 0.75 - 8) return false; for (const [u, v] of [[26, 0], [-26, 0], [0, -26]]) if (W.seaAt(x + u, y + v)[1] > 0) return false; return true; };
+  W.pads = () => { seaSet(); return W.isles.flatMap((q) => q.p.pad.map((a) => ({ x: ((q.x + a[0] + SN) % SN) * 2, y: ((q.y + a[1] + SN) % SN) * 2 }))); };
 
   W.blight = (x, y) => {
     const S = window.CFG.world.size;
@@ -943,7 +1011,7 @@ window.CFG = {
     device: 'kbm',             // 마지막으로 만진 입력 장치: 'kbm' (키보드·마우스) | 'pad' (게임패드)
     rumble: () => {},          // 패드 진동 (pad.js 가 채움)
     sfx: () => {},             // 효과음 (audio.js 가 채움)
-    opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn, meadowNew: true }   // 플레이 옵션 (켜고 끄는 시험용 기능)
+    opt: { gunAssist: !!window.CFG.gun.assistOn, bombAssist: !!window.CFG.bomb.assistOn, seaNew: true }   // 플레이 옵션 (켜고 끄는 시험용 기능)
   };
 
   const xpNeed = (l) => Math.round(C.xp.base + C.xp.perLevel * Math.pow(l, C.xp.pow));
@@ -1016,7 +1084,7 @@ window.CFG = {
   function applyStage() {
     const st = G.stage();
     C.world.leech = st.leech || [0, 0];
-    W.theme = st.theme || 'grass'; W.dry = W.theme === 'desert';   // 사막: 바다 자리도 마른 땅
+    W.theme = st.theme || 'grass'; if (W.theme === 'isles' && G.opt.seaNew === false) W.theme = 'grass'; W.dry = W.theme === 'desert';   // 사막: 바다 자리도 마른 땅
     W.hOff = W.dry ? 0.06 : W.theme === 'karst' ? -C.karst.sink : 0;
     C.world.seed = st.seed; C.world.hives = st.hives; C.world.seaTurrets = st.sea; C.world.timeLimit = st.time;
     if (G.test && G.test.drill) { C.world.leech = [0, 0]; W.theme = 'sim'; W.dry = false; W.hOff = 0; C.world.seed = C.drill.seed; C.world.hives = 0; C.world.seaTurrets = 0; C.world.timeLimit = 0; }   // 가상 훈련장: 빈 격자 바닥
@@ -1091,10 +1159,11 @@ window.CFG = {
   function place() {
     const S = C.world.size, rnd = U.rng(C.world.seed + 99), cx = S / 2, cy = S / 2;
     const hives = [];
-    let gap = 1250;
+    let gap = 1250; const sea = W.theme === 'isles', pads = sea ? W.pads() : null;
     for (let tries = 0; hives.length < C.world.hives && tries < 8000; tries++) {
       if (tries % 800 === 799) gap *= 0.85;
-      const x = 450 + rnd() * (S - 900), y = 450 + rnd() * (S - 900);
+      let x = 450 + rnd() * (S - 900), y = 450 + rnd() * (S - 900);
+      if (sea) { const q = pads[Math.floor(rnd() * pads.length)]; x = q.x; y = q.y; if (x < 300 || y < 300 || x > S - 300 || y > S - 300) continue; }
       if (tries < 7000 && !W.isLand(x, y)) continue;
       if (U.dist(x, y, cx, cy) < 950) continue;
       if (hives.some((h) => U.dist(x, y, h.x, h.y) < gap)) continue;
@@ -1107,7 +1176,7 @@ window.CFG = {
         let x = 0, y = 0, ok = false;
         for (let t2 = 0; t2 < 24 && !ok; t2++) {   // 석림: 뜬 섬 위에만 (운해에는 뗏목이 뜨지 못함). 다른 테마는 예전처럼 첫 자리 그대로
           const a = rnd() * TAU, d = 140 + rnd() * 190;
-          x = h.x + Math.cos(a) * d; y = h.y + Math.sin(a) * d; ok = W.theme !== 'karst' || W.isLand(x, y);
+          x = h.x + Math.cos(a) * d; y = h.y + Math.sin(a) * d; ok = sea ? W.openAt(x, y) : W.theme !== 'karst' || W.isLand(x, y);
         }
         if (ok) mk(i < 2 ? 'turret' : 'sam', x, y, { sea: !W.isLand(x, y) });
       }
@@ -1117,19 +1186,19 @@ window.CFG = {
       const n = 1 + Math.floor(rnd() * LC[0]);
       for (let i = 0, tries = 0; i < n && tries < 60; tries++) {
         const a = rnd() * TAU, dd = 200 + rnd() * 220, x = h.x + Math.cos(a) * dd, y = h.y + Math.sin(a) * dd;
-        if (!W.isLand(x, y)) continue;
+        if (sea ? !W.openAt(x, y, true) : !W.isLand(x, y)) continue;
         mk('leech', x, y, { st: 'idle' }); i++;
       }
     }
     for (let i = 0, tries = 0; i < LC[1] && tries < 4000; tries++) {
       const x = 300 + rnd() * (S - 600), y = 300 + rnd() * (S - 600);
-      if (!W.isLand(x, y) || U.dist(x, y, cx, cy) < 800) continue;
+      if ((sea ? !W.openAt(x, y, true) : !W.isLand(x, y)) || U.dist(x, y, cx, cy) < 800) continue;
       mk('leech', x, y, { st: 'idle' }); i++;
     }
     let placed = 0;
     for (let tries = 0; placed < C.world.seaTurrets && tries < 4000; tries++) {
       const x = 300 + rnd() * (S - 600), y = 300 + rnd() * (S - 600);
-      if (W.isLand(x, y)) continue;
+      if (W.isLand(x, y) || (sea && !W.openAt(x, y))) continue;
       if (U.dist(x, y, cx, cy) < 700) continue;
       mk(rnd() < 0.3 ? 'sam' : 'turret', x, y, { sea: true });
       placed++;
@@ -1157,7 +1226,7 @@ window.CFG = {
   function boom(x, y, r, col) { G.fx.push({ k: 'boom', x, y, r, t: 0, T: 0.35, col: col || '#ffd27a' }); }
   function spark(x, y, col) { G.fx.push({ k: 'spark', x, y, t: 0, T: 0.18, col: col || '#fff' }); }
   // 켜고 끄는 시험용 옵션: 기관포 자동 조준(G 키), 폭탄 자동 조준(B 키). 고른 값은 저장됨
-  const OPTS = { gunAssist: ['ace.gunAssist', '기관포 자동 조준'], bombAssist: ['ace.bombAssist', '폭탄 자동 조준'], meadowNew: ['ace.meadowNew', '초원 그림'] };
+  const OPTS = { gunAssist: ['ace.gunAssist', '기관포 자동 조준'], bombAssist: ['ace.bombAssist', '폭탄 자동 조준'], seaNew: ['ace.seaNew', '지형'] };
   for (const k in OPTS) {
     try { const v = localStorage.getItem(OPTS[k][0]); if (v !== null) G.opt[k] = v === '1'; } catch (e) { /* 저장 안 되는 환경 */ }
   }
@@ -1209,11 +1278,11 @@ window.CFG = {
     try { localStorage.setItem(OPTS[k][0], G.opt[k] ? '1' : '0'); } catch (e) { /* 저장 안 되는 환경 */ }
     if (G.player) {
       if (k === 'gunAssist') G.player.assist = null;
-      text(G.player.x, G.player.y - 34, OPTS[k][1] + (k === 'meadowNew' ? (G.opt[k] ? ': 새 그림' : ': 기존 그림') : G.opt[k] ? ' 켬' : ' 끔'), G.opt[k] ? '#fff3b0' : '#9fb3d9');
+      text(G.player.x, G.player.y - 34, OPTS[k][1] + (k === 'seaNew' ? (G.opt[k] ? ': 바다와 섬' : ': 예전 초원') + ' (다음 출격부터)' : G.opt[k] ? ' 켬' : ' 끔'), G.opt[k] ? '#fff3b0' : '#9fb3d9');
       G.sfx('ui');
     }
   };
-  G.meadowPick = () => !!window.SK && window.SK.on && W.theme === 'grass';   // 그림을 고를 수 있는 스테이지인가
+  G.seaPick = () => G.stage().theme === 'isles';   // 지형을 고를 수 있는 스테이지인가
   G.toggleGunAssist = () => G.toggleOpt('gunAssist');
   function text(x, y, s, col) { G.fx.push({ k: 'text', x, y, s, t: 0, T: 0.9, col: col || '#fff' }); }
 
@@ -10646,8 +10715,8 @@ window.PXSTYLE = {
   function minimapCv(rt, mm) {
     if (rt.mm && rt.mm.width === mm) return rt.mm;
     const cv = mkCanvas(mm, mm), c = cv.getContext('2d'), img = c.createImageData(mm, mm), d = new Uint32Array(img.data.buffer), B = (W.theme === 'sim' ? ['#0d1c30', '#0d1c30', '#0d1c30', '#0d1c30', '#0f2036', '#0f2036', '#0f2036', '#11233b', '#11233b'] : W.theme === 'karst' ? ['#0b2438', '#0f2d42', '#14384c', '#2a4a5a', '#a8765a', '#c0ae9c', '#cbb9a4', '#d6c6b0', '#e4d6be'] : isDesert() ? ['#ddd2ba', '#e6dcc6', '#ece4d0', '#b07a4c', '#ecc68e', '#e8b070', '#d48c50', '#bc6c40', '#7a3e2a'] : rt.st.terr.bands.map((hx) => { const q = C3(hx), lu = q[0] * 0.3 + q[1] * 0.55 + q[2] * 0.15, f = (v) => Math.round((lu + (v - lu) * 0.6) * 0.72).toString(16).padStart(2, '0'); return '#' + f(q[0]) + f(q[1]) + f(q[2]); })).map(u32), size = C.world.size;   // 초원: 오염돼 탁해진 색
-    const DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6c6266');
-    for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
+    const SEAm = ['#0c3050', '#1f7488', '#8fc478', '#fff0d0'].map(u32), seaMm = (i, j) => { let m = 0; for (const [a, b] of [[0.2, 0.2], [0.8, 0.2], [0.5, 0.5], [0.2, 0.8], [0.8, 0.8]]) { const v = W.height(((i + a) / mm) * size, ((j + b) / mm) * size); m = Math.max(m, v > 0.7 ? 3 : v > W.LAND ? 2 : v > W.LAND - 0.06 ? 1 : 0); } return SEAm[m]; }, DSm = isDesert(), SD = ['#c4844e', '#d8a066', '#e8b97e'].map(u32), RKm = u32('#6c6266');
+    for (let j = 0; j < mm; j++) for (let i = 0; i < mm; i++) { const hh = W.height(((i + 0.5) / mm) * size, ((j + 0.5) / mm) * size); d[j * mm + i] = W.theme === 'isles' ? seaMm(i, j) : DSm ? (hh > ROCK_H ? RKm : SD[Math.min(2, Math.max(0, Math.floor((hh - 0.5) / 0.1)))]) : B[band(hh)]; }
     c.putImageData(img, 0, 0);
     if (DSm) {   // 묻힌 마을·시가지 터: 길 자국만 옅게
       const k = mm / Math.round(size / rt.st.S);
@@ -16823,7 +16892,7 @@ window.PXSTYLE = {
       case 'Space': e.preventDefault(); G.roll(); break;
       case 'KeyG': G.toggleOpt('gunAssist'); break;
       case 'KeyB': G.toggleOpt('bombAssist'); break;
-      case 'KeyV': if (G.meadowPick() && (G.state === 'playing' || G.state === 'paused')) { G.toggleOpt('meadowNew'); G.choiceVer++; } break;
+      case 'KeyV': if (G.seaPick() && (G.state === 'playing' || G.state === 'paused')) { G.toggleOpt('seaNew'); G.choiceVer++; } break;
       case 'KeyM': G.toggleSound(); break;
       case 'BracketLeft': R.cycleSkin(-1); break;
       case 'BracketRight': R.cycleSkin(1); break;
@@ -17194,7 +17263,7 @@ window.PXSTYLE = {
         '<div class="btns col"><button class="btn" data-act="resume">계속하기 (P)</button>' +
         (!G.test && G.mode === 'hangar' ? '<button class="btn alt" data-act="hg-live">격납고 열기 (H)</button>' : '') +
         (!G.test ? '<button class="btn alt" data-act="test-carry">테스트 모드로 — 지금 강화 그대로 (T)</button>' : '') +
-        (G.meadowPick() ? '<button class="btn ghost" data-act="meadow">초원 그림: ' + (G.opt.meadowNew ? '새 그림' : '기존 그림') + ' (V)</button>' : '') +
+        (G.seaPick() ? '<button class="btn ghost" data-act="seapick">다음 출격 지형: ' + (G.opt.seaNew ? '바다와 섬' : '예전 초원') + ' (V)</button>' : '') +
         '<button class="btn ghost" data-act="keys">조작 설정</button>' +
         '<button class="btn ghost" data-act="title">시작 화면으로</button></div></div>';
     },
@@ -17307,7 +17376,7 @@ window.PXSTYLE = {
     else if (act === 'test') G.startTest();
     else if (act === 'test-carry') G.testFromGame();
     else if (act === 'title') G.exitTest();
-    else if (act === 'meadow') { G.toggleOpt('meadowNew'); G.choiceVer++; }
+    else if (act === 'seapick') { G.toggleOpt('seaNew'); G.choiceVer++; }
     else if (act === 'resume') { if (G.state === 'paused') G.state = 'playing'; }
     else if (t && t.dataset.card !== undefined) G.choose(Number(t.dataset.card));
     else if (G.state === 'paused') G.state = 'playing';   // 일시정지 화면은 빈 곳을 눌러도 계속
@@ -17395,7 +17464,7 @@ window.PXSTYLE = {
     { t: 'gasbag', n: '가스 풍선 기뢰', c: 'desert', m: 1, d: '따라와 터지는 풍선 (쏘면 연쇄 폭발)' },
     { t: 'warden', n: '광석 파수꾼', c: 'karst', m: 1, d: '순간이동하며 한 발씩 저격 (실전에서는 광석을 쏘면 나옴)' },
     { t: 'boss', n: '모체', c: 'boss', fix: 1, d: '사막 테마 보스 (스테이지 7, 사막 보스가 생기기 전까지 임시)' },
-    { t: 'kraken2', n: '대왕 광선 문어', c: 'boss', fix: 1, d: '초원 테마 보스 (스테이지 3)' }
+    { t: 'kraken2', n: '대왕 광선 문어', c: 'boss', fix: 1, d: '바다와 섬 테마 보스 (스테이지 3)' }
   ];
   const spawnWin = document.getElementById('spawnwin');
   const SW = { open: true, x: 14, y: 150, cat: 'all', n: 1 };

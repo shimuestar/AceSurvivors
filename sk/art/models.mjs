@@ -1,8 +1,9 @@
 // Ace Survivors 의 그림 (Susuki 엔진용 스프라이트 스택 + 납작 이펙트).
 // 모든 그림은 코드입니다: 복셀을 빚어 단면 시트로 내보냅니다. 크기 단위는 화면 점(px) = 게임 월드 2.
 // 앞쪽은 +y (단면 그림의 아래). 공중 기체는 게임이 고도를 줘서 띄웁니다.
+import fs from 'node:fs';
 import karstModels from './karst-models.mjs';
-import meadowModels from './meadow-models.mjs';
+import { seaModels } from './sea-models.mjs';
 import { Vox, Img, Book, pal, hex, mix, mul, ramp, hash3 } from './vox.mjs';
 
 // ---------------------------------------------------------------- 팔레트 (기존 게임의 색을 이어받음)
@@ -1299,7 +1300,9 @@ function sandCrater(R, H, seed, old) {
 
 // ================================================================ 천공 석림: 돌기둥·산꼭대기·탑·뜬 바위와 구워 둔 땅 (karst-models.mjs)
 karstModels(B);
-// ================================================================ 초원 새 그림: 나무·바위·풍차·돌집 (meadow-models.mjs)
-meadowModels(B);
+
+// ================================================================ 바다와 섬: 구워 둔 섬 20개 (sea-bake.mjs) · 적이 뿌리내린 자국 (sea-models.mjs)
+seaModels(B);
+{ const L = JSON.parse(fs.readFileSync(new URL('./sea/isles.json', import.meta.url), 'utf8')).isles; for (const [id, [w, h]] of Object.entries(L)) B.sheetFile('sea_' + id, fs.readFileSync(new URL(`./sea/${id}.png`, import.meta.url)), { frameW: w, frameH: h, pivot: [0, 0], anims: { a: { row: 0, dirs: 1, frames: 1, fps: 1, loop: true } } }); }
 
 export default B;

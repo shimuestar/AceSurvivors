@@ -419,24 +419,18 @@ fn sim_world(w: vec2<f32>) -> vec3<f32> {
   }
   return col;
 }
-/*MEADOW*/
+/*ISLES*/
 fn floor_colour(p: vec2<f32>) -> vec3<f32> {
   // 블랙홀이 있으면 휘어 보이는 자리의 땅을 읽음 (엔진이 점마다 이 함수를 한 번 부르므로, 결과를 적어 두고 shade 에서 다시 씀)
   hole_q = p;
   if (g.water.w > 0.0) { hole_q = hole_bend(p); }
   let w = world_at(hole_q);
-  if (g.ground.x > 2.5) { hole_floor = sim_world(w); } else if (g.ground.x > 1.5) { let i = vec2<i32>(hole_q); if (is_land(info_at(i))) { hole_floor = karst_px(i); } else { hole_floor = vec3<f32>(8.0, 24.0, 38.0); } } else if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else if (is_meadow()) {
-    for (var once = 0; once < select(0, 1, is_meadow()); once++) { hole_floor = meadow(hole_q); }   // 반복문으로 감쌈: 갈래를 모두 훑는 그래픽 장치에서도 초원이 아니면 통째로 건너뜀
-  } else { hole_floor = grass_world(w); }
+  if (g.ground.x > 3.5) { let i = vec2<i32>(hole_q); hole_floor = isle_px(i, info_at(i)); } else if (g.ground.x > 2.5) { hole_floor = sim_world(w); } else if (g.ground.x > 1.5) { let i = vec2<i32>(hole_q); if (is_land(info_at(i))) { hole_floor = karst_px(i); } else { hole_floor = vec3<f32>(8.0, 24.0, 38.0); } } else if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
   return hole_floor;
 }
 // ---- 테두리는 검정 한 가지 색
 // 엔진은 물체 둘레 1픽셀을 (6, 8, 14)로 칠한 뒤 그 위에 빛 번짐·시간대 색·안개를 얹어서, 불꽃이나 실드 옆, 모래 먼지 속에서는 테두리가 회색·갈색으로 떠 보임.
 // 여기서 테두리 픽셀(물체가 아닌데 상하좌우에 물체가 있는 픽셀)을 다시 찾아 순검정으로 덮음. 연기 같은 이펙트 그림은 이 뒤에 그대로 얹힘.
-fn meadow_edge(p: vec2<i32>) -> bool {   // 나무·집이 아닌 물체(적·기체)의 테두리인가
-  for (var k = 0; k < 4; k++) { let i = info_at(p + vec2<i32>(select(0, 1, k == 0) - select(0, 1, k == 1), select(0, 1, k == 2) - select(0, 1, k == 3))); if ((i.g & OBJECT) != 0u && !is_leafy(i)) { return true; } }
-  return false;
-}
 fn outline_at(p: vec2<i32>) -> bool {
   return is_object(p + vec2<i32>(-1, 0)) || is_object(p + vec2<i32>(1, 0)) || is_object(p + vec2<i32>(0, -1)) || is_object(p + vec2<i32>(0, 1));
 }
@@ -444,11 +438,8 @@ fn outline_at(p: vec2<i32>) -> bool {
 fn haze(p: vec2<f32>, colour0: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
   let colour = colour0;
   let is_obj = (info.g & OBJECT) != 0u;
-  if (is_obj) { return colour; }
-  if (g.light.z > 0.5 && outline_at(vec2<i32>(p))) {
-    if (!is_meadow() || meadow_edge(vec2<i32>(p))) { return vec3<f32>(0.0); }
-    return hole_floor * select(0.5, 1.0, is_object(vec2<i32>(p) + vec2<i32>(0, 1)) && !is_object(vec2<i32>(p) + vec2<i32>(0, -1)));   // 풀과 나무: 검은 테두리 대신 밑과 옆에만 눌린 그늘
-  }
+  if (is_obj || is_isles()) { return colour; }   // 바다와 섬은 테두리와 안개까지 isle_px 가 그림
+  if (g.light.z > 0.5 && outline_at(vec2<i32>(p))) { return vec3<f32>(0.0); }
   if (g.ground2.x <= 0.0 || is_karst()) { return colour; }   // 석림의 안개는 karst_fog
   let w = world_at(p);
   let t = g.wind.w;
@@ -486,7 +477,7 @@ fn hole_wave(s: vec2<f32>, bk: f32) -> vec2<f32> {
 // 휜 자리의 물체에 입히는 음영 (엔진 light.wgsl 의 물체 명암과 같은 셈)
 fn object_lit(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
   let c = textureLoad(colour_tex, p, 0).rgb * 255.0;
-  if (g.light.w < 0.5 || (info.g & LAMP) != 0u || is_painted(info) || is_leafy(info)) { return c; }
+  if (g.light.w < 0.5 || (info.g & LAMP) != 0u || is_painted(info)) { return c; }
   let k = i32(info.g & 3u); let h = i32(info.r); let lx = g.light.x; let ly = g.light.y; let wx = abs(lx);
   let sx = select(select(0, -1, lx < -0.2), 1, lx > 0.2); var f = 1.0;
   if (height_at(p + vec2<i32>(0, -1)) > h) { f = 0.82 + 0.3 * ly; }
@@ -565,13 +556,13 @@ fn hole(p: vec2<f32>, colour: vec3<f32>, info: vec2<u32>) -> vec3<f32> {
 }
 fn shade(p: vec2<f32>, colour0: vec3<f32>, info0: vec2<u32>) -> vec3<f32> {
   var q = p; var c = colour0; var info = info0; let on = g.water.w > 0.0; var ship = false;
-  let karst = is_karst(); if (karst && is_land(info0)) { c = hole_floor; } else if ((is_painted(info0) && (info0.g & LAMP) == 0u) || is_leafy(info0)) { c = textureLoad(colour_tex, vec2<i32>(p), 0).rgb * 255.0; if (is_scenery(info0) && !is_leafy(info0)) { c = c * 0.74 + vec3<f32>(3.0, 5.0, 10.0); } c = halo_on(p, c); }
+  let karst = is_karst(); let isles = is_isles(); if ((karst && is_land(info0)) || (isles && ((info0.g & OBJECT) == 0u || is_land(info0)))) { c = hole_floor; } else if (is_painted(info0) && (info0.g & LAMP) == 0u) { c = textureLoad(colour_tex, vec2<i32>(p), 0).rgb * 255.0; if (is_scenery(info0)) { c = c * 0.74 + vec3<f32>(3.0, 5.0, 10.0); } c = halo_on(p, c); }
   if (on) {
     let s = hole_offset(p, vec2<f32>(ex(62), ex(63))); ship = (info0.g & OBJECT) != 0u && i32(info0.r) > 22 && dot(s, s) < 576.0;   // 기체는 휘지 않음
     let b = hole_q - (floor(p) + 0.5);
     if (!ship && dot(b, b) >= 0.5) {   // 휘어 보이는 자리의 장면: 물체면 물체 그림, 아니면 floor_colour 가 적어 둔 땅
       let i = vec2<i32>(hole_q); q = hole_q; info = info_at(i); c = hole_floor;
-      if (karst && is_land(info)) { c = hole_floor; } else if ((info.g & OBJECT) != 0u) { c = object_lit(i, info); }
+      if ((karst && is_land(info)) || (isles && ((info.g & OBJECT) == 0u || is_land(info)))) { c = hole_floor; } else if ((info.g & OBJECT) != 0u) { c = object_lit(i, info); }
       else if (g.light.z > 0.5 && outline_at(i)) { c = vec3<f32>(6.0, 8.0, 14.0); }
       else if ((info.g & SHADOW) != 0u) { c = hole_floor * 0.53; }
     }

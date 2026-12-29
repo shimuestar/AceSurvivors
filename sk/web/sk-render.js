@@ -10,7 +10,6 @@
   const AIR = 34;       // 공중 기체가 떠 있는 높이 (px)
   const S = 2;          // 게임 월드 2 = 화면 점 1
   const WPX = 2560;     // 맵 한 바퀴 (px)
-  const MEADOW = ['moak0', 'moak1', 'moak2', 'msap0', 'msap1', 'mfir0', 'mfir1', 'mbirch', 'mbare0', 'mbare1', 'mbush', 'mbushF', 'mbushG', 'mreed', 'mreedG', 'mreedL', 'mrock0', 'mrock1', 'mrock2', 'mrock3', 'mpalm', 'mhouse0', 'mhouse1', 'mmill', 'mfence', 'mhay'];
   const CELL = 10, NC = WPX / CELL;   // 소품(나무·바위)을 놓는 칸
   const HEAD = 48, TAU = Math.PI * 2;
 
@@ -43,12 +42,12 @@
     game.before(skcv);
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
-    for (const id of [...MEADOW, 'orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'warden0', 'warden1', 'warden2', 'dummy', 'dummyG', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
+    for (const id of ['orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'warden0', 'warden1', 'warden2', 'dummy', 'dummyG', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
     for (const id of ['mound0', 'mound1', 'moundW0', 'moundW1', 'moundW2', 'crater0', 'crater1']) D[id] = ace.object_id(id);
     for (const k of ['S', 'B', 'L']) for (let i = 0; i < 3; i++) D['lump' + k + i] = ace.object_id('lump' + k + i);
     D.prox = ace.object_id('prox');
     for (const id of ['pilc0', 'pilc1', 'pilc0_f0', 'pilc0_f1', 'pilc0_f2', 'pilc1_f0', 'pilc1_f1', 'pilc1_f2', 'pilchunk', 'kshard', 'korb', 'kslab', 'kcore', 'kpineA', 'kpineB', 'kpineC', 'kmaple', 'kbamboo', 'kbush', 'kstone', 'kstoneL', 'kspire', 'kspireL', 'kcrysS', 'kcrysL', 'ktreeD', 'kpav', 'kpagoda', 'klift', 'kliftX', ...[0, 1, 2, 3, 4, 5].flatMap((k) => ['', 'c', 'x', '_0', '_1'].map((q) => 'kplate' + k + q)), 'klantern', 'kpeakA', 'kpeakB', 'kpeakA_w', 'kpeakB_w']) D[id] = ace.object_id(id);
-    F.kdust = ace.sheet_id('kdust'); F.kislef = [0, 1, 2].map((k) => ace.sheet_id('kislef' + k)); F.kislesh = ace.sheet_id('kislesh'); F.kisled = ace.sheet_id('kisled'); F.kgateV = ace.sheet_id('kgateV'); F.kgateR = ace.sheet_id('kgateR'); F.kwave = ace.sheet_id('kwave'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
+    F.kdust = ace.sheet_id('kdust'); F.sea = {}; for (const k of Object.keys(window.SK_ISLES)) F.sea[k] = ace.sheet_id('sea_' + k); F.kislef = [0, 1, 2].map((k) => ace.sheet_id('kislef' + k)); F.kislesh = ace.sheet_id('kislesh'); F.kisled = ace.sheet_id('kisled'); F.kgateV = ace.sheet_id('kgateV'); F.kgateR = ace.sheet_id('kgateR'); F.kwave = ace.sheet_id('kwave'); F.kspray = ace.sheet_id('kspray'); F.kglint = ace.sheet_id('kglint'); F.kstreak = ace.sheet_id('kstreak'); F.kground = ace.sheet_id('kground'); F.taintK = ace.sheet_id('taintK'); F.kisle = ace.sheet_id('kisle'); F.kfloat = ace.sheet_id('kfloat'); F.kfsh = ace.sheet_id('kfsh'); F.kpebA = ace.sheet_id('kpebA'); F.kpebB = ace.sheet_id('kpebB'); F.kring = ace.sheet_id('kring'); F.kbeam = ace.sheet_id('kbeam'); F.kshaftA = ace.sheet_id('kshaftA'); F.kshaftB = ace.sheet_id('kshaftB'); F.kpool = ace.sheet_id('kpool');
     for (const [nm, n] of GIB_N) for (let i = 0; i < n; i++) D['gb_' + nm + '_' + i] = ace.object_id('gb_' + nm + '_' + i);
     for (const id of ['gbSkull', 'gbFang', 'gbRib', 'gbMeat', 'gbGut', 'gbEye', 'gbBeak', 'gbArm0', 'gbArm1', 'gbArm2']) D[id] = ace.object_id(id);
     { const ci = ace.object_info(D.carrier0); CARR = [ci[0] / 2, ci[2]]; }
@@ -61,7 +60,7 @@
     for (const ship of ['jet', 'craft', 'wedge']) { D[ship] = []; for (let i = 0; i < 24; i++) D[ship].push(ace.object_id(ship + '_r' + i)); }
     for (const ship of ['jet', 'craft']) for (const part of ['pod', 'gun', 'laser', 'turret']) { const l = D[ship + '_' + part] = []; for (let i = 0; i < 24; i++) l.push(ace.object_id(ship + '_' + part + '_r' + i)); }
     for (const part of ['pod', 'gun', 'laser', 'turret']) D['wedge_' + part] = D['craft_' + part];   // 암흑 쐐기정은 우주정의 파츠 그림을 같이 씀
-    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW', 'dust', 'dustw', 'bar', 'discG', 'blobW', 'whirlS', 'whirlL', 'fball', 'scorch', 'taint', 'taintS']) F[id] = ace.sheet_id(id);
+    for (const id of ['pbullet', 'ebullet', 'ebulletL', 'boom', 'boomL', 'boomG', 'smoke', 'spark', 'dot', 'glowdot', 'gem', 'puddle', 'glowS', 'puff', 'fireb', 'chip', 'discW', 'dust', 'dustw', 'bar', 'discG', 'blobW', 'whirlS', 'whirlL', 'fball', 'scorch', 'taint', 'taintS', 'taintI', 'taintIS']) F[id] = ace.sheet_id(id);
     for (const H of [1, 3, 7, 17]) for (const L of [2, 4, 8, 16]) F['gseg' + H + '_' + L] = ace.sheet_id('gseg' + H + '_' + L);
     SK.ready = true; SK.state = 'on';
     SK.apply();
@@ -168,45 +167,7 @@
   }
 
   // ---------------------------------------------------------------- 소품: 칸마다 한 번 정해 두고 씀
-  // 초원의 새 그림 / 기존 그림 (V 키, 일시정지 메뉴): 규칙은 같고 바닥 셰이더와 소품만 갈아 끼움
-  const meadowOn = () => !!window.W && window.W.theme === 'grass' && window.G.opt.meadowNew !== false;
-  const LEAFY = 8 / 255;   // 엔진은 물체의 표시를 64단계로 줄여 실어 나르므로 8 이어야 8 로 도착함
   let propKey = null; const props = new Map();
-  function meadowProp(ci, cj, h, r, px, py) {
-    const W = window.W, U = window.U, q = (n) => h3(ci, cj, n), big = !((ci + cj) & 1), at = (d, p = 0) => [d, p, px, py, 0, 0, 0, LEAFY];
-    for (const m of hamlets()) { const dx = U.wrapD((px - m[0]) * S, 5120) / S, dy = U.wrapD((py - m[1]) * S, 5120) / S; if (dx * dx + dy * dy * 1.3 < 62 * 62) return null; }
-    // 벼랑이 내려오는 자리(북쪽에 더 높은 층)와 턱 끝은 비움
-    const lv = (z) => (z < 0.535 ? 0 : z < 0.555 ? 1 : z < 0.62 ? 2 : z < 0.69 ? 3 : z < 0.75 ? 4 : z < 0.782 ? 5 : z < 0.815 ? 6 : z < 0.85 ? 7 : 8), l = lv(h);
-    for (const [a, b] of [[0, -16], [0, -8], [5, -4], [-5, -4]]) if (lv(W.height((px + a) * S, (py + b) * S)) > l) return r < 0.1 && l > 1 ? at(D['mrock' + (r < 0.03 ? 1 : 0)]) : null;
-    if (h >= 0.75) return r < 0.06 ? at(D['mrock' + Math.floor(q(5) * 4)]) : r < 0.12 && l < 7 ? at(D['mfir' + (r < 0.09 ? 0 : 1)], 1) : null;
-    if (h < 0.56) return h > 0.539 && h < 0.553 ? (r < 0.03 ? at(D.mpalm) : r > 0.988 ? at(D.mrock0) : null) : null;
-    const f = U.noiseP((px * 24) / WPX, (py * 24) / WPX, W.seed + 77, 24), kind = U.noiseP((px * 12) / WPX, (py * 12) / WPX, W.seed + 53, 12);
-    const bl = W.blight(px * S, py * S) + (q(8) - 0.5) * 0.03, sick = bl > 0.605 ? 2 : bl > 0.525 ? 1 : 0;
-    if (sick === 2) return big && r < (f > 0.51 ? 0.42 : 0.06) ? at(D['mbare' + (q(5) < 0.5 ? 0 : 1)]) : r > 0.975 ? at(D['mrock' + (q(5) < 0.6 ? 0 : 1)]) : null;
-    const hue = sick ? (q(10) < 0.7 ? 3 : 4) : Math.floor(q(6) * 3), fir = kind > 0.55;
-    if (big && r < (f > 0.57 ? 0.86 : f > 0.515 ? 0.3 : 0.022)) { const e = q(5); if (f > 0.57) return fir ? at(D['mfir' + (e < 0.65 ? 0 : 1)], sick ? hue : e < 0.5 ? 0 : 1) : e < 0.62 ? at(D['moak' + Math.floor(e * 4.8)], hue) : e < 0.82 ? at(D['msap' + (e < 0.72 ? 0 : 1)], hue) : at(D.mbirch, sick ? hue : 0); return e < 0.3 ? at(D.mbirch, sick ? hue : 0) : e < 0.75 ? at(D['msap' + (e < 0.5 ? 0 : 1)], hue) : fir ? at(D.mfir1) : at(D.moak1, hue); }
-    if (f > 0.5 && f < 0.575 && r > 0.8 && r < 0.9) return at(D.mbush, hue);
-    // 키 큰 풀밭: 엔진의 돌풍에 물결치며 눕는 풀포기가 빽빽이 섬
-    const tall = U.noiseP((px * 20) / WPX, (py * 20) / WPX, W.seed + 31, 20); if (!sick && tall > 0.55 && f < 0.56 && r > 0.3 && r < 0.92) return at(kind > 0.53 && q(9) < 0.75 ? D.mreedG : q(9) < 0.6 ? D.mreed : D.mreedL);
-    if (r > 0.94 && r < 0.965) return at(kind > 0.5 ? D.mreedG : D.mreed, sick ? 3 : 0); if (r > 0.965 && r < 0.973 && !sick) return at(kind < 0.5 ? D.mbushF : D.mbushG); if (r > 0.992) return at(D['mrock' + Math.floor(q(5) * 3)]);
-    return null;
-  }
-  // 마을 터: 평평하고 물들지 않은 풀밭에 풍차 하나, 돌집 둘, 울타리와 건초
-  let hamKey = null, ham = [];
-  function hamlets() {
-    const W = window.W, G = window.G, U = window.U, key = W.seed + ':' + (G.creeps ? G.creeps.length : 0); if (key === hamKey) return ham; hamKey = key; ham = [];
-    for (let i = 0; i < 1500 && ham.length < 7; i++) {
-      const x = h3(i, 1, W.seed & 1023) * WPX, y = h3(i, 2, W.seed & 1023) * WPX; let ok = W.blight(x * S, y * S) < 0.5;
-      const lv = (z) => (z < 0.557 ? 0 : z < 0.62 ? 2 : z < 0.69 ? 3 : z < 0.75 ? 4 : 0), l0 = lv(W.height(x * S, y * S)); if (!l0) continue;
-      for (let a = 0; ok && a < 12; a++) for (const R of [24, 44]) { const l = lv(W.height((x + Math.cos(a * 0.524) * R) * S, (y + Math.sin(a * 0.524) * R) * S)); if (R === 24 ? l !== l0 : l === 0 || l > l0) ok = false; }
-      if (ok) for (const m of ham) if (Math.hypot(U.wrapD((x - m[0]) * S, 5120), U.wrapD((y - m[1]) * S, 5120)) < 900) ok = false;
-      if (ok) for (const e of G.enemies) if (e.ground && Math.hypot(U.wrapD(x * S - e.x, 5120), U.wrapD(y * S - e.y, 5120)) < 190) ok = false;
-      if (ok && G.creeps) for (const c of G.creeps) if (Math.hypot(U.wrapD(x * S - c.x, 5120), U.wrapD(y * S - c.y, 5120)) < c.r + 130) ok = false;
-      if (ok) ham.push([x, y]);
-    }
-    return ham;
-  }
-  const HAM = [['mmill', -16, -14], ['mhouse0', 20, 2], ['mhouse1', -18, 26], ['mhay', 4, 24], ['mhay', 15, 30], ['mhay', 9, 34], ['mfence', 14, -24], ['mfence', 30, -24], ['mfence', 10, 44], ['mfence', 26, 44], ['msap0', 42, -12], ['mbushF', 38, 20], ['mbushG', -34, 8], ['msap1', -40, 22]];
   function propCell(ci, cj) {
     const W = window.W, G = window.G, U = window.U, key = cj * NC + ci;
     let v = props.get(key);
@@ -215,6 +176,8 @@
     const r = h3(ci, cj, 1), px = ci * CELL + 2 + h3(ci, cj, 2) * 6, py = cj * CELL + 2 + h3(ci, cj, 3) * 6, h = W.height(px * S, py * S), tn = h3(ci, cj, 4) * TAU;
     if (W.theme === 'sim') {
       // 가상 훈련장: 소품 없음
+    } else if (W.theme === 'isles') {
+      // 바다와 섬: 나무와 집까지 섬 그림에 구워져 있음
     } else if (W.theme === 'karst') {
       // 석림: 숲·바위·다리는 구워 둔 땅 그림 속에 있음. 따로 서는 것은 karstThings 가 놓음
     } else if (W.theme === 'desert') {
@@ -232,7 +195,6 @@
           else if (r > 0.992) v = [D.drock, 0, px, py, tn];
         }
       }
-    } else if (meadowOn()) { v = meadowProp(ci, cj, h, r, px, py);
     } else if (h >= 0.75) {
       const up = h - 0.75;
       if (up > 0.05 && r < 0.45) v = [D.cragL, 0, px, py, tn];
@@ -314,6 +276,12 @@
       const q = ns; spr(F.kground, i * KW, (j * KH) / SQ, 0, { t: (((i % 10) + 10) % 10) + 0.5, flash: 3 / 255, layer: 0, bias: -0.4 });
       if (ns > q) sprs[q * 16 + 1] = ((j % KNY) + KNY) % KNY;
     }
+  }
+  // ---- 바다와 섬: 구워 둔 섬(sk/art/sea-bake.mjs)을 스테이지의 배치(W.isles)대로 깖. 북쪽 섬부터 그려 남쪽 봉우리가 앞에 옴. 바다는 바닥 셰이더가 그림
+  function seaIsles() {
+    const L = window.W.isles, cyw = K / SQ, out = [];
+    for (const q of L) { const m = window.SK_ISLES[q.id], x = wrapX(q.x) + m[2], y = q.y + Math.round((cyw - q.y) / WPX) * WPX, r = y * SQ + m[3]; if (x > camx + bw / 2 + 4 || x + m[0] < camx - bw / 2 - 4 || r > K + bh / 2 + 4 || r + m[1] < K - bh / 2 - 4) continue; out.push([y, q.id, x, r / SQ]); }
+    out.sort((a, b) => a[0] - b[0]); for (const [, id, x, y] of out) spr(F.sea[id], x, y, 0, { t: 0, flash: 3 / 255, layer: 0, bias: -0.4 });
   }
   // 높이가 z 인 땅 위에 세움. 엔진은 고도가 0 아래일 수 없으므로, 낮은 자리는 화면에서 같은 점이 되는 남쪽으로 옮겨 놓음
   const onKarst = (y, z) => (z >= 0 ? [y, z] : [y - z / SQ, 0]);
@@ -435,10 +403,10 @@
   function scenery() {
     const W = window.W, G = window.G;
     lamps.length = 0;
-    const key = (meadowOn() ? 'n' : 'o') + W.seed + ':' + W.theme + ':' + (G.pillars ? G.pillars.length : 0) + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
+    const key = W.seed + ':' + W.theme + ':' + (G.pillars ? G.pillars.length : 0) + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
     if (key !== propKey) { propKey = key; props.clear(); }
-    if (!VEG) VEG = new Set([D.tree, D.tree2, D.treeD, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock, D.kpineA, D.kpineB, D.kpineC, D.kmaple, D.kbamboo, D.kbush, D.kstone, D.ktreeD, D.kcrysS, D.klantern, ...MEADOW.map((k) => D[k])]);
-    const ck = (meadowOn() ? 'n' : 'o') + W.seed + ':' + W.theme;
+    if (!VEG) VEG = new Set([D.tree, D.tree2, D.treeD, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock, D.kpineA, D.kpineB, D.kpineC, D.kmaple, D.kbamboo, D.kbush, D.kstone, D.ktreeD, D.kcrysS, D.klantern]);
+    const ck = W.seed + ':' + W.theme;
     if (ck !== clearKey) { clearKey = ck; cleared.clear(); for (const e of G.enemies) e._skClr = false; if (G.buried) for (const e of G.buried) e._skClr = false; }
     for (const e of G.enemies) if (e.ground && !e._skClr) { e._skClr = true; clearAround(e); }
     if (G.buried) for (const e of G.buried) if (!e._skClr) { e._skClr = true; clearAround(e); }
@@ -449,11 +417,10 @@
       if (v && !(cleared.size && cleared.has(wj * NC + wi))) {
         const ox = v[2] + (ci - wi) * CELL, oy = v[3] + (cj - wj) * CELL;
         if (hid(ox, oy)) continue;
-        if (v[7]) obj(v[0], v[1], Math.round(ox), snapY(oy), v[4], 0, v[7], 1, v[2] * 0.37, null); else obj(v[0], v[1], ox, oy, v[4], v[5] || 0, 0, 1, v[2] * 0.37, null);
+        obj(v[0], v[1], ox, oy, v[4], v[5] || 0, 0, 1, v[2] * 0.37, null);
         if (v[6]) lamps.push(ox, oy, v[6], v[0]);
       }
     }
-    if (meadowOn()) for (const m of hamlets()) { const x = m[0] + Math.round((camx - m[0]) / WPX) * WPX, y = m[1] + Math.round((cyw - m[1]) / WPX) * WPX; if (seen(x, y, 110)) for (const [id, u, v] of HAM) obj(D[id], 0, Math.round(x + u), snapY(y + v), 0, 0, LEAFY, 1, u, null); }
     for (const r of ruinList()) {
       const x = r[2] + Math.round((camx - r[2]) / WPX) * WPX, y = r[3] + Math.round((cyw - r[3]) / WPX) * WPX;
       if (seen(x, y, 48)) obj(r[0], r[1], x, y, r[4], 0, 0, 1, 0, null);
@@ -564,8 +531,9 @@
     for (const q of taints.values()) {
       const x = q.x + Math.round((camx - q.x) / WPX) * WPX, y = q.y + Math.round((cyw - q.y) / WPX) * WPX;
       if (!seen(x, y, 90) || hid(x, y)) continue;
-      const a = Math.min(1, (G.t - q.t0) / 1.6), sc = q.k * (0.5 + 0.5 * a), fh = q.sea ? 60 : 72;
-      spr(W.theme === 'karst' ? F.taintK : q.sea ? F.taintS : F.taint, x, y + 4 - ((fh / 2) * sc) / SQ, 0, { scale: sc, t: (q.v % (q.sea ? 2 : 3)) + 0.5, a: q.sea ? a * 0.9 : a, layer: 1 });
+      const a = Math.min(1, (G.t - q.t0) / 1.6), sc = q.k * (0.5 + 0.5 * a) * (W.theme === 'isles' && !q.sea ? 0.74 : 1), fh = q.sea ? 60 : 72;
+      const il = W.theme === 'isles';
+      spr(W.theme === 'karst' ? F.taintK : q.sea ? (il ? F.taintIS : F.taintS) : il ? F.taintI : F.taint, x, y + 4 - ((fh / 2) * sc) / SQ, 0, { scale: sc, t: (q.v % (q.sea ? 2 : 3)) + 0.5, a: il ? 1 : q.sea ? a * 0.9 : a, layer: 1 });
     }
   }
   function enemies() {
@@ -1181,7 +1149,6 @@
         const r = (q.r * (q.rag ? 0.8 + 1.2 * ease(k) : 0.7 + 1.1 * ease(k))) / S;
         const col = q.rag ? (k < 0.15 ? '#fff0c8' : k < 0.35 ? '#ffc060' : k < 0.55 ? '#ff8a34' : k < 0.75 ? '#b8401a' : '#3e2c28') : (k < 0.12 ? '#fff4d8' : k < 0.3 ? '#ffd27a' : k < 0.5 ? '#ff9640' : k < 0.72 ? '#c8461e' : '#4a3430');
         const a = k < 0.6 ? 1 : Math.max(0, (1 - k) / 0.4) * (q.rag ? 1 : 0.85), sc = Math.max(0.12, r / 7.75);
-        if (k < 0.5 && r > 5 && nl < 12 && meadowOn()) light(x, y, r * 7, 2.2 * (1 - k / 0.5), [1.5, 0.85, 0.4]);   // 폭발이 둘레의 풀과 바위를 비춤
         spr(F.fireb, x, y, alt, { col: rgb(col), a, scale: sc, t: v, layer: k < 0.72 ? 4 : 1 });
         if (k < 0.25 && r > 1.5) spr(F.fireb, x, y, alt, { col: [255, 250, 240], a: 1, scale: sc * 0.32, t: v, layer: 4 });   // 아주 뜨거운 심
         if (k < 0.55) { const gr = r * 1.8 * 0.75, ga = (0.55 - k) * 0.9 * GA; spr(gr < 4.5 ? F.glowS : F.glowdot, x, y, alt, { col: [255, 138, 58], a: Math.min(1, ga), scale: gr < 4.5 ? gr / 4.5 : gr / 16.5, layer: 2 }); }
@@ -1228,14 +1195,13 @@
 
   // ---------------------------------------------------------------- 프레임 끝: 엔진에 넘김
   SK.floats = () => floats;
-  SK.hamlets = () => hamlets();   // 마을 터 (검사용)
   SK.falls = () => KT.falls;   // 폭포 자리 (검사용)
   SK.end = function () {
     const G = window.G, W = window.W;
     SK.fx = false; SK.beam = false;
     const pf0 = performance.now();
     hashParams(W.seed);
-    if (window.W.theme === 'karst') karstGround(); scenery(); pillars(); if (window.W.theme === 'karst') { karstThings(); spray(); oreBits(); } enemies();
+    if (window.W.theme === 'karst') karstGround(); else if (window.W.theme === 'isles') seaIsles(); scenery(); pillars(); if (window.W.theme === 'karst') { karstThings(); spray(); oreBits(); } enemies();
     ticks();
     gems(); shots(); player();
     const pf1 = performance.now();
@@ -1285,12 +1251,9 @@
     buf.fill(0, 0, HEAD);
     buf[0] = camx; buf[1] = K / SQ; buf[2] = SQ; buf[3] = 1; buf[4] = -shx; buf[5] = -shy; buf[6] = now % 3600; buf[7] = no; buf[8] = ns; buf[9] = nl;
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
-    buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : W.theme === 'sim' ? 3 : meadowOn() ? 0.25 : 0; buf[25] = W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
-    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 1; buf[29] = 122; buf[30] = 156; buf[31] = 172; } else if (W.theme === 'sim') { buf[28] = 0; } else { buf[28] = meadowOn() ? (W.seed === 7130419 ? 0.4 : 0) : 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : W.theme === 'sim' ? 3 : W.theme === 'isles' ? 4 : 0; buf[25] = W.theme === 'isles' ? (W.seed === 4402917 ? 1 : 0) : W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
+    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 1; buf[29] = 122; buf[30] = 156; buf[31] = 172; } else if (W.theme === 'sim') { buf[28] = 0; } else if (W.theme === 'isles') { buf[28] = W.seed === 7130419 ? 0.62 : 0; buf[29] = 158; buf[30] = 190; buf[31] = 202; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
     if (W.theme === 'karst') { buf[14] = 1; buf[15] = 0.99; buf[16] = 0.98; buf[17] = 2; buf[18] = 2; buf[19] = 4; buf[20] = 0.2; }   // 등불이 물체도 비추게 엔진의 시간대를 켬 (빛깔은 거의 그대로)
-    if (meadowOn()) {   // 볕의 빛깔과, 땅을 비추는 불빛(폭발·둥지) + 기체의 자리 (아래의 풀과 물이 밀려남)
-      buf[14] = 1.03; buf[15] = 1; buf[16] = 0.95; buf[17] = 3; buf[18] = 2; buf[19] = 0; buf[20] = 0.3; if (G.player && !G.player.dead) { buf[32] = G.player.x / S + Math.round((camx - G.player.x / S) / WPX) * WPX; buf[33] = G.player.y / S + Math.round((K / SQ - G.player.y / S) / WPX) * WPX; } else buf[32] = -9999;
-    }
     if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;
     buf.set(objs.subarray(0, no * 10), at); at += no * 10;
