@@ -13,6 +13,19 @@
   const CELL = 10, NC = WPX / CELL;   // 소품(나무·바위)을 놓는 칸
   const HEAD = 48, TAU = Math.PI * 2;
 
+  // 땅과 빛을 그리는 셰이더에는 테마 여섯 개가 다 들어 있어서, 테마마다 필요한 부분만 남긴 것(override THEME)을 처음 쓸 때 만들어 두고 바꿔 끼움. 엔진은 자기 것 하나만 쓰는 줄 앎
+  let theme = 4;
+  function themed() {
+    const P = window.GPUDevice && GPUDevice.prototype, E = window.GPURenderPassEncoder && GPURenderPassEncoder.prototype; if (!P || !E || P.themed) return; P.themed = true;
+    const mk = P.createRenderPipeline, mod = P.createShaderModule, set = E.setPipeline, own = new WeakSet(), alt = new WeakMap();
+    P.createShaderModule = function (d) { const m = mod.call(this, d); if (d.code.includes('override THEME')) own.add(m); return m; };
+    P.createRenderPipeline = function (d) {
+      if (!/^light( fx)?$/.test(d.label || '') || !d.fragment || !own.has(d.fragment.module)) return mk.call(this, d);
+      const make = (k) => mk.call(this, { ...d, fragment: { ...d.fragment, constants: { THEME: k } } }), L = { [theme]: make(theme) }, base = L[theme]; alt.set(base, (k) => L[k] || (L[k] = make(k))); return base;
+    };
+    E.setPipeline = function (p) { const f = alt.get(p); set.call(this, f ? f(theme) : p); };
+  }
+
   const SK = window.SK = {
     on: false, ready: false, use: true, state: 'loading', sq: SQ, AIR, lift: 0, mute: false, oy: 0, pl: null,
     // 엔진이 몸을 그리는 적 (나머지는 예전 그리기가 겹쳐 그림)
@@ -40,6 +53,7 @@
     skcv.width = Math.max(16, game.width); skcv.height = Math.max(16, game.height);
     skcv.style.width = game.style.width; skcv.style.height = game.style.height;
     game.before(skcv);
+    themed();
     try { await mod.init(skcv, pack, wgsl); } catch (e) { skcv.remove(); skcv = null; throw e; }
     ace = mod;
     for (const id of ['orbH', 'treeD', 'tree', 'tree2', 'bush', 'rock', 'rockL', 'crag', 'cragL', 'palm', 'dcrag', 'dcragL', 'drock', 'cactus', 'cactus2', 'shooter', 'swarm', 'warden0', 'warden1', 'warden2', 'dummy', 'dummyG', 'turret', 'sam', 'hive0', 'hive1', 'hive2', 'hive3', 'boss', 'pad', 'raft', 'jelly', 'gnat', 'larva', 'missile', 'mini', 'emissile', 'viper', 'bomb', 'orb', 'wasp', 'waspAbd0', 'waspAbd1', 'waspAbd2', 'manta0', 'manta1', 'manta2', 'manta3', 'manta4', 'manta5', 'mantaW', 'mantaD', 'carrier0', 'carrier1', 'carrier2', 'gasbag', 'barnR0', 'barnR1', 'barnR2', 'barnB0', 'barnB1', 'barnB2', 'barnRs', 'barnBs', 'leech', 'sucker', 'kraken', 'k2', 'wormSeg', 'wormTail', 'wormHead0', 'wormHead1', 'tickLegs', 'tickBody', 'tickSac', 'tickShell0', 'tickShell1', 'tickHead']) D[id] = ace.object_id(id);
@@ -176,8 +190,8 @@
     const r = h3(ci, cj, 1), px = ci * CELL + 2 + h3(ci, cj, 2) * 6, py = cj * CELL + 2 + h3(ci, cj, 3) * 6, h = W.height(px * S, py * S), tn = h3(ci, cj, 4) * TAU;
     if (W.theme === 'sim') {
       // 가상 훈련장: 소품 없음
-    } else if (W.theme === 'isles') {
-      // 바다와 섬: 나무와 집까지 섬 그림에 구워져 있음
+    } else if (W.theme === 'isles' || W.dune) {
+      // 바다와 섬·새 사막: 나무와 집까지 섬 그림에 구워져 있음
     } else if (W.theme === 'karst') {
       // 석림: 숲·바위·다리는 구워 둔 땅 그림 속에 있음. 따로 서는 것은 karstThings 가 놓음
     } else if (W.theme === 'desert') {
@@ -220,10 +234,10 @@
   // 얼마나 묻혔는지를 정함: 다 묻힌 것은 빼고, 반쯤 묻힌 것은 아래를 잘라 낸 모형을 씀.
   let ruinKey = null, ruins = [];
   function ruinList() {
-    const W = window.W, key = W.seed + ':' + W.theme;
+    const W = window.W, key = W.seed + ':' + W.theme + (W.dune ? 'n' : '');
     if (key === ruinKey) return ruins;
     ruinKey = key; ruins = [];
-    if (W.theme !== 'desert' || !W.ruinSites || !W.ruinBury) return ruins;
+    if (W.theme !== 'desert' || W.dune || !W.ruinSites || !W.ruinBury) return ruins;
     const near = (v, list) => list.reduce((p, q) => (Math.abs(q - v) < Math.abs(p - v) ? q : p));
     for (const S0 of W.ruinSites()) {
       const an = Math.atan2(S0.sa, S0.ca), put = (def, paint, u, v, turn) => { if (def != null && def >= 0) ruins.push([def, paint, S0.x + u * S0.ca - v * S0.sa, S0.y + u * S0.sa + v * S0.ca, turn]); };
@@ -280,11 +294,11 @@
   // ---- 바다와 섬: 구워 둔 섬(sk/art/sea-bake.mjs)을 스테이지의 배치(W.isles)대로 깖. 북쪽 섬부터 그려 남쪽 봉우리가 앞에 옴. 바다는 바닥 셰이더가 그림
   function seaIsles() {
     const L = window.W.isles, cyw = K / SQ, out = [];
-    for (const q of L) { const m = window.SK_ISLES[q.id], x0 = wrapX(q.x) + m[2], y0 = q.y + Math.round((cyw - q.y) / WPX) * WPX; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = x0 + u * WPX, y = y0 + v * WPX, r = y * SQ + m[3]; if (x > camx + bw / 2 + 4 || x + m[0] < camx - bw / 2 - 4 || r > K + bh / 2 + 4 || r + m[1] < K - bh / 2 - 4) continue; out.push([y, q.id, x, r, m]); } }   // 본섬은 맵만큼 커서, 이어진 맵의 양쪽에서 함께 보일 수 있음
-    out.sort((a, b) => a[0] - b[0]); for (const [, id, x, r, m] of out) for (let j = 0; j < m[1] / m[5]; j++) for (let i = 0; i < m[0] / m[4]; i++) {   // 본섬은 여러 칸으로 나뉜 그림이라, 화면에 걸친 칸만 깖
-      const X = x + i * m[4], Y = r + j * m[5]; if (X > camx + bw / 2 + 4 || X + m[4] < camx - bw / 2 - 4 || Y > K + bh / 2 + 4 || Y + m[5] < K - bh / 2 - 4) continue;
-      const n = ns; spr(F.sea[id], X, Y / SQ, 0, { t: i + 0.5, flash: 3 / 255, layer: 0, bias: -0.4 }); if (ns > n) sprs[n * 16 + 1] = j;
-    }
+    for (const q of L) { const m = window.SK_ISLES[q.id], mw = m[6] ? (Math.max(...m[6].map((v) => v % 100)) + 1) * m[4] : m[0], mh = m[6] ? (Math.floor(Math.max(...m[6]) / 100) + 1) * m[5] : m[1], x0 = wrapX(q.x) + m[2], y0 = q.y + Math.round((cyw - q.y) / WPX) * WPX; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = x0 + u * WPX, y = y0 + v * WPX, r = y * SQ + m[3]; if (x > camx + bw / 2 + 4 || x + mw < camx - bw / 2 - 4 || r > K + bh / 2 + 4 || r + mh < K - bh / 2 - 4) continue; out.push([y, q.id, x, r, m]); } }   // 본섬은 맵만큼 커서, 이어진 맵의 양쪽에서 함께 보일 수 있음
+    out.sort((a, b) => a[0] - b[0]); for (const [, id, x, r, m] of out) { const cw = m[4], ch = m[5], per = m[0] / cw, L = m[6] || [0]; for (let n = 0; n < L.length; n++) {   // 본섬과 거대 지형은 여러 칸으로 나뉜 그림이라, 화면에 걸친 칸만 깖
+      const X = x + (L[n] % 100) * cw, Y = r + Math.floor(L[n] / 100) * ch; if (X > camx + bw / 2 + 4 || X + cw < camx - bw / 2 - 4 || Y > K + bh / 2 + 4 || Y + ch < K - bh / 2 - 4) continue;
+      const k = ns; spr(F.sea[id], X, Y / SQ, 0, { t: (n % per) + 0.5, flash: 3 / 255, layer: 0, bias: -0.4 }); if (ns > k) sprs[k * 16 + 1] = Math.floor(n / per);
+    } }
   }
   // 높이가 z 인 땅 위에 세움. 엔진은 고도가 0 아래일 수 없으므로, 낮은 자리는 화면에서 같은 점이 되는 남쪽으로 옮겨 놓음
   const onKarst = (y, z) => (z >= 0 ? [y, z] : [y - z / SQ, 0]);
@@ -406,10 +420,10 @@
   function scenery() {
     const W = window.W, G = window.G;
     lamps.length = 0;
-    const key = W.seed + ':' + W.theme + ':' + (G.pillars ? G.pillars.length : 0) + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
+    const key = W.seed + ':' + W.theme + (W.dune ? 'n' : '') + ':' + (G.pillars ? G.pillars.length : 0) + ':' + (G.creeps ? G.creeps.length : 0) + ':' + (G.sinks ? G.sinks.length : 0) + ':' + (G.barns ? G.barns.length : 0);
     if (key !== propKey) { propKey = key; props.clear(); }
     if (!VEG) VEG = new Set([D.tree, D.tree2, D.treeD, D.bush, D.palm, D.cactus, D.cactus2, D.rock, D.rockL, D.drock, D.kpineA, D.kpineB, D.kpineC, D.kmaple, D.kbamboo, D.kbush, D.kstone, D.ktreeD, D.kcrysS, D.klantern]);
-    const ck = W.seed + ':' + W.theme;
+    const ck = W.seed + ':' + W.theme + (W.dune ? 'n' : '');
     if (ck !== clearKey) { clearKey = ck; cleared.clear(); for (const e of G.enemies) e._skClr = false; if (G.buried) for (const e of G.buried) e._skClr = false; }
     for (const e of G.enemies) if (e.ground && !e._skClr) { e._skClr = true; clearAround(e); }
     if (G.buried) for (const e of G.buried) if (!e._skClr) { e._skClr = true; clearAround(e); }
@@ -697,14 +711,14 @@
   // 진드기 등껍질 위에 난 따개비는 둥근 껍질의 그 자리 높이에 얹음 (그 밖에는 땅)
   SK.barnAlt = function (e) {
     const G = window.G, L = G.oilTicks;
-    if (!L) return 0;
+    if (!L) return window.W.dune ? 7 : 0;
     for (const T of L) {
       if (T.gone) continue;
       // 껍질 반쪽은 열린 만큼 옆으로 밀려나 있음: 이음매에서 잰 거리로 둥근 껍질의 높이를 구함
       const K = window.CFG.tick, sh = T.dead ? 1 : T.sh, dx = Math.abs(e.x - T.x) / S - (K.slide / S) * sh, d = Math.hypot(Math.max(0, dx), (e.y - T.y) / S + 3);
       if (dx > -3 && d < 56) return Math.round(6 + (K.lz / S) * 0.25 * sh + 36 * Math.sqrt(Math.max(0, 1 - (d / 56) * (d / 56))));
     }
-    return 0;
+    return window.W.dune ? 7 : 0;   // 새 사막: 벼랑 밑동에 매달림
   };
   // 거머리 촉수: 살덩이 몸통 + 예전 그리기가 계산한 촉수 마디(e._tent: 월드 좌표, z 0..1 높이, w 굵기)를 공 사슬로 + 끝의 빨판
   function leech(e, x, y, fl) {
@@ -1204,7 +1218,7 @@
     SK.fx = false; SK.beam = false;
     const pf0 = performance.now();
     hashParams(W.seed);
-    if (window.W.theme === 'karst') karstGround(); else if (window.W.theme === 'isles') seaIsles(); scenery(); pillars(); if (window.W.theme === 'karst') { karstThings(); spray(); oreBits(); } enemies();
+    if (window.W.theme === 'karst') karstGround(); else if (window.W.theme === 'isles' || window.W.dune) seaIsles(); scenery(); pillars(); if (window.W.theme === 'karst') { karstThings(); spray(); oreBits(); } enemies();
     ticks();
     gems(); shots(); player();
     const pf1 = performance.now();
@@ -1254,8 +1268,9 @@
     buf.fill(0, 0, HEAD);
     buf[0] = camx; buf[1] = K / SQ; buf[2] = SQ; buf[3] = 1; buf[4] = -shx; buf[5] = -shy; buf[6] = now % 3600; buf[7] = no; buf[8] = ns; buf[9] = nl;
     buf[10] = WPX; buf[11] = WPX; buf[12] = 1; buf[13] = 1; buf[14] = 1; buf[15] = 1; buf[16] = 1; buf[20] = -1; buf[23] = e;
-    buf[24] = W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : W.theme === 'sim' ? 3 : W.theme === 'isles' ? 4 : 0; buf[25] = W.theme === 'isles' ? (W.seed === 4402917 ? 1 : 0) : W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
-    if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 1; buf[29] = 122; buf[30] = 156; buf[31] = 172; } else if (W.theme === 'sim') { buf[28] = 0; } else if (W.theme === 'isles') { buf[28] = W.seed === 7130419 ? 0.62 : 0; buf[29] = 158; buf[30] = 190; buf[31] = 202; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
+    const mood = Math.max(0, [9051733, 5120733, 6630219, 7740561].indexOf(W.seed));   // 새 사막의 분위기: 협곡 / 묻힌 도시 / 유전 / 폭풍의 눈
+    buf[24] = theme = W.dune ? 5 : W.theme === 'desert' ? 1 : W.theme === 'karst' ? 2 : W.theme === 'sim' ? 3 : W.theme === 'isles' ? 4 : 0; buf[25] = W.dune ? mood : W.theme === 'isles' ? (W.seed === 4402917 ? 1 : 0) : W.hOff || 0; buf[26] = nSink; buf[27] = nCreep;
+    if (W.dune) { const q = [[0.3, 246, 214, 160], [0.55, 216, 200, 172], [0.34, 176, 160, 140], [0.72, 214, 134, 104]][mood]; for (let i = 0; i < 4; i++) buf[28 + i] = q[i]; } else if (W.theme === 'desert') { buf[28] = 0.4; buf[29] = 236; buf[30] = 190; buf[31] = 140; } else if (W.theme === 'karst') { buf[28] = 1; buf[29] = 122; buf[30] = 156; buf[31] = 172; } else if (W.theme === 'sim') { buf[28] = 0; } else if (W.theme === 'isles') { buf[28] = W.seed === 7130419 ? 0.62 : 0; buf[29] = 158; buf[30] = 190; buf[31] = 202; } else { buf[28] = 0.55; buf[29] = 176; buf[30] = 192; buf[31] = 208; }   // 흐르는 안개 / 모래 먼지
     if (W.theme === 'karst') { buf[14] = 1; buf[15] = 0.99; buf[16] = 0.98; buf[17] = 2; buf[18] = 2; buf[19] = 4; buf[20] = 0.2; }   // 등불이 물체도 비추게 엔진의 시간대를 켬 (빛깔은 거의 그대로)
     if (hole) buf[35] = 1;   // 블랙홀이 화면에 있음 (값은 추가 칸 52..63)
     let at = HEAD;

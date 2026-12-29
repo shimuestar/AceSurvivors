@@ -206,7 +206,14 @@ export class Book {
   // 이미 만들어 둔 PNG 를 시트로 그대로 넣음
   sheetFile(id, data, o) { this.files['sprites/' + id + '.png'] = data; this.sheets.push({ id, file: 'sprites/' + id + '.png', additive: false, glow: false, shadow: 0, height: 0, ...o }); }
   // 엔진이 읽는 에셋 묶음 (src/files.rs 의 pack 형식): 파일 수, 그리고 파일마다 이름 길이·이름·내용 길이·내용
+  // 엔진은 그림을 적힌 차례대로 4096 너비에 나란히 놓음: 키 큰 것부터, 남은 너비에 들어가는 것을 골라 줄을 채워 전체 높이를 줄임 (그래픽 카드가 받는 한계 8192)
+  arrange() {
+    const size = new Map(this.sheets.map((s) => { const b = this.files[s.file]; return [s, [b.readUInt32BE(16), b.readUInt32BE(20)]]; })), left = [...this.sheets].sort((a, b) => size.get(b)[1] - size.get(a)[1]), out = []; let H = 0;
+    while (left.length) { let x = 0, h = 0; for (let i = 0; i < left.length;) { const [w, k] = size.get(left[i]); if (x + w <= 4096) { x += w; h = Math.max(h, k); out.push(left.splice(i, 1)[0]); } else i++; } H += h; }
+    this.sheets = out; this.atlasH = H; if (H > 8000) throw new Error(`그림판이 너무 큼: ${H}`);
+  }
   pack() {
+    this.arrange();
     const files = { ...this.files };
     files['objects.json'] = Buffer.from(JSON.stringify({ refs: [], background: [20, 30, 44], objects: this.objects }));
     files['sprites/sprites.json'] = Buffer.from(JSON.stringify({ sheets: this.sheets }));

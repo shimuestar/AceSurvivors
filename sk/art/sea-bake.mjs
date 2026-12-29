@@ -6,7 +6,7 @@
 //   3) 점마다 빛을 계산해 (해의 각도, 드리운 그림자, 틈새의 그늘) 재질마다 정해 둔 색 계단에 맞춤.
 // 결과는 색이 아니라 정보: R = 색 계단 × 8 + 밝기, G = 높이 + 40, B = 바다면 물가까지의 거리(점 × 3), 물길이면 물의 차례. 바닥 셰이더(sk/isles.wgsl)가 색과 물결로 바꿈.
 // 빛을 칠하지 않고 계산하는 것과 색 계단은 pixelcore (https://github.com/xikhar/pixelcore, MIT, © 2026 Shikhar) 의 그림 원칙을 따름.
-import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { png, tile, CW, CH } from './png.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), VIEW = process.argv[2], SRC = process.env.SEA_SRC || path.join(here, '../../index.html'), OUT = process.env.SEA_OUT || here, T0 = Date.now();
 const src = fs.readFileSync(SRC, 'utf8').match(/\/\*SEA-SHAPE\*\/([\s\S]*?)\/\*SEA-SHAPE-END\*\//)[1], SEA = new Function(src + '; return SEA;')();
 const { hash, noise } = SEA, SQ = 0.75, SEAZ = -8, shelf = (p) => (p.g ? 84 : p.k > 0.9 ? 66 : p.k > 0.5 ? 56 : 42);   // 얕은 바다의 너비: 이웃 섬과 겹치지 않게 배치 간격보다 좁게
@@ -128,18 +128,11 @@ function bake(p) {
   const w = x1 - x0 + 1, h = r1 - r0 + 1, px = Buffer.alloc(w * h * 4); for (let r = 0; r < h; r++) out.copy(px, r * w * 4, ((r + r0) * N + x0) * 4, ((r + r0) * N + x0 + w) * 4);
   return { id: p.id, w, h, ox: x0 - X0, oy: r0 - RT - Math.floor(Y0 * SQ), px, nt };
 }
-const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }), crc = (b) => { let c = 0xffffffff; for (const v of b) c = crcT[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-export function png(px, w, hh) { const raw = Buffer.alloc((w * 4 + 1) * hh); for (let y = 0; y < hh; y++) { const o = y * (w * 4 + 1); let best = null, bs = Infinity; for (const f of [0, 1, 2]) { const ln = Buffer.alloc(w * 4); let s = 0; for (let x = 0; x < w * 4; x++) { const c = px[y * w * 4 + x], a = x >= 4 ? px[y * w * 4 + x - 4] : 0, b = y ? px[(y - 1) * w * 4 + x] : 0, v = (c - (f === 1 ? a : f === 2 ? b : 0)) & 255; ln[x] = v; s += v < 128 ? v : 256 - v; } if (s < bs) { bs = s; best = [f, ln]; } } raw[o] = best[0]; best[1].copy(raw, o + 1); }
-  const ch = (t, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(t, 4, 'ascii'); d.copy(b, 8); b.writeUInt32BE(crc(b.subarray(4, 8 + d.length)), 8 + d.length); return b; }, hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(hh, 4); hd[8] = 8; hd[9] = 6;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), ch('IHDR', hd), ch('IDAT', zlib.deflateSync(raw, { level: 9 })), ch('IEND', Buffer.alloc(0))]); }
 const only = process.env.ONLY ? process.env.ONLY.split(',') : SEA.NAMES, B = only.map((k) => bake(SEA.P[k])), meta = {}; let bytes = 0; const pal = RN.flatMap((k) => RAMPS[k]).map((c) => parseInt(c.slice(1), 16));
 fs.mkdirSync(path.join(OUT, 'sea'), { recursive: true });
-// 엔진은 한 칸이 1024 보다 큰 그림을 받지 않으므로, 본섬은 512 x 384 칸으로 나눔 (isles.json 의 5·6번째 값이 칸의 크기)
-const CW = 512, CH = 384;
+// 엔진은 한 칸이 1024 보다 큰 그림을 받지 않으므로, 본섬은 256 x 240 칸으로 나누고 빈 칸은 버림 (isles.json 의 5·6번째 값이 칸의 크기, 7번째가 칸의 자리)
 for (const b of B) {
-  let { px, w, h } = b; const cut = w > 1000 || h > 1000;
-  if (cut) { const W2 = Math.ceil(w / CW) * CW, H2 = Math.ceil(h / CH) * CH, o = new Uint8Array(W2 * H2 * 4); for (let y = 0; y < h; y++) o.set(px.subarray(y * w * 4, (y + 1) * w * 4), y * W2 * 4); px = o; w = W2; h = H2; }
-  const d = png(px, w, h); bytes += d.length; fs.writeFileSync(path.join(OUT, 'sea', b.id + '.png'), d); meta[b.id] = [w, h, b.ox, b.oy, cut ? CW : w, cut ? CH : h];
+  const t = b.w > 700 ? tile(b.px, b.w, b.h) : b, d = png(t.px, t.w, t.h); bytes += d.length; fs.writeFileSync(path.join(OUT, 'sea', b.id + '.png'), d); meta[b.id] = t.cells ? [t.w, t.h, b.ox, b.oy, CW, CH, t.cells] : [t.w, t.h, b.ox, b.oy, t.w, t.h];
 }
 { const f = path.join(OUT, 'sea', 'isles.json'), old = process.env.ONLY && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).isles : {}; const all = { ...old, ...meta }; fs.writeFileSync(f, JSON.stringify({ ramps: RN, pal, isles: Object.fromEntries(SEA.NAMES.filter((k) => all[k]).map((k) => [k, all[k]])) })); }   // ONLY=이름,이름 으로 일부만 다시 구울 수 있음
 if (VIEW) { const SC = ['#0b2c4d', '#0e3a5e', '#12496d', '#175d7d', '#20778d', '#339a9f', '#62bdb0', '#a5dcc6'].map((c) => parseInt(c.slice(1), 16)); for (const b of B) { const v = Buffer.alloc(b.w * b.h * 3); for (let i = 0; i < b.w * b.h; i++) { const r = b.px[i * 4] >> 3, s = b.px[i * 4] & 7, d = b.px[i * 4 + 2] / 3; const c = !b.px[i * 4 + 3] ? SC[1] : r === RSEA ? SC[Math.max(0, Math.min(7, Math.round(7 - Math.sqrt(d) * 0.72)) - (s & 4 ? 1 : 0) - ((s & 3) ? 1 : 0))] : r === RFLOW ? SC[Math.min(7, s + 2)] : pal[r * 8 + s]; v[i * 3] = c >> 16; v[i * 3 + 1] = (c >> 8) & 255; v[i * 3 + 2] = c & 255; } fs.writeFileSync(path.join(VIEW, b.id + '.ppm'), Buffer.concat([Buffer.from(`P6 ${b.w} ${b.h} 255\n`), v])); } }

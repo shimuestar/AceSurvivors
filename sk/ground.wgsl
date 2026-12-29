@@ -179,7 +179,9 @@ var<private> KPAL: array<u32, /*KN*/> = array<u32, /*KN*/>(/*KPAL*/);
 const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /*KGLOW*/; const KHULL: i32 = /*KHULL*/; const KVIOL: i32 = /*KVIOL*/;
 const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 (수평 거리 1 마다 높이 0.843)
 // 명암까지 칠해 온 모형 (4 부딪히는 것 / 5 배경. karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
-fn is_karst() -> bool { return g.ground.x > 1.5 && g.ground.x < 2.5; }
+// 지금 스테이지의 테마. 셰이더를 테마마다 따로 만들어 바꿔 끼움(sk-render.js 의 themed): 쓰지 않는 테마의 계산은 아예 들어가지 않음
+override THEME: i32 = 0;   // 0 예전 초원 / 1 예전 사막 / 2 석림 / 3 가상 훈련장 / 4 바다와 섬 / 5 새 사막
+fn is_karst() -> bool { return THEME == 2; }
 fn is_painted(i: vec2<u32>) -> bool { return is_karst() && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
 const KFST: i32 = /*KFST*/; const KFLF: i32 = /*KFLF*/;   // 작은 뜬 섬의 돌·숲 색 계단
 fn is_scenery(i: vec2<u32>) -> bool { return (i.g >> 8u) == 5u; }   // 부딪히지 않는 것(탑·석등·뜬 바위): 테두리 없이 땅과 함께 물러남
@@ -425,7 +427,9 @@ fn floor_colour(p: vec2<f32>) -> vec3<f32> {
   hole_q = p;
   if (g.water.w > 0.0) { hole_q = hole_bend(p); }
   let w = world_at(hole_q);
-  if (g.ground.x > 3.5) { let i = vec2<i32>(hole_q); hole_floor = isle_px(i, info_at(i)); } else if (g.ground.x > 2.5) { hole_floor = sim_world(w); } else if (g.ground.x > 1.5) { let i = vec2<i32>(hole_q); if (is_land(info_at(i))) { hole_floor = karst_px(i); } else { hole_floor = vec3<f32>(8.0, 24.0, 38.0); } } else if (g.ground.x > 0.5) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
+  let i = vec2<i32>(hole_q);
+  if (THEME == 5) { hole_floor = dune_px(i, info_at(i)); } else if (THEME == 4) { hole_floor = isle_px(i, info_at(i)); } else if (THEME == 3) { hole_floor = sim_world(w); }
+  else if (THEME == 2) { if (is_land(info_at(i))) { hole_floor = karst_px(i); } else { hole_floor = vec3<f32>(8.0, 24.0, 38.0); } } else if (THEME == 1) { hole_floor = desert_world(sink_warp(w)); } else { hole_floor = grass_world(w); }
   return hole_floor;
 }
 // ---- 테두리는 검정 한 가지 색

@@ -6,7 +6,7 @@ const ISEA = array<u32, 9>(0x0b2d4bu, 0x0d3858u, 0x104565u, 0x16617cu, 0x20808fu
 const IBAD = array<u32, 8>(0x150c26u, 0x241238u, 0x371a4au, 0x4e265cu, 0x69386eu, 0x865080u, 0xa87296u, 0xcba4b4u);   // 오염된 땅
 const IRSEA: i32 = /*IRSEA*/; const IRFLOW: i32 = /*IRFLOW*/; const IRLEAF: i32 = /*IRLEAF*/; const IRGRASS: i32 = /*IRGRASS*/;
 const SEAZ: f32 = -8.0;
-fn is_isles() -> bool { return g.ground.x > 3.5; }
+fn is_isles() -> bool { return THEME > 3; }
 fn isle_body(p: vec2<i32>) -> bool { let i = info_at(p); return (i.g & OBJECT) != 0u && !is_land(i); }
 fn isle_rim(p: vec2<i32>) -> bool { return isle_body(p + vec2<i32>(-1, 0)) || isle_body(p + vec2<i32>(1, 0)) || isle_body(p + vec2<i32>(0, -1)) || isle_body(p + vec2<i32>(0, 1)); }
 // 자리를 흔들어, 큰 무늬의 경계가 격자를 따라 곧게 끊기지 않고 구불구불 흐르게 함

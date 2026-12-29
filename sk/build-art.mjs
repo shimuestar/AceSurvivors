@@ -6,4 +6,4 @@ const { pack, files } = B.pack();
 fs.mkdirSync(path.join(here, 'pkg'), { recursive: true });
 fs.writeFileSync(path.join(here, 'pkg/assets.pack'), pack);
 for (const [n, b] of Object.entries(files)) { const f = path.join(here, 'assets', n); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); }
-console.log(`${B.objects.length} objects, ${B.sheets.length} flat sheets, pack ${(pack.length / 1024).toFixed(0)} KB`);
+console.log(`${B.objects.length} objects, ${B.sheets.length} flat sheets (atlas 4096 x ${B.atlasH}), pack ${(pack.length / 1024).toFixed(0)} KB`);

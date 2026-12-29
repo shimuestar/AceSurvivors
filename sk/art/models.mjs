@@ -1303,6 +1303,7 @@ karstModels(B);
 
 // ================================================================ 바다와 섬: 구워 둔 섬 20개 (sea-bake.mjs) · 적이 뿌리내린 자국 (sea-models.mjs)
 seaModels(B);
-{ const L = JSON.parse(fs.readFileSync(new URL('./sea/isles.json', import.meta.url), 'utf8')).isles; for (const [id, [w, h, , , cw, ch]] of Object.entries(L)) B.sheetFile('sea_' + id, fs.readFileSync(new URL(`./sea/${id}.png`, import.meta.url)), { frameW: cw, frameH: ch, pivot: [0, 0], anims: Object.fromEntries(Array.from({ length: h / ch }, (_, i) => ['r' + i, { row: i, dirs: 1, frames: w / cw, fps: 1, loop: true }])) }); }
+// 새 사막: 구워 둔 거대 지형 4개와 바위 (dune-bake.mjs)
+for (const [dir, f] of [['sea', 'isles.json'], ['dune', 'dune.json']]) { const L = JSON.parse(fs.readFileSync(new URL(`./${dir}/${f}`, import.meta.url), 'utf8')).isles; for (const [id, [w, h, , , cw, ch]] of Object.entries(L)) B.sheetFile('sea_' + id, fs.readFileSync(new URL(`./${dir}/${id}.png`, import.meta.url)), { frameW: cw, frameH: ch, pivot: [0, 0], anims: Object.fromEntries(Array.from({ length: h / ch }, (_, i) => ['r' + i, { row: i, dirs: 1, frames: w / cw, fps: 1, loop: true }])) }); }
 
 export default B;
