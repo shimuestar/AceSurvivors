@@ -280,8 +280,11 @@
   // ---- 바다와 섬: 구워 둔 섬(sk/art/sea-bake.mjs)을 스테이지의 배치(W.isles)대로 깖. 북쪽 섬부터 그려 남쪽 봉우리가 앞에 옴. 바다는 바닥 셰이더가 그림
   function seaIsles() {
     const L = window.W.isles, cyw = K / SQ, out = [];
-    for (const q of L) { const m = window.SK_ISLES[q.id], x = wrapX(q.x) + m[2], y = q.y + Math.round((cyw - q.y) / WPX) * WPX, r = y * SQ + m[3]; if (x > camx + bw / 2 + 4 || x + m[0] < camx - bw / 2 - 4 || r > K + bh / 2 + 4 || r + m[1] < K - bh / 2 - 4) continue; out.push([y, q.id, x, r / SQ]); }
-    out.sort((a, b) => a[0] - b[0]); for (const [, id, x, y] of out) spr(F.sea[id], x, y, 0, { t: 0, flash: 3 / 255, layer: 0, bias: -0.4 });
+    for (const q of L) { const m = window.SK_ISLES[q.id], x0 = wrapX(q.x) + m[2], y0 = q.y + Math.round((cyw - q.y) / WPX) * WPX; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = x0 + u * WPX, y = y0 + v * WPX, r = y * SQ + m[3]; if (x > camx + bw / 2 + 4 || x + m[0] < camx - bw / 2 - 4 || r > K + bh / 2 + 4 || r + m[1] < K - bh / 2 - 4) continue; out.push([y, q.id, x, r, m]); } }   // 본섬은 맵만큼 커서, 이어진 맵의 양쪽에서 함께 보일 수 있음
+    out.sort((a, b) => a[0] - b[0]); for (const [, id, x, r, m] of out) for (let j = 0; j < m[1] / m[5]; j++) for (let i = 0; i < m[0] / m[4]; i++) {   // 본섬은 여러 칸으로 나뉜 그림이라, 화면에 걸친 칸만 깖
+      const X = x + i * m[4], Y = r + j * m[5]; if (X > camx + bw / 2 + 4 || X + m[4] < camx - bw / 2 - 4 || Y > K + bh / 2 + 4 || Y + m[5] < K - bh / 2 - 4) continue;
+      const n = ns; spr(F.sea[id], X, Y / SQ, 0, { t: i + 0.5, flash: 3 / 255, layer: 0, bias: -0.4 }); if (ns > n) sprs[n * 16 + 1] = j;
+    }
   }
   // 높이가 z 인 땅 위에 세움. 엔진은 고도가 0 아래일 수 없으므로, 낮은 자리는 화면에서 같은 점이 되는 남쪽으로 옮겨 놓음
   const onKarst = (y, z) => (z >= 0 ? [y, z] : [y - z / SQ, 0]);

@@ -1,5 +1,5 @@
 // ================================================================ 바다와 섬
-// 섬은 미리 구운 그림(sk/art/sea-bake.mjs)이고 색이 아니라 정보임: R = 색 계단 × 8 + 밝기, G = 높이 + 160, B = 물가까지의 거리(점 × 3).
+// 섬은 미리 구운 그림(sk/art/sea-bake.mjs)이고 색이 아니라 정보임: R = 색 계단 × 8 + 밝기, G = 높이 + 40, B = 물가까지의 거리(점 × 3).
 // 여기서 색으로 바꾸고, 그 위에 움직이는 것을 얹음: 물결과 물가의 흰 띠, 얕은 바닥의 빛그물, 폭포, 구름 그림자, 바람에 이는 숲, 둥지의 오염, 물안개.
 const IPAL = array<u32, /*IN*/>(/*IPAL*/);
 const ISEA = array<u32, 9>(0x0b2d4bu, 0x0d3858u, 0x104565u, 0x16617cu, 0x20808fu, 0x37a1a0u, 0x6cc4b3u, 0xaee0c9u, 0xf0faeeu);
@@ -42,14 +42,14 @@ fn sea_px(w: vec2<f32>, wa: vec2<f32>, d: f32, bed: i32, dark: bool, bad: f32) -
 fn isle_vein(w: vec2<f32>) -> f32 { return 1.0 - abs(vnoise(w + vec2<f32>(vnoise(w, 23.0), vnoise(w + 71.0, 23.0)) * 14.0, 27.0) * 2.0 - 1.0); }
 fn isle_px(p: vec2<i32>, info: vec2<u32>) -> vec3<f32> {
   let u = kpos(p); let t = g.wind.w; var c: vec3<f32>; var z = SEAZ; var w = vec2<f32>(u.x, floor((u.y + SEAZ) / g.view.z)); var bright = vec3<f32>(0.0);
-  let land = is_land(info); var tx = vec3<i32>(0); if (land) { tx = vec3<i32>(textureLoad(colour_tex, p, 0).rgb * 255.0 + 0.5); z = f32(tx.g) - 160.0; w = vec2<f32>(u.x, floor((u.y + z) / g.view.z)); }
+  let land = is_land(info); var tx = vec3<i32>(0); if (land) { tx = vec3<i32>(textureLoad(colour_tex, p, 0).rgb * 255.0 + 0.5); z = f32(tx.g) - 40.0; w = vec2<f32>(u.x, floor((u.y + z) / g.view.z)); }
   let ramp = tx.r >> 3u; let bad = creep(w); let wa = isle_warp(w); let shut = shade_cast(p, z);
   if (!land || ramp == IRSEA) {
     let d = select(90.0, f32(tx.b) / 3.0, land); c = sea_px(w, wa, d, select(0, tx.r & 3, land), (land && (tx.r & 4) != 0) || shut || (!land && (info.g & SHADOW) != 0u), bad); bright = c * 1.5 + 12.0;
   } else {
     var st = tx.r & 7; let sun = tx.b == 1; var r2 = ramp;
-    if (ramp == IRFLOW) {
-      var k = st + 1; if (tx.b == 255) { let s = hash2(vec2<i32>(i32(u.x), 5)); k = 5 + i32(floor(vnoise(vec2<f32>(u.x * 5.0 + s * 3.0, -z - t * (46.0 + 30.0 * s)), 6.0) * 3.4 - 0.4)); } else { let n = vnoise(vec2<f32>(f32(tx.b) - t * 15.0, u.x * 1.7), 5.0); if (n > 0.62) { k += 2; } else if (n < 0.3) { k -= 1; } }
+    if (ramp == IRFLOW) {   // 255 떨어지는 물, 254 고인 물(분화구 호수), 나머지는 흐르는 순서
+      var k = st + 1; if (tx.b == 255) { let s = hash2(vec2<i32>(i32(u.x), 5)); k = 5 + i32(floor(vnoise(vec2<f32>(u.x * 5.0 + s * 3.0, -z - t * (46.0 + 30.0 * s)), 6.0) * 3.4 - 0.4)); } else if (tx.b == 254) { let n = pn(w + vec2<f32>(-t * 5.0, t * 2.0), 32.0, 78) * 0.55 + pn(w * vec2<f32>(1.0, 2.0) + vec2<f32>(t * 4.0, 0.0), 16.0, 79) * 0.45; k = 3; if (n > 0.6) { k = 4; } else if (n < 0.36) { k = 2; } } else { let n = vnoise(vec2<f32>(f32(tx.b) - t * 15.0, u.x * 1.7), 5.0); if (n > 0.62) { k += 2; } else if (n < 0.3) { k -= 1; } }
       c = hexc(ISEA[clamp(k, 2, 8)]); bright = c * 1.3;
     } else {
       if (sun && (shut || isle_cloud(w, wa) > 0.5)) { st -= select(1, 2, shut); }

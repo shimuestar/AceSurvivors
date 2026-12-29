@@ -698,7 +698,7 @@ window.CFG = {
     reach: 1150, shipR: 13, pushMaxR: 44, slide: 140, bump: { dmg: 12, soft: 130, cd: 0.6, bounce: 0.5, minV: 110 }, fall: { r: 120, dmg: 70, gems: 6, xp: [12, 20], chip: 2, heal: [8, 14], dying: 0.42 } },
   // 스테이지. leech [둥지마다 최대, 맵 곳곳] 거머리 촉수 수. seed 지형, hives 둥지 수, sea 바다 포대 수, hp·dmg 적 체력·주는 피해 배율, spawn 적이 나오는 간격 배율(작을수록 자주), boss 모체 체력 배율, time 제한 시간(초)
   stages: [
-    { name: '푸른 군도', desc: '둥지 3개 · 기본 난이도 · 크고 작은 섬이 흩어진 바다', seed: 20261206, theme: 'isles', hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, noBoss: true, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
+    { name: '푸른 군도', desc: '둥지 3개 · 기본 난이도 · 화면 여러 개를 채우는 본섬과 작은 섬들', seed: 20261206, theme: 'isles', hives: 3, sea: 8, leech: [0, 0], jelly: false, wasp: false, carrier: false, kraken: false, noBoss: true, hp: 1, dmg: 1, spawn: 1, boss: 0.8, time: 600 },
     { name: '안개 군도', desc: '둥지 4개 · 거머리 촉수·가시 해파리·광선 갑충 등장 · 적 체력 +30%', seed: 7130419, theme: 'isles', hives: 4, sea: 12, leech: [2, 10], carrier: false, kraken: false, noBoss: true, hp: 1.3, dmg: 1.15, spawn: 0.85, boss: 1.1, time: 600 },
     { name: '모체의 땅', desc: '둥지 4개 · 보스: 대왕 광선 문어 · 광선 갑충·광선 문어·군체 모함 등장 · 적 체력 +60%(둥지 외 지상 적은 3.2배) · 피해 +30%', seed: 4402917, theme: 'isles', bossType: 'kraken2', hives: 4, sea: 14, leech: [2, 14], hp: 1.6, groundHp: 2, hiveHp: 1.5, dmg: 1.3, spawn: 0.7, boss: 1.4, time: 600 },
     { name: '메마른 협곡', desc: '둥지 4개 · 사막 협곡 · 싱크홀 · 모래 돌풍 · 모래 속 매복 · 모래바람 가오리 · 절벽 따개비 2종 · 유정 진드기 · 적 체력 +90% · 피해 +40%', seed: 9051733, theme: 'desert', hives: 4, ambush: 16, worm: 3, manta: true, barnacle: 8, tick: 3, sea: 0, leech: [0, 0], jelly: false, carrier: false, kraken: false, noBoss: true, hp: 1.9, groundHp: 2, hiveHp: 1.6, dmg: 1.4, spawn: 0.65, boss: 1.65, time: 600 },
@@ -797,6 +797,7 @@ window.CFG = {
 /*SEA-SHAPE*/
 // 바다와 섬: 섬 하나하나의 생김새. 게임의 판정(W.height)과 그림을 굽는 도구(sk/art/sea-bake.mjs)가 이 함수를 함께 씀.
 // 단위는 점(1점 = 2px), 섬 한가운데가 원점, y 는 남쪽이 +.
+//   g 본섬(화면 몇 개 크기) · mt 산 [x, y, rx, ry, 기울기°, 높이] (층층이 물러나는 언덕으로 풀림) · river 강 [[x, y], …] · road 길 · pit 분화구 호수 [x, y, rx, ry, 높이] · towns·lights·falls 여러 개
 //   b 땅 덩어리 [x, y, 반지름x, 반지름y, 기울기°] · cut 파낸 물(만·석호) · hill 솟은 바위 언덕 [.., 높이] · pad 둥지가 앉는 풀밭 [x, y] · w,h 그림의 반너비
 const SEA = (() => {
   const P = {
@@ -823,26 +824,44 @@ const SEA = (() => {
     s3: { w: 125, h: 95, b: [[-26, -4, 20, 10, 12], [4, 0, 22, 11, 8], [32, 7, 18, 10, 0]] },
     s4: { w: 105, h: 100, b: [[0, 0, 22, 22, 0]], hill: [[0, -4, 15, 13, 0, 42]] },
     s5: { w: 110, h: 95, b: [[-16, 0, 16, 13, 0], [18, -6, 20, 14, 0]], hill: [[20, -8, 13, 8, 0, 26]] },
+    // 본섬: 스테이지마다 하나. 너른 만과 들 / 피오르와 산맥 / 화산과 분화구 호수
+    vale: { g: 1, w: 1090, h: 880, sc: [1.08, 1.09], b: [[0, -330, 560, 270, 0], [-540, -60, 300, 420, 10], [560, 20, 290, 400, -12], [-450, 390, 260, 210, -20], [540, 410, 230, 200, 15]], cut: [[20, 340, 240, 330, 0], [420, -590, 90, 120, 30], [-850, 150, 130, 70, 0], [300, -150, 92, 54, -10]],
+      mt: [[-120, -430, 250, 110, -6, 118], [180, -470, 160, 74, 8, 82], [-440, -350, 130, 100, 30, 74], [650, -160, 100, 170, 10, 96], [-680, 40, 90, 150, 0, 62], [-480, 470, 90, 54, 0, 42], [590, 480, 84, 54, 0, 50], [470, 70, 50, 36, 0, 30], [-330, 90, 46, 34, 0, 26]],
+      river: [[[300, -130], [250, -50], [160, -10], [110, 50], [60, 130]], [[-330, -250], [-350, -150], [-260, -50], [-290, 60], [-190, 160], [-130, 230]]], road: [[[-560, -160], [-420, -100], [-250, -120], [-60, -130], [120, -110], [240, -40], [400, -20], [500, 160], [480, 330]], [[-420, -100], [-440, 60], [-500, 200], [-420, 330]]],
+      pad: [[-510, -200], [-400, 300], [470, 220], [40, -170], [430, -330], [-600, 260]], towns: [[-420, -70], [440, -40], [-436, 416], [520, 370]], lights: [[802, 508], [-656, 616]], falls: [[-70, -390], [600, -110]] },
+    fjord: { g: 1, w: 1090, h: 880, sc: [1.06, 1.14], b: [[-430, -130, 420, 390, 0], [300, -210, 470, 350, -8], [130, 260, 560, 290, 6], [-590, 350, 230, 170, -20], [680, 260, 180, 250, 0]], cut: [[-150, 440, 58, 330, 14], [60, -560, 62, 300, -12], [760, -20, 360, 44, -14], [-830, 60, 330, 48, 12], [430, 90, 74, 42, 0]],
+      mt: [[-520, -300, 200, 110, -20, 126], [-290, -110, 100, 120, 10, 92], [350, -350, 220, 92, 8, 134], [560, -190, 100, 70, 0, 80], [300, 260, 190, 80, -6, 106], [-500, 290, 120, 60, 12, 74], [690, 340, 74, 110, 0, 92], [20, 10, 64, 56, 0, 66], [-700, -80, 60, 60, 0, 50]],
+      river: [[[430, 100], [500, 170], [530, 270], [500, 380], [470, 520]]], road: [[[-620, -160], [-480, -100], [-430, 20], [-330, 80], [-250, 160]], [[80, 130], [220, 100], [330, 60], [360, -80], [260, -170], [150, -140]]],
+      pad: [[-270, 190], [180, -130], [130, 130], [400, 440], [-668, 400], [544, -36], [-160, -330], [120, 430]], towns: [[-560, -110], [320, 10], [40, 340], [-668, 276]], lights: [[60, 604], [-788, 480]], falls: [[370, -300], [270, 300], [-480, -240]] },
+    crater: { g: 1, w: 1270, h: 1010, sc: [1.03, 1.08], b: [[0, 0, 800, 590, 0], [-700, -200, 370, 350, 20], [720, 220, 370, 350, -15], [-480, 470, 350, 250, -12], [500, -470, 330, 250, 10]], cut: [[-990, 200, 250, 170, 0], [110, 740, 250, 230, 0], [-70, -740, 240, 190, 0], [1050, -160, 230, 160, 0], [-470, 90, 104, 60, 10], [520, 40, 80, 46, -12]],
+      mt: [[0, -80, 350, 240, 0, 156], [-780, -270, 160, 116, 20, 88], [830, 300, 140, 130, 0, 96], [530, -520, 170, 84, 10, 76], [-540, 520, 150, 74, -10, 66], [-420, -330, 84, 60, 0, 48], [430, 420, 90, 60, 0, 52], [-760, 60, 60, 44, 0, 34]], pit: [0, -106, 96, 52, 132],
+      river: [[[-470, 100], [-560, 170], [-680, 160], [-800, 190]], [[520, 40], [600, 120], [560, 230], [600, 340], [540, 460], [560, 600]]], road: [[[-840, -60], [-640, -60], [-560, 0], [-420, 200], [-250, 290], [-80, 320], [120, 300], [300, 260], [420, 180], [520, 120], [700, 60], [820, 80]], [[420, 180], [420, -100], [480, -260], [620, -360]]],
+      pad: [[-620, -40], [-330, 380], [300, 330], [722, 84], [420, -300], [-190, -430], [-900, -100], [768, 488], [-640, 340], [240, -430]], towns: [[-560, -150], [-190, 330], [470, 150], [600, -350], [-400, 230]], lights: [[-732, 720], [870, 524], [796, -508]], falls: [[-30, -70], [820, 340], [-760, -220]] },
   };
-  const NAMES = Object.keys(P);
-  NAMES.forEach((k, i) => { const p = P[k]; p.id = k; p.i = i; p.cut = p.cut || []; p.hill = p.hill || []; p.pad = p.pad || []; p.k = Math.min(1, p.b.reduce((a, q) => Math.max(a, Math.min(q[2], q[3])), 0) / 60);
-    p.R = p.b.reduce((a, q) => Math.max(a, Math.hypot(q[0], q[1]) + Math.max(q[2], q[3])), 0); for (const l of [p.b, p.cut, p.hill]) l.forEach((q) => { const a = q[4] * Math.PI / 180; q.c = Math.cos(a); q.s = Math.sin(a); }); });
   const hash = (x, y, s) => { let q = Math.imul(x | 0, 0x9e3779b1) ^ Math.imul(y | 0, 0x85ebca77) ^ Math.imul(s | 0, 0x27d4eb2f); q = Math.imul(q ^ (q >>> 15), 0x2c1b3c6d); q = Math.imul(q ^ (q >>> 12), 0x297a2d39); return ((q ^ (q >>> 15)) >>> 0) / 4294967296; };
+  const NAMES = Object.keys(P);
+  // 산: 위로 갈수록 좁아지며 조금씩 어긋난 언덕 여러 층
+  const lay = (p, m, j) => { const n = Math.max(2, Math.round(m[5] / 27)); return Array.from({ length: n }, (_, i) => { const f = 1 - (i / n) * 0.86, r = (e) => hash(j * 9 + i, e, p.i) - 0.5; return [m[0] + r(1) * m[2] * 0.22 * (1 - f), m[1] - m[3] * 0.24 * (1 - f) + r(2) * m[3] * 0.2 * (1 - f), m[2] * f * (1 + r(3) * 0.24 * (i > 0)), m[3] * f, m[4] + r(4) * 24 * (i > 0), Math.round((m[5] * (i + 1)) / n + r(5) * 8)]; }); };
+  NAMES.forEach((k, i) => { const p = P[k]; if (p.sc) { const [u, v] = p.sc, m = (q) => { q[0] *= u; q[1] *= v; if (q.length > 3) { q[2] *= u; q[3] *= v; } }; for (const l of [p.b, p.cut, p.mt, p.falls, ...p.river, ...p.road]) l.forEach(m); if (p.pit) m(p.pit); } p.id = k; p.i = i; p.cut = p.cut || []; p.hill = p.hill || (p.mt || []).flatMap((m, j) => lay(Object.assign(p, { i }), m, j)); p.river = p.river || []; p.road = p.road || []; p.towns = p.towns || (p.town ? [p.town] : []); p.lights = p.lights || (p.light ? [p.light] : []); p.falls = p.falls || (p.fall ? [p.fall] : []); p.pad = p.pad || []; p.k = Math.min(1, p.b.reduce((a, q) => Math.max(a, Math.min(q[2], q[3])), 0) / 60);
+    p.R = p.b.reduce((a, q) => Math.max(a, Math.hypot(q[0], q[1]) + Math.max(q[2], q[3])), 0); for (const l of [p.b, p.cut, p.hill]) l.forEach((q) => { const a = q[4] * Math.PI / 180; q.c = Math.cos(a); q.s = Math.sin(a); }); });
   const noise = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), u0 = x - i, v0 = y - j, u = u0 * u0 * (3 - 2 * u0), v = v0 * v0 * (3 - 2 * v0), a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
   // 타원까지의 거리 (안쪽이 +)
   const ell = (q, x, y) => { const dx = x - q[0], dy = y - q[1], u = dx * q.c + dy * q.s, v = -dx * q.s + dy * q.c, a = q[2], b = q[3], k0 = Math.hypot(u / a, v / b), k1 = Math.hypot(u / a / a, v / b / b); return k0 < 0.02 ? Math.min(a, b) : k0 * (1 - k0) / k1; };
   const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
-  const warp = (p, x, y) => { const s = p.i * 17 + 3, k = p.k; return [x + (noise(x / 46, y / 46, s) - 0.5) * 34 * k + (noise(x / 15, y / 15, s + 1) - 0.5) * 11 * k, y + (noise(x / 46, y / 46, s + 2) - 0.5) * 30 * k + (noise(x / 15, y / 15, s + 3) - 0.5) * 11 * k]; };
+  const warp = (p, x, y) => { const s = p.i * 17 + 3, k = p.k; if (p.g) { const X = x; x += (noise(x / 170, y / 170, s + 5) - 0.5) * 130; y += (noise(X / 170, y / 170, s + 6) - 0.5) * 120; } return [x + (noise(x / 46, y / 46, s) - 0.5) * 34 * k + (noise(x / 15, y / 15, s + 1) - 0.5) * 11 * k, y + (noise(x / 46, y / 46, s + 2) - 0.5) * 30 * k + (noise(x / 15, y / 15, s + 3) - 0.5) * 11 * k]; };
   // 물가까지의 거리: 땅이면 +, 물이면 −
-  function coast(p, x0, y0) { const [x, y] = warp(p, x0, y0); let d = -1e4; for (const q of p.b) d = smax(d, ell(q, x, y), 16); for (const q of p.cut) d = -smax(-d, ell(q, x, y), 14); return d + (noise(x0 / 7, y0 / 7, p.i + 90) - 0.5) * 3; }
+  function coast(p, x0, y0, dry) { const [x, y] = warp(p, x0, y0);
+    let d = -1e4; const s = p.g ? 50 : 16; for (const q of p.b) d = smax(d, ell(q, x, y), s); for (const q of p.cut) d = -smax(-d, ell(q, x, y), p.g ? 26 : 14); if (!dry && p.river.length && d > -20) d = Math.min(d, line(p.river, x, y)[0] - 7); return d + (noise(x0 / 7, y0 / 7, p.i + 90) - 0.5) * 3; }
+  // 꺾은선까지의 거리와, 그 줄을 따라간 길이
+  function line(L, x, y) { let b = 1e4, s = 0; for (const l of L) { let a = 0; for (let i = 1; i < l.length; i++) { const [x0, y0] = l[i - 1], dx = l[i][0] - x0, dy = l[i][1] - y0, n = Math.hypot(dx, dy), t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / n / n)), d = Math.hypot(x - x0 - dx * t, y - y0 - dy * t); if (d < b) { b = d; s = a + t * n; } a += n; } } return [b, s]; }
   // 바위 언덕의 가장자리까지의 거리(안쪽 +)와 높이. 언덕 n 번
   function hill(p, n, x0, y0) { const [x, y] = warp(p, x0, y0); return ell(p.hill[n], x, y); }
-  const top = (p, x, y) => { let z = 0; for (let n = 0; n < p.hill.length; n++) if (hill(p, n, x, y) > 0) z = Math.max(z, p.hill[n][5]); return z; };
-  return { P, NAMES, hash, noise, coast, hill, top };
+  const top = (p, x0, y0) => { const [x, y] = warp(p, x0, y0); let z = 0; for (const q of p.hill) if (q[5] > z && Math.abs(x - q[0]) < q[2] + q[3] && Math.abs(y - q[1]) < q[2] + q[3] && ell(q, x, y) > 0) z = q[5]; return z; };
+  return { P, NAMES, hash, noise, coast, hill, top, warp, line };
 })();
 /*SEA-SHAPE-END*/
   // 스테이지마다의 섬 배치: '섬,x,y' (점 단위. 맵은 끝과 끝이 이어짐)
-  const SEA_MAPS = { 4402917: 'peak,440,848 hook,250,156 broken,950,348 plain,2363,2104 twin,1630,1996 ridge,2262,1640 bay,672,1508 atoll,2154,332 m4,1970,676 m3,695,1856 m2,1459,1148 m1,1410,468 m0,1739,392 m5,444,1180 m4,666,2520 m3,1609,2304 m2,2275,684 m1,1131,1160 m0,1338,2304 m5,1,576 s0,2451,1320 s1,2254,1260 s2,235,1964 s3,1667,1616 s4,946,2024 s5,2510,208 s0,434,2372 s1,1403,1776 s2,1978,1992 s3,520,600 s4,1284,1380 s5,600,268 s0,2469,1088 s1,616,1100 s2,90,1800 s3,1279,2088 s4,1741,1160 s5,1879,1824 s0,1328,2520 s1,2215,1888 s2,279,524 s3,2053,72 s4,281,1396 s5,47,1496 s0,1266,1556 s1,963,1668 s2,1229,900 s3,2269,84 s4,1339,724 s5,2045,1516 s0,1163,696 s1,1185,548', 7130419: 'broken,943,2296 hook,1643,2080 atoll,1554,200 ridge,2326,1796 bay,858,1584 twin,1817,1288 plain,648,424 peak,370,2176 m2,223,672 m1,960,1192 m0,2264,1432 m5,1566,560 m4,2491,2120 m3,1124,120 m2,1199,1904 m1,645,1232 m0,2551,912 m5,2275,100 m4,1392,2428 s0,968,1924 s1,779,664 s2,1890,992 s3,644,208 s4,1478,1320 s5,910,36 s0,2478,152 s1,2084,40 s2,1620,2384 s3,526,644 s4,2498,1504 s5,1956,2184 s0,1473,1148 s1,305,352 s2,2266,744 s3,1200,1712 s4,1023,616 s5,2056,2040 s0,2399,340 s1,1849,256 s2,1249,1096 s3,1664,1512 s4,232,952 s5,1737,1808 s0,2106,940 s1,151,240 s2,1697,992 s3,374,2452 s4,1939,484 s5,1388,688 s0,2519,1164 s1,75,1888 s2,194,1176 s3,1125,1384', 20261206: 'bay,1227,2416 twin,1485,544 peak,797,440 ridge,547,2168 plain,471,1428 atoll,135,544 hook,2055,260 broken,2336,2140 m0,1611,1572 m5,1909,1288 m4,554,1792 m3,2143,1108 m2,936,1200 m1,1198,244 m0,2181,1344 m5,1579,1800 m4,1303,1716 m3,1858,2032 m2,326,2508 s0,2384,2504 s1,804,1596 s2,2496,1828 s3,853,2268 s4,1215,1136 s5,1126,1292 s0,481,748 s1,585,2544 s2,2168,2484 s3,2146,660 s4,1564,2232 s5,1416,1948 s0,20,848 s1,803,720 s2,1013,1764 s3,1166,2136 s4,1742,840 s5,177,1616 s0,46,1432 s1,1760,1736 s2,1651,1080 s3,2190,1872 s4,1579,2456 s5,2331,1752 s0,1530,896 s1,1498,1408 s2,512,1140 s3,1676,1324 s4,447,920 s5,952,48' };
+  const SEA_MAPS = { 4402917: 'crater,1080,940 hook,1826,2264 bay,1280,2304 twin,279,2352 m0,2318,260 m5,587,2028 m2,2481,1984 m3,1960,1916 m4,2253,1984 s0,2431,1456 s1,1057,1744 s2,762,64 s3,1595,64 s4,2477,2212 s5,71,1820 s0,2286,1784 s1,1064,192 s2,1615,1784 s3,1512,2016 s4,2052,40 s5,1934,1688 s0,2480,0 s1,863,1784 s2,2345,2392 s3,2403,936 s4,1180,1944 s5,305,2132 s0,2333,528 s1,2417,1660', 7130419: 'fjord,1200,1200 peak,85,2236 ridge,2124,108 broken,153,128 atoll,2482,1268 m2,1172,2248 m5,2469,952 m0,1490,2224 m4,1696,176 m3,937,2192 m5,2405,1640 m2,2494,1864 s0,1052,248 s1,186,1764 s2,652,2088 s3,2191,1124 s4,2293,432 s5,2126,1848 s0,1779,2128 s1,78,832 s2,1222,296 s3,2547,408 s4,761,208 s5,2141,568 s0,2049,408 s1,125,1952 s2,1953,2352 s3,1817,1884 s4,544,212 s5,1177,496 s0,479,2184 s1,374,548 s2,658,2536 s3,1717,2344 s4,2174,2140 s5,1081,2444', 20261206: 'vale,1530,1272 atoll,1291,224 twin,1212,2312 broken,2530,2364 hook,224,248 m5,238,1628 m2,417,2400 m1,294,1396 m3,638,360 m0,1661,2216 m4,1740,236 m2,170,668 s0,2377,416 s1,1587,452 s2,361,948 s3,1629,36 s4,2159,2232 s5,639,1760 s0,918,316 s1,2416,2032 s2,406,1892 s3,1439,1400 s4,353,1176 s5,80,1100 s0,54,1980 s1,854,2300 s2,631,2376 s3,1207,2072 s4,2117,64 s5,859,476 s0,638,612 s1,701,2164 s2,1937,2248 s3,381,528' };
   const SN = 2560, SB = 128, SBN = SN / SB, sw = (v) => v - Math.round(v / SN) * SN; let seaKey = null, seaB = null;
   W.isles = [];
   function seaSet() {
@@ -853,13 +872,13 @@ const SEA = (() => {
   // (물가까지의 거리(점), 바위 언덕의 높이)
   W.seaAt = (x, y) => {
     seaSet(); const X = (((x / 2) % SN) + SN) % SN, Y = (((y / 2) % SN) + SN) % SN; let d = -200, z = 0;
-    for (const q of seaB[Math.min(SBN - 1, Math.floor(Y / SB)) * SBN + Math.min(SBN - 1, Math.floor(X / SB))]) { const u = sw(X - q.x), v = sw(Y - q.y); if (Math.abs(u) >= q.p.w || Math.abs(v) >= q.p.h) continue; const e = SEA.coast(q.p, u, v), t = SEA.top(q.p, u, v); if (e > d) d = e; if (t > z && e > -3) z = t; }
+    for (const q of seaB[Math.min(SBN - 1, Math.floor(Y / SB)) * SBN + Math.min(SBN - 1, Math.floor(X / SB))]) { const u = sw(X - q.x), v = sw(Y - q.y); if (Math.abs(u) >= q.p.w || Math.abs(v) >= q.p.h) continue; const e = SEA.coast(q.p, u, v); if (e > d) d = e; if (e > -3) z = Math.max(z, SEA.top(q.p, u, v)); }
     return [z > 0 ? Math.max(d, 1) : d, z];
   };
   W.height = (x, y) => { if (W.theme !== 'isles') return W.heightOld(x, y); const [d, z] = W.seaAt(x, y); return z > 0 ? 0.76 + z * 0.0004 : d > 0 ? W.LAND + 0.002 + Math.min(0.1, d * 0.0032) : W.LAND - Math.min(0.17, 0.002 - d * 0.0021); };
   // 지상의 것이 설 수 있는 자리: 언덕이 아니고, 남쪽의 언덕에 가려지지 않는 낮은 땅(또는 바다). land 면 물가에서 떨어진 땅만
-  W.openAt = (x, y, land) => { const [d, z] = W.seaAt(x, y); if (d > 0 && W.isles.some((q) => q.p.town && Math.hypot(sw(x / 2 - q.x) - q.p.town[0], sw(y / 2 - q.y) - q.p.town[1]) < 78)) return false; if (z > 0 || (land ? d < 9 : Math.abs(d) < 7)) return false; for (let k = 12; k <= 150; k += 12) if (W.seaAt(x, y + k * 2)[1] > k * 0.75 - 8) return false; for (const [u, v] of [[26, 0], [-26, 0], [0, -26]]) if (W.seaAt(x + u, y + v)[1] > 0) return false; return true; };
-  W.pads = () => { seaSet(); return W.isles.flatMap((q) => q.p.pad.map((a) => ({ x: ((q.x + a[0] + SN) % SN) * 2, y: ((q.y + a[1] + SN) % SN) * 2 }))); };
+  W.openAt = (x, y, land) => { const [d, z] = W.seaAt(x, y); if (d > 0 && W.isles.some((q) => q.p.towns.some((t) => Math.hypot(sw(x / 2 - q.x) - t[0], sw(y / 2 - q.y) - t[1]) < 70))) return false; if (z > 0 || (land ? d < 9 : Math.abs(d) < 7)) return false; for (let k = 12; k <= 230; k += 14) if (W.seaAt(x, y + k * 2)[1] > k * 0.75 - 8) return false; for (const [u, v] of [[26, 0], [-26, 0], [0, -26]]) if (W.seaAt(x + u, y + v)[1] > 0) return false; return true; };
+  W.pads = () => { seaSet(); return W.isles.flatMap((q) => q.p.pad.map((a) => ({ x: ((q.x + a[0] + SN) % SN) * 2, y: ((q.y + a[1] + SN) % SN) * 2, main: !!q.p.g }))); };
 
   W.blight = (x, y) => {
     const S = window.CFG.world.size;
@@ -1163,7 +1182,7 @@ const SEA = (() => {
     for (let tries = 0; hives.length < C.world.hives && tries < 8000; tries++) {
       if (tries % 800 === 799) gap *= 0.85;
       let x = 450 + rnd() * (S - 900), y = 450 + rnd() * (S - 900);
-      if (sea) { const q = pads[Math.floor(rnd() * pads.length)]; x = q.x; y = q.y; if (x < 300 || y < 300 || x > S - 300 || y > S - 300) continue; }
+      if (sea) { const q = pads[Math.floor(rnd() * pads.length)]; x = q.x; y = q.y; if (!q.main && tries < 3000 && hives.length < C.world.hives * 0.6) continue; if (x < 300 || y < 300 || x > S - 300 || y > S - 300) continue; }
       if (tries < 7000 && !W.isLand(x, y)) continue;
       if (U.dist(x, y, cx, cy) < 950) continue;
       if (hives.some((h) => U.dist(x, y, h.x, h.y) < gap)) continue;
