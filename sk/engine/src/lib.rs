@@ -104,18 +104,20 @@ const HEAD: usize = 48;
 const OBJ: usize = 10;
 const SPR: usize = 16;
 const LIT: usize = 7;
+/// 추가 칸: 앞 64칸은 g.pushers, 그다음은 g.blink 의 남는 자리(앞 두 칸은 폭탄의 깜빡이는 등이 씀)
+const EXTRA: usize = 64 + 126 * 4;
 
 /// 한 프레임을 그립니다.
 ///
 /// buf 머리 (HEAD 칸):
 ///   0 카메라 x, 1 카메라 y, 2 눌림(squash), 3 단면 간격, 4 흔들림 x, 5 흔들림 y, 6 시간(초), 7 오브젝트 수, 8 스프라이트 수, 9 빛 수,
 ///   10 월드 폭, 11 월드 높이, 12 외곽선(0/1), 13 조명(0/1), 14..16 색 보정 곱(rgb), 17..19 색 보정 더하기, 20 어둠(0..1; 음수면 보정 없음),
-///   21 비, 22 안개, 23 추가 칸 수 E (최대 64), 24..31 바닥 셰이더용 8칸 (ground, ground2), 32..35 water 4칸, 36..47 예비
+///   21 비, 22 안개, 23 추가 칸 수 E (최대 568), 24..31 바닥 셰이더용 8칸 (ground, ground2), 32..35 water 4칸, 36..47 예비
 /// 이어서 오브젝트 OBJ 칸씩: 종류, 색 변형, x, y, 방향, 고도, 번쩍임, 배율, 시간 어긋남, 흔들림(-1 이면 기본)
 /// 이어서 스프라이트 SPR 칸씩: 시트, 애니, x, y, 고도, 방향, 시간, 번쩍임, 배율, 화면 회전, r, g, b, a,
 ///   층(0 단단함: 조명·외곽선·그림자 / 1 겹쳐 그림 / 2 더해 그림 / 3 더해 그리고 빛남 / 4 겹쳐 그리고 빛남), 깊이 여유(px)
 /// 이어서 빛 LIT 칸씩: x, y, 반경, 세기, r, g, b
-/// 이어서 추가 E 칸: 바닥 셰이더가 g.pushers 자리(16 x 4)로 받는 값 (싱크홀 등)
+/// 이어서 추가 E 칸: 바닥 셰이더가 g.pushers 자리(16 x 4)로 받는 값 (싱크홀 등). 64칸을 넘는 값은 g.blink 의 셋째 칸부터 (잠행충의 길과 구덩이)
 #[wasm_bindgen]
 pub fn frame(buf: &[f32]) -> Result<(), JsValue> {
     STATE.with(|s| {
@@ -124,7 +126,7 @@ pub fn frame(buf: &[f32]) -> Result<(), JsValue> {
         if buf.len() < HEAD {
             return Err(err("프레임 배열이 너무 짧습니다"));
         }
-        let (no, ns, nl, ne) = (buf[7] as usize, buf[8] as usize, buf[9] as usize, (buf[23] as usize).min(64));
+        let (no, ns, nl, ne) = (buf[7] as usize, buf[8] as usize, buf[9] as usize, (buf[23] as usize).min(EXTRA));
         if buf.len() < HEAD + no * OBJ + ns * SPR + nl * LIT + ne {
             return Err(err("프레임 배열의 길이가 머리와 맞지 않습니다"));
         }
@@ -225,7 +227,11 @@ pub fn frame(buf: &[f32]) -> Result<(), JsValue> {
         g.water.copy_from_slice(&buf[32..36]);
         // 엔진에서 풀을 밀어내는 데 쓰는 자리(pushers)를 바닥 셰이더용 값으로 씁니다: 이 게임에는 밟히는 풀이 없습니다.
         for (n, v) in buf[at..at + ne].iter().enumerate() {
-            g.pushers[n / 4][n % 4] = *v;
+            if n < 64 {
+                g.pushers[n / 4][n % 4] = *v;
+            } else {
+                g.blink[2 + (n - 64) / 4][n % 4] = *v;
+            }
         }
         g.wind2[2] = 0.0;
 

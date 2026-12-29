@@ -577,27 +577,76 @@ const hotVein = (v) => v.skin((x, y, z, col) => ((x * 3 + y * 5 + z * 7) % 11 ==
   B.obj({ id: 'k2', body: [mk(0), mk(1), mk(2), mk(3)], fps: 5, paints, glow: [hex('#ff3ad8'), hex('#ffd6f4'), hex('#ffb347')], shadow: 2, light: 3 });
 }
 
-// ================================================================ 모래 잠행충: 뼈 가면 머리(벌린 턱 = 색 1) · 고리 갑옷 마디 · 꼬리
+// ================================================================ 모래 잠행충: 삽처럼 넓적한 머리 방패 · 기와처럼 겹친 등판 · 노 젓는 옆지느러미 · 갈라진 꼬리. 턱과 지느러미는 따로 움직임
+// 몸은 솟구칠 때 기수를 들고 파고들 때 숙이므로 -24..24도의 다섯 자세로 빚음 (화면은 위에서 내려다보므로 자세마다 겉모습이 다름)
 {
-  const plate = (x, y, z, u, c) => { const a = Math.atan2(z - 9, x - c); return (Math.round(y) % 5 === 0) ? P.bone[1] : WORMP[Math.max(0, Math.min(4, 1 + Math.round(u * 2.6 + (hash3(x, y, z) - 0.5) * 0.8)))]; };
-  const seg = new Vox(25, 21, 20); seg.ell(12, 10, 9, 11, 9, 9.5, (x, y, z, u) => plate(x, y, z, u, 12));
-  for (let x = 4; x <= 20; x += 4) seg.top((col, xx, y) => (xx === x && Math.abs(y - 10) < 6 ? P.bone[3] : null));   // 등 갑판
-  GIB('wormB', seg, 3, 9, TORN, true, 0, true); GIB('wormC', seg, 3, 10, TORN, true, 0, true);
-  B.obj({ id: 'wormSeg', body: seg, glow: [], shadow: 6, light: 3 });
-  const tail = new Vox(17, 21, 14); tail.ell(8, 12, 6, 7, 8, 6.5, (x, y, z, u) => plate(x, y, z, u, 8)); tail.tube(8, 6, 6, 8, 1, 7, (t) => 2.4 - t * 1.8, P.bone[3]);
-  GIB('wormT', tail, 2, 11, TORN, true, 0, true);
-  B.obj({ id: 'wormTail', body: tail, glow: [], shadow: 4, light: 3 });
-  const head = (open) => { const v = new Vox(29, 33, 22), c = 14;
-    v.ell(c, 14, 9, 12, 12, 10, (x, y, z, u) => plate(x, y, z, u, c));
-    v.ell(c, 21, 10, 10, 9, 8.5, ramp(P.bone, 0.2, 1, 0.4));                                   // 뼈 가면
-    for (const sx of [-1, 1]) { v.ell(c + sx * 4.5, 24, 14, 2.4, 2.6, 2.2, hex('#1c0a04')); v.put(Math.round(c + sx * 4.5), 25, 15, GLOW.jet);   // 눈구멍 속 불씨
-      const sp = 1.5 + open * 4; v.tube(c + sx * 4, 27, 8, c + sx * (2 + sp), 32, 7, (t) => 1.8 - t * 1.2, P.bone[3]); v.tube(c + sx * 7, 25, 7, c + sx * (6 + sp), 30, 6, (t) => 1.4 - t, P.bone[2]); }   // 턱 갈고리
-    if (open) v.ell(c, 28, 8, 3.4, 2.4, 3, (x, y, z) => (z > 8 ? GLOW.jetHot : GLOW.jet));        // 벌린 목구멍
-    for (let y = 6; y <= 20; y += 4) v.top((col, x, yy) => (yy === y && Math.abs(x - c) < 7 ? P.bone[3] : null));
-    return v; };
-  GIB('wormH', head(0), 4, 12, TORN, true, 0, true);
-  B.obj({ id: 'wormHead0', body: head(0), glow: [GLOW.jet, GLOW.jetHot], shadow: 6, light: 3 });
-  B.obj({ id: 'wormHead1', body: head(1), glow: [GLOW.jet, GLOW.jetHot], shadow: 6, light: 3 });
+  const CH = pal('#1a0b12', '#34131c', '#571f27', '#7e3331', '#a94f3b', '#d07a50'), RIM = pal('#7c4a35', '#c08a5a', '#ecca94', '#fff0cc'), SEAM = [hex('#8a1c78'), hex('#ff52d2'), hex('#ffc4f0')], DUSTC = pal('#c98f52', '#e8b874');
+  const pitch = (src, deg) => {   // 몸 한가운데를 축으로 앞(+y)을 deg 만큼 듦
+    if (!deg) return src;
+    const th = (deg * Math.PI) / 180, co = Math.cos(th), si = Math.sin(th), D = Math.ceil(src.h * Math.abs(si) + src.d * co) + 1, o = new Vox(src.w, src.h, D), cy = (src.h - 1) / 2, cz = (src.d - 1) / 2, oz = (D - 1) / 2;
+    for (let z = 0; z < D; z++) for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+      const dy = y - cy, dz = z - oz;
+      for (const k of [0, 0.35, -0.35]) { const q = src.get(x, Math.round(cy + dy * co + dz * si + k), Math.round(cz - dy * si + dz * co)); if (q) { o.put(x, y, z, q); break; } }
+    }
+    return o;
+  };
+  // 겹친 등판 하나. 뒤쪽 가장자리가 들려 다음 마디를 덮음. R: 옆 반폭, L: 길이, H: 높이
+  const plate = (R, L, H, sd, tail) => {
+    const w = Math.ceil(R) * 2 + 7, v = new Vox(w, L + 6, H + 6), c = (w - 1) / 2, y0 = 3;
+    for (let y = 0; y < L; y++) {
+      const t = y / (L - 1), hw = tail ? R * (0.3 + 0.7 * Math.pow(t, 0.7)) : R * (0.94 - 0.16 * Math.pow(Math.max(0, t - 0.45) / 0.55, 2)), top = tail ? H * (0.45 + 0.4 * t) : H * (0.98 - 0.2 * t);   // t 0 뒤 가장자리 → 1 앞
+      for (let x = Math.ceil(c - hw); x <= c + hw; x++) {
+        const u = (x - c) / hw, au = Math.abs(u), notch = (au > 0.45 ? (1 - Math.abs(au - 0.72) / 0.28) * 2.2 : 0); if (y < 2.4 - notch && !tail) continue;   // 뒤 가장자리: 양옆이 뒤로 뾰족
+        const lobe = au < 0.36 ? 1 : au < 0.44 ? 0.9 : 0.95, zt = top * Math.sqrt(1 - 0.86 * u * u) * lobe + (au < 0.09 ? 1.1 : 0), zb = H * 0.12 + H * 0.3 * u * u;
+        for (let z = Math.floor(zb); z <= zt; z++) {
+          const skin = z > zt - 2.6, n = hash3(x, y, sd * 31);
+          let k = skin ? 4.5 - 3.4 * au * au + (n - 0.5) * 0.25 - 1.3 * t : 0.6 + 1.6 * (z / H); if (skin && au > 0.36 && au < 0.46) k -= 1.8; else if (skin && au >= 0.46 && au < 0.54) k += 0.8;   // 세 갈래로 나뉘는 골
+          if (!tail && skin) { const e = y - (2.4 - notch); if (e < 2.4) { v.put(x, y + y0, z, RIM[e < 1.2 ? (au < 0.7 ? 2 : 1) : 0]); continue; } if (e < 4.6) k -= 1.5; }
+          if (skin && au < 0.13) { v.put(x, y + y0, z, RIM[(y + sd) % 5 < 2 ? 3 : (y + sd) % 5 < 4 ? 1 : 0]); continue; }   // 등마루의 뼈 돌기
+          if (!tail && y > L * 0.55 && y < L * 0.55 + 2 && au > 0.14 && au < 0.66 && skin) { v.put(x, y + y0, z, SEAM[0]); continue; }   // 판 사이로 비치는 자홍빛
+          if (skin && n > 0.965 && au > 0.15) { v.put(x, y + y0, z, DUSTC[0]); continue; }   // 등에 얹힌 모래
+          v.put(x, y + y0, z, CH[Math.max(0, Math.min(5, Math.round(k)))]);
+        }
+      }
+    }
+    return v;
+  };
+  const segA = plate(12.5, 21, 13, 1), segB = plate(10, 20, 11, 2);
+  const tail = plate(7.5, 17, 8, 3, true); { const o = new Vox(tail.w, tail.h + 10, tail.d); o.add(tail, 0, 10, 0); const c = (tail.w - 1) / 2; for (const sx of [-1, 1]) { o.tube(c + sx * 1, 14, 4, c + sx * 5.5, 5, 4, (t) => 2 - t * 0.7, (x, y, z) => CH[z > 4 ? 4 : 2]); o.tube(c + sx * 5.5, 5, 4, c + sx * 4, 0, 4, (t) => 1.3 - t * 0.8, RIM[2]); } tail.v = o.v; tail.h = o.h; }
+  // 머리: 앞이 넓적한 삽 모양 방패. 가장자리는 뼈빛, 옆에 비스듬한 눈 틈 세 쌍, 방패 밑 앞쪽에 목구멍
+  const head = (() => {
+    const W = 33, L = 35, v = new Vox(W, L, 19), c = 16;
+    for (let y = 0; y < 30; y++) {
+      const t = y / 29, hw = t < 0.12 ? 10 + t * 25 : t < 0.5 ? 13 + (t - 0.12) * 7 : 15.7 * Math.pow(Math.max(0, 1 - Math.pow((t - 0.5) / 0.52, 2.3)), 0.62), ht = 12.5 - 7.5 * Math.pow(t, 1.7);
+      for (let x = Math.ceil(c - hw); x <= c + hw; x++) {
+        const u = (x - c) / Math.max(hw, 1), au = Math.abs(u); if (t < 0.12 && au > 0.55 && y < (au - 0.55) * -6 + 3) continue;
+        const zt = 1.5 + ht * Math.sqrt(1 - 0.8 * u * u) + (au < 0.08 && t < 0.8 ? 1.4 : 0), zb = 2 + 2.5 * au;
+        for (let z = Math.floor(zb); z <= zt; z++) {
+          const skin = z > zt - 2.4, n = hash3(x, y, 97), arc = (t + 0.16 * u * u) * 4.2, f = arc - Math.floor(arc);   // 앞으로 휘어 겹친 골
+          let k = skin ? 4.2 - 2.6 * au * au + (n - 0.5) * 0.2 + (f < 0.3 ? -2.4 : f < 0.56 ? 1 : -0.7 * f) : 0.6 + 1.5 * (z / 14);
+          const edge = au > 0.87 || t > 0.92; if (skin && edge) { v.put(x, y + 2, z, RIM[n > 0.6 ? 2 : 1]); continue; }
+          if (skin && au < 0.09) { v.put(x, y + 2, z, RIM[y % 5 < 2 ? 3 : y % 5 < 4 ? 2 : 0]); continue; }
+          if (skin && n > 0.97) { v.put(x, y + 2, z, DUSTC[0]); continue; }
+          v.put(x, y + 2, z, CH[Math.max(0, Math.min(5, Math.round(k)))]);
+        }
+      }
+    }
+    for (const sx of [-1, 1]) for (let e = 0; e < 2; e++) { const ex = c + sx * (6.5 + e * 3), ey = 22.5 - e * 7; v.top((col, x, y, z) => { const dx = (x - ex) * sx, dy = y - ey - dx * 0.5; return Math.abs(dy) < 2.6 && dx > -3 && dx < 4 ? CH[0] : null; }); v.top((col, x, y, z) => { const dx = (x - ex) * sx, dy = y - ey - dx * 0.5; return Math.abs(dy) < 1.3 && dx > -2 && dx < 3 ? SEAM[Math.abs(dx - 0.5) < 1.1 ? 2 : 1] : null; }); }
+    return v;
+  })();
+  const maw = new Vox(17, 13, 9); maw.ell(8, 6, 4, 7.5, 5.5, 4, (x, y, z) => CH[z > 5 ? 1 : 0]); maw.ell(8, 7.5, 6, 5.5, 4, 3, (x, y, z) => { const r = Math.hypot((x - 8) / 5.5, (y - 7.5) / 4); return r < 0.28 ? SEAM[2] : r < 0.5 ? SEAM[1] : r < 0.75 ? SEAM[0] : CH[1]; });
+  for (let k = 0; k < 9; k++) { const a = (k / 9) * 6.283; for (let q = 0; q < 3; q++) maw.put(Math.round(8 + Math.cos(a) * (6.4 - q)), Math.round(7.2 + Math.sin(a) * (4.8 - q * 0.8)), 7 + (q > 0), RIM[3 - (q === 0)]); }   // 목구멍 둘레의 이빨
+  const POSE = [-24, -12, 0, 12, 24];
+  for (const [id, m] of [['wormH', head], ['wormA', segA], ['wormBd', segB], ['wormTl', tail]]) for (let i = 0; i < 5; i++) { if (id === 'wormTl' && (i === 1 || i === 3)) continue; B.obj({ id: id + i, body: pitch(m, POSE[i]), glow: [SEAM[1], SEAM[2]], light: 2 }); }
+  B.obj({ id: 'wormMaw', body: maw, glow: [SEAM[1], SEAM[2]], light: 4 });
+  // 턱 낫과 옆지느러미: 밑동이 단면 한가운데라 그 자리를 축으로 돌아감
+  const mir = (v) => { const o = new Vox(v.w, v.h, v.d); v.each((x, y, z, c) => { if (c) o.put(v.w - 1 - x, y, z, c); }); return o; };
+  const jaw = new Vox(17, 31, 6); jaw.tube(8, 14, 2.5, 12, 21, 2.5, (t) => 2.6 - t * 0.6, (x, y, z) => CH[z > 3 ? 4 : z > 1 ? 3 : 1]); jaw.tube(12, 21, 2.5, 7, 29, 2, (t) => 2 - t * 1.5, (x, y, z, t) => RIM[t > 0.5 ? 3 : z > 2 ? 2 : 1]); for (const [x, y] of [[9, 20], [8, 24]]) jaw.tube(x + 2, y, 2, x - 0.5, y + 1, 2, (t) => 1 - t * 0.6, RIM[2]);
+  const fin = new Vox(31, 27, 4); for (let i = 0; i <= 13; i++) { const x = 15 + i, y1 = 15 - i * 0.55, y0 = 12 - i * 0.95 + (i % 3 === 2 ? 1.6 : 0); for (let y = Math.round(y0); y <= y1; y++) for (let z = 1; z <= (i < 7 ? 2 : 1); z++) fin.put(x, y, z, y >= y1 - 1 ? CH[4] : y <= y0 + 1 ? RIM[i % 3 === 0 ? 2 : 1] : CH[i % 3 === 1 ? 2 : 3]); }
+  B.obj({ id: 'wormJawR', body: jaw, glow: [] }); B.obj({ id: 'wormJawL', body: mir(jaw), glow: [] }); B.obj({ id: 'wormFinR', body: fin, glow: [] }); B.obj({ id: 'wormFinL', body: mir(fin), glow: [] });
+  GIB('wormB', segA, 3, 9, TORN, true, 0, true); GIB('wormC', segB, 3, 10, TORN, true, 0, true); GIB('wormT', tail, 2, 11, TORN, true, 0, true); GIB('wormH', head, 4, 12, TORN, true, 0, true);
+  // 파헤쳐져 튀는 모래 덩이 (젖은 속모래라 조금 어두움)
+  for (let k = 0; k < 3; k++) { const n = 5 + k * 2, m = (n - 1) / 2, q = new Vox(n, n, n - 1); const sandy = (x, y, z, u) => (hash3(x, y, z + k * 7) < 0.12 ? null : pal('#9c5a34', '#cd8a4c', '#edb870', '#ffdfa4')[Math.max(0, Math.min(3, Math.round(u * 3.2 + (hash3(x, y, z) - 0.6))))]); q.ell(m - 0.6, m - 0.4, m * 0.7, m * 0.8, m * 0.62, m * 0.7, sandy); q.ell(m + m * 0.35, m + m * 0.3, m * 0.8, m * 0.6, m * 0.68, m * 0.55, sandy); B.obj({ id: 'wclod' + k, body: q, glow: [] }); }
 }
 
 // ================================================================ 유정 진드기: 땅에 박은 다리 8개 · 살 몸통 · 호박색 기름 주머니 · 좌우로 열리는 뼈 껍질 · 뼈 가면 머리 (색 1 = 불탄 시체)
@@ -1141,17 +1190,8 @@ function sandCrater(R, H, seed, old) {
 {
   // 매복 둔덕: 평소 · 숨을 들이쉬어 부푼 것
   B.obj({ id: 'mound0', body: sandMound(14, 5, 0) }); B.obj({ id: 'mound1', body: sandMound(15.3, 6, 0) });
-  // 잠행충이 파고 지나가는 둔덕: 평소 · 도약 예고 · 예고 끝 (점점 부풂)
-  B.obj({ id: 'moundW0', body: sandMound(15, 5, 3) }); B.obj({ id: 'moundW1', body: sandMound(18, 6, 3) }); B.obj({ id: 'moundW2', body: sandMound(20.5, 8, 3) });
-  // 뚫고 나온·들어간 구덩이: 갓 파인 것 · 메워져 가는 것
-  B.obj({ id: 'crater0', body: sandCrater(18, 3, 2, false), shadow: 1 }); B.obj({ id: 'crater1', body: sandCrater(16, 2, 2, true), shadow: 1 });
-  // 잠행충이 지나간 자리의 능선 덩이: 보통 · 큰 것(도약 직전) · 가라앉는 것, 모양 셋씩. 둘째 칠은 갓 솟은 밝은 모래
-  const fresh = (v) => v.recolor({ [SANDM[2].join(',')]: SANDM[3], [SANDM[3].join(',')]: SANDM[4], [SANDM[1].join(',')]: SANDM[2] });
-  for (let i = 0; i < 3; i++) {
-    B.obj({ id: 'lumpS' + i, body: sandMound(5.6, 2.4, 11 + i * 7), paints: [(v) => v, fresh] });
-    B.obj({ id: 'lumpB' + i, body: sandMound(7.6, 3.4, 12 + i * 7), paints: [(v) => v, fresh] });
-    B.obj({ id: 'lumpL' + i, body: sandMound(4.8, 1.2, 13 + i * 7) });
-  }
+  // 묻힌 마디가 터지기 직전에 부푸는 땅: 작은 것 · 큰 것
+  B.obj({ id: 'moundW1', body: sandMound(18, 6, 3) }); B.obj({ id: 'moundW2', body: sandMound(20.5, 8, 3) });
 }
 
 // ================================================================ 근접 신관 미사일 (대왕 문어): 보라 껍질에 구리 코일 세 줄, 뒤쪽 갈래 가시 셋, 앞에 전기 구슬

@@ -4629,7 +4629,7 @@ const DUNE = (() => {
   // speed/far: 땅속 속도 (700 밖에서는 far) · trig: 이 거리 안이면 도약 준비 · warn: 땅이 갈라지는 예고 시간 · jump: 도약 거리 범위 · jumpSpd: 도약 속도
   // peek: 덮치기에 실패하면 파고든 자리 앞에서 머리를 내밀고 이만큼 두리번거림 (무방비) · tum/knock/fling: 들이받혔을 때 균형 상실 세기·튕기는 힘·더 밀리는 속도
   // seg/gap: 마디 수·간격 · cool: 다시 파고든 뒤 다음 도약까지 · spit: 정점에서 뱉는 탄 수 · trailT: 능선이 남는 시간 · first/every/max: 등장
-  C.enemy.worm = { hp: 75, r: 28, xp: 7, touch: 16, dmg: 6, speed: 335, far: 460, turn: 2.3, trig: 280, warn: 0.75, jumpSpd: 320, jump: [260, 540], seg: 8, gap: 26, cool: [3, 4.5], spit: 0, bulletSpeed: 210, tum: 0.65, knock: 320, fling: 260, peek: 1.6, hitH: 0.4, hitSlow: 0.05, trailT: 3, max: 3, first: 18, every: 14 };
+  C.enemy.worm = { hp: 75, r: 28, xp: 7, touch: 16, dmg: 6, speed: 335, far: 460, turn: 2.3, trig: 280, warn: 0.75, jumpSpd: 320, jump: [260, 540], seg: 8, gap: 26, cool: [3, 4.5], spit: 0, bulletSpeed: 210, tum: 0.65, knock: 320, fling: 260, peek: 1.6, hitH: 0.4, hitSlow: 0.05, trailT: 5, max: 3, first: 18, every: 14 };
   function spawnWorm(x, y) {
     if (!G.worms) G.worms = [];
     const w = { x, y, a: U.rand(TAU), st: 'dig', t: 0, cool: U.rand(1.2, 2.2), hp: null, trail: [], holes: [], lastX: x, lastY: y, ph: U.rand(TAU), e: null, dead: false, rock: false, digS: 0 };

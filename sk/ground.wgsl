@@ -180,6 +180,7 @@ const KWATER: i32 = /*KWATER*/; const KOBS: i32 = /*KOBS*/; const KGLOW: i32 = /
 const KSUN: vec3<f32> = vec3<f32>(-0.936, 0.351, 0.843);   // 해가 있는 쪽 (수평 거리 1 마다 높이 0.843)
 // 명암까지 칠해 온 모형 (4 부딪히는 것 / 5 배경. karst-models.mjs): 엔진의 물체 명암을 다시 입히지 않음
 // 지금 스테이지의 테마. 셰이더를 테마마다 따로 만들어 바꿔 끼움(sk-render.js 의 themed): 쓰지 않는 테마의 계산은 아예 들어가지 않음
+override WORMS: i32 = 0;   // 1: 잠행충이 땅을 바꾸는 중 (사막에서 벌레나 구덩이가 보일 때만 이 셰이더로 바꿔 끼움)
 override THEME: i32 = 0;   // 0 예전 초원 / 1 예전 사막 / 2 석림 / 3 가상 훈련장 / 4 바다와 섬 / 5 새 사막
 fn is_karst() -> bool { return THEME == 2; }
 fn is_painted(i: vec2<u32>) -> bool { return is_karst() && (i.g & OBJECT) != 0u && ((i.g >> 8u) == 4u || (i.g >> 8u) == 5u); }
@@ -309,8 +310,71 @@ fn dune(w: vec2<f32>) -> f32 {
   if (rn < 0.5) { r = ridge(w, 34.0, 58.0, warp); } else { r = ridge(w, 66.0, -22.0, warp * 0.8 + 0.3); }
   return r * amp * 5.0 + pn(w, 640.0, 16) * 3.0;
 }
-fn desert_world(w: vec2<f32>) -> vec3<f32> {
-  let t = g.wind.w;
+
+// ---- 모래 잠행충이 바꾸는 땅: 지나간 길(솟은 능선 → 가라앉은 고랑), 머리 위 둔덕, 뚫고 나오고 들어간 구덩이. 높이를 직접 바꾸므로 사구와 똑같이 빛을 받음
+// 값은 sk-render.js 의 wormField 가 넣음: 0 (벌레 수, 구덩이 수) / 1..3 (가운데 x, y, 반경, 점 수 + 64 × 점 사이의 가장 먼 거리) / 4..6 머리 (방향 cos, sin, 도약 예고 0..1, 크기)
+//   7..111 벌레마다 점 35개 (x, y, 크기×16 의 정수 + 나이 0..1, 꼬리부터 잰 길이) / 112..123 구덩이 (x, y, 나이 초, 종류×8 + 방향)
+fn wt(i: i32) -> vec4<f32> { return g.blink[i + 2]; }
+var<private> wsa: vec4<f32>; var<private> wsb: vec4<f32>; var<private> whd: vec4<f32>; var<private> whp: vec3<f32>; var<private> who: vec4<f32>; var<private> wof: vec2<f32>; var<private> won: vec3<f32>;
+fn wsz(z: f32) -> vec2<f32> { let k = floor(z); return vec2<f32>(k / 16.0, z - k); }
+fn worm_near(w: vec2<f32>) -> bool {   // 이 점에 닿는 길의 한 마디·머리·구덩이를 한 번만 찾아 둠
+  won = vec3<f32>(0.0); let hd = wt(0); var best = 34.0;
+  for (var i = 0; i < i32(hd.x); i++) {
+    let b = wt(1 + i); let v = wd(w, b.xy); if (dot(v, v) > b.z * b.z) { continue; } let p = b.xy + v; let o = 7 + i * 35;
+    var a = wt(o); let h = wt(4 + i); let dh = length(p - a.xy);
+    if (h.w > 0.0 && dh < 46.0) { whd = h; whp = vec3<f32>(a.xy, a.w); wof = p - w; won.y = 1.0; }
+    let far = floor(b.w / 64.0); let n = i32(b.w - far * 64.0);   // far: 이웃한 두 점의 가장 먼 거리
+    for (var j = 0; j < n - 1;) {
+      a = wt(o + j); let da = length(p - a.xy); if (da > 34.0 + far) { j += max(1, i32((da - 34.0) / far)); continue; }   // 먼 마디는 거리만큼 건너뜀
+      let c = wt(o + j + 1); let ab = c.xy - a.xy; let t = clamp(dot(p - a.xy, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0); let d = length(p - a.xy - ab * t); if (d < best) { best = d; wsa = a; wsb = c; wof = p - w; won.x = 1.0; whp = vec3<f32>(whp.xy, wt(o).w); }
+      j++;
+    }
+  }
+  var bh = 44.0; for (var i = 0; i < i32(hd.y); i++) { let q = wt(112 + i); let v = wd(w, q.xy); let d = length(v); if (d < bh) { bh = d; who = vec4<f32>(v - w, q.zw); won.z = 1.0; } }
+  return won.x + won.y + won.z > 0.0;
+}
+fn worm_z(w: vec2<f32>) -> vec2<f32> {   // (높이, 갓 뒤집힌 정도 0..1)
+  var h = 0.0; var fr = 0.0;
+  if (won.x > 0.0) {
+    let p = w + wof; let ab = wsb.xy - wsa.xy; let t = clamp(dot(p - wsa.xy, ab) / max(dot(ab, ab), 0.01), 0.0, 1.0); let d = length(p - wsa.xy - ab * t);
+    let za = wsz(wsa.z); let zb = wsz(wsb.z); let sz = mix(za.x, zb.x, t); let ag = mix(za.y, zb.y, t); let s = mix(wsa.w, wsb.w, t); let back = whp.z - s;
+    let young = 1.0 - smoothstep(0.1, 0.3, ag); let on = (1.0 - smoothstep(0.55, 1.0, ag)) * smoothstep(0.0, 0.5, sz);
+    let wb = 11.5 * (0.6 + 0.4 * sz) + (vnoise(vec2<f32>(s, d * 0.4), 9.0) - 0.5) * 3.0; let q = clamp(1.0 - d * d / (wb * wb), 0.0, 1.0);
+    let up = 7.2 * sqrt(q) * q * (0.78 + 0.22 * cos(back * 0.483)) * (0.75 + 0.25 * sz) * mix(1.0, smoothstep(6.0, 26.0, back), won.y) - 1.7 * exp(-(d - wb - 1.0) * (d - wb - 1.0) / 3.5);   // 살아 있는 등: 마디가 지나가는 대로 볼록볼록함
+    let v = s + d * 1.05; let che = sin(v * 0.82) * exp(-(d - 7.0) * (d - 7.0) / 50.0);   // 뒤로 벌어지는 물결
+    let old = -3.4 * exp(-d * d / 26.0) + 2.7 * exp(-(d - 10.5) * (d - 10.5) / 13.0) + 0.75 * che;
+    h = mix(old, up, young) * on; fr = on * exp(-d * d / 190.0) * (0.45 + 0.55 * young);
+  }
+  if (won.y > 0.0) {
+    let v = w + wof - whp.xy; let dv = length(v); let l = dot(v, whd.xy); let c = v.x * -whd.y + v.y * whd.x; let k = whd.z; let sz = whd.w * (1.0 + 0.45 * k);
+    let r = length(vec2<f32>(l / select(25.0, 14.0, l > 0.0), c / 14.0)) / sz; let q = clamp(1.0 - r * r, 0.0, 1.0);
+    let bow = 2.3 * exp(-(r - 1.16) * (r - 1.16) / 0.03) * smoothstep(-0.5, 0.6, l / (dv + 0.1));   // 앞으로 밀려 쌓이는 모래
+    var m = (9.5 + 3.5 * k) * whd.w * sqrt(q) * (0.35 + 0.65 * q) + bow + (vnoise(v + whp.z * 0.2, 5.0) - 0.5) * 2.2 * q; let moat = 1.8 * whd.w * exp(-(r - 1.04) * (r - 1.04) / 0.012);
+    if (k > 0.0) { m += 1.1 * k * sin(dv * 0.62 - g.wind.w * 13.0) * smoothstep(44.0, 20.0, dv) * smoothstep(0.9, 1.3, r); }   // 도약 예고: 둘레의 모래가 물결로 울림
+    h = max(h, m) - moat; fr = max(fr, smoothstep(1.5, 0.8, r));
+  }
+  if (won.z > 0.0) {
+    let v = w + who.xy; let kd = floor(who.w / 8.0); let an = who.w - kd * 8.0; let age = who.z; let r = length(v); let th = atan2(v.y, v.x);
+    let R = select(13.5, 15.0, kd > 1.5) * smoothstep(-0.05, 0.16, age); let fill = 1.0 - smoothstep(2.4, 5.0, age); let to = cos(th - an) * select(0.5, -0.15, kd > 0.5);
+    let rag = (vnoise(vec2<f32>(th * 9.0 + an * 7.0, 3.0), 2.2) - 0.5); let rr = r / (R * (1.0 + rag * 0.16) + 0.01);
+    if (rr < 1.0) { h = h * rr * rr - 11.0 * (1.0 - rr * rr) * fill; }
+    let ray = clamp(vnoise(vec2<f32>(th * 5.0 + an * 5.0, r * 0.12), 1.7) * 1.8 - 0.6 + to, 0.0, 1.0);   // 사방으로 튄 모래가 쌓인 줄
+    h += fill * (4.4 * (1.0 + 0.5 * to) * exp(-(rr - 1.18) * (rr - 1.18) / 0.045) + 1.5 * ray * smoothstep(1.2, 1.6, rr) * (1.0 - smoothstep(1.7, 3.1, rr)));
+    fr = max(fr, fill * max(1.0 - smoothstep(1.2, 2.0, rr), 0.7 * ray * (1.0 - smoothstep(1.7, 3.1, rr))));
+  }
+  return vec2<f32>(h, fr);
+}
+fn worm_crack(w: vec2<f32>) -> f32 {   // 솟은 모래가 갈라진 금 0..1
+  var c = 0.0;
+  if (won.y > 0.0) { let v = w + wof - whp.xy; let d = length(v); let k = whd.z; let reach = 13.0 + 24.0 * k; if (d < reach) { let a = atan2(v.y, v.x) * 1.91 + (vnoise(v + 50.0, 7.0) - 0.5) * 1.3; let f = abs(fract(a) - 0.5) * d / 1.91; c = select(0.0, 1.0, f < 0.62 + 0.5 * k * (1.0 - d / reach) && d > 3.0); } }
+  if (won.x > 0.0) { let ag = wsz(wsa.z).y; if (ag < 0.24) { let p = w + wof; let ab = wsb.xy - wsa.xy; let l = max(length(ab), 0.1); let s = dot(p - wsa.xy, ab) / l; let d = (p.x - wsa.x) * -ab.y / l + (p.y - wsa.y) * ab.x / l; let sw = wsa.w - s;
+    if (abs(d + (vnoise(vec2<f32>(sw, 1.0), 8.0) - 0.5) * 7.0) < 0.6 && vnoise(vec2<f32>(sw, 9.0), 6.0) > 0.36) { c = 1.0; } } }
+  return c;
+}
+
+fn desert_world(w1: vec2<f32>) -> vec3<f32> {
+  let t = g.wind.w; var w = w1; var wlit = 0.0; var wfr = 0.0;
+  if (WORMS == 1 && worm_near(w)) { w.y += worm_z(w).x / g.view.z; let a = worm_z(w); wlit = clamp((a.x - worm_z(w + vec2<f32>(-1.0, -1.0)).x) * 0.62, -1.3, 0.75) - worm_crack(w) * 0.9 + min(a.x, 0.0) * 0.16; wfr = a.y; }
   let pw = wpix(w);
   let grit = hash2(pw);
   let h = height(w);
@@ -323,7 +387,7 @@ fn desert_world(w: vec2<f32>) -> vec3<f32> {
     return c;
   }
   let d0 = dune(w);
-  let lit = d0 - dune(w + vec2<f32>(-2.0, -2.0));                        // 빛(왼쪽 위)을 향한 비탈일수록 밝음
+  let lit = (d0 - dune(w + vec2<f32>(-2.0, -2.0))) * (1.0 - 0.7 * wfr) + wlit;                        // 빛(왼쪽 위)을 향한 비탈일수록 밝음
   var c: vec3<f32>;
   let q = lit + (grit - 0.5) * 0.35;
   if (q < -0.9) { c = hexc(0x9a5236u); } else if (q < -0.3) { c = hexc(0xbf7444u); } else if (q < 0.14) { c = hexc(0xe2a05cu); }

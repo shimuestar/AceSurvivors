@@ -153,6 +153,7 @@ rep(`    e._kM = P(u1, 0); e._kC = [x, y]; e._kEyes = eyes; e._kTips = tips;\n  
 rep(`const o = pts.filter((_, j) => j % 2 === 0).map((q) => [q[0], q[1], q[2]]); o.ph = pts.ph; return o; });`, `const o = pts.filter((_, j) => j % 2 === 0).map((q) => sks([q[0], q[1], q[2]])); o.ph = pts.ph; return o; });`, '대왕 문어 다리 자리');
 rep(`    if (enterK < 1) { glowRing(x + 0.5, y + 0.5, RB * (0.6 + 1.6 * enterK), 1.2, KR_COL, 0.7 * (1 - enterK)); }\n  }`, `    if (enterK < 1) { glowRing(x + 0.5, y + 0.5, RB * (0.6 + 1.6 * enterK), 1.2, KR_COL, 0.7 * (1 - enterK)); }\n    if (skk) { main.restore(); main.globalAlpha = 1; SK.cur = null; }\n  }`, '대왕 문어 눌림 끝');
 // 잠행충: 마디마다 엔진에 넘김 (솟은 높이만큼 덧그림도 내려 맞춤)
+rep(`      if (q.u < 0.55) for (let j = 0; j < 5; j++) {   // 솟구치는`, `      if (q.u < 0.55 && !SK.mute) for (let j = 0; j < 5; j++) {   // 솟구치는`, '잠행충 몸의 모래');
 rep(`      const x = X(q.x) + Math.round(jx), y = Y(q.y) + Math.round(jy), sc = (0.46 + 0.54 * q.h) * (1 - q.k * 0.04) * (1 - 0.1 * sq);`, `      const x = X(q.x) + Math.round(jx), y = Y(q.y) + Math.round(jy) + (SK.mute ? Math.round((1 - q.h) * (SK.AIR - 4)) : 0), sc = (0.46 + 0.54 * q.h) * (1 - q.k * 0.04) * (1 - 0.1 * sq);\n      if (SK.mute) SK.wormSeg(w, q, jx, jy, fl, sc, open, q.k === d.seg - 1);`, '잠행충 마디');
 rep(`      ctx.drawImage(cv, Math.round(x - ww / 2), Math.round(y - hh / 2), ww, hh);\n      if (fl > 0) { ctx.globalAlpha = Math.min(1, fl * 1.1); ctx.drawImage(tint(cv, '#ffffff'), Math.round(x - ww / 2), Math.round(y - hh / 2), ww, hh); ctx.globalAlpha = 1; glow(x + 0.5, y + 0.5, 16 * sc, '#fff2c0', 0.5 * fl); }`,
   `      if (!SK.mute) ctx.drawImage(cv, Math.round(x - ww / 2), Math.round(y - hh / 2), ww, hh);\n      if (fl > 0) { if (!SK.mute) { ctx.globalAlpha = Math.min(1, fl * 1.1); ctx.drawImage(tint(cv, '#ffffff'), Math.round(x - ww / 2), Math.round(y - hh / 2), ww, hh); ctx.globalAlpha = 1; } glow(x + 0.5, y + 0.5, 16 * sc, '#fff2c0', 0.5 * fl); }`, '잠행충 몸');
@@ -271,8 +272,9 @@ wrap('sinkFx', '', 'SK.gm = true; ', 'SK.gm = false; ');
 for (const [n, a] of [['sinkTop', ''], ['gustLow', ''], ['gustTop', ''], ['sandWind', ''], ['wakeDraw', 'top'], ['whirlDraw', 'pass'], ['rigJetDraw', 'R, playing'], ['splats', '']]) wrap(n, a);
 // ---- 모래 둔덕: 위에서 내려다본 그림 대신 엔진의 스택 모형으로. 모래알·금·눈은 엔진 조각으로 (둔덕에 가리지 않게 깊이를 올림)
 wrap('ambushMounds', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
-wrap('wormGround', '', 'SK.bias = 10; ', 'SK.bias = 0; ');
-wrap('wormTop', '');
+rep(`  function wormTop() {`, `  function wormTop() {\n    if (SK.on) return SK.wormFx();`, '잠행충 모래');
+rep(`12, '#ff9a2a', 0.55);`, `12, SK.on ? '#ff5ad8' : '#ff9a2a', 0.55);`, '잠행충 목구멍 빛');
+rep(`    wormWarm();\n    const d = C.enemy.worm;`, `    wormWarm(); if (SK.on) return;   // 지나간 길·둔덕·구덩이는 바닥 셰이더가 땅의 높이로 빚음 (sk-render.js 의 wormField)\n    const d = C.enemy.worm;`, '잠행충 길');
 wrap('flameDraw', '', 'SK.bias = 14; ', 'SK.bias = 0; ');   // 화염 방사기: 불줄기가 적 위에 보이게
 rep(`Y(q.y) + H.airDY / S);`, `Y(q.y) + H.airDY / S * (SK.on ? 1.4 : 1));`, '잔불 그림자: 엔진 기체 그림자와 같은 거리');
 wrap('bholeDraw', '', 'SK.bias = 14; ', 'SK.bias = 0; ');   // 블랙홀: 기체·적 위에 보이게
@@ -284,10 +286,6 @@ rep(`rect(Math.round(x + Math.cos(a) * rr * 1.15), Math.round(y + Math.sin(a) * 
 rep(`      if (bl < 0.2 || nr > 0.3) { ctx.globalAlpha = 1; rect(x - 3, y - 2, 7, 2, '#1e0c06'); rect(x - 2 + (bl < 0.07 ? 0 : bl < 0.14 ? 3 : 1), y - 2, 2, 1,`,
   `      if (bl < 0.2 || nr > 0.3) { const y0 = y; { const y = y0 - (SK.fx ? 3 : 0); ctx.globalAlpha = 1; rect(x - 3, y - 2, 7, 2, '#1e0c06'); rect(x - 2 + (bl < 0.07 ? 0 : bl < 0.14 ? 3 : 1), y - 2, 2, 1,`, '둔덕 눈');
 rep(`b.type === 'sam' ? '#ff5a3a' : '#ffd24a'); }\n      ctx.globalAlpha = 1;\n    }\n  }`, `b.type === 'sam' ? '#ff5a3a' : '#ffd24a'); } }\n      ctx.globalAlpha = 1;\n    }\n  }`, '둔덕 눈 끝');
-rep(`        const g = q.big ? 2 : 0, hw = 5.5 + g, hh = 3.6 + g * 0.6;   // 도약 직전에 지나간 자리는 더 크게 솟음`,
-  `        if (SK.fx) { SK.lump(q, k, al, q.x / S - Math.sin(q.a) * wob, q.y / S + Math.cos(q.a) * wob); continue; }\n        const g = q.big ? 2 : 0, hw = 5.5 + g, hh = 3.6 + g * 0.6;   // 도약 직전에 지나간 자리는 더 크게 솟음`, '능선 덩이');
-rep(`        ctx.globalAlpha = hf; blit(moundCv(2), x + 1, y + 1);`, `        ctx.globalAlpha = hf; if (SK.fx) SK.mound(hf > 0.6 ? 'crater0' : 'crater1', hl.x / S, hl.y / S, hf > 0.6 ? 1 : 0.6 + hf * 0.65); else blit(moundCv(2), x + 1, y + 1);`, '구덩이');
-rep(`      blit(moundCv(k > 0.55 ? 5 : k > 0 ? 4 : 3), x + 1, y + 1);`, `      if (SK.fx) SK.mound('moundW' + (k > 0.55 ? 2 : k > 0 ? 1 : 0), w.x / S, w.y / S); else blit(moundCv(k > 0.55 ? 5 : k > 0 ? 4 : 3), x + 1, y + 1);`, '잠행충 둔덕');
 // ---- 고리 빛: 엔진 화면에서는 평면에 누운 타원으로 (충격파·범위 표시·EMP·공명 고리 등 전부). 아래 것들만 세워서 둥글게 둠
 //   공 모양인 쉴드 막, 광선이 나오는 입구와 충전 고리(광선에 수직), 조준·경고 표식
 function wrapRound(name, args) {
@@ -431,7 +429,9 @@ rep(`      ctx.globalAlpha = 0.4 * out; ctx.drawImage(tint(cv, '#1a0c06'),`, `  
 // 모래 속에서 터진 자리: 솟는 둔덕·구덩이는 엔진 모형, 고인 피·금·모래알은 그 위에 얹는 엔진 점
 wrapPr('wormHeave', 'r, age, x, y, ix', 'SK.bias = 7; ', 'SK.bias = 0; ');
 rep(`ctx.globalAlpha = 1; blit(moundCv(big ? 5 : 4), x + 1, y + 1 - Math.round(age * 20));`, `ctx.globalAlpha = 1; if (SK.fx) SK.mound('moundW' + (big ? 2 : 1), r.x / S, r.y / S, 0.7 + age * 4); else blit(moundCv(big ? 5 : 4), x + 1, y + 1 - Math.round(age * 20));`, '터지기 직전 둔덕');
-rep(`    ctx.globalAlpha = out; blit(moundCv(2), x + 1, y + 1);                                                   // 터진 구덩이`, `    ctx.globalAlpha = out; if (SK.fx) SK.mound(out > 0.6 ? 'crater0' : 'crater1', r.x / S, r.y / S, out > 0.6 ? 1 : 0.6 + out * 0.65); else blit(moundCv(2), x + 1, y + 1);`, '터진 구덩이');
+rep(`    ctx.globalAlpha = out; blit(moundCv(2), x + 1, y + 1);                                                   // 터진 구덩이`, `    ctx.globalAlpha = out; if (!SK.on) blit(moundCv(2), x + 1, y + 1);`, '터진 구덩이');
+rep(`    if (t < 1.5) {   // 땅을 타고 번지는 먼지`, `    if (SK.on) { ctx.globalAlpha = 1; return; }   // 구덩이와 솟구치는 모래는 sk-render.js 가 그림\n    if (t < 1.5) {   // 땅을 타고 번지는 먼지`, '터진 자리의 모래');
+rep(`    if (WREST.length > 70) WREST.shift();\n    WREST.push({ cv: null, heave: true,`, `    if (WREST.length > 70) WREST.shift(); if (SK.on) SK.pit(x, y, big);\n    WREST.push({ cv: null, heave: true,`, '터진 자리');
 rep(`      ctx.globalAlpha = 0.9 * (1 - u); rect(Math.round(gx), Math.round(hy + u * 10), 1, u < 0.5 ? 2 : 1, j & 1 ? '#f6dcae' : '#b0703e');`, `      ctx.globalAlpha = 0.9 * (1 - u); (SK.fx ? SK.rect : rect)(Math.round(gx), Math.round(hy + u * 10), 1, u < 0.5 ? 2 : 1, j & 1 ? '#f6dcae' : '#b0703e', ctx.globalAlpha);`, '내민 머리의 모래알');
 // 잘려 날아가는 문어 다리: 공 사슬로 (꿈틀대는 모양은 그대로 계산)
 rep(`      chain(main, scr, KRK, 'kr', 3);\n      { const [ex, ey, er2] = scr[0]; disc(`, `      if (SK.fx) SK.sev(q, pts, mx2, my2, u); else chain(main, scr, KRK, 'kr', 3);\n      if (!SK.fx) { const [ex, ey, er2] = scr[0]; disc(`, '잘린 문어 다리');
